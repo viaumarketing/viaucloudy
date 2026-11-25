@@ -1,0 +1,30 @@
+node_modules/
+dist/
+build/
+.next/
+out/
+coverage/
+.turbo/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+# Expo / React Native
+.expo/
+apps/mobile/ios/
+apps/mobile/android/
+apps/tv/ios/
+apps/tv/android/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+# Runtime data
+data/
+deploy/data/
+apps/server/.data/
+# Smart TV packages
+*.wgt
+*.ipk

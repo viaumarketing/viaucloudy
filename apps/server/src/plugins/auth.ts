@@ -1,0 +1,118 @@
+import { and, eq, isNull } from 'drizzle-orm';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import fp from 'fastify-plugin';
+import { ErrorCodes } from '@viaucloudy/contracts';
+import { profiles, sessions, users } from '../db/schema';
+import { AppError, errors } from '../lib/errors';
+import type { RequestAuth } from '../types/fastify';
+
+/** Short cache so revoked sessions / disabled users are rejected within seconds without a DB hit per request. */
+const SESSION_CACHE_MS = 10_000;
+
+function bearerToken(request: FastifyRequest): string | null {
+  const header = request.headers.authorization;
+  if (header?.startsWith('Bearer ')) return header.slice(7).trim() || null;
+  return null;
+}
+
+export default fp(
+  async function authPlugin(app: FastifyInstance) {
+    const sessionCache = new Map<string, { ok: boolean; expires: number }>();
+
+    async function sessionIsValid(sessionId: string, userId: string): Promise<boolean> {
+      const hit = sessionCache.get(sessionId);
+      if (hit && hit.expires > Date.now()) return hit.ok;
+      const [row] = await app.db
+        .select({ id: sessions.id })
+        .from(sessions)
+        .innerJoin(users, eq(users.id, sessions.userId))
+        .where(and(eq(sessions.id, sessionId), eq(sessions.userId, userId), isNull(sessions.revokedAt), isNull(users.disabledAt)));
+      const ok = !!row;
+      sessionCache.set(sessionId, { ok, expires: Date.now() + SESSION_CACHE_MS });
+      if (sessionCache.size > 5000) sessionCache.clear();
+      return ok;
+    }
+
+    async function resolve(request: FastifyRequest): Promise<RequestAuth | null> {
+      const token = bearerToken(request);
+      if (!token) return null;
+      let claims;
+      try {
+        claims = await app.services.tokens.verifyAccess(token);
+      } catch {
+        return null;
+      }
+      if (!(await sessionIsValid(claims.sid, claims.sub))) return null;
+      return {
+        userId: claims.sub,
+        role: claims.role,
+        sessionId: claims.sid,
+        deviceId: claims.did,
+        profileId: claims.pid ?? null,
+      };
+    }
+
+    app.decorateRequest('auth', null);
+    app.decorateRequest('profile', null);
+    app.decorateRequest('entitlements', null);
+
+    /** Lets other modules (sign-out, disable user) drop cached session validity immediately. */
+    app.decorate('invalidateSessionCache', (sessionId?: string) => {
+      if (sessionId) sessionCache.delete(sessionId);
+      else sessionCache.clear();
+    });
+
+    app.decorate('authenticate', async (request: FastifyRequest) => {
+      const auth = await resolve(request);
+      if (!auth) throw errors.unauthorized();
+      request.auth = auth;
+    });
+
+    app.decorate('authenticateOptional', async (request: FastifyRequest) => {
+      request.auth = await resolve(request);
+    });
+
+    app.decorate('requireAdmin', async (request: FastifyRequest) => {
+      if (!request.auth) throw errors.unauthorized();
+      if (request.auth.role !== 'admin' && request.auth.role !== 'owner') throw errors.forbidden('Admin access required');
+    });
+
+    app.decorate('requireOwner', async (request: FastifyRequest) => {
+      if (!request.auth) throw errors.unauthorized();
+      if (request.auth.role !== 'owner') throw errors.forbidden('Owner access required');
+    });
+
+    app.decorate('requireProfile', async (request: FastifyRequest) => {
+      if (!request.auth) throw errors.unauthorized();
+      if (!request.auth.profileId) throw new AppError(403, ErrorCodes.profileRequired, 'Select a profile first');
+      const [profile] = await app.db
+        .select({
+          id: profiles.id,
+          name: profiles.name,
+          isKids: profiles.isKids,
+          maturityLevel: profiles.maturityLevel,
+          language: profiles.language,
+        })
+        .from(profiles)
+        .where(and(eq(profiles.id, request.auth.profileId), eq(profiles.userId, request.auth.userId)));
+      if (!profile) throw new AppError(403, ErrorCodes.profileRequired, 'Select a profile first');
+      request.profile = profile;
+    });
+
+    app.decorate('requireEntitlement', async (request: FastifyRequest) => {
+      if (!request.auth) throw errors.unauthorized();
+      const entitlements = await app.services.entitlements.getForUser(request.auth.userId);
+      if (!entitlements.active) {
+        throw new AppError(403, ErrorCodes.subscriptionRequired, 'An active subscription is required');
+      }
+      request.entitlements = entitlements;
+    });
+  },
+  { name: 'auth' },
+);
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    invalidateSessionCache: (sessionId?: string) => void;
+  }
+}

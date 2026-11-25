@@ -1,0 +1,33 @@
+/* ViauCloudy CSS variables — import once at the app root (web, tv-web). Mirrors src/index.ts. */
+:root {
+  --vc-bg: #07090f;
+  --vc-bg-alt: #0b0e17;
+  --vc-surface: #111624;
+  --vc-surface-elevated: #182033;
+  --vc-surface-hover: #1f2940;
+  --vc-overlay: rgba(7, 9, 15, 0.72);
+  --vc-border: rgba(255, 255, 255, 0.08);
+  --vc-border-strong: rgba(255, 255, 255, 0.18);
+  --vc-text: #f4f6fb;
+  --vc-text-muted: #a7b0c4;
+  --vc-text-subtle: #6e7892;
+  --vc-primary: #4c8dff;
+  --vc-primary-hover: #6aa1ff;
+  --vc-primary-pressed: #3a75e0;
+  --vc-secondary: #9b6bff;
+  --vc-highlight: #ffd166;
+  --vc-success: #2bd99f;
+  --vc-warning: #ffb547;
+  --vc-danger: #ff5470;
+  --vc-focus: #8fb8ff;
+  --vc-gradient-brand: linear-gradient(135deg, #4c8dff 0%, #9b6bff 100%);
+  --vc-gradient-hero-fade: linear-gradient(180deg, rgba(7, 9, 15, 0) 0%, rgba(7, 9, 15, 0.55) 55%, #07090f 100%);
+  --vc-gradient-hero-side: linear-gradient(90deg, rgba(7, 9, 15, 0.92) 0%, rgba(7, 9, 15, 0.4) 45%, rgba(7, 9, 15, 0) 75%);
+  --vc-font-display: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  --vc-font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --vc-radius-sm: 4px;
+  --vc-radius-md: 8px;
+  --vc-radius-lg: 12px;
+  --vc-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  color-scheme: dark;
+}
