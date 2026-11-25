@@ -6,3 +6,7 @@ onlyBuiltDependencies:
   - esbuild
   - sharp
   - "@parcel/watcher"
+# One React for every app (Expo SDK 58 pins 19.3.0) — avoids duplicate-React bugs in the hoisted workspace.
+overrides:
+  react: 19.3.0
+  react-dom: 19.3.0

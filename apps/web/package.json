@@ -1,0 +1,39 @@
+{
+  "name": "@viaucloudy/web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ViauCloudy website: storefront (plans, checkout, account), streaming web app and admin dashboard",
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "start": "next start --port 3000",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
+    "@tanstack/react-query": "^5.108.4",
+    "@viaucloudy/api-client": "workspace:*",
+    "@viaucloudy/contracts": "workspace:*",
+    "@viaucloudy/design-tokens": "workspace:*",
+    "clsx": "^2.1.1",
+    "hls.js": "^1.7.4",
+    "lucide-react": "^1.80.0",
+    "next": "^16.4.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "jsdom": "^31.0.1",
+    "postcss": "^8.5.33",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~5.9.3",
+    "vitest": "^4.1.12"
+  }
+}
