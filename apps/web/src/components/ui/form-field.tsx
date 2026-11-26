@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useId, type ReactNode } from 'react';
+import { createContext, useContext, useId, type AriaAttributes, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
 interface FieldContextValue {
@@ -20,7 +20,7 @@ const FieldContext = createContext<FieldContextValue | null>(null);
 export function useFieldControl(props: {
   id?: string;
   'aria-describedby'?: string;
-  'aria-invalid'?: boolean | 'true' | 'false';
+  'aria-invalid'?: AriaAttributes['aria-invalid'];
   invalid?: boolean;
   required?: boolean;
 }) {

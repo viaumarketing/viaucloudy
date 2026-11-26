@@ -20,7 +20,8 @@ your files.
 
 ## 1. Install
 
-The installer asks five questions (folder, media folder, port, address, hardware transcoding), creates
+The installer asks a few questions (folder, media folder, port, address, user ids, time zone, hardware
+transcoding), each with a sensible default you can accept with Enter, creates
 `.env` with a random database password and starts ViauCloudy. Running it again later is safe: it never
 overwrites your `.env`.
 
@@ -71,6 +72,7 @@ Intel GPUs need the **Intel GPU TOP** plugin, NVIDIA GPUs the **Nvidia-Driver** 
 3. Make sure the media dataset can be read by the user you will use (the `apps` user is uid/gid **568**).
 4. **System → Shell**, then `sudo -i` and run the install command with
    `--dir /mnt/tank/apps/viaucloudy` added at the end (`... | bash -s -- --dir /mnt/tank/apps/viaucloudy`).
+   The folder is required on TrueNAS: the system disk is replaced on every TrueNAS update.
 
 ViauCloudy runs next to the TrueNAS app catalog (it does not appear under **Apps**); it starts again
 automatically after a reboot.
@@ -246,4 +248,4 @@ viaucloudy/
 └── backups/                      created by backup.sh
 ```
 
-Building the images yourself or developing: see [docker/README-dev.md](docker/README-dev.md) in the repository.
+Building the images yourself or developing: see [deploy/docker/README-dev.md](https://github.com/viaumarketing/viaucloudy/blob/main/deploy/docker/README-dev.md).

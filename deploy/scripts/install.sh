@@ -97,6 +97,15 @@ ask() {
 
 is_uint() { [[ $1 =~ ^[0-9]+$ ]]; }
 
+# True when something already listens on TCP port $1 of this machine.
+port_in_use() {
+  if command -v ss >/dev/null 2>&1; then
+    [[ -n $(ss -Hltn "sport = :$1" 2>/dev/null) ]]
+  else
+    (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null
+  fi
+}
+
 # ------------------------------------------------------------------------------------------------------
 # Checks
 # ------------------------------------------------------------------------------------------------------
@@ -210,7 +219,7 @@ else
 
   ask http_port "Port for the website" "${opt_port:-8080}"
   if ! is_uint "$http_port" || ((http_port < 1 || http_port > 65535)); then die "invalid port '$http_port'"; fi
-  if command -v ss >/dev/null 2>&1 && [[ -n $(ss -Hltn "sport = :$http_port" 2>/dev/null) ]]; then
+  if port_in_use "$http_port"; then
     warn "port $http_port is already in use on this machine - ViauCloudy will not start on it." \
       "Run the installer again with another port (--port), or change HTTP_PORT in .env afterwards."
   fi

@@ -19,10 +19,12 @@ usage() {
   cat <<'EOF'
 
 Options:
-  --dir DIR     ViauCloudy folder (default: the folder above this script)
-  --dest DIR    where to store backups (default: BACKUP_PATH from .env, else <dir>/backups)
-  --keep N      number of backups to keep, older ones are deleted (default: 7, 0 = keep all)
-  -h, --help    show this help
+  --dir DIR       ViauCloudy folder (default: the folder above this script)
+  --dest DIR      where to store backups (default: BACKUP_PATH from .env, else <dir>/backups)
+  --keep N        number of backups to keep, older ones are deleted (default: 7, 0 = keep all)
+  --project NAME  Docker Compose project name, when a NAS app manager started ViauCloudy under
+                  another name than "viaucloudy" (default: COMPOSE_PROJECT_NAME in .env)
+  -h, --help      show this help
 EOF
 }
 
@@ -35,6 +37,7 @@ while (($#)); do
     --dir) dir_arg=${2:?--dir needs a folder}; shift 2 ;;
     --dest) dest=${2:?--dest needs a folder}; shift 2 ;;
     --keep) keep=${2:?--keep needs a number}; shift 2 ;;
+    --project) set_project_arg "${2:?--project needs a name}"; shift 2 ;;
     -h | --help) usage; exit 0 ;;
     *) die "unknown option '$1' (see --help)" ;;
   esac
@@ -43,6 +46,7 @@ done
 
 resolve_install_dir "$dir_arg"
 require_docker
+resolve_stack
 
 data_dir=$(env_path DATA_PATH ./data)
 if [[ -z $dest ]]; then dest=$(env_path BACKUP_PATH ./backups); fi
@@ -58,16 +62,16 @@ rm -rf "$work"
 mkdir -p "$work"
 cleanup() {
   rm -rf "$work"
-  if [[ ${DB_STARTED_BY_US:-0} == 1 ]]; then compose stop db >/dev/null 2>&1 || true; fi
+  if [[ ${DB_STARTED_BY_US:-0} == 1 ]]; then docker stop "$DB_ID" >/dev/null 2>&1 || true; fi
 }
 trap cleanup EXIT
 
 ensure_db_running
 
 log "Dumping the database"
-compose exec -T db pg_dump -U "$PROJECT_DB_USER" -d "$PROJECT_DB_NAME" --format=custom --compress=6 >"$work/database.dump" ||
+db_exec pg_dump -U "$PROJECT_DB_USER" -d "$PROJECT_DB_NAME" --format=custom --compress=6 >"$work/database.dump" ||
   die "pg_dump failed"
-compose exec -T db pg_restore --list <"$work/database.dump" >/dev/null || die "the database dump is not readable"
+db_exec pg_restore --list <"$work/database.dump" >/dev/null || die "the database dump is not readable"
 
 if [[ -d $data_dir/config ]]; then
   log "Archiving $data_dir/config (without caches)"
@@ -81,7 +85,7 @@ fi
 
 log "Archiving .env, compose files and certificates"
 settings=(.env)
-for f in "$INSTALL_DIR"/docker-compose*.yml "$INSTALL_DIR"/caddy; do
+for f in "$INSTALL_DIR"/docker-compose*.y*ml "$INSTALL_DIR"/compose*.y*ml "$INSTALL_DIR"/caddy; do
   [[ -e $f ]] && settings+=("$(basename "$f")")
 done
 tar -C "$INSTALL_DIR" -czf "$work/settings.tar.gz" "${settings[@]}"
@@ -94,8 +98,9 @@ fi
   echo "host:         $(hostname)"
   echo "install dir:  $INSTALL_DIR"
   echo "data dir:     $data_dir"
+  echo "project:      $PROJECT"
   echo "images:"
-  compose images 2>/dev/null | sed 's/^/  /' || true
+  docker ps -a --filter "label=com.docker.compose.project=$PROJECT" --format '  {{.Names}}  {{.Image}}  ({{.Status}})' 2>/dev/null || true
   echo "files:"
   for f in "$work"/*; do printf '  %-20s %s\n' "$(basename "$f")" "$(du -h "$f" | cut -f1)"; done
 } >"$work/MANIFEST.txt"

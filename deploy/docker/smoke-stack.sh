@@ -251,10 +251,10 @@ code=$(api POST /auth/login '{"email":"owner@example.com","password":"correct-ho
 ok "owner account and settings survive restart and down/up"
 
 step "backup + restore"
-"$STACK/scripts/backup.sh" --keep 2 >/dev/null
+"$STACK/scripts/backup.sh" --keep 2 >"$OUT/backup.log" 2>&1 || { cat "$OUT/backup.log" >&2; fail "backup.sh failed"; }
 backup=$(find "$STACK/backups" -mindepth 1 -maxdepth 1 -type d -name 'viaucloudy-*' | sort | tail -n 1)
 for f in database.dump config.tar.gz settings.tar.gz MANIFEST.txt; do [[ -s $backup/$f ]] || fail "backup misses $f"; done
-"$STACK/scripts/restore.sh" --yes latest >/dev/null
+"$STACK/scripts/restore.sh" --yes latest >"$OUT/restore.log" 2>&1 || { cat "$OUT/restore.log" >&2; fail "restore.sh failed"; }
 TOKEN=""
 code=$(api POST /auth/login '{"email":"owner@example.com","password":"correct-horse-9","device":{"name":"smoke","platform":"web"}}')
 [[ $code == 200 ]] || fail "owner login after restore answered $code"

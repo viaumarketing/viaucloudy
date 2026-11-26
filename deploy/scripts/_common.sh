@@ -4,6 +4,7 @@
 
 PROJECT_DB_USER=viaucloudy
 PROJECT_DB_NAME=viaucloudy
+PG_DATA_MOUNT=/var/lib/postgresql/data
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33mWARNING:\033[0m %s\n' "$*" >&2; }
@@ -65,8 +66,13 @@ env_path() {
   printf '%s' "$value"
 }
 
-# `docker compose` (plugin) or a standalone docker-compose v2, always run from the install folder so
-# COMPOSE_FILE / COMPOSE_PROFILES in .env apply.
+# Physical path (symlinks resolved) of an existing folder, else the path as given.
+canonical_dir() {
+  if [[ -d $1 ]]; then (cd "$1" && pwd -P); else printf '%s' "${1%/}"; fi
+}
+
+# `docker compose` (plugin) or a standalone docker-compose v2, always run from the install folder so .env
+# applies. With --project the project name is passed explicitly (-p), as NAS app managers do.
 compose() {
   if [[ -z ${COMPOSE_CMD:-} ]]; then
     if docker compose version >/dev/null 2>&1; then
@@ -77,7 +83,10 @@ compose() {
       die "Docker Compose v2 is required ('docker compose version' failed)."
     fi
   fi
-  (cd "$INSTALL_DIR" && $COMPOSE_CMD "$@")
+  local project_args=()
+  [[ -n ${PROJECT_ARG:-} ]] && project_args=(-p "$PROJECT_ARG")
+  # shellcheck disable=SC2086  # COMPOSE_CMD is "docker compose" or "docker-compose"
+  (cd "$INSTALL_DIR" && $COMPOSE_CMD ${project_args[@]+"${project_args[@]}"} "$@")
 }
 
 require_docker() {
@@ -85,17 +94,110 @@ require_docker() {
   docker info >/dev/null 2>&1 || die "cannot talk to Docker. Run this script with sudo (or as root)."
 }
 
-# Waits until a service reports healthy (or running, for services without a healthcheck).
-wait_healthy() {
-  local service=$1 timeout=${2:-180} id status waited=0
+# Checks the value of --project (Docker Compose project names: lowercase letters, digits, - and _).
+set_project_arg() {
+  [[ $1 =~ ^[a-z0-9][a-z0-9_-]*$ ]] || die "invalid project name '$1' (lowercase letters, digits, - and _)"
+  PROJECT_ARG=$1
+}
+
+# The Docker Compose project the scripts work on and the database folder of this install:
+#   PROJECT       --project, else what docker compose itself uses here (COMPOSE_PROJECT_NAME in .env or the
+#                 environment, else "name:" in docker-compose.yml, i.e. "viaucloudy")
+#   DB_DATA_DIR   DATA_PATH/postgres
+# Then finds the database container of this install (DB_ID) by what it really mounts, whatever project it
+# belongs to, and refuses to go on when it belongs to another project: starting the stack from here would
+# run a second PostgreSQL on the same files and corrupt the database.
+resolve_stack() {
+  PROJECT=${PROJECT_ARG:-}
+  if [[ -z $PROJECT ]]; then
+    PROJECT=$(compose config 2>/dev/null | awk '/^name:/ { print $2; exit }') || true
+    [[ -n $PROJECT ]] || die "docker compose cannot read the configuration in $INSTALL_DIR. Check it with: cd $INSTALL_DIR && docker compose config"
+  fi
+  DB_DATA_DIR=$(canonical_dir "$(env_path DATA_PATH ./data)/postgres")
+  locate_db
+}
+
+# Containers (running or stopped) that mount DB_DATA_DIR as their PostgreSQL data folder: "id<TAB>project".
+db_containers() {
+  local ids line id source
+  ids=$(docker ps -aq --no-trunc)
+  [[ -n $ids ]] || return 0
+  # shellcheck disable=SC2086  # one argument per container id
+  docker inspect -f "{{.Id}}|{{index .Config.Labels \"com.docker.compose.project\"}}|{{range .Mounts}}{{if eq .Destination \"$PG_DATA_MOUNT\"}}{{.Source}}{{end}}{{end}}" $ids 2>/dev/null |
+    while IFS= read -r line; do
+      id=${line%%|*}
+      line=${line#*|}
+      source=${line#*|}
+      [[ -n $source ]] || continue
+      [[ $(canonical_dir "$source") == "$DB_DATA_DIR" ]] && printf '%s\t%s\n' "$id" "${line%%|*}"
+    done
+  return 0
+}
+
+# Sets DB_ID to this install's database container in PROJECT (empty when it was never created).
+locate_db() {
+  local id project name state others=() other_project=""
+  DB_ID=""
+  while IFS=$'\t' read -r id project; do
+    [[ -n $id ]] || continue
+    if [[ $project == "$PROJECT" ]]; then
+      # Prefer the running one should there ever be more than one.
+      if [[ -z $DB_ID || $(docker inspect -f '{{.State.Running}}' "$id") == true ]]; then DB_ID=$id; fi
+    else
+      name=$(docker inspect -f '{{.Name}}' "$id")
+      state=$(docker inspect -f '{{.State.Status}}' "$id")
+      others+=("'${name#/}' ($state, project '${project:-none - not started with Docker Compose}')")
+      [[ -n $project ]] && other_project=$project
+    fi
+  done < <(db_containers)
+  ((${#others[@]} == 0)) && return 0
+
+  printf '\033[1;31mERROR:\033[0m %s\n' \
+    "The database folder $DB_DATA_DIR is used by the container ${others[*]}," \
+    "but this script works on the Docker Compose project '$PROJECT'." \
+    "Starting ViauCloudy from here as well would run a second database on the same files and damage them," \
+    "so nothing was changed." >&2
+  if [[ -n $other_project ]]; then
+    printf '%s\n' \
+      "If your NAS app manager (Container Manager, Portainer, TrueNAS Apps, Dockge ...) runs ViauCloudy under" \
+      "the name '$other_project', run the script again with  --project $other_project" \
+      "or add this line to $ENV_FILE:  COMPOSE_PROJECT_NAME=$other_project" >&2
+  fi
+  printf '%s\n' "If that container is an old copy you no longer use, remove it first:  docker rm -f <name>" >&2
+  exit 1
+}
+
+# Containers of PROJECT for the given services (running or not), one id per line.
+project_containers() {
+  local service
+  for service in "$@"; do
+    docker ps -aq --filter "label=com.docker.compose.project=$PROJECT" --filter "label=com.docker.compose.service=$service"
+  done
+}
+
+# Waits until a container reports healthy (or running, for containers without a healthcheck).
+wait_container() {
+  local id=$1 timeout=${2:-180} status waited=0
   while ((waited < timeout)); do
-    id=$(compose ps -q "$service" 2>/dev/null || true)
+    status=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$id" 2>/dev/null || true)
+    case $status in
+      healthy | running) return 0 ;;
+      exited | dead | "") return 1 ;;
+    esac
+    sleep 3
+    waited=$((waited + 3))
+  done
+  return 1
+}
+
+# Waits until the given service of PROJECT reports healthy.
+wait_healthy() {
+  local service=$1 timeout=${2:-180} id waited=0
+  while ((waited < timeout)); do
+    id=$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" --filter "label=com.docker.compose.service=$service" | head -n 1)
     if [[ -n $id ]]; then
-      status=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$id" 2>/dev/null || true)
-      case $status in
-        healthy | running) return 0 ;;
-        exited | dead) return 1 ;;
-      esac
+      wait_container "$id" "$((timeout - waited))"
+      return
     fi
     sleep 3
     waited=$((waited + 3))
@@ -103,13 +205,22 @@ wait_healthy() {
   return 1
 }
 
-# Starts the database if needed and waits for it. Sets DB_STARTED_BY_US=1 when it was not running.
+# Starts this install's database if needed and waits for it. Sets DB_STARTED_BY_US=1 when it was not running.
+# An existing container is started as it is (docker start); a new one is only created when none exists.
 ensure_db_running() {
   DB_STARTED_BY_US=0
-  if [[ -z $(compose ps -q --status running db 2>/dev/null) ]]; then
+  if [[ -z $DB_ID ]]; then
     log "Starting the database container"
     compose up -d db >/dev/null
     DB_STARTED_BY_US=1
+    locate_db
+    [[ -n $DB_ID ]] || die "the database container did not start. Check: cd $INSTALL_DIR && docker compose logs db"
+  elif [[ $(docker inspect -f '{{.State.Running}}' "$DB_ID") != true ]]; then
+    log "Starting the database container"
+    docker start "$DB_ID" >/dev/null
+    DB_STARTED_BY_US=1
   fi
-  wait_healthy db 120 || die "the database did not become ready. Check: docker compose logs db"
+  wait_container "$DB_ID" 120 || die "the database did not become ready. Check: docker logs $DB_ID"
 }
+
+db_exec() { docker exec -i "$DB_ID" "$@"; }

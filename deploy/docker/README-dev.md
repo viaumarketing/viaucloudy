@@ -1,12 +1,13 @@
 # ViauCloudy images - building, internals, smoke test
 
-For NAS owners: [README.md](README.md). This page is for developers, CI and reviewers.
+For NAS owners: [../README.md](../README.md). This page is for developers, CI and reviewers.
 
 ## Layout
 
 ```
 .dockerignore                    build context filter (context = repository root)
 deploy/
+├── README.md                    the NAS guide (shipped in the release bundle, downloaded by install.sh)
 ├── docker-compose.yml           the stack (db, server, web, caddy, cloudflared[profile tunnel])
 ├── docker-compose.{vaapi,nvidia,tmpfs,https,build}.yml   add-ons, chosen with COMPOSE_FILE in .env
 ├── .env.example                 every variable, documented
@@ -17,8 +18,12 @@ deploy/
     ├── web.Dockerfile           ghcr.io/viaumarketing/viaucloudy-web
     ├── server/entrypoint.sh     PUID/PGID/TZ, GPU groups, ownership, privilege drop
     ├── server/healthcheck.mjs   GET /api/v1/health (no curl in the image)
-    └── web/healthcheck.mjs      liveness probe for the Next server
+    ├── web/healthcheck.mjs      liveness probe for the Next server
+    └── smoke-stack.sh           end-to-end test of the whole stack (see "Smoke test")
 ```
+
+`deploy/docker/` and `docker-compose.build.yml` are left out of the release bundle
+(`.github/scripts/build-deploy-bundle.sh`); everything else in `deploy/` is what a NAS user gets.
 
 The `deploy/` folder has the same layout as an installed NAS folder, so `cd deploy && cp .env.example .env &&
 docker compose up -d` works from a checkout (data goes to `deploy/data/`, git-ignored).
@@ -117,12 +122,19 @@ Measured (linux/amd64, November 2026): **server 1.18 GB** unpacked / **289 MB** 
   `runMigrations` finds `../drizzle` from `dist/`.
 - Env defaults: `NODE_ENV=production HOST=0.0.0.0 PORT=4000 CONFIG_DIR=/config TRANSCODE_DIR=/transcode
   MEDIA_ROOTS=/media PUID=1000 PGID=1000`. `VOLUME /config`, `EXPOSE 4000`.
-- Entrypoint (root start): validates PUID/PGID, applies TZ, maps the `viaucloudy` user (uid/gid 1000 in the
-  image) to PUID/PGID, adds the gids owning `/dev/dri/renderD*`, `/dev/dri/card*`, `/dev/nvidia*`, `/dev/kfd`
-  plus `group_add` groups, chowns only mismatched files in `CONFIG_DIR` and `TRANSCODE_DIR` (`find -xdev`,
-  refuses paths overlapping `MEDIA_ROOTS`), checks write/GPU access as the target user, then
-  `exec setpriv --reuid --regid --groups --inh-caps=-all`. Non-root start (`--user`): only warns about unwritable
-  folders. `PUID=0` runs as root (with a warning). Optional `UMASK`.
+- Entrypoint (root start): drops environment variables that are set but empty (an uncommented `HW_ACCEL=` in
+  `.env` would otherwise fail the server's zod validation), validates PUID/PGID (decimal, leading zeros removed,
+  max 4294967294), refuses a read-only `CONFIG_DIR`/`TRANSCODE_DIR` with a clear message, applies TZ (zone names
+  only), maps the `viaucloudy` user (uid/gid 1000 in the image) to PUID/PGID, adds the gids owning
+  `/dev/dri/renderD*`, `/dev/dri/card*`, `/dev/nvidia*`, `/dev/kfd` plus `group_add` groups, chowns only
+  mismatched files in `CONFIG_DIR` and `TRANSCODE_DIR` (`find -xdev`, refuses paths overlapping `MEDIA_ROOTS`),
+  checks write/GPU access as the target user, then `exec setpriv --reuid --regid --groups --inh-caps=-all`.
+  Root needs only `CHOWN DAC_READ_SEARCH SETUID SETGID` plus `KILL` (without it tini cannot forward `docker stop`
+  to the uid-PUID server and the container dies without a graceful shutdown). Non-root start (`--user`): only
+  warns about unwritable folders. `PUID=0` runs as root (with a warning) after making both folders root-owned.
+  Optional `UMASK`. Edge cases are exercised by hand with `docker run` (leading zeros, non-numeric/out-of-range
+  ids, `:ro` config, files owned by another uid with mode 0700, `--user`, fake render nodes with a non-root
+  group and with root:root 0660, `--group-add`, path-like TZ).
 - Healthcheck: `node /usr/local/lib/viaucloudy-healthcheck.mjs` → HTTP 200 from `/api/v1/health` (503 while the
   database is unreachable). Interval 30s, start period 2m.
 
@@ -136,19 +148,35 @@ change the rewrite. In the stack Caddy sends `/api/*` straight to the server, so
 and the build default `http://server:4000` matches the compose service. Server-side code that reads
 `process.env.API_INTERNAL_URL` at request time does get the runtime value (set in the image and in compose).
 
-**Proxy chain / client IP**: Caddy resolves the visitor IP (`trusted_proxies` = `TRUSTED_PROXIES`, default private
-ranges + 100.64.0.0/10, `trusted_proxies_strict`) and sends exactly one value upstream
-(`X-Forwarded-For: {client_ip}`, `X-Real-IP`). The server runs with `TRUST_PROXY=1`, which is correct both for
-the current boolean parser (`1` = true) and for a hop-count parser (trust only Caddy). The server port is not
-published; only the compose networks reach it. The database sits on an `internal` network with the server only.
+**Proxy chain / client IP**: the media server rate-limits sign-in, registration and TV codes per client address,
+so that address must not be forgeable. Caddy has two entrances:
+
+| Listener | Published | Trusts `X-Forwarded-For` from | Used by |
+|---|---|---|---|
+| `SITE_ADDRESS` (default `:8080`, or `:443` + `:80` with a domain) | yes (`HTTP_PORT`, https add-on) | `TRUSTED_PROXIES` only (default: nobody) | LAN, Tailscale, port forwarding, another reverse proxy |
+| `:8090` | never | `private_ranges` = containers on the stack network | cloudflared (`http://caddy:8090`), sidecar proxies |
+
+Both use `trusted_proxies_strict` and `client_ip_headers X-Forwarded-For`, and send exactly one value upstream
+(`X-Forwarded-For: {client_ip}`, `X-Real-IP`). The server runs with `TRUST_PROXY=1` (boolean true today; with a
+hop-count parser it means "trust only Caddy"): the server port is not published, only containers of the stack reach
+it, and Caddy overwrites the header. The previous default (`private_ranges 100.64.0.0/10` on the published port)
+let any LAN or tailnet client choose a new address per request and escape the limit; the smoke test checks this.
+HSTS is sent for TLS terminated by Caddy, or when a *trusted* proxy says `X-Forwarded-Proto: https`
+(`vars trusted_proxy true`), never for plain HTTP. Behind Docker's userland proxy (connections to 127.0.0.1, some
+rootless setups) every client appears as the network gateway: safe, but all visitors then share one limit.
+
+**Hardening (compose)**: `cap_drop: [ALL]` everywhere, with only `db: CHOWN DAC_READ_SEARCH FOWNER SETGID SETUID`
+(postgres entrypoint chown + gosu), `server: CHOWN DAC_READ_SEARCH KILL SETGID SETUID` (see entrypoint),
+`caddy: NET_BIND_SERVICE` (root in the container, read-only root filesystem + tmpfs `/tmp`, writes only to its
+`/data` and `/config` mounts); `no-new-privileges` on every service; web runs as 1000:1000; no Docker socket,
+no host networking, no privileged mode; media mounted `:ro`; database on an `internal` network, not published.
+Logs: json-file, 5 x 10 MB per container. Restart policy `unless-stopped`.
 
 ## Smoke test (reviewer)
 
-Use a free port (examples use 18573) and a scratch folder; nothing touches `deploy/` itself.
-
 ```bash
 # 0. lint + compose matrix (all 32 add-on combinations x tunnel profile)
-shellcheck -x deploy/scripts/*.sh deploy/docker/server/entrypoint.sh
+shellcheck -x deploy/scripts/*.sh deploy/docker/server/entrypoint.sh deploy/docker/smoke-stack.sh
 cd deploy && sed -e 's/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=x1/' -e 's|^MEDIA_PATH=$|MEDIA_PATH=/srv|' \
   -e 's|^PUBLIC_URL=$|PUBLIC_URL=http://h:8080|' .env.example > /tmp/vc.env
 for m in $(seq 0 31); do f=(-f docker-compose.yml); i=0; for o in vaapi nvidia tmpfs https build; do
@@ -156,39 +184,30 @@ for m in $(seq 0 31); do f=(-f docker-compose.yml); i=0; for o in vaapi nvidia t
   for p in "" tunnel; do COMPOSE_PROFILES=$p docker compose --env-file /tmp/vc.env "${f[@]}" config -q || echo "FAIL $m $p"; done
 done; cd ..
 
-# 1. images (see "Building"), then make the stack use them
-docker tag viaucloudy-server:dev ghcr.io/viaumarketing/viaucloudy-server:smoke
-docker tag viaucloudy-web:dev    ghcr.io/viaumarketing/viaucloudy-web:smoke
+# 1. build both images, tagged :local ($P = the proxy hooks from "Behind a proxy", or leave it empty)
+docker buildx build $P --build-arg APT_HTTPS=true -f deploy/docker/server.Dockerfile -t viaucloudy-server:local --load .
+docker buildx build $P -f deploy/docker/web.Dockerfile -t viaucloudy-web:local --load .
 
-# 2. server image alone against an existing Postgres (here on the host)
-docker run -d --name vc-smoke --network host -e PORT=4510 -e PUID=1234 -e PGID=2345 -e TZ=Europe/Amsterdam \
-  -e DATABASE_URL=postgres://postgres@127.0.0.1:5432/vc_docker_smoke -e PGPASSWORD=postgres \
-  -e PUBLIC_URL=http://localhost:8080 -v /tmp/vc/config:/config -v /tmp/vc/transcode:/transcode \
-  viaucloudy-server:dev
-curl -s localhost:4510/api/v1/health              # {"status":"ok",...,"database":"ok"}
-docker top vc-smoke -eo user,uid,gid,args         # node runs as 1234:2345, tini as root
-docker run --rm viaucloudy-server:dev sh -c "ffmpeg -hide_banner -encoders | grep -E 'vaapi|qsv|nvenc'"
-docker rm -f vc-smoke
-
-# 3. full stack via the installer
-mkdir -p /tmp/vc-media/Movies
-sudo ./deploy/scripts/install.sh --yes --no-start --dir /tmp/vc-stack --media /tmp/vc-media --port 18573 \
-  --public-url http://127.0.0.1:18573 --hw none --version smoke
-cd /tmp/vc-stack && docker compose up -d && docker compose ps     # db/server/web healthy, caddy up
-curl -s http://127.0.0.1:18573/api/v1/health
-curl -sI http://127.0.0.1:18573/                                    # security headers, Via: 1.1 Caddy
-curl -s -X POST http://127.0.0.1:18573/api/v1/auth/register -H 'content-type: application/json' \
-  -d '{"email":"owner@example.com","password":"correct-horse-9","device":{"name":"curl","platform":"web"}}'
-sudo ./scripts/backup.sh --keep 2 && sudo ./scripts/restore.sh --yes latest
-docker compose logs caddy | grep access           # ?token= values appear as REDACTED
-
-# 4. update.sh without a registry: build add-on + local tags (pull skips buildable services)
-docker tag viaucloudy-server:dev viaucloudy-server:local && docker tag viaucloudy-web:dev viaucloudy-web:local
-echo 'COMPOSE_FILE=docker-compose.yml:docker-compose.build.yml' >> .env && sudo ./scripts/update.sh
-
-# 5. tear down
-docker compose down -v && cd / && sudo rm -rf /tmp/vc-stack /tmp/vc-media /tmp/vc
+# 2. the whole stack, end to end (about a minute; prints every check, cleans up after itself)
+sudo PORT=18080 deploy/docker/smoke-stack.sh
+#    other image tags: SERVER_IMAGE=... WEB_IMAGE=... ; keep it running for poking around: KEEP=1
 ```
+
+`smoke-stack.sh` installs with `install.sh --no-start` into a temporary folder (PUID 1234 / PGID 2345,
+`TZ=Europe/Amsterdam`), points the stack at the given images with a small compose override, generates a 20 s
+H.264/AAC test movie with the server image's ffmpeg, and checks through Caddy: health, `setupRequired`, web root and
+security headers (no HSTS on plain HTTP even with a forged `X-Forwarded-Proto`), owner registration, library
+creation + scan + catalog lookup, a forced HLS transcode (master, variant, first `.ts` segment), direct play with
+`Range: bytes=1000-1999` (206, bytes equal to the file, not compressed), 12 sign-in attempts with forged
+`X-Forwarded-For` (must hit 429), the tunnel entrance from a container on the stack network (client address = the
+right-most `X-Forwarded-For` entry, HSTS), 8090 not reachable from the host, only Caddy publishing ports, the node
+process uid / `CapEff` 0 / `NoNewPrivs`, `secret.key` mode 600 owned by PUID, `/media` read-only, no error lines in
+the server log, graceful `docker compose stop` (< 15 s), restart and down/up persistence, `backup.sh` +
+`restore.sh --yes latest`, and finally `docker compose down -v`.
+
+`update.sh` needs a registry: push the images to a throw-away `registry:2` on `localhost:15000`, add an override
+with `image: localhost:15000/viaucloudy-server:${VIAUCLOUDY_VERSION}` (same for web) to `COMPOSE_FILE`, push a
+rebuilt server image under the same tag and run `scripts/update.sh` (backup, pull, recreate, healthy, prune).
 
 With hardware available also check: `docker compose exec server vainfo --display drm --device
 /dev/dri/renderD128` (vaapi add-on) and `docker compose exec server nvidia-smi` (nvidia add-on), and play a title
@@ -200,7 +219,8 @@ with HW_ACCEL set. The entrypoint log line `starting as uid ..., groups ...` mus
   compose keeps the previous container's mount at the same target when it recreates the container.
 - The server logs every request at `info`, so the 30 s healthcheck adds two log lines per probe (rotated by the
   json-file limits in compose: 5 x 10 MB per container).
-- Optional server variables are passed as bare names (`- TMDB_API_KEY`): compose omits them unless they are set
-  in `.env`, so empty strings never reach the server's zod validation.
+- Optional server variables are passed as bare names (`- TMDB_API_KEY`): compose omits them when they are not in
+  `.env`. A line like `HW_ACCEL=` (set, but empty) does reach the container as an empty string; the entrypoint
+  unsets such variables before starting the server.
 - `PGPASSWORD` carries the database password (pg falls back to it when `DATABASE_URL` has none), so any
   characters `.env` can hold work without URL-encoding.

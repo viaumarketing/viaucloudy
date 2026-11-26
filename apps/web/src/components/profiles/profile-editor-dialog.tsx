@@ -88,9 +88,8 @@ export function ProfileEditorDialog({ target, onOpenChange, canDelete }: Profile
     create.reset();
     update.reset();
     remove.reset();
-    // reset mutations only when another profile / mode is opened
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [target]);
+    // Only when another profile (or "add") is opened: the mutation objects change on every render.
+  }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const editing = target?.mode === 'edit' ? target.profile : null;
   const saving = create.isPending || update.isPending;

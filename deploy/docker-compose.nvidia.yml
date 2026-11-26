@@ -4,8 +4,9 @@
 # TrueNAS SCALE: Apps > Settings > "Install NVIDIA Drivers"). Check with:   nvidia-smi
 # Enable in .env:   COMPOSE_FILE=docker-compose.yml:docker-compose.nvidia.yml
 #
-# If your system only offers the older "nvidia" runtime, replace the whole `deploy:` block with
-#     runtime: nvidia
+# Several GPUs and you want only one: replace `count: all` with  device_ids: ["<UUID from nvidia-smi -L>"]
+# If containers do not see the GPU this way (older Docker, some Unraid setups), use the "nvidia" runtime: replace the
+# whole `deploy:` block with   runtime: nvidia   - then NVIDIA_VISIBLE_DEVICES in .env picks the GPU(s).
 services:
   server:
     deploy:
