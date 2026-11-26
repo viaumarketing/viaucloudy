@@ -69,6 +69,8 @@ export interface PlaybackSnapshot {
   upNext: UpNext | null;
   /** A track / quality switch is in flight. */
   switching: boolean;
+  /** Why the last track / quality switch failed (playback continued on the previous stream); null after success. */
+  switchError: PlaybackError | null;
   error: PlaybackError | null;
 }
 
@@ -125,6 +127,7 @@ const IDLE: PlaybackSnapshot = Object.freeze({
   nextEpisode: null,
   upNext: null,
   switching: false,
+  switchError: null,
   error: null,
 }) as PlaybackSnapshot;
 
@@ -171,7 +174,18 @@ export class PlaybackController extends ExternalStore<PlaybackSnapshot> {
   private startPromise: Promise<void> | null = null;
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   private countdownTimer: ReturnType<typeof setInterval> | null = null;
-  private heartbeatInFlight = false;
+  /** The heartbeat in flight; `queued` → send another one right after it. */
+  private heartbeat: { sessionId: string; queued: boolean } | null = null;
+  /** Bumped by every `adapter.load()`: the result of a superseded load is ignored. */
+  private loadSeq = 0;
+  /**
+   * Set while the adapter loads a stream: its position and transitional events (the old stream pausing, the
+   * clock jumping to 0) do not describe the session then, so the last known position is used instead.
+   */
+  private loading = false;
+  /** Track / quality switches run one at a time, in order (the server applies them in sequence). */
+  private switchQueue: Promise<unknown> = Promise.resolve();
+  private pendingSwitches = 0;
   private prefetchedNext = false;
   /** "Watch credits": hide up-next (and skip autoplay) until the viewer seeks back before the credits. */
   private upNextDismissed = false;
@@ -209,6 +223,7 @@ export class PlaybackController extends ExternalStore<PlaybackSnapshot> {
     this.unsubscribeAdapter = noop;
     this.adapter = null;
     this.loadedInto = null;
+    this.loading = false;
   }
 
   /** Heartbeat whenever the app is backgrounded / the tab hidden. Returns the unsubscribe function. */
@@ -320,10 +335,26 @@ export class PlaybackController extends ExternalStore<PlaybackSnapshot> {
 
   /**
    * POST /playback/{id}/switch at the current position. The stream is reloaded (at that position, keeping the
-   * paused state) when the server returns a different stream; a new token alone does not reload. Resolves false
-   * when the switch failed (playback continues, or the error state is shown if the server ended the stream).
+   * paused state) when the server returns a different stream; a new token alone does not reload. Switches run
+   * one at a time, in order. Resolves false when the switch failed: playback continues on the previous stream
+   * (`switchError` says why), or the error state is shown when the server ended the session.
    */
   async switchTracks(change: TrackChange): Promise<boolean> {
+    if (!this.sessionId || !this.getSnapshot().info) return false;
+    const generation = this.generation;
+    this.pendingSwitches++;
+    this.update({ switching: true });
+    const previous = this.switchQueue;
+    const run = previous.then(() => (generation === this.generation ? this.runSwitch(change) : false));
+    this.switchQueue = run.then(noop, noop);
+    try {
+      return await run;
+    } finally {
+      if (generation === this.generation && --this.pendingSwitches === 0) this.update({ switching: false });
+    }
+  }
+
+  private async runSwitch(change: TrackChange): Promise<boolean> {
     const sessionId = this.sessionId;
     const current = this.getSnapshot().info;
     if (!sessionId || !current) return false;
@@ -332,17 +363,22 @@ export class PlaybackController extends ExternalStore<PlaybackSnapshot> {
     const wasPaused = this.adapter?.isPaused() ?? false;
     const body: SwitchPlaybackRequest = { positionMs, ...change };
     if (change.subtitle === undefined && this.localSubtitle !== undefined) body.subtitle = this.localSubtitle;
-    this.update({ switching: true });
 
     let info: PlaybackInfo;
     try {
       info = await this.api.playback.switch(sessionId, body);
     } catch (err) {
       if (generation !== this.generation) return false;
-      // These end the session on the server.
-      if (isApiError(err, 'stream_ended', 'stream_limit_reached', 'transcode_limit_reached'))
-        this.haltByServer(mapPlaybackError(err));
-      else this.update({ switching: false });
+      const error = mapPlaybackError(err);
+      if (isApiError(err, 'stream_ended', 'stream_limit_reached')) {
+        // The server ended the session.
+        this.haltByServer(error);
+      } else {
+        this.update({ switchError: error });
+        // A refused transcoder slot may have ended the session or only refused the switch: the heartbeat
+        // answers with `stop` in the first case.
+        if (isApiError(err, 'transcode_limit_reached')) void this.sendHeartbeat();
+      }
       return false;
     }
     if (generation !== this.generation) return false;
@@ -354,7 +390,7 @@ export class PlaybackController extends ExternalStore<PlaybackSnapshot> {
     const request = this.getSnapshot().request;
     this.update({
       info,
-      switching: false,
+      switchError: null,
       durationMs: info.durationMs || this.getSnapshot().durationMs,
       selectedAudioIndex: info.selectedAudioIndex,
       selectedSubtitleId: info.selectedSubtitleId,
@@ -396,12 +432,20 @@ export class PlaybackController extends ExternalStore<PlaybackSnapshot> {
     return this.switchTracks({ maxQuality });
   }
 
-  /** Sends a heartbeat now (also called on pause, seek and backgrounding). */
+  /**
+   * Sends a heartbeat now (also called on pause, seek and backgrounding). While one is in flight, another is
+   * sent right after it, so the newest position and state always reach the server.
+   */
   async sendHeartbeat(): Promise<void> {
     const sessionId = this.sessionId;
-    if (!sessionId || this.heartbeatInFlight) return;
+    if (!sessionId) return;
+    if (this.heartbeat?.sessionId === sessionId) {
+      this.heartbeat.queued = true;
+      return;
+    }
     const generation = this.generation;
-    this.heartbeatInFlight = true;
+    const beat = { sessionId, queued: false };
+    this.heartbeat = beat;
     try {
       const res = await this.api.playback.progress(sessionId, {
         positionMs: clampPositionMs(this.readPosition()),
@@ -419,8 +463,9 @@ export class PlaybackController extends ExternalStore<PlaybackSnapshot> {
       }
       // Anything else (offline, 5xx): the next heartbeat retries.
     } finally {
-      this.heartbeatInFlight = false;
+      if (this.heartbeat === beat) this.heartbeat = null;
     }
+    if (beat.queued && generation === this.generation && this.sessionId === sessionId) await this.sendHeartbeat();
   }
 
   // ---- internals ---------------------------------------------------------------------------------------------
@@ -454,7 +499,7 @@ export class PlaybackController extends ExternalStore<PlaybackSnapshot> {
   private begin(request: PlayRequest, finalPositionMs?: number): Promise<void> {
     const generation = ++this.generation;
     const previous = this.endSession(finalPositionMs);
-    if (this.loadedInto) this.adapter?.pause();
+    if (this.loadedInto && this.adapter) pauseQuietly(this.adapter);
     this.resetSessionFlags();
     this.update({
       ...IDLE,
@@ -526,14 +571,22 @@ export class PlaybackController extends ExternalStore<PlaybackSnapshot> {
     const info = this.getSnapshot().info;
     if (!adapter || !info || !this.sessionId) return;
     const generation = this.generation;
+    const seq = ++this.loadSeq;
     const url = this.api.absolute(info.streamUrl);
+    const startMs = clampPositionMs(positionMs);
+    if (this.getSnapshot().positionMs !== startMs) this.applyPosition(startMs);
     this.loadedInto = adapter;
+    this.loading = true;
     try {
-      await adapter.load(url, clampPositionMs(positionMs), info.mimeType);
+      await adapter.load(url, startMs, info.mimeType);
     } catch (err) {
+      if (seq !== this.loadSeq) return; // superseded by a newer load
       if (generation === this.generation && this.adapter === adapter) this.failAndStop(playerError(err));
+      this.loading = false;
       return;
     }
+    if (seq !== this.loadSeq) return;
+    this.loading = false;
     if (generation !== this.generation || this.adapter !== adapter) return;
     this.applySubtitle(adapter);
     if (play) await this.playAdapter(adapter, generation);
@@ -568,6 +621,8 @@ export class PlaybackController extends ExternalStore<PlaybackSnapshot> {
 
   private readonly onPlayerEvent = (event: PlayerEvent): void => {
     if (!this.sessionId) return;
+    // While a stream loads, only its duration and fatal errors are meaningful.
+    if (this.loading && event.type !== 'durationchange' && event.type !== 'error') return;
     switch (event.type) {
       case 'timeupdate':
         this.applyPosition(event.positionMs);
@@ -607,7 +662,7 @@ export class PlaybackController extends ExternalStore<PlaybackSnapshot> {
 
   private readPosition(): number {
     const adapter = this.adapter;
-    if (adapter && this.loadedInto === adapter) {
+    if (adapter && this.loadedInto === adapter && !this.loading) {
       const position = adapter.getPositionMs();
       if (Number.isFinite(position)) return position;
     }
@@ -829,17 +884,33 @@ export class PlaybackController extends ExternalStore<PlaybackSnapshot> {
   }
 
   private releasePlayer(): void {
-    if (this.adapter && this.loadedInto) {
-      this.adapter.pause();
-      this.adapter.unload?.();
+    const adapter = this.adapter;
+    if (adapter && this.loadedInto) {
+      pauseQuietly(adapter);
+      try {
+        adapter.unload?.();
+      } catch {
+        // Already released by the platform (e.g. the native player of an unmounting screen).
+      }
     }
     this.loadedInto = null;
+    this.loading = false;
   }
 
   private resetSessionFlags(): void {
     this.prefetchedNext = false;
     this.upNextDismissed = false;
     this.localSubtitle = undefined;
+    this.pendingSwitches = 0;
+    this.switchQueue = Promise.resolve();
     this.stopCountdown();
+  }
+}
+
+function pauseQuietly(adapter: PlayerAdapter): void {
+  try {
+    adapter.pause();
+  } catch {
+    // A released native player may throw; there is nothing left to pause then.
   }
 }

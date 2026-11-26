@@ -3,6 +3,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type MutateOptions,
 } from '@tanstack/react-query';
 import type { BrowseOptions } from '../lib/apiTypes';
 import type {
@@ -23,10 +24,9 @@ import type {
   TitleRating,
 } from '@viaucloudy/contracts';
 import { useCallback } from 'react';
-import { useApi, useSessionStore } from '../client/context';
+import { useApi } from '../client/context';
 import { useDebouncedValue } from '../lib/useDebouncedValue';
 import {
-  CacheTransaction,
   findTitleCard,
   patchTitleUserState,
   removeFromContinueWatching,
@@ -34,6 +34,7 @@ import {
   setMyListMembership,
 } from './catalogCache';
 import { queryKeys } from './keys';
+import { applyOptimistic, revertOptimistic, settleOptimistic, type OptimisticUpdate } from './optimistic';
 import {
   isEnabled,
   nextCursor,
@@ -286,19 +287,11 @@ export function useHistory(opts: { limit?: number } = {}, options?: InfiniteQuer
 // ---- optimistic mutations ------------------------------------------------------------------------------------
 
 interface OptimisticContext {
-  tx: CacheTransaction;
+  update: OptimisticUpdate;
   profileId: string;
 }
 
-/** Rolls back unless the profile changed meanwhile (its caches are gone then). */
-function useRollback() {
-  const session = useSessionStore();
-  return (context: OptimisticContext | undefined) => {
-    const state = session.getSnapshot();
-    if (context && state.status === 'signedIn' && state.me.profile?.id === context.profileId)
-      context.tx.rollback();
-  };
-}
+type MutateOptionsFor<TVariables> = MutateOptions<OkResponse, Error, TVariables, OptimisticContext>;
 
 export interface MyListVariables {
   titleId: string;
@@ -307,14 +300,14 @@ export interface MyListVariables {
 
 /**
  * PUT/DELETE /my-list/{titleId}, optimistic: the title's `userState.inMyList` flips everywhere it is cached
- * (details, rows, grids, search) and it joins/leaves the My List listings at once; errors roll back. My List
- * changes run one at a time, so rapid toggles settle in order.
+ * (details, rows, grids, search) and it joins/leaves the My List listings at once; errors roll back (only that
+ * change — overlapping toggles keep theirs). My List changes run one at a time, so rapid toggles settle in
+ * order; the listings are refetched once the last one settled.
  */
 export function useSetInMyList() {
   const api = useApi();
   const queryClient = useQueryClient();
   const { profileId } = useProfileScope();
-  const rollback = useRollback();
   return useMutation<OkResponse, Error, MyListVariables, OptimisticContext>({
     mutationFn: ({ titleId, inMyList }) =>
       inMyList ? api.catalog.addToMyList(titleId) : api.catalog.removeFromMyList(titleId),
@@ -329,14 +322,18 @@ export function useSetInMyList() {
         }),
         queryClient.cancelQueries({ queryKey: queryKeys.profile.titleDetail(profileId, titleId) }),
       ]);
-      const tx = new CacheTransaction(queryClient);
       const card = inMyList ? findTitleCard(queryClient, profileId, titleId) : null;
-      patchTitleUserState(tx, profileId, titleId, { inMyList });
-      setMyListMembership(tx, profileId, titleId, inMyList, card);
-      return { tx, profileId };
+      const update = applyOptimistic(queryClient, `my-list:${profileId}`, (tx) => {
+        patchTitleUserState(tx, profileId, titleId, { inMyList });
+        setMyListMembership(tx, profileId, titleId, inMyList, card);
+      });
+      return { update, profileId };
     },
-    onError: (_err, _vars, context) => rollback(context),
+    onError: (_err, _vars, context) => {
+      if (context) revertOptimistic(context.update);
+    },
     onSettled: (_data, _err, _vars, context) => {
+      if (context && !settleOptimistic(queryClient, context.update)) return;
       const pid = context?.profileId ?? profileId;
       return Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.profile.myListAll(pid) }),
@@ -350,24 +347,28 @@ export function useSetInMyList() {
   });
 }
 
+function useMyListToggle(inMyList: boolean) {
+  const mutation = useSetInMyList();
+  const { mutate: run, mutateAsync: runAsync } = mutation;
+  const mutate = useCallback(
+    (titleId: string, options?: MutateOptionsFor<MyListVariables>) => run({ titleId, inMyList }, options),
+    [run, inMyList],
+  );
+  const mutateAsync = useCallback(
+    (titleId: string, options?: MutateOptionsFor<MyListVariables>) => runAsync({ titleId, inMyList }, options),
+    [runAsync, inMyList],
+  );
+  return { ...mutation, mutate, mutateAsync };
+}
+
 /** `mutate(titleId)` — add to My List (optimistic). */
 export function useAddToMyList() {
-  const mutation = useSetInMyList();
-  return {
-    ...mutation,
-    mutate: (titleId: string) => mutation.mutate({ titleId, inMyList: true }),
-    mutateAsync: (titleId: string) => mutation.mutateAsync({ titleId, inMyList: true }),
-  };
+  return useMyListToggle(true);
 }
 
 /** `mutate(titleId)` — remove from My List (optimistic). */
 export function useRemoveFromMyList() {
-  const mutation = useSetInMyList();
-  return {
-    ...mutation,
-    mutate: (titleId: string) => mutation.mutate({ titleId, inMyList: false }),
-    mutateAsync: (titleId: string) => mutation.mutateAsync({ titleId, inMyList: false }),
-  };
+  return useMyListToggle(false);
 }
 
 export interface RateTitleVariables {
@@ -381,17 +382,22 @@ export function useRateTitle() {
   const api = useApi();
   const queryClient = useQueryClient();
   const { profileId } = useProfileScope();
-  const rollback = useRollback();
   return useMutation<OkResponse, Error, RateTitleVariables, OptimisticContext>({
     mutationFn: ({ titleId, rating }) => api.catalog.rate(titleId, rating),
     scope: { id: 'viaucloudy:rating' },
     onMutate: async ({ titleId, rating }) => {
       await queryClient.cancelQueries({ queryKey: queryKeys.profile.titleDetail(profileId, titleId) });
-      const tx = new CacheTransaction(queryClient);
-      patchTitleUserState(tx, profileId, titleId, { rating });
-      return { tx, profileId };
+      const update = applyOptimistic(queryClient, `rating:${profileId}`, (tx) =>
+        patchTitleUserState(tx, profileId, titleId, { rating }),
+      );
+      return { update, profileId };
     },
-    onError: (_err, _vars, context) => rollback(context),
+    onError: (_err, _vars, context) => {
+      if (context) revertOptimistic(context.update);
+    },
+    onSettled: (_data, _err, _vars, context) => {
+      if (context) settleOptimistic(queryClient, context.update);
+    },
   });
 }
 
@@ -400,7 +406,6 @@ export function useHideFromContinueWatching() {
   const api = useApi();
   const queryClient = useQueryClient();
   const { profileId } = useProfileScope();
-  const rollback = useRollback();
   return useMutation<OkResponse, Error, string, OptimisticContext>({
     mutationFn: (titleId) => api.catalog.hideFromContinueWatching(titleId),
     onMutate: async (titleId) => {
@@ -411,12 +416,16 @@ export function useHideFromContinueWatching() {
           predicate: rowIdStartsWith('continue'),
         }),
       ]);
-      const tx = new CacheTransaction(queryClient);
-      removeFromContinueWatching(tx, profileId, titleId);
-      return { tx, profileId };
+      const update = applyOptimistic(queryClient, `continue-watching:${profileId}`, (tx) =>
+        removeFromContinueWatching(tx, profileId, titleId),
+      );
+      return { update, profileId };
     },
-    onError: (_err, _vars, context) => rollback(context),
+    onError: (_err, _vars, context) => {
+      if (context) revertOptimistic(context.update);
+    },
     onSettled: (_data, _err, _vars, context) => {
+      if (context && !settleOptimistic(queryClient, context.update)) return;
       const pid = context?.profileId ?? profileId;
       return Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.profile.homeAll(pid) }),

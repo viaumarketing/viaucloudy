@@ -1,7 +1,7 @@
-/** "1h 52m", "45m", "2h" — runtime in minutes (movies, episodes). Empty for unknown/zero. */
+/** "1h 52m", "45m", "2h" — runtime in minutes (movies, episodes); at least "1m". Empty for unknown/zero. */
 export function formatRuntime(minutes: number | null | undefined): string {
   if (!minutes || !Number.isFinite(minutes) || minutes <= 0) return '';
-  const total = Math.round(minutes);
+  const total = Math.max(1, Math.round(minutes));
   const h = Math.floor(total / 60);
   const m = total % 60;
   if (h === 0) return `${m}m`;
@@ -56,6 +56,7 @@ export function formatRelativeTime(
   const time = toTime(value);
   if (!Number.isFinite(time)) return '';
   const now = options.now === undefined ? Date.now() : toTime(options.now);
+  if (!Number.isFinite(now)) return '';
   const diff = time - now;
   const abs = Math.abs(diff);
   if (abs < 60_000) return 'just now';

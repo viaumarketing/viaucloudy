@@ -1,8 +1,12 @@
+import { QueryClient, useMutation } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { createApiClient } from '@viaucloudy/api-client';
+import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { apiError, deferred, FakeServer, networkFailure } from '../../test/fakeServer';
 import { IDS, kidsProfile, makeMe, makeTokens } from '../../test/fixtures';
-import { setup } from '../../test/setup';
+import { BASE_URL, setup } from '../../test/setup';
+import { useApi, useSessionStore, ViauCloudyProvider } from '../client/context';
 import { queryKeys } from '../query/keys';
 import { useDevices } from '../query/account';
 import { useHome } from '../query/catalog';
@@ -180,6 +184,30 @@ describe('sign in / sign up / sign out', () => {
     expect(await api.http.tokens.get()).toEqual({ accessToken: null, refreshToken: null });
   });
 
+  it('a sign-in started while the sign-out is still revoking keeps its tokens', async () => {
+    const storage = createMemoryTokenStorage({ accessToken: 'old', refreshToken: 'old-r' });
+    const logout = deferred<unknown>();
+    const server = new FakeServer()
+      .on('GET', '/auth/me', makeMe())
+      .on('POST', '/auth/logout', () => logout.promise)
+      .on('POST', '/auth/login', makeTokens({ accessToken: 'new', refreshToken: 'new-r' }));
+    const { session, api } = setup({ server, storage, cookie: false, bootstrap: false });
+    await session.bootstrap();
+
+    const signingOut = session.signOut();
+    const signingIn = session.signIn({ email: 'robin@example.test', password: 'hunter22!' });
+    await waitFor(() => expect(server.callsTo('POST', '/auth/logout')).toHaveLength(1));
+    // The login waits: the logout clears the stored tokens when it settles.
+    expect(server.callsTo('POST', '/auth/login')).toHaveLength(0);
+    logout.resolve({ ok: true });
+    await Promise.all([signingOut, signingIn]);
+
+    expect(session.getSnapshot().status).toBe('signedIn');
+    expect(await api.http.tokens.get()).toEqual({ accessToken: 'new', refreshToken: 'new-r' });
+    await expect(storage.load()).resolves.toEqual({ accessToken: 'new', refreshToken: 'new-r' });
+    expect(server.callsTo('GET', '/auth/me').at(-1)!.headers.authorization).toBe('Bearer new');
+  });
+
   it('a slow /auth/me never resurrects a signed-out session', async () => {
     const me = deferred<unknown>();
     const server = new FakeServer()
@@ -212,6 +240,42 @@ describe('session expiry', () => {
     expect(session.getSnapshot()).toEqual({ status: 'signedOut', reason: 'expired' });
     expect(server.callsTo('POST', '/auth/refresh')).toHaveLength(2);
     expect(queryClient.getQueryData(queryKeys.public.plans())).toBeUndefined();
+  });
+
+  it('a mutation hitting a revoked session signs out a provider-created store too', async () => {
+    // An api-client built without createAppClient: only the query binding sees the 401.
+    const server = new FakeServer()
+      .once('POST', '/auth/refresh', makeTokens({ refreshToken: undefined }))
+      .on('POST', '/auth/refresh', apiError(401, 'unauthorized'))
+      .on('GET', '/auth/me', makeMe())
+      .on('DELETE', '/devices/:id', apiError(401, 'unauthorized'));
+    const api = createApiClient({
+      baseUrl: BASE_URL,
+      identity: { platform: 'web', deviceName: 'Test browser' },
+      cookieRefresh: true,
+      fetch: server.fetch,
+    });
+    const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const wrapper = ({ children }: { children?: ReactNode }) => (
+      <ViauCloudyProvider api={api} queryClient={queryClient}>
+        {children}
+      </ViauCloudyProvider>
+    );
+    const { result } = renderHook(
+      () => {
+        const client = useApi();
+        return {
+          session: useSession(),
+          store: useSessionStore(),
+          revoke: useMutation({ mutationFn: (id: string) => client.devices.revoke(id) }),
+        };
+      },
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.session.status).toBe('signedIn'));
+    await act(() => result.current.revoke.mutateAsync(IDS.device).catch(() => undefined));
+    await waitFor(() => expect(result.current.session.status).toBe('signedOut'));
+    expect(result.current.store.getSnapshot()).toEqual({ status: 'signedOut', reason: 'expired' });
   });
 
   it('survives a refresh that fails because the network dropped', async () => {
@@ -284,6 +348,22 @@ describe('profile selection', () => {
     expect((await api.http.tokens.get()).accessToken).toBe('kids-token');
     expect(queryClient.getQueryData(queryKeys.profile.home(IDS.adult))).toBeUndefined();
     expect(queryClient.getQueryData(queryKeys.account.profiles())).toEqual([]);
+  });
+
+  it('falls back to the profile picker when the switch succeeded but /auth/me failed', async () => {
+    const { session, server, queryClient } = await signedIn();
+    queryClient.setQueryData(queryKeys.profile.home(IDS.adult), { billboard: null, rows: [] });
+    server.once('POST', '/auth/profile', makeTokens({ refreshToken: undefined, profileId: IDS.kids }));
+    server.once('GET', '/auth/me', networkFailure);
+
+    await expect(session.selectProfile(IDS.kids)).rejects.toBeInstanceOf(TypeError);
+    // The token is the kids profile's now: the adult profile must not stay active (nor its caches).
+    expect(deriveSession(session.getSnapshot())).toMatchObject({
+      status: 'signedIn',
+      needsProfile: true,
+      profileId: null,
+    });
+    expect(queryClient.getQueryData(queryKeys.profile.home(IDS.adult))).toBeUndefined();
   });
 
   it('keys catalog queries by the active profile', async () => {

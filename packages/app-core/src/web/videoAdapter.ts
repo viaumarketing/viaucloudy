@@ -35,6 +35,8 @@ export function createVideoElementAdapter(
   const listeners = new Set<(event: PlayerEvent) => void>();
   let detachHls: (() => void) | null = null;
   let subtitle: SideloadedSubtitle | null = null;
+  /** Rejects the `load()` still waiting for metadata (a newer load or `unload()` replaced its source). */
+  let abortPendingLoad: (() => void) | null = null;
 
   const emit = (event: PlayerEvent) => {
     for (const listener of [...listeners]) listener(event);
@@ -59,6 +61,7 @@ export function createVideoElementAdapter(
   ];
 
   const resetSource = () => {
+    abortPendingLoad?.();
     detachHls?.();
     detachHls = null;
     video.removeAttribute('src');
@@ -86,7 +89,13 @@ export function createVideoElementAdapter(
         const cleanup = () => {
           video.removeEventListener('loadedmetadata', onLoaded);
           video.removeEventListener('error', onError);
+          if (abortPendingLoad === abort) abortPendingLoad = null;
         };
+        const abort = () => {
+          cleanup();
+          reject(new DOMException('The load was superseded', 'AbortError'));
+        };
+        abortPendingLoad = abort;
         const onLoaded = () => {
           cleanup();
           if (startPositionMs > 0) video.currentTime = startPositionMs / 1000;

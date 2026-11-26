@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import type { DeviceCodeResponse } from '@viaucloudy/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { apiError, FakeServer, networkFailure } from '../../test/fakeServer';
+import { apiError, deferred, FakeServer, networkFailure } from '../../test/fakeServer';
 import { makeMe, makeTokens } from '../../test/fixtures';
 import { setup } from '../../test/setup';
 import { DeviceCodeSignIn } from './deviceCode';
@@ -131,6 +131,25 @@ describe('DeviceCodeSignIn', () => {
     await flush();
     expect(flow.getSnapshot().status).toBe('pending');
     expect(server.callsTo('POST', '/auth/device-code')).toHaveLength(2);
+  });
+
+  it('an approval that lands after cancel() still completes the sign-in (the code is redeemed)', async () => {
+    const poll = deferred<unknown>();
+    const me = makeMe();
+    const server = new FakeServer()
+      .on('POST', '/auth/device-code/poll', () => poll.promise)
+      .on('GET', '/auth/me', me);
+    const { flow, session } = tvSetup(server);
+    void flow.start();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(server.callsTo('POST', '/auth/device-code/poll')).toHaveLength(1);
+
+    flow.cancel(); // the viewer leaves the screen while the poll is in flight …
+    poll.resolve(makeTokens({ accessToken: 'tv-access', refreshToken: 'tv-refresh' })); // … that was approved
+    await flush();
+    await flush();
+    expect(session.getSnapshot()).toEqual({ status: 'signedIn', me });
+    expect(flow.getSnapshot()).toEqual({ status: 'idle' });
   });
 
   it('reports a failing code request', async () => {
