@@ -50,6 +50,22 @@ const profilesModule: FastifyPluginAsyncZod = async (app) => {
     return row;
   }
 
+  /**
+   * Revokes the account's live sessions that have `profileId` selected (inside the deleting transaction).
+   * The profile row is locked first: a concurrent "select this profile" holds an FK key-share lock on it until
+   * it commits, so the lock waits for that switch and the revoke below sees it. Without it, a switch committing
+   * between the revoke and the delete would survive as an unrevoked, profile-less session. Take it only after
+   * the streams were stopped — stopping one writes rows referencing the profile from another connection.
+   */
+  async function revokeSessionsOnProfile(tx: DbOrTx, userId: string, profileId: string) {
+    await tx.select({ id: profiles.id }).from(profiles).where(eq(profiles.id, profileId)).for('update');
+    return tx
+      .update(sessions)
+      .set({ revokedAt: new Date() })
+      .where(and(eq(sessions.userId, userId), eq(sessions.profileId, profileId), isNull(sessions.revokedAt)))
+      .returning({ id: sessions.id, deviceId: sessions.deviceId });
+  }
+
   /** Best effort: deleting a profile must not fail because a stream could not be stopped. */
   async function stopProfileStreams(db: DbOrTx, profileId: string): Promise<void> {
     try {
@@ -229,13 +245,7 @@ const profilesModule: FastifyPluginAsyncZod = async (app) => {
         // Sessions that had it selected fall back to "no profile" (FK set null) — fine for an adult profile, but
         // a device handed to a child would then refresh into the profile picker, outside the kids limits. Sign
         // those devices out instead (before the delete: afterwards the selection is gone).
-        const signedOut = profile.isKids
-          ? await tx
-              .update(sessions)
-              .set({ revokedAt: new Date() })
-              .where(and(eq(sessions.userId, auth.userId), eq(sessions.profileId, profile.id), isNull(sessions.revokedAt)))
-              .returning({ id: sessions.id, deviceId: sessions.deviceId })
-          : [];
+        const signedOut = profile.isKids ? await revokeSessionsOnProfile(tx, auth.userId, profile.id) : [];
         // Watch history, My List, ratings cascade.
         await tx.delete(profiles).where(and(eq(profiles.id, profile.id), eq(profiles.userId, auth.userId)));
         return { isKids: profile.isKids, signedOut };

@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Me, Profile } from '@viaucloudy/contracts';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { FakeApi, Reply } from '../../../test/fake-api';
 import { IDS, kidsProfile, lockedProfile, makeMe, makeProfile, makeTokens } from '../../../test/fixtures';
 import { navigation } from '../../../test/navigation';
@@ -77,7 +77,9 @@ describe('ProfilesScreen', () => {
     await userEvent.type(pin, '1111');
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('That PIN is not right.');
     expect(pin).toHaveValue('');
-    await userEvent.type(pin, '2468');
+    // Still focused: the next attempt can be typed straight away.
+    expect(pin).toHaveFocus();
+    await userEvent.keyboard('2468');
     await waitFor(() => expect(navigation.router.replace).toHaveBeenCalledWith('/browse'));
     const attempts = api.calls.filter((c) => c.path === '/auth/profile').map((c) => c.body);
     expect(attempts).toEqual([
@@ -149,6 +151,101 @@ describe('ProfilesScreen', () => {
     const confirm = await screen.findByRole('dialog', { name: 'Delete Robin A.?' });
     await userEvent.click(within(confirm).getByRole('button', { name: 'Delete profile' }));
     await waitFor(() => expect(api.calls.some((c) => c.method === 'DELETE')).toBe(true));
+  });
+
+  it('reports a failed unlock as an error, not as a missing PIN', async () => {
+    const { api } = setup();
+    let release = () => undefined as void;
+    const answered = new Promise<void>((resolve) => (release = resolve));
+    api.on('POST', '/auth/profile', async () => {
+      await answered;
+      throw Reply.error(503, 'internal_error');
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Quinn, locked' }));
+    const dialog = await screen.findByRole('dialog', { name: /profile lock is on/i });
+    const pin = within(dialog).getByLabelText(/4-digit pin for quinn/i);
+    await waitFor(() => expect(pin).toHaveFocus());
+    await userEvent.keyboard('2468');
+    // While checking, the field is read-only, not disabled: browsers move focus off a disabled field.
+    await waitFor(() => expect(pin).toHaveAttribute('aria-busy', 'true'));
+    expect(pin).not.toBeDisabled();
+    expect(pin).toHaveAttribute('readonly');
+    release();
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Something went wrong. Try again.');
+    expect(pin).toHaveFocus();
+    expect(navigation.router.replace).not.toHaveBeenCalled();
+  });
+
+  it('selects a profile once even when its tile is clicked twice', async () => {
+    const { api, setMe } = setup();
+    let release = () => undefined as void;
+    const answered = new Promise<void>((resolve) => (release = resolve));
+    api.on('POST', '/auth/profile', async () => {
+      await answered; // the server is still answering the first click when the second arrives
+      setMe(makeMe());
+      return makeTokens(makeMe());
+    });
+    const robin = await screen.findByRole('button', { name: 'Robin' });
+    await userEvent.dblClick(robin);
+    release();
+    await waitFor(() => expect(navigation.router.replace).toHaveBeenCalledWith('/browse'));
+    expect(api.calls.filter((c) => c.path === '/auth/profile')).toHaveLength(1);
+  });
+
+  it('never offers profile management to a kids profile, even through ?manage=1', async () => {
+    const profiles = [makeProfile(), kidsProfile()];
+    const api = new FakeApi().on('GET', '/profiles', () => profiles);
+    renderApp(<ProfilesScreen next={null} manage />, { me: makeMe({ profile: kidsProfile() }), api });
+    expect(await screen.findByRole('heading', { name: 'Who’s watching?' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Robin' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Edit / })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /add profile/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Manage profiles' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the avatar picker controlled from the first pick (no React / Radix warning)', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    setup();
+    await userEvent.click(await screen.findByRole('button', { name: 'Add profile' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a profile' });
+    const boat = await within(dialog).findByRole('radio', { name: /paper boat/i });
+    expect(within(dialog).queryByRole('radio', { checked: true })).not.toBeInTheDocument();
+    await userEvent.click(boat);
+    expect(boat).toBeChecked();
+    const messages = [...warn.mock.calls, ...error.mock.calls].map((args) => String(args[0]));
+    expect(messages.filter((m) => /uncontrolled|controlled/.test(m))).toEqual([]);
+  });
+
+  it('starts every opening of the editor from the saved profile', async () => {
+    setup();
+    await userEvent.click(await screen.findByRole('button', { name: 'Manage profiles' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Robin' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Edit profile' });
+    await userEvent.type(within(dialog).getByLabelText('Name'), ' (unsaved)');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Robin' }));
+    dialog = await screen.findByRole('dialog', { name: 'Edit profile' });
+    expect(within(dialog).getByLabelText('Name')).toHaveValue('Robin');
+  });
+
+  it('saves a PIN with Enter without submitting the profile form', async () => {
+    const { api } = setup();
+    const pins: unknown[] = [];
+    api.on('PUT', `/profiles/${IDS.adult}/pin`, ({ body }) => {
+      pins.push(body);
+      return { ok: true };
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Manage profiles' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Robin' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit profile' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add PIN' }));
+    await userEvent.type(within(dialog).getByLabelText('New 4-digit PIN'), '1357');
+    await userEvent.type(within(dialog).getByLabelText('Account password'), 'correct horse{Enter}');
+    await waitFor(() => expect(pins).toEqual([{ pin: '1357', password: 'correct horse' }]));
+    expect(api.calls.some((c) => c.method === 'PATCH')).toBe(false);
+    expect(await screen.findByText('Profile lock saved')).toBeInTheDocument();
   });
 
   it('opens the PIN prompt for a quick switch to a locked profile', async () => {

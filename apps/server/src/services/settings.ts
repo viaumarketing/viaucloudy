@@ -111,7 +111,8 @@ export class SettingsService {
 
   /**
    * All-or-nothing update: validates every value first (one ZodError listing every invalid key, paths prefixed
-   * with the key), then upserts them and deletes the `reset` keys (back to their defaults) in one transaction.
+   * with the key; `undefined` values are skipped), then upserts them and deletes the `reset` keys (back to their
+   * defaults) in one transaction.
    * The cache changes only after the commit, so a failure leaves both the table and the cache as they were.
    */
   async setMany(
@@ -121,6 +122,8 @@ export class SettingsService {
     const parsed: Array<[SettingKey, unknown]> = [];
     const issues: z.core.$ZodIssue[] = [];
     for (const [rawKey, raw] of Object.entries(values)) {
+      // `{ key: undefined }` (e.g. an optional form field spread in) leaves that setting alone, like an absent key.
+      if (raw === undefined) continue;
       if (!Object.prototype.hasOwnProperty.call(SETTINGS, rawKey)) {
         issues.push({ code: 'custom', message: `Unknown setting "${rawKey}"`, path: [rawKey], input: raw });
         continue;

@@ -6,6 +6,7 @@ import { ArrowRight, Check, CreditCard, FolderOpen, KeyRound, Users } from 'luci
 import Link from 'next/link';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Logo } from '@/components/brand/logo';
+import { postAuthDestination } from '@/components/guards/rules';
 import {
   Alert,
   Button,
@@ -27,7 +28,7 @@ import {
   validatePasswordConfirmation,
 } from '@/lib/validation';
 
-type Step = 'welcome' | 'account' | 'done';
+type Step = 'welcome' | 'account' | 'done' | 'member';
 const STEPS: { id: Step; label: string }[] = [
   { id: 'welcome', label: 'Welcome' },
   { id: 'account', label: 'Owner account' },
@@ -35,7 +36,7 @@ const STEPS: { id: Step; label: string }[] = [
 ];
 
 function Stepper({ current }: { current: Step }) {
-  const index = STEPS.findIndex((s) => s.id === current);
+  const index = STEPS.findIndex((s) => s.id === (current === 'member' ? 'done' : current));
   return (
     <ol className="mb-8 flex items-center gap-2" aria-label="Setup progress">
       {STEPS.map((step, i) => (
@@ -96,7 +97,7 @@ export function SetupWizard() {
       <ErrorState error={system.error} onRetry={() => void system.refetch()} retrying={system.isFetching} />
     );
 
-  if (!system.data.setupRequired && step !== 'done') {
+  if (!system.data.setupRequired && step !== 'done' && step !== 'member') {
     return (
       <div className="mx-auto max-w-lg px-4 py-16">
         <EmptyState
@@ -107,6 +108,10 @@ export function SetupWizard() {
             session.isStaff ? (
               <Button asChild>
                 <Link href={routes.admin}>Open the admin dashboard</Link>
+              </Button>
+            ) : session.isSignedIn ? (
+              <Button asChild>
+                <Link href={postAuthDestination(session)}>Open ViauCloudy</Link>
               </Button>
             ) : (
               <Button asChild>
@@ -139,8 +144,9 @@ export function SetupWizard() {
     signUp.mutate(
       { email: form.email.trim(), password: form.password, displayName: form.displayName.trim() },
       {
-        onSuccess: () => {
-          setStep('done');
+        onSuccess: (me) => {
+          // Someone else may have finished the setup a moment earlier: then this is an ordinary member account.
+          setStep(me.user.role === 'owner' ? 'done' : 'member');
           void queryClient.invalidateQueries({ queryKey: queryKeys.public.systemInfo() });
         },
         onError: (err) => setErrors(fieldErrors(err)),
@@ -239,6 +245,23 @@ export function SetupWizard() {
                 </Button>
               </div>
             </form>
+          </section>
+        )}
+
+        {step === 'member' && (
+          <section aria-labelledby="setup-member-title" className="flex flex-col gap-6" role="status">
+            <div className="grid gap-2">
+              <h1 id="setup-member-title" className="font-display text-2xl font-extrabold tracking-tight">
+                This server was just set up by someone else
+              </h1>
+              <p className="text-sm text-muted">
+                Another account became the owner a moment before yours was created, so you joined as a member.
+                Ask the server owner if you should manage it.
+              </p>
+            </div>
+            <Button asChild size="lg" className="self-start">
+              <Link href={postAuthDestination(session)}>Continue</Link>
+            </Button>
           </section>
         )}
 

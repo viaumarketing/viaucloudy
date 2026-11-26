@@ -15,8 +15,9 @@ export class SystemApi {
       return await this.http.request<HealthStatus>('GET', '/health', { auth: false });
     } catch (err) {
       if (err instanceof ApiError && err.status === 503) {
-        const degraded = HealthStatus.safeParse(err.body);
-        if (degraded.success) return degraded.data;
+        const report = HealthStatus.safeParse(err.body);
+        // A 503 claiming `status: 'ok'` is not the server's degraded report: keep it an error.
+        if (report.success && report.data.status === 'degraded') return report.data;
       }
       throw err;
     }

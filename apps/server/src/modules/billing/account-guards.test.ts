@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { createTestContext, type TestContext, type TestUser } from '../../../test/helpers';
 import { auditLog, profiles, sessions, users } from '../../db/schema';
 import type { FakeStripeGateway } from './fake-gateway';
-import { createPaidPlan, subscribeThroughStripe, useFakeStripe } from './test-support';
+import { billingOf, createPaidPlan, subscribeThroughStripe, useFakeStripe } from './test-support';
 
 /** Billing seen from other account features: kids profile sessions, and email changes reaching Stripe. */
 describe('billing: account integration', () => {
@@ -129,6 +129,20 @@ describe('billing: account integration', () => {
       const [entry] = await t.db.select().from(auditLog).where(eq(auditLog.action, 'billing.customer_email_sync_failed'));
       expect(entry).toMatchObject({ actorUserId: user.user.id, targetType: 'user', targetId: user.user.id });
       expect(JSON.parse(entry!.meta!)).toMatchObject({ customerId, reason: 'provider_error' });
+    });
+
+    it('a late sync for an address that was changed again never overwrites the newer one at Stripe', async () => {
+      const user = await t.createUser({ plan: null });
+      const plan = await createPaidPlan(t);
+      const { customerId } = await subscribeThroughStripe(t, fake, user, plan.id);
+      expect((await patchAccount(user, { email: 'second@example.com', currentPassword: user.password })).statusCode).toBe(200);
+      expect(fake.customers.get(customerId)!.email).toBe('second@example.com');
+
+      // The sync of an earlier change ("first@") arrives after "second@" was saved and synced.
+      await billingOf(t).syncCustomerEmail(user.user.id, 'first@example.com');
+      expect(fake.callsOf('updateCustomer')).toEqual([[customerId, { email: 'second@example.com' }]]);
+      expect(fake.customers.get(customerId)!.email).toBe('second@example.com');
+      expect(await t.db.select().from(auditLog).where(eq(auditLog.action, 'billing.customer_email_sync_failed'))).toEqual([]);
     });
 
     it('records a customer Stripe no longer knows (keys switched) as a failed sync', async () => {

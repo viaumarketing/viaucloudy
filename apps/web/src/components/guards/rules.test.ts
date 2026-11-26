@@ -45,6 +45,14 @@ describe('decide', () => {
     });
   });
 
+  it('asks to sign in on a page opened after signing out', () => {
+    const signedOut = view({ status: 'signedOut', reason: 'signed_out' });
+    expect(decide('account', signedOut, '/account', { signedOutToHome: false })).toEqual({
+      type: 'redirect',
+      to: '/login?next=%2Faccount&notice=signin_required',
+    });
+  });
+
   it('lets any signed-in account into account routes', () => {
     expect(
       decide('account', signedIn({ profile: null, entitlements: { active: false } }), '/profiles'),

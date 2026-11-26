@@ -8,6 +8,7 @@ import { navigation } from '../../../test/navigation';
 import { renderApp } from '../../../test/render';
 import { LoginForm } from './login-form';
 import { ResetPasswordForm } from './reset-password-form';
+import { SetupWizard } from './setup-wizard';
 import { SignupForm } from './signup-form';
 
 const systemInfo = (overrides: Partial<SystemInfo> = {}): SystemInfo => ({
@@ -83,6 +84,18 @@ describe('SignupForm', () => {
     expect(api.calls.some((c) => c.path === '/auth/register')).toBe(false);
   });
 
+  it('moves focus to the terms checkbox and ties the message to it', async () => {
+    const api = new FakeApi().on('GET', '/system/info', () => systemInfo());
+    renderApp(<SignupForm next={null} />, { api });
+    await userEvent.type(await screen.findByLabelText(/email/i), 'robin@example.test');
+    await userEvent.type(screen.getByLabelText(/^password/i), 'a long passphrase');
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    const terms = screen.getByRole('checkbox', { name: /i agree/i });
+    expect(terms).toHaveFocus();
+    expect(terms).toHaveAttribute('aria-invalid', 'true');
+    expect(terms).toHaveAccessibleDescription('Please accept the terms to continue.');
+  });
+
   it('registers and sends a new member to plans with a welcome', async () => {
     const me = makeMe({ entitlements: { active: false, planName: null } });
     const api = new FakeApi()
@@ -120,6 +133,45 @@ describe('SignupForm', () => {
     const api = new FakeApi().on('GET', '/system/info', () => systemInfo({ registrationOpen: false }));
     renderApp(<SignupForm next={null} />, { api });
     expect(await screen.findByRole('heading', { name: 'Sign-ups are closed' })).toBeInTheDocument();
+  });
+});
+
+describe('SetupWizard', () => {
+  async function createOwner(role: 'owner' | 'user') {
+    const me = makeMe({ role, profile: null });
+    let setupRequired = true;
+    const api = new FakeApi()
+      .on('GET', '/system/info', () => systemInfo({ setupRequired }))
+      .on('POST', '/auth/register', () => {
+        setupRequired = false;
+        return makeTokens(me);
+      });
+    const { setMe } = renderApp(<SetupWizard />, { api });
+    await userEvent.click(await screen.findByRole('button', { name: 'Create the owner account' }));
+    await userEvent.type(screen.getByLabelText(/your name/i), 'Avery');
+    await userEvent.type(screen.getByLabelText(/^email/i), 'avery@example.test');
+    await userEvent.type(screen.getByLabelText(/^password/i), 'a long passphrase');
+    await userEvent.type(screen.getByLabelText(/confirm password/i), 'a long passphrase');
+    setMe(me);
+    await userEvent.click(screen.getByRole('button', { name: 'Create owner account' }));
+  }
+
+  it('registers the owner and shows the next steps', async () => {
+    await createOwner('owner');
+    expect(await screen.findByRole('heading', { name: /you’re the owner/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /add your media libraries/i })).toHaveAttribute(
+      'href',
+      '/admin/libraries',
+    );
+  });
+
+  it('does not claim ownership when someone else finished the setup first', async () => {
+    await createOwner('user');
+    expect(
+      await screen.findByRole('heading', { name: 'This server was just set up by someone else' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /you’re the owner/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/profiles');
   });
 });
 

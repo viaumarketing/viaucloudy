@@ -3,7 +3,7 @@
 import { useSignUp, useSystemInfo } from '@viaucloudy/app-core';
 import { UserRoundPlus } from 'lucide-react';
 import Link from 'next/link';
-import { useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { GuestOnly } from '@/components/guards/guard';
 import {
   Alert,
@@ -36,6 +36,8 @@ export function SignupForm({ next }: { next: string | null }) {
     email: useRef<HTMLInputElement>(null),
     password: useRef<HTMLInputElement>(null),
   };
+  const termsRef = useRef<HTMLButtonElement>(null);
+  const termsErrorId = useId();
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -48,7 +50,7 @@ export function SignupForm({ next }: { next: string | null }) {
     setErrors(found);
     const first = (['displayName', 'email', 'password'] as const).find((key) => found[key]);
     if (first) return refs[first].current?.focus();
-    if (found.terms) return;
+    if (found.terms) return termsRef.current?.focus();
     signUp.mutate(
       { email: email.trim(), password, displayName: displayName.trim() || undefined },
       { onError: (err) => setErrors(fieldErrors(err)) },
@@ -143,9 +145,11 @@ export function SignupForm({ next }: { next: string | null }) {
             </FormField>
             <div className="grid gap-1.5">
               <Checkbox
+                ref={termsRef}
                 checked={terms}
                 onCheckedChange={setTerms}
                 invalid={!!errors.terms}
+                aria-describedby={errors.terms ? termsErrorId : undefined}
                 label={
                   <>
                     I agree to the{' '}
@@ -169,7 +173,7 @@ export function SignupForm({ next }: { next: string | null }) {
                 }
               />
               {errors.terms && (
-                <p role="alert" className="pl-8 text-xs font-medium text-danger">
+                <p id={termsErrorId} role="alert" className="pl-8 text-xs font-medium text-danger">
                   {errors.terms}
                 </p>
               )}

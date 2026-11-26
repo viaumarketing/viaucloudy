@@ -20,6 +20,15 @@ export type GuardDecision =
 
 type SessionFacts = Pick<SessionView, 'state' | 'isEntitled' | 'needsProfile' | 'isStaff' | 'isKidsProfile'>;
 
+export interface DecideOptions {
+  /**
+   * Whether an explicit sign-out (`reason: 'signed_out'`) lands on the home page (default) or on the sign-in
+   * page. <Guard> passes `false` when the page was opened after signing out (no signed-in session was seen
+   * while it was mounted), so a later visit to a protected page still asks to sign in.
+   */
+  signedOutToHome?: boolean;
+}
+
 /**
  * Pure routing decision for a protected route. `path` is where the user is (pathname + search), used as `next`.
  *
@@ -27,12 +36,19 @@ type SessionFacts = Pick<SessionView, 'state' | 'isEntitled' | 'needsProfile' | 
  * sign-out, which lands on the home page. Watch routes check the plan before the profile: there is no point
  * picking a profile on an account that cannot play anything.
  */
-export function decide(requirement: Requirement, session: SessionFacts, path: string): GuardDecision {
+export function decide(
+  requirement: Requirement,
+  session: SessionFacts,
+  path: string,
+  options: DecideOptions = {},
+): GuardDecision {
   const { state } = session;
   if (state.status === 'loading') return { type: 'pending' };
   if (state.status === 'error') return { type: 'unavailable', error: state.error };
   if (state.status === 'signedOut') {
-    if (state.reason === 'signed_out') return { type: 'redirect', to: routes.home };
+    if (state.reason === 'signed_out' && options.signedOutToHome !== false) {
+      return { type: 'redirect', to: routes.home };
+    }
     return {
       type: 'redirect',
       to: loginHref(path, state.reason === 'expired' ? 'session_expired' : 'signin_required'),

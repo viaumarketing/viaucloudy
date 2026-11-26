@@ -88,22 +88,37 @@ export const pathOnly = (path: string): string => path.split(/[?#]/, 1)[0] ?? pa
 const WATCH_PREFIXES = ['/browse', '/my-list', '/search', '/title', '/person', '/watch', '/kids'];
 
 export const isWatchPath = (path: string): boolean => {
-  const p = pathOnly(path);
+  const p = normalizedPath(path) ?? pathOnly(path);
   return WATCH_PREFIXES.some((prefix) => p === prefix || p.startsWith(`${prefix}/`));
 };
 
 export const isNotice = (value: unknown): value is Notice =>
   typeof value === 'string' && value in NOTICE_MESSAGES;
 
+const SAFE_NEXT_BASE = 'http://next.invalid';
+
+/** `/a/./b/../login/` → `/a/login` (how the browser resolves it), without a trailing slash. */
+function normalizedPath(value: string): string | null {
+  try {
+    const url = new URL(value, SAFE_NEXT_BASE);
+    if (url.origin !== SAFE_NEXT_BASE) return null;
+    return url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Validates a `?next=` value: same-origin absolute paths only (no `//host`, no `/\host`, no schemes), and never an
- * auth page (which would loop). Returns null when unusable.
+ * Validates a `?next=` value: same-origin absolute paths only (no `//host`, no `/\host`, no schemes, no control
+ * characters), and never an auth page — also not one reached through `.`/`..` segments or a trailing slash —
+ * which would loop. Returns null when unusable.
  */
 export function safeNext(value: string | null | undefined): string | null {
   if (!value || typeof value !== 'string') return null;
   if (!value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return null;
-  if (/[\u0000-\u001f]/.test(value)) return null;
-  if (AUTH_PAGES.includes(pathOnly(value))) return null;
+  if (/[\u0000-\u001f\u007f]/.test(value)) return null;
+  const path = normalizedPath(value);
+  if (!path || path.startsWith('//') || AUTH_PAGES.includes(path)) return null;
   return value;
 }
 

@@ -29,6 +29,16 @@ describe('safeNext', () => {
     expect(safeNext('/signup?next=/browse')).toBeNull();
     expect(safeNext('/setup')).toBeNull();
   });
+
+  it.each(['/./login', '/browse/../login', '/login/', '/%2e%2e/login?x=1', '/reset-password/.', '/a\u007f'])(
+    'sees through path tricks: %j',
+    (value) => expect(safeNext(value)).toBeNull(),
+  );
+
+  it('rejects paths that resolve to another host', () => {
+    expect(safeNext('/.//evil.test/x')).toBeNull();
+    expect(safeNext('/%2F%2Fevil.test')).toBe('/%2F%2Fevil.test'); // encoded: stays a path on this site
+  });
 });
 
 describe('url helpers', () => {
@@ -126,6 +136,21 @@ describe('describeError', () => {
     const zod = new ApiError(400, 'validation_failed', 'x', [{ path: ['name'], message: 'Required' }]);
     expect(fieldErrors(zod)).toEqual({ name: 'Required' });
     expect(fieldErrors(new ApiError(409, 'conflict', 'x'))).toEqual({});
+  });
+
+  it('ignores malformed validation details instead of throwing', () => {
+    const junk = new ApiError(400, 'validation_failed', 'x', [
+      null,
+      'oops',
+      42,
+      { path: 'email', message: 'x' },
+      { instancePath: 7, message: 'x' },
+      { path: [0], message: 'Index' },
+      { instancePath: '/email', message: 12 },
+      { instancePath: '/email', message: 'Invalid email address' },
+    ]);
+    expect(fieldErrors(junk)).toEqual({ email: 'Invalid email address' });
+    expect(fieldErrors(new ApiError(400, 'validation_failed', 'x', { not: 'a list' }))).toEqual({});
   });
 });
 

@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Link from 'next/link';
-import { useState } from 'react';
+import { createRef, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderApp, renderUi } from '../../../test/render';
 import {
@@ -131,6 +131,39 @@ describe('FormField + inputs', () => {
     expect(textarea).toHaveAccessibleDescription('Optional.');
   });
 
+  it('wires a checkbox and a switch rendered inside a field to its label and error', () => {
+    renderUi(
+      <>
+        <FormField label="Newsletter" description="Monthly." error="Choose one.">
+          <Checkbox />
+        </FormField>
+        <FormField label="Autoplay previews" description="On the home page.">
+          <Switch />
+        </FormField>
+      </>,
+    );
+    const box = screen.getByRole('checkbox', { name: 'Newsletter' });
+    expect(box).toHaveAttribute('aria-invalid', 'true');
+    expect(box).toHaveAccessibleDescription('Monthly. Choose one.');
+    const toggle = screen.getByRole('switch', { name: 'Autoplay previews' });
+    expect(toggle).toHaveAccessibleDescription('On the home page.');
+    expect(toggle).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('adds extra descriptions to a checkbox and forwards its ref', () => {
+    const ref = createRef<HTMLButtonElement>();
+    renderUi(
+      <>
+        <Checkbox ref={ref} label="I agree" description="Required." aria-describedby="terms-error" invalid />
+        <p id="terms-error">Please accept the terms.</p>
+      </>,
+    );
+    const box = screen.getByRole('checkbox', { name: 'I agree' });
+    expect(ref.current).toBe(box);
+    expect(box).toHaveAccessibleDescription('Required. Please accept the terms.');
+    expect(box).toHaveAttribute('aria-invalid', 'true');
+  });
+
   it('reveals and hides a password', async () => {
     renderUi(
       <FormField label="Password">
@@ -139,9 +172,14 @@ describe('FormField + inputs', () => {
     );
     const input = screen.getByLabelText('Password');
     expect(input).toHaveAttribute('type', 'password');
-    await userEvent.click(screen.getByRole('button', { name: 'Show password' }));
+    const toggle = screen.getByRole('button', { name: 'Show password' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(toggle);
     expect(input).toHaveAttribute('type', 'text');
-    expect(screen.getByRole('button', { name: 'Hide password' })).toHaveAttribute('aria-pressed', 'true');
+    // Same name, state in aria-pressed (a toggle that also renamed itself would read "Hide password, pressed").
+    expect(screen.getByRole('button', { name: 'Show password' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(toggle);
+    expect(input).toHaveAttribute('type', 'password');
   });
 });
 
@@ -235,6 +273,8 @@ describe('Dialog, ConfirmDialog, Sheet', () => {
     await userEvent.click(trigger);
     const dialog = await screen.findByRole('dialog', { name: 'Edit profile' });
     expect(dialog).toHaveAccessibleDescription('Change the name.');
+    // The page behind is scroll-locked, so a tall panel must scroll itself (phones).
+    expect(dialog).toHaveClass('overflow-y-auto', 'max-h-[calc(100dvh-2rem)]');
     await userEvent.tab();
     expect(dialog).toContainElement(document.activeElement as HTMLElement);
     await userEvent.keyboard('{Escape}');
@@ -350,16 +390,37 @@ describe('Toasts', () => {
 
   it('replaces a toast with the same id and caps the stack', () => {
     vi.useFakeTimers();
-    const store = new ToastStore();
-    store.show({ id: 'x', title: 'one' });
-    store.show({ id: 'x', title: 'two' });
-    expect(store.getSnapshot()).toHaveLength(1);
-    for (let i = 0; i < 6; i++) store.show({ title: `t${i}` });
-    expect(store.getSnapshot()).toHaveLength(4);
-    store.dismiss();
-    act(() => void vi.runAllTimers());
-    expect(store.getSnapshot()).toHaveLength(0);
-    vi.useRealTimers();
+    try {
+      const store = new ToastStore();
+      store.show({ id: 'x', title: 'one' });
+      store.show({ id: 'x', title: 'two' });
+      expect(store.getSnapshot()).toHaveLength(1);
+      for (let i = 0; i < 6; i++) store.show({ title: `t${i}` });
+      expect(store.getSnapshot()).toHaveLength(4);
+      store.dismiss();
+      act(() => void vi.runAllTimers());
+      expect(store.getSnapshot()).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps a toast shown again while its previous copy fades out, and ignores unknown ids', () => {
+    vi.useFakeTimers();
+    try {
+      const store = new ToastStore();
+      const listener = vi.fn();
+      store.subscribe(listener);
+      store.dismiss('nothing-here');
+      expect(listener).not.toHaveBeenCalled();
+      store.show({ id: 'expired', title: 'Your session expired' });
+      store.dismiss('expired');
+      store.show({ id: 'expired', title: 'Your session expired' });
+      act(() => void vi.runAllTimers());
+      expect(store.getSnapshot()).toEqual([expect.objectContaining({ id: 'expired', open: true })]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -429,6 +490,50 @@ describe('Pagination and LoadMore', () => {
     expect(screen.getByText('Page 1 of 3')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /next/i }));
     expect(onPageChange).toHaveBeenCalledWith(2);
+  });
+
+  it('loads automatically once the button appears and again after each page while it stays in view', () => {
+    const observers: Array<{ callback: IntersectionObserverCallback; disconnected: boolean }> = [];
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        private readonly entry: { callback: IntersectionObserverCallback; disconnected: boolean };
+        constructor(callback: IntersectionObserverCallback) {
+          this.entry = { callback, disconnected: false };
+          observers.push(this.entry);
+        }
+        observe() {}
+        disconnect() {
+          this.entry.disconnected = true;
+        }
+      },
+    );
+    const inView = () => {
+      const live = observers.filter((o) => !o.disconnected);
+      for (const o of live) {
+        o.callback(
+          [{ isIntersecting: true } as IntersectionObserverEntry],
+          {} as unknown as IntersectionObserver,
+        );
+      }
+      return live.length;
+    };
+    try {
+      const onLoadMore = vi.fn();
+      // An infinite query starts without a next page: the button (and its observer) only appear later.
+      const { rerender } = renderUi(<LoadMore auto hasMore={false} loading={false} onLoadMore={onLoadMore} />);
+      expect(inView()).toBe(0);
+      rerender(<LoadMore auto hasMore loading={false} onLoadMore={onLoadMore} />);
+      expect(inView()).toBe(1);
+      expect(onLoadMore).toHaveBeenCalledTimes(1);
+      rerender(<LoadMore auto hasMore loading onLoadMore={onLoadMore} />);
+      expect(inView()).toBe(0); // no observer while a page loads
+      rerender(<LoadMore auto hasMore loading={false} onLoadMore={onLoadMore} />);
+      expect(inView()).toBe(1); // a fresh observer: still in view → next page
+      expect(onLoadMore).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('loads more until the list ends', async () => {

@@ -60,25 +60,28 @@ export function describeError(
   return { code: null, status: null, message: 'Something went wrong. Try again.', retryable: true };
 }
 
-interface ValidationIssue {
-  /** Request schema errors: `/email`, `/device/name`. */
-  instancePath?: string;
-  /** zod issues: `['email']`. */
-  path?: Array<string | number>;
-  message?: string;
+/** Top-level field of a request schema error (`instancePath: '/email'`) or a zod issue (`path: ['email']`). */
+function issueField(issue: Record<string, unknown>): string | null {
+  const { path, instancePath } = issue;
+  if (Array.isArray(path)) return typeof path[0] === 'string' ? path[0] : null;
+  if (typeof instancePath === 'string') return instancePath.split('/')[1] ?? null;
+  return null;
 }
 
 /**
  * Field errors sent with `validation_failed`, keyed by top-level field name. `details` is a list of request
- * schema errors (`instancePath`) or zod issues (`path`).
+ * schema errors (`instancePath`) or zod issues (`path`); anything else in it is ignored.
  */
 export function fieldErrors(error: unknown): Record<string, string> {
   if (!(error instanceof ApiError) || error.code !== 'validation_failed') return {};
-  const issues = Array.isArray(error.details) ? (error.details as ValidationIssue[]) : [];
+  const issues: unknown[] = Array.isArray(error.details) ? error.details : [];
   const out: Record<string, string> = {};
   for (const issue of issues) {
-    const key = issue.path?.[0] ?? issue.instancePath?.split('/')[1];
-    if (typeof key === 'string' && key && issue.message && !out[key]) out[key] = issue.message;
+    if (typeof issue !== 'object' || issue === null) continue;
+    const record = issue as Record<string, unknown>;
+    const key = issueField(record);
+    const { message } = record;
+    if (key && typeof message === 'string' && message && !out[key]) out[key] = message;
   }
   return out;
 }

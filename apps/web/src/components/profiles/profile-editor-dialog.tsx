@@ -16,7 +16,7 @@ import {
   type Profile,
 } from '@viaucloudy/contracts';
 import { Lock, LockOpen, Trash } from 'lucide-react';
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent, type KeyboardEvent } from 'react';
 import {
   Alert,
   Avatar,
@@ -86,18 +86,29 @@ export function ProfileEditorDialog({ target, onOpenChange, canDelete }: Profile
   const [nameError, setNameError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const avatarLabelId = useId();
+  // `shown` stays on screen while the dialog animates out (else it flips to "Add a profile"); `openFor` is
+  // null while closed, so reopening even the same target starts from a fresh draft.
+  const [shown, setShown] = useState(target);
+  const [openFor, setOpenFor] = useState(target);
+  if (target !== openFor) {
+    setOpenFor(target);
+    if (target !== null) {
+      // Reset during render, not in an effect: the first frame of an opened dialog shows its own draft.
+      setShown(target);
+      setDraft(draftFor(target));
+      setNameError(null);
+    }
+  }
 
   useEffect(() => {
     if (!target) return;
-    setDraft(draftFor(target));
-    setNameError(null);
     create.reset();
     update.reset();
     remove.reset();
     // Only when another profile (or "add") is opened: the mutation objects change on every render.
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const editing = target?.mode === 'edit' ? target.profile : null;
+  const editing = shown?.mode === 'edit' ? shown.profile : null;
   const saving = create.isPending || update.isPending;
   const failure = create.error ?? update.error;
 
@@ -323,6 +334,13 @@ function PinSection({ profile }: { profile: Profile }) {
     );
   };
 
+  // The section sits inside the profile form: Enter in its fields saves the PIN, not the profile.
+  const onFieldKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    submit(pin);
+  };
+
   return (
     <section
       className="grid gap-3 rounded-lg border border-border bg-white/[0.02] p-4"
@@ -360,10 +378,15 @@ function PinSection({ profile }: { profile: Profile }) {
               maxLength={4}
               value={pin}
               onChange={(e) => setPinValue(e.target.value.replace(/\D/g, '').slice(0, 4))}
+              onKeyDown={onFieldKeyDown}
             />
           </FormField>
           <FormField label="Account password">
-            <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} />
+            <PasswordInput
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              onKeyDown={onFieldKeyDown}
+            />
           </FormField>
           {error && (
             <p role="alert" className="text-xs font-medium text-danger sm:col-span-2">

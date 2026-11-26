@@ -41,7 +41,9 @@ export function ProfileMenu() {
 
   const others = (profiles.data ?? []).filter((p) => p.id !== profile.id).slice(0, QUICK_SWITCH_LIMIT);
 
-  const switchTo = (id: string) => {
+  const switchTo = (id: string, locked: boolean) => {
+    // A locked profile needs its PIN: the profile page asks for it (no request that is sure to be refused).
+    if (locked) return router.push(withParams(routes.profiles, { select: id }));
     select.mutate(
       { profileId: id },
       {
@@ -85,7 +87,7 @@ export function ProfileMenu() {
               <DropdownMenuItem
                 key={p.id}
                 disabled={select.isPending}
-                onSelect={() => switchTo(p.id)}
+                onSelect={() => switchTo(p.id, p.hasPin)}
                 icon={
                   <Avatar
                     src={p.avatarUrl}

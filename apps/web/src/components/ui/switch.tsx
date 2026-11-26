@@ -3,6 +3,7 @@
 import { Switch as RadixSwitch } from 'radix-ui';
 import { useId, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
+import { useFieldControl } from './form-field';
 
 export interface SwitchProps {
   checked?: boolean;
@@ -20,12 +21,16 @@ export interface SwitchProps {
 /** On/off toggle (role="switch"). With a label, the row reads "label … switch". */
 export function Switch({ label, description, id: givenId, className, ...props }: SwitchProps) {
   const autoId = useId();
-  const id = givenId ?? `switch-${autoId}`;
+  // Inside a <FormField> the switch takes the field's id (its label) and error / help text.
+  const field = useFieldControl({ id: givenId });
+  const id = field.id ?? `switch-${autoId}`;
   const descriptionId = description ? `${id}-description` : undefined;
+  const describedBy = [descriptionId, field['aria-describedby']].filter(Boolean).join(' ') || undefined;
   const control = (
     <RadixSwitch.Root
       id={id}
-      aria-describedby={descriptionId}
+      aria-describedby={describedBy}
+      aria-invalid={field['aria-invalid']}
       className={cn(
         'focus-ring relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border border-transparent transition-colors duration-200',
         'bg-white/15 data-[state=checked]:bg-primary disabled:cursor-not-allowed disabled:opacity-50',

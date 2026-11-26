@@ -36,15 +36,18 @@ export interface DialogContentProps extends ComponentProps<typeof RadixDialog.Co
   hideClose?: boolean;
 }
 
-/** Modal panel: focus trapped, Escape / overlay click close, focus returns to the trigger. */
+/**
+ * Modal panel: focus trapped, Escape / overlay click close, focus returns to the trigger. A panel taller than the
+ * viewport scrolls inside itself (the page behind is scroll-locked, so the panel must be the scroll container).
+ */
 export function DialogContent({ size = 'md', hideClose, className, children, ...props }: DialogContentProps) {
   return (
     <RadixDialog.Portal>
       <DialogOverlay />
-      <div className="pointer-events-none fixed inset-0 z-50 grid place-items-center overflow-y-auto p-4 sm:p-6">
+      <div className="pointer-events-none fixed inset-0 z-50 grid place-items-center p-4 sm:p-6">
         <RadixDialog.Content
           className={cn(
-            'pointer-events-auto relative w-full rounded-xl border border-border bg-surface p-6 shadow-popover outline-none',
+            'pointer-events-auto relative max-h-[calc(100dvh-2rem)] w-full overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface p-6 shadow-popover outline-none sm:max-h-[calc(100dvh-3rem)]',
             'data-[state=closed]:animate-pop-out data-[state=open]:animate-pop-in',
             SIZES[size],
             className,

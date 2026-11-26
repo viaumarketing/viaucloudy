@@ -4,7 +4,7 @@ import { useSession, useSessionStore } from '@viaucloudy/app-core';
 import { ShieldBan, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, EmptyState, ErrorState, FullPageSpinner } from '@/components/ui';
 import { routes } from '@/lib/routes';
 import { decide, postAuthDestination, watchHome, type ForbiddenReason, type Requirement } from './rules';
@@ -17,36 +17,69 @@ export interface GuardProps {
   children: ReactNode;
   /** Shown while the session is restored or a redirect is under way. */
   fallback?: ReactNode;
+  /**
+   * The surrounding layout already renders the page's `<main>` (storefront pages): the forbidden / offline
+   * screens then render without a landmark of their own instead of nesting a second `<main id="main">`.
+   */
+  embedded?: boolean;
 }
 
 /**
  * Client-side route guard (the access token lives in memory, so the server cannot see the session). Renders
  * children only when `decide()` allows; otherwise redirects (replace), or shows a forbidden / offline state.
  */
-export function Guard({ require, children, fallback }: GuardProps) {
+export function Guard({ require, children, fallback, embedded = false }: GuardProps) {
   const session = useSession();
   const router = useRouter();
   const pathname = usePathname();
+  // Signing out on this page goes home; opening it after signing out (elsewhere, earlier) asks to sign in.
+  const sawSignedIn = useRef(false);
   const decision = decide(require, session, pathname);
-  const target = decision.type === 'redirect' ? decision.to : null;
+  const redirecting = decision.type === 'redirect';
 
   useEffect(() => {
-    if (!target) return;
+    if (session.isSignedIn) sawSignedIn.current = true;
+  }, [session.isSignedIn]);
+
+  useEffect(() => {
+    if (!redirecting) return;
     // Recompute with the query string so `next` brings the user back to exactly this page.
-    const fresh = decide(require, session, currentPath(pathname));
-    router.replace(fresh.type === 'redirect' ? fresh.to : target);
-  }, [target, require, session, pathname, router]);
+    const fresh = decide(require, session, currentPath(pathname), { signedOutToHome: sawSignedIn.current });
+    if (fresh.type === 'redirect') router.replace(fresh.to);
+  }, [redirecting, require, session, pathname, router]);
 
   if (decision.type === 'allow') return <>{children}</>;
-  if (decision.type === 'forbidden') return <Forbidden reason={decision.reason} />;
-  if (decision.type === 'unavailable') return <ServerUnavailable error={decision.error} />;
+  if (decision.type === 'forbidden') {
+    return (
+      <StatusScreen embedded={embedded}>
+        <Forbidden reason={decision.reason} />
+      </StatusScreen>
+    );
+  }
+  if (decision.type === 'unavailable') {
+    return (
+      <StatusScreen embedded={embedded}>
+        <ServerUnavailable error={decision.error} />
+      </StatusScreen>
+    );
+  }
   return <>{fallback ?? <FullPageSpinner />}</>;
+}
+
+function StatusScreen({ embedded, children }: { embedded: boolean; children: ReactNode }) {
+  const className = 'mx-auto grid w-full max-w-lg place-items-center px-6';
+  if (embedded) return <div className={`${className} min-h-[60dvh]`}>{children}</div>;
+  return (
+    <main id="main" className={`${className} min-h-dvh`}>
+      {children}
+    </main>
+  );
 }
 
 function Forbidden({ reason }: { reason: ForbiddenReason }) {
   const { isKidsProfile } = useSession();
   return (
-    <main id="main" className="mx-auto grid min-h-dvh max-w-lg place-items-center px-6">
+    <>
       {reason === 'kids_profile' ? (
         <EmptyState
           size="lg"
@@ -72,7 +105,7 @@ function Forbidden({ reason }: { reason: ForbiddenReason }) {
           }
         />
       )}
-    </main>
+    </>
   );
 }
 
@@ -80,8 +113,7 @@ function ServerUnavailable({ error }: { error: unknown }) {
   const store = useSessionStore();
   const [retrying, setRetrying] = useState(false);
   return (
-    <main id="main" className="mx-auto grid min-h-dvh max-w-lg place-items-center px-6">
-      <ErrorState
+    <ErrorState
         size="lg"
         error={error}
         title="Can’t reach the server"
@@ -92,14 +124,16 @@ function ServerUnavailable({ error }: { error: unknown }) {
           void store.bootstrap().finally(() => setRetrying(false));
         }}
       />
-    </main>
   );
 }
 
 export interface GuestOnlyProps {
   /** Where to continue after signing in (validated). */
   next?: string | null;
-  /** New account: plan page greets with a welcome notice. */
+  /**
+   * New account: the plans page greets with a welcome notice — only when the account was created on this page
+   * (someone already signed in who opens the sign-up page is not new).
+   */
   welcome?: boolean;
   children: ReactNode;
 }
@@ -111,7 +145,11 @@ export interface GuestOnlyProps {
 export function GuestOnly({ next, welcome, children }: GuestOnlyProps) {
   const session = useSession();
   const router = useRouter();
-  const destination = session.isSignedIn ? postAuthDestination(session, next, { welcome }) : null;
+  const [sawSignedOut, setSawSignedOut] = useState(false);
+  if (session.status === 'signedOut' && !sawSignedOut) setSawSignedOut(true);
+  const destination = session.isSignedIn
+    ? postAuthDestination(session, next, { welcome: welcome && sawSignedOut })
+    : null;
 
   useEffect(() => {
     if (destination) router.replace(destination);

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { FakeApi, Reply } from '../../../test/fake-api';
@@ -121,6 +121,53 @@ describe('<Guard>', () => {
     expect(await screen.findByText('Members area')).toBeInTheDocument();
   });
 
+  it('asks to sign in on a protected page opened after signing out', async () => {
+    setLocation('/plans');
+    const { session, rerender } = renderApp(<p>Plans</p>, { me: makeMe() });
+    await waitFor(() => expect(session.getSnapshot().status).toBe('signedIn'));
+    await act(() => session.signOut());
+    // e.g. the footer's "Your account" link, clicked on the home page after signing out
+    setLocation('/account');
+    rerender(
+      <Guard require="account">
+        <Secret />
+      </Guard>,
+    );
+    await waitFor(() =>
+      expect(navigation.router.replace).toHaveBeenCalledWith('/login?next=%2Faccount&notice=signin_required'),
+    );
+    expect(navigation.router.replace).not.toHaveBeenCalledWith('/');
+  });
+
+  it('keeps a single <main> landmark when embedded in a storefront page', async () => {
+    setLocation('/account');
+    const api = new FakeApi().on('POST', '/auth/refresh', () => {
+      throw Reply.error(503, 'internal_error');
+    });
+    const { container } = renderApp(
+      <main id="main">
+        <Guard require="account" embedded>
+          <Secret />
+        </Guard>
+      </main>,
+      { api },
+    );
+    expect(await screen.findByRole('heading', { name: 'Can’t reach the server' })).toBeInTheDocument();
+    expect(container.querySelectorAll('main')).toHaveLength(1);
+  });
+
+  it('gives a stand-alone status screen its own <main>', async () => {
+    setLocation('/admin');
+    renderApp(
+      <Guard require="staff">
+        <p>Dashboard</p>
+      </Guard>,
+      { me: makeMe() },
+    );
+    expect(await screen.findByRole('heading', { name: 'Admins only' })).toBeInTheDocument();
+    expect(screen.getByRole('main')).toHaveAttribute('id', 'main');
+  });
+
   it('goes home (not to login) right after signing out', async () => {
     setLocation('/browse');
     const { session } = renderApp(
@@ -143,6 +190,19 @@ describe('<GuestOnly>', () => {
       </GuestOnly>,
     );
     expect(await screen.findByText('Sign-in form')).toBeInTheDocument();
+  });
+
+  it('does not welcome an existing member who opens the sign-up page', async () => {
+    renderApp(
+      <GuestOnly next={null} welcome>
+        <p>Sign-up form</p>
+      </GuestOnly>,
+      { me: makeMe({ profile: null, entitlements: { active: false } }) },
+    );
+    await waitFor(() =>
+      expect(navigation.router.replace).toHaveBeenCalledWith('/plans?notice=subscription_required'),
+    );
+    expect(navigation.router.replace).not.toHaveBeenCalledWith('/plans?notice=welcome');
   });
 
   it('moves signed-in users on to their destination', async () => {

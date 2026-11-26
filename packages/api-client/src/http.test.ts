@@ -44,6 +44,10 @@ describe('SystemApi.health', () => {
     expect(await caught(new SystemApi(clientAnswering(503, 'Service Unavailable')).health())).toMatchObject({ status: 503 });
     expect(await caught(new SystemApi(clientAnswering(503, { error: { code: 'internal_error', message: 'x' } })).health())).toBeInstanceOf(ApiError);
     expect(await caught(new SystemApi(clientAnswering(500, degraded)).health())).toMatchObject({ status: 500 });
+    // A contradictory 503 "ok" report is not a degraded health status.
+    const okOn503 = await caught(new SystemApi(clientAnswering(503, { ...degraded, status: 'ok', database: 'ok' })).health());
+    expect(okOn503).toBeInstanceOf(ApiError);
+    expect(okOn503).toMatchObject({ status: 503, body: { status: 'ok' } });
   });
 });
 

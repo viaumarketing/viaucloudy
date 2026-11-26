@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import { Logo } from '@/components/brand/logo';
-import { watchHome } from '@/components/guards/rules';
+import { postAuthDestination } from '@/components/guards/rules';
 import { Button, IconButton, Sheet, SheetContent, SheetTrigger, Skeleton } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { routes } from '@/lib/routes';
@@ -22,8 +22,8 @@ export function MarketingHeader() {
   const session = useSession();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
-  const openHref =
-    session.needsProfile || !session.isEntitled ? routes.profiles : watchHome(session.isKidsProfile);
+  // No plan → plans; no profile yet → "Who's watching?"; else the profile's home.
+  const openHref = postAuthDestination(session);
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/5 bg-bg/75 backdrop-blur-xl supports-[backdrop-filter]:bg-bg/60">

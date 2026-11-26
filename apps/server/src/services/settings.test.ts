@@ -69,6 +69,17 @@ describe('SettingsService.setMany', () => {
     expect(row!.value).toBe(7);
   });
 
+  it('treats undefined values as "leave unchanged" (optional fields), not as invalid', async () => {
+    await settings.set('server.name', 'Before');
+    await settings.setMany({ 'server.name': undefined, 'registration.open': false });
+    expect(await settings.get('server.name')).toBe('Before');
+    expect(await settings.get('registration.open')).toBe(false);
+    expect(await storedKeys()).toEqual(['registration.open', 'server.name']);
+    // Only undefined values: nothing to write, not even a transaction.
+    await settings.setMany({ 'transcoding.preset': undefined });
+    expect(await storedKeys()).toEqual(['registration.open', 'server.name']);
+  });
+
   it('saves nothing and keeps the cache when the database fails part-way', async () => {
     await settings.set('metadata.tmdbApiKey', 'tmdb-key');
     const restore = await failDeletesOf('metadata.tmdbApiKey');

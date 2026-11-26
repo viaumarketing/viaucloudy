@@ -48,7 +48,9 @@ export function AvatarPicker({ value, onChange, kidsFirst, ...props }: AvatarPic
 
   return (
     <RadixRadioGroup.Root
-      value={value}
+      // Always controlled ('' = nothing picked yet): switching from uncontrolled to controlled on the first
+      // pick is a React / Radix warning and can drop the selection.
+      value={value ?? ''}
       onValueChange={onChange}
       className="scrollbar-none grid max-h-72 gap-4 overflow-y-auto rounded-lg border border-border bg-white/[0.02] p-3"
       aria-labelledby={props['aria-labelledby']}

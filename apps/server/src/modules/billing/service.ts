@@ -698,9 +698,18 @@ export class BillingModuleService implements BillingService {
     try {
       const gateway = await this.gateway();
       if (!gateway) return;
-      const [user] = await this.db.select({ customerId: users.stripeCustomerId }).from(users).where(eq(users.id, userId));
-      customerId = user?.customerId ?? null;
-      if (!customerId) return;
+      const [user] = await this.db
+        .select({ customerId: users.stripeCustomerId, email: users.email })
+        .from(users)
+        .where(eq(users.id, userId));
+      if (!user?.customerId) return;
+      customerId = user.customerId;
+      // A newer change already replaced this address (two quick edits): its own sync sends the current one, and
+      // this late call must not overwrite it at Stripe with a stale address.
+      if (user.email !== email) {
+        this.log.debug({ userId, customerId }, 'skipping a stale Stripe customer email sync');
+        return;
+      }
       await gateway.updateCustomer(customerId, { email });
       this.log.info({ userId, customerId }, 'updated the Stripe customer email');
     } catch (err) {

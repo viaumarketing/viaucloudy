@@ -20,7 +20,8 @@ export function PasswordInput(props: PasswordInputProps) {
         <button
           type="button"
           onClick={() => setVisible((v) => !v)}
-          aria-label={visible ? 'Hide password' : 'Show password'}
+          // A toggle button keeps its name; `aria-pressed` carries the state ("Show password, pressed").
+          aria-label="Show password"
           aria-pressed={visible}
           className="focus-ring inline-flex size-8 items-center justify-center rounded-md text-muted transition-colors hover:bg-white/8 hover:text-fg [&_svg]:size-4"
         >

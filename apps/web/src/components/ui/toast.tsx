@@ -52,6 +52,7 @@ export class ToastStore {
   };
 
   dismiss = (id?: string) => {
+    if (!this.items.some((t) => t.open && (id === undefined || t.id === id))) return;
     this.set(this.items.map((t) => (id === undefined || t.id === id ? { ...t, open: false } : t)));
     setTimeout(
       () => this.set(this.items.filter((t) => t.open || (id !== undefined && t.id !== id))),

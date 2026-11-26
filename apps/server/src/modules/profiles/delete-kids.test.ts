@@ -1,9 +1,24 @@
 import { and, eq } from 'drizzle-orm';
+import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Profile } from '@viaucloudy/contracts';
 import { createTestContext, type TestContext, type TestUser } from '../../../test/helpers';
 import { auditLog, devices, profiles, sessions } from '../../db/schema';
 import { randomToken, sha256 } from '../../lib/crypto';
+
+/** Resolves once another backend of this database waits on a lock (i.e. on one `client` holds). */
+async function waitForLockWaiter(client: pg.Client, timeoutMs = 10_000): Promise<void> {
+  const until = Date.now() + timeoutMs;
+  for (;;) {
+    const { rows } = await client.query<{ n: number }>(
+      `select count(*)::int as n from pg_stat_activity
+        where datname = current_database() and wait_event_type = 'Lock' and pid <> pg_backend_pid()`,
+    );
+    if (rows[0]!.n > 0) return;
+    if (Date.now() > until) throw new Error('no backend started waiting on a lock');
+    await new Promise((r) => setTimeout(r, 20));
+  }
+}
 
 /** Deleting a profile while other devices have it selected. */
 describe('profiles: delete a profile that other devices have selected', () => {
@@ -64,6 +79,31 @@ describe('profiles: delete a profile that other devices have selected', () => {
       .from(auditLog)
       .where(and(eq(auditLog.action, 'profile.delete'), eq(auditLog.targetId, kid.id)));
     expect(JSON.parse(entry!.meta!)).toEqual({ isKids: true, revokedSessions: 1 });
+  });
+
+  it('also signs out a device that switches to the kids profile while the delete is running', async () => {
+    const parent = await t.createUser();
+    const kid = (await req('POST', '/profiles', parent.token, { name: 'Kid', isKids: true })).json<Profile>();
+    const tv = await deviceWithProfile(parent, parent.profileId, 'Living room TV');
+
+    // The TV's profile switch (POST /auth/profile does this update) is still uncommitted when the delete starts.
+    const other = new pg.Client({ connectionString: t.config.databaseUrl });
+    await other.connect();
+    try {
+      await other.query('begin');
+      await other.query('update sessions set profile_id = $1 where id = $2', [kid.id, tv.sessionId]);
+      const deleting = req('DELETE', `/profiles/${kid.id}`, parent.token);
+      // Commit the switch only once the delete transaction waits on a lock it holds (the FK key-share lock).
+      await waitForLockWaiter(other);
+      await other.query('commit');
+      expect((await deleting).statusCode).toBe(200);
+    } finally {
+      await other.end();
+    }
+
+    expect((await sessionRow(tv.sessionId)).revokedAt).not.toBeNull();
+    expect((await req('GET', '/auth/me', tv.accessToken)).statusCode).toBe(401);
+    expect((await req('POST', '/auth/refresh', undefined, { refreshToken: tv.refreshToken })).statusCode).toBe(401);
   });
 
   it('keeps today’s behaviour for adult profiles: the selection is cleared, the device stays signed in', async () => {

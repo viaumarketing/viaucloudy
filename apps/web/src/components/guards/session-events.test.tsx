@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { makeMe } from '../../../test/fixtures';
@@ -21,6 +21,20 @@ describe('<SessionEvents>', () => {
     expect(navigation.router.push).toHaveBeenCalledWith(
       '/login?next=%2Fplans%3Fref%3Demail&notice=session_expired',
     );
+  });
+
+  it('drops the toast once a guard has brought the user to the sign-in page', async () => {
+    setLocation('/browse');
+    const { session, findByText, rerender } = renderApp(<SessionEvents />, { me: makeMe() });
+    await act(() => session.bootstrap());
+    await act(async () => {
+      await session.api.http.clearTokens();
+      await session.handleSessionExpired();
+    });
+    const toast = await findByText('Your session expired');
+    setLocation('/login?next=%2Fbrowse&notice=session_expired');
+    rerender(<SessionEvents />);
+    await waitFor(() => expect(toast).not.toBeInTheDocument());
   });
 
   it('stays quiet on an explicit sign-out', async () => {

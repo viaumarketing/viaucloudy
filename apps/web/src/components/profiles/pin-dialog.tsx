@@ -18,7 +18,8 @@ import { routes } from '@/lib/routes';
 
 export const PIN_LENGTH = 4;
 
-export type PinOutcome = 'ok' | 'invalid_pin' | 'rate_limited' | 'pin_required';
+/** `error`: the request failed for another reason (network, server) — the caller has reported it. */
+export type PinOutcome = 'ok' | 'invalid_pin' | 'rate_limited' | 'pin_required' | 'error';
 
 export interface PinDialogProps {
   profile: Profile | null;
@@ -31,6 +32,7 @@ const MESSAGES: Record<Exclude<PinOutcome, 'ok'>, string> = {
   invalid_pin: 'That PIN is not right. Try again.',
   pin_required: 'Enter the 4-digit PIN.',
   rate_limited: 'Too many wrong PINs. This profile is locked for 15 minutes.',
+  error: 'Something went wrong. Try again.',
 };
 
 /** "Enter your PIN" for a locked profile: one numeric field shown as four boxes, submits on the 4th digit. */
@@ -61,8 +63,9 @@ export function PinDialog({ profile, onOpenChange, onSubmit }: PinDialogProps) {
         inputRef.current?.focus();
       }
     } catch {
-      setError('Something went wrong. Try again.');
+      setError(MESSAGES.error);
       setPin('');
+      inputRef.current?.focus();
     } finally {
       setBusy(false);
     }
@@ -115,7 +118,10 @@ export function PinDialog({ profile, onOpenChange, onSubmit }: PinDialogProps) {
                 onChange={(e) => onChange(e.target.value)}
                 onFocus={() => setFocused(true)}
                 onBlur={() => setFocused(false)}
-                disabled={busy}
+                // Read-only (not disabled) while checking: a disabled input drops focus, and the next try
+                // would need a click first.
+                readOnly={busy}
+                aria-busy={busy || undefined}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? errorId : undefined}
                 className="absolute inset-0 z-10 size-full cursor-text opacity-0"

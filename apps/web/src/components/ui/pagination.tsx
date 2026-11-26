@@ -30,8 +30,10 @@ export function LoadMore({
     latest.current = { hasMore, loading, onLoadMore };
   });
 
+  // Re-observed whenever the button (re)appears or a page finished loading: a fresh observer reports the
+  // current intersection at once, so a short page that leaves the button in view keeps loading.
   useEffect(() => {
-    if (!auto || !ref.current || typeof IntersectionObserver === 'undefined') return;
+    if (!auto || !hasMore || loading || !ref.current || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
       (entries) => {
         const { hasMore: more, loading: busy, onLoadMore: load } = latest.current;
@@ -41,7 +43,7 @@ export function LoadMore({
     );
     observer.observe(ref.current);
     return () => observer.disconnect();
-  }, [auto]);
+  }, [auto, hasMore, loading]);
 
   if (!hasMore) return null;
   return (

@@ -1,0 +1,103 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { FakeApi } from '../../../test/fake-api';
+import { IDS, kidsProfile, lockedProfile, makeMe, makeProfile, makeTokens } from '../../../test/fixtures';
+import { navigation, setLocation } from '../../../test/navigation';
+import { renderApp } from '../../../test/render';
+import { MarketingHeader } from './marketing-header';
+import { WatchHeader } from './watch-header';
+
+const openLink = () => screen.findByRole('link', { name: 'Open ViauCloudy' });
+
+describe('<MarketingHeader>', () => {
+  it('offers sign-in and sign-up to visitors', async () => {
+    renderApp(<MarketingHeader />);
+    expect(await screen.findByRole('link', { name: 'Get started' })).toHaveAttribute('href', '/signup');
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+  });
+
+  it('opens the plans page for an account without a plan (not the profile picker)', async () => {
+    renderApp(<MarketingHeader />, { me: makeMe({ profile: null, entitlements: { active: false } }) });
+    expect(await openLink()).toHaveAttribute('href', '/plans?notice=subscription_required');
+  });
+
+  it('opens "Who’s watching?" for a subscriber without a profile, else the profile’s home', async () => {
+    const { unmount } = renderApp(<MarketingHeader />, { me: makeMe({ profile: null }) });
+    expect(await openLink()).toHaveAttribute('href', '/profiles');
+    unmount();
+    renderApp(<MarketingHeader />, { me: makeMe({ profile: kidsProfile() }) });
+    expect(await openLink()).toHaveAttribute('href', '/kids');
+  });
+
+  it('signs out from the account menu and goes home', async () => {
+    setLocation('/plans');
+    const { session } = renderApp(<MarketingHeader />, { me: makeMe() });
+    await userEvent.click(await screen.findByRole('button', { name: /account menu/i }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
+    expect(navigation.router.replace).toHaveBeenCalledWith('/');
+    expect(session.getSnapshot()).toEqual({ status: 'signedOut', reason: 'signed_out' });
+  });
+});
+
+describe('<WatchHeader>', () => {
+  const api = () => new FakeApi().on('GET', '/profiles', () => [makeProfile(), kidsProfile()]);
+
+  it('shows the full navigation with the current page marked', async () => {
+    setLocation('/browse/movies');
+    renderApp(<WatchHeader />, { me: makeMe(), api: api() });
+    const nav = await screen.findByRole('navigation', { name: 'Main' });
+    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Home',
+      'Shows',
+      'Movies',
+      'New & Popular',
+      'My List',
+    ]);
+    expect(within(nav).getByRole('link', { name: 'Movies' })).toHaveAttribute('aria-current', 'page');
+    expect(within(nav).getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('link', { name: 'Search' })).toHaveAttribute('href', '/search');
+  });
+
+  it('gives kids profiles a simplified navigation and a way out', async () => {
+    setLocation('/kids');
+    renderApp(<WatchHeader />, { me: makeMe({ profile: kidsProfile() }), api: api() });
+    const nav = await screen.findByRole('navigation', { name: 'Main' });
+    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'My List']);
+    expect(screen.getByRole('link', { name: /exit kids/i })).toHaveAttribute('href', '/profiles');
+    await userEvent.click(screen.getByRole('button', { name: /profile menu/i }));
+    expect(screen.queryByRole('menuitem', { name: /admin dashboard/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /manage profiles/i })).not.toBeInTheDocument();
+  });
+
+  it('switches profiles from the menu (locked ones through the PIN prompt)', async () => {
+    setLocation('/browse');
+    const profiles = [makeProfile(), lockedProfile(), kidsProfile()];
+    const fake = new FakeApi()
+      .on('GET', '/profiles', () => profiles)
+      .on('POST', '/auth/profile', () => {
+        setMe(makeMe({ profile: kidsProfile() }));
+        return makeTokens(makeMe({ profile: kidsProfile() }));
+      });
+    const { setMe } = renderApp(<WatchHeader />, { me: makeMe(), api: fake });
+    await userEvent.click(await screen.findByRole('button', { name: /profile menu/i }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: /quinn/i }));
+    expect(navigation.router.push).toHaveBeenCalledWith(`/profiles?select=${IDS.locked}`);
+    expect(fake.calls.some((c) => c.path === '/auth/profile')).toBe(false);
+
+    await userEvent.click(screen.getByRole('button', { name: /profile menu/i }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Pip' }));
+    await waitFor(() => expect(navigation.router.push).toHaveBeenCalledWith('/kids'));
+    expect(fake.calls.find((c) => c.path === '/auth/profile')?.body).toEqual({ profileId: IDS.kids });
+  });
+
+  it('offers the admin dashboard to staff', async () => {
+    setLocation('/browse');
+    renderApp(<WatchHeader />, { me: makeMe({ role: 'admin' }), api: api() });
+    await userEvent.click(await screen.findByRole('button', { name: /profile menu/i }));
+    expect(await screen.findByRole('menuitem', { name: /admin dashboard/i })).toHaveAttribute(
+      'href',
+      '/admin',
+    );
+  });
+});

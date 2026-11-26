@@ -31,18 +31,24 @@ export function ProfilesScreen({ next, manage: initialManage = false, selectId }
   const select = useSelectProfile();
   const router = useRouter();
   const { error: toastError } = useToast();
-  const [manage, setManage] = useState(initialManage);
+  const [manageRequested, setManage] = useState(initialManage);
   const [pinFor, setPinFor] = useState<Profile | null>(null);
   const [editor, setEditor] = useState<ProfileEditorTarget | null>(null);
   const [choosing, setChoosing] = useState<string | null>(null);
   const autoSelected = useRef(false);
+  // Set synchronously: two clicks in one tick both see `choosing === null`.
+  const selecting = useRef(false);
 
   const list = profiles.data ?? [];
   const maxProfiles = session.me?.entitlements.maxProfiles ?? 1;
   const kidsSession = session.isKidsProfile;
+  // A kids profile session may not add, edit or delete profiles (the API answers 403): never offer it, not
+  // even through `?manage=1`.
+  const manage = manageRequested && !kidsSession;
   const canAdd = !kidsSession && list.length < maxProfiles;
 
   const choose = async (profile: Profile, pin?: string): Promise<PinOutcome> => {
+    selecting.current = true;
     setChoosing(profile.id);
     try {
       const result = await select.mutateAsync({ profileId: profile.id, pin });
@@ -53,9 +59,11 @@ export function ProfilesScreen({ next, manage: initialManage = false, selectId }
       router.replace(postAuthDestination(deriveSession({ status: 'signedIn', me: result.me }), next));
       return 'ok';
     } catch (err) {
-      toastError('Could not open that profile', describeError(err).message);
-      return 'pin_required';
+      // The PIN dialog shows its own message; a tile click has nowhere else to report it.
+      if (pin === undefined) toastError('Could not open that profile', describeError(err).message);
+      return 'error';
     } finally {
+      selecting.current = false;
       setChoosing(null);
     }
   };
@@ -73,6 +81,7 @@ export function ProfilesScreen({ next, manage: initialManage = false, selectId }
 
   const onTile = (profile: Profile) => {
     if (manage) return setEditor({ mode: 'edit', profile });
+    if (selecting.current) return; // a selection is already on its way
     if (profile.hasPin && profile.id !== session.profileId) return setPinFor(profile);
     void choose(profile);
   };
@@ -137,7 +146,6 @@ export function ProfilesScreen({ next, manage: initialManage = false, selectId }
               variant={manage ? 'primary' : 'outline'}
               size="lg"
               onClick={() => setManage((m) => !m)}
-              aria-pressed={manage}
             >
               {manage ? 'Done' : 'Manage profiles'}
             </Button>
