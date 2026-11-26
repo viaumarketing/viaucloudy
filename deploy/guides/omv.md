@@ -78,7 +78,7 @@ No output means only `docker-compose.yml`.
      - path:
          - /srv/dev-disk-by-uuid-XXXX/appdata/viaucloudy/docker-compose.yml
          # Add-ons: list the same files as COMPOSE_FILE in .env, for example
-         # - /srv/dev-disk-by-uuid-XXXX/appdata/viaucloudy/docker-compose.vaapi.yml
+         #- /srv/dev-disk-by-uuid-XXXX/appdata/viaucloudy/docker-compose.vaapi.yml
    ```
 
    Leave **Environment** empty. ViauCloudy's settings are in its own `.env`.
@@ -130,7 +130,7 @@ General problems: [Troubleshooting](../README.md#7-troubleshooting). openmediava
 | Problem | What to do |
 |---|---|
 | `required variable POSTGRES_PASSWORD is missing` | The path in the plugin file does not point at the folder with `.env`. |
-| `include` is not recognised | Docker Compose is older than 2.20. Update Docker (`apt update && apt upgrade`), or start ViauCloudy over SSH: `cd <ViauCloudy folder> && docker compose up -d`. |
+| `include` or `!reset` is not recognised | Docker Compose is older than 2.24.4. Update Docker (`apt update && apt upgrade`), or start ViauCloudy over SSH: `cd <ViauCloudy folder> && docker compose up -d`. |
 | Port 8080 is used by another service | Set another `HTTP_PORT` (and `PUBLIC_URL`) in `.env`, then **Down** / **Up**. |
 | Library empty, `permission denied` on `/media/...` | Give the PUID user read access to the shared folder (step 1.5). |
 | Logs | **Services → Compose → Containers** → select `viaucloudy-server-1` → **Logs**, or `cd <ViauCloudy folder> && docker compose logs -f server`. |

@@ -13,7 +13,8 @@ const profileIdOf = (state: SessionState): string | null =>
  * Keeps the query cache consistent with the session:
  *  - signing out, expiry or a different account → `queryClient.clear()` (nothing of the old account survives);
  *  - another profile selected → every profile-scoped (catalog) cache is removed;
- *  - a query failing with 401 → `session.handleSessionExpired()` (covers clients not built by `createAppClient`).
+ *  - a query or mutation failing with 401 → `session.handleSessionExpired()` (covers clients not built by
+ *    `createAppClient`).
  * Returns the unsubscribe function. `ViauCloudyProvider` calls this for you.
  */
 export function bindQueryClient(session: SessionStore, queryClient: QueryClient): () => void {
@@ -29,17 +30,15 @@ export function bindQueryClient(session: SessionStore, queryClient: QueryClient)
       queryClient.removeQueries({ queryKey: queryKeys.profile.all });
     }
   });
-  const unsubscribeCache = queryClient.getQueryCache().subscribe((event) => {
-    if (
-      event.type === 'updated' &&
-      event.action.type === 'error' &&
-      isApiError(event.action.error, 'unauthorized')
-    ) {
+  const onUpdate = (event: { type: string; action?: { type: string; error?: unknown } }) => {
+    if (event.type === 'updated' && event.action?.type === 'error' && isApiError(event.action.error, 'unauthorized'))
       void session.handleSessionExpired();
-    }
-  });
+  };
+  const unsubscribeQueries = queryClient.getQueryCache().subscribe(onUpdate);
+  const unsubscribeMutations = queryClient.getMutationCache().subscribe(onUpdate);
   return () => {
     unsubscribeSession();
-    unsubscribeCache();
+    unsubscribeQueries();
+    unsubscribeMutations();
   };
 }

@@ -29,6 +29,7 @@ import {
   isEnabled,
   nextCursor,
   useAdminScope,
+  usePreviousDataWithin,
   type Cursor,
   type InfiniteQueryOptions,
   type QueryOptions,
@@ -232,9 +233,10 @@ export function useMatchCandidates(
   const api = useApi();
   const scope = useAdminScope();
   const id = titleId ?? '';
+  const placeholderData = usePreviousDataWithin(queryKeys.admin.matchCandidatesAll(id));
   return useQuery({
     retry: false,
-    placeholderData: keepPreviousData,
+    placeholderData,
     ...options,
     queryKey: queryKeys.admin.matchCandidates(id, query),
     queryFn: () => api.metadata.matchCandidates(id, query),

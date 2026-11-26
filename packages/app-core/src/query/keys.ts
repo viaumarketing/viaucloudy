@@ -72,12 +72,15 @@ const profileKeys = {
   title: (profileId: string, titleId: string) => [ROOT, 'profile', profileId, 'title', titleId] as const,
   titleDetail: (profileId: string, titleId: string) =>
     [ROOT, 'profile', profileId, 'title', titleId, 'detail'] as const,
+  seasons: (profileId: string, titleId: string) =>
+    [ROOT, 'profile', profileId, 'title', titleId, 'season'] as const,
   season: (profileId: string, titleId: string, seasonNumber: number) =>
     [ROOT, 'profile', profileId, 'title', titleId, 'season', seasonNumber] as const,
   similar: (profileId: string, titleId: string, limit?: number) =>
     [ROOT, 'profile', profileId, 'title', titleId, 'similar', compact({ limit })] as const,
   next: (profileId: string, titleId: string, episodeId?: string | null) =>
     [ROOT, 'profile', profileId, 'title', titleId, 'next', episodeId ?? null] as const,
+  searchAll: (profileId: string) => [ROOT, 'profile', profileId, 'search'] as const,
   search: (profileId: string, q: string, limit?: number) =>
     [ROOT, 'profile', profileId, 'search', q.trim(), compact({ limit })] as const,
   person: (profileId: string, personId: string) => [ROOT, 'profile', profileId, 'person', personId] as const,
@@ -102,6 +105,8 @@ const adminKeys = {
     [ROOT, 'admin', 'titles', 'list', compact(filters)] as const,
   /** Prefix of a title's admin detail and its match candidates. */
   title: (titleId: string) => [ROOT, 'admin', 'titles', 'detail', titleId] as const,
+  matchCandidatesAll: (titleId: string) =>
+    [ROOT, 'admin', 'titles', 'detail', titleId, 'match-candidates'] as const,
   matchCandidates: (titleId: string, query: MatchCandidatesQuery = {}) =>
     [ROOT, 'admin', 'titles', 'detail', titleId, 'match-candidates', compact(query)] as const,
   collectionsAll: () => [ROOT, 'admin', 'collections'] as const,

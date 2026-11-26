@@ -79,7 +79,7 @@ both files.
      - path:
          - /share/Container/viaucloudy/docker-compose.yml
          # Hardware transcoding (Intel): remove the # at the start of the next line
-         # - /share/Container/viaucloudy/docker-compose.vaapi.yml
+         #- /share/Container/viaucloudy/docker-compose.vaapi.yml
    ```
 
    List the same files as the `COMPOSE_FILE` line from step 2. Indentation matters: use spaces, not tabs.

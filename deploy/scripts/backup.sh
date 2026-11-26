@@ -7,7 +7,7 @@
 # Each run creates  <dest>/viaucloudy-YYYYMMDD-HHMMSS/  with:
 #   database.dump      PostgreSQL dump (pg_dump custom format) - accounts, libraries, plans, history
 #   config.tar.gz      DATA_PATH/config without caches - secret key, downloaded/uploaded artwork
-#   settings.tar.gz    .env, docker-compose*.yml and caddy/ (keep backups private: .env holds passwords)
+#   settings.tar.gz    .env, compose files and caddy/ (keep backups private: .env holds passwords)
 #   caddy-data.tar.gz  HTTPS certificates (only when Caddy has some)
 #   MANIFEST.txt       what was backed up and with which image versions
 # The stack keeps running. Schedule it daily, e.g. with Synology Task Scheduler, Unraid User Scripts or cron.

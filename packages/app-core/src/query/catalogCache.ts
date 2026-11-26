@@ -13,10 +13,11 @@ type QueryFilter = { queryKey: QueryKey; predicate?: (query: Query) => boolean }
 
 /**
  * Records the previous data of every query it changes so an optimistic update can be rolled back exactly
- * (untouched queries keep their data and timestamps).
+ * (untouched queries keep their data and timestamps). Queries removed from the cache meanwhile (sign-out,
+ * profile switch) stay removed.
  */
 export class CacheTransaction {
-  private readonly previous = new Map<string, { key: QueryKey; data: unknown }>();
+  private readonly previous = new Map<string, { query: Query; data: unknown }>();
 
   constructor(private readonly queryClient: QueryClient) {}
 
@@ -26,14 +27,16 @@ export class CacheTransaction {
       if (data === undefined) continue;
       const next = updater(data);
       if (next === data) continue;
-      if (!this.previous.has(query.queryHash))
-        this.previous.set(query.queryHash, { key: query.queryKey, data });
+      if (!this.previous.has(query.queryHash)) this.previous.set(query.queryHash, { query, data });
       this.queryClient.setQueryData(query.queryKey, next);
     }
   }
 
   rollback(): void {
-    for (const { key, data } of this.previous.values()) this.queryClient.setQueryData(key, data);
+    const cache = this.queryClient.getQueryCache();
+    for (const [hash, { query, data }] of this.previous) {
+      if (cache.get(hash) === query) this.queryClient.setQueryData(query.queryKey, data);
+    }
     this.previous.clear();
   }
 }

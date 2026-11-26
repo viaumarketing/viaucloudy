@@ -28,7 +28,11 @@ export function MarketingHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-white/5 bg-bg/75 backdrop-blur-xl supports-[backdrop-filter]:bg-bg/60">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:gap-6 sm:px-6 lg:px-8">
-        <Link href={routes.home} className="focus-ring -m-1 shrink-0 rounded-md p-1" aria-label="ViauCloudy home">
+        <Link
+          href={routes.home}
+          className="focus-ring -m-1 shrink-0 rounded-md p-1"
+          aria-label="ViauCloudy home"
+        >
           <Logo className="hidden h-8 sm:block" decorative />
           <Logo variant="mark" className="h-9 sm:hidden" decorative />
         </Link>

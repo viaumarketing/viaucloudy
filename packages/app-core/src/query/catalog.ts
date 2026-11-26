@@ -1,5 +1,4 @@
 import {
-  keepPreviousData,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -38,6 +37,7 @@ import { queryKeys } from './keys';
 import {
   isEnabled,
   nextCursor,
+  usePreviousDataWithin,
   useProfileScope,
   type Cursor,
   type InfiniteQueryOptions,
@@ -117,8 +117,9 @@ export type BrowseFilters = Omit<BrowseOptions, 'cursor' | 'signal'>;
 export function useBrowse(filters: BrowseFilters = {}, options?: InfiniteQueryOptions<TitleCardPage>) {
   const api = useApi();
   const scope = useProfileScope();
+  const placeholderData = usePreviousDataWithin(queryKeys.profile.browseAll(scope.profileId));
   return useInfiniteQuery({
-    placeholderData: keepPreviousData,
+    placeholderData,
     ...options,
     queryKey: queryKeys.profile.browse(scope.profileId, filters),
     queryFn: ({ pageParam, signal }) => api.catalog.browse({ ...filters, cursor: pageParam, signal }),
@@ -184,8 +185,10 @@ export function useSeason(
   const scope = useProfileScope();
   const id = titleId ?? '';
   const season = seasonNumber ?? -1;
+  // Switching seasons keeps the episode list on screen; another title never shows this one's episodes.
+  const placeholderData = usePreviousDataWithin(queryKeys.profile.seasons(scope.profileId, id));
   return useQuery({
-    placeholderData: keepPreviousData,
+    placeholderData,
     ...options,
     queryKey: queryKeys.profile.season(scope.profileId, id, season),
     queryFn: ({ signal }) => api.catalog.season(id, season, { signal }),
@@ -226,8 +229,9 @@ export function useSearch(query: string, opts: SearchOptions = {}, options?: Que
   const api = useApi();
   const scope = useProfileScope();
   const debouncedQuery = useDebouncedValue(query.trim(), opts.debounceMs ?? 250);
+  const placeholderData = usePreviousDataWithin(queryKeys.profile.searchAll(scope.profileId));
   const result = useQuery({
-    placeholderData: keepPreviousData,
+    placeholderData,
     ...options,
     queryKey: queryKeys.profile.search(scope.profileId, debouncedQuery, opts.limit),
     queryFn: ({ signal }) => api.catalog.search(debouncedQuery, { limit: opts.limit, signal }),

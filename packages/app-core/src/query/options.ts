@@ -1,4 +1,5 @@
 import type { InfiniteData, QueryKey, UseInfiniteQueryOptions, UseQueryOptions } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { useSession } from '../session/hooks';
 
 /** Extra options accepted by every query hook (`queryKey`, `queryFn` and `select` are fixed by the hook). */
@@ -54,3 +55,22 @@ export const isEnabled = (
   options: { enabled?: boolean } | undefined,
   ...conditions: boolean[]
 ): boolean => scope.enabled && (options?.enabled ?? true) && conditions.every(Boolean);
+
+const startsWith = (key: QueryKey, prefix: QueryKey): boolean =>
+  prefix.length <= key.length && prefix.every((part, i) => key[i] === part);
+
+/**
+ * `keepPreviousData`, limited to a previous query whose key starts with `prefix`: changing a filter, a season or
+ * the search term keeps the old results on screen while the new ones load, but switching profiles (or titles)
+ * never shows the previous one's data — a kids profile must not glimpse an adult profile's results.
+ */
+export const keepPreviousWithin =
+  (prefix: QueryKey) =>
+  <T>(previousData: T | undefined, previousQuery: { queryKey: QueryKey } | undefined): T | undefined =>
+    previousQuery && startsWith(previousQuery.queryKey, prefix) ? previousData : undefined;
+
+/** `keepPreviousWithin(prefix)`, referentially stable while the prefix is the same. */
+export function usePreviousDataWithin(prefix: QueryKey) {
+  const hash = JSON.stringify(prefix);
+  return useMemo(() => keepPreviousWithin(JSON.parse(hash) as QueryKey), [hash]);
+}

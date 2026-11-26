@@ -32,6 +32,8 @@ export class SessionStore extends ExternalStore<SessionState> {
   private meSeq = 0;
   private bootstrapped = false;
   private bootstrapping: Promise<SessionState> | null = null;
+  /** The server-side logout of the last `signOut()`; a new sign-in waits for it (it clears the stored tokens). */
+  private signingOut: Promise<void> | null = null;
   private readonly unsubscribeStorage: () => void;
 
   constructor(readonly api: ApiClient) {
@@ -61,6 +63,7 @@ export class SessionStore extends ExternalStore<SessionState> {
 
   async signIn(input: SignInInput): Promise<Me> {
     const epoch = ++this.epoch;
+    await this.signOutSettled();
     await this.api.auth.login({ email: input.email, password: input.password });
     return this.loadMe(epoch);
   }
@@ -68,6 +71,7 @@ export class SessionStore extends ExternalStore<SessionState> {
   /** Creates the account (the first account on a server becomes its owner) and signs in. */
   async signUp(input: SignUpInput): Promise<Me> {
     const epoch = ++this.epoch;
+    await this.signOutSettled();
     await this.api.auth.register({
       email: input.email,
       password: input.password,
@@ -81,7 +85,10 @@ export class SessionStore extends ExternalStore<SessionState> {
     ++this.epoch;
     this.bootstrapped = true;
     this.setState({ status: 'signedOut', reason: 'signed_out' });
-    await this.api.auth.logout().catch(noop);
+    const logout = this.api.auth.logout().then(noop, noop);
+    this.signingOut = logout;
+    await logout;
+    if (this.signingOut === logout) this.signingOut = null;
   }
 
   /**
@@ -98,7 +105,14 @@ export class SessionStore extends ExternalStore<SessionState> {
       if (isApiError(err, 'rate_limited')) return { ok: false, reason: 'rate_limited' };
       throw err;
     }
-    return { ok: true, me: await this.loadMe(epoch) };
+    try {
+      return { ok: true, me: await this.loadMe(epoch) };
+    } catch (err) {
+      // The stored token now carries the new profile: never keep showing (and caching catalog data for) the
+      // previous one — fall back to "Who's watching?" until a selection completes.
+      if (epoch === this.epoch) this.patchMe((me) => ({ ...me, profile: null }));
+      throw err;
+    }
   }
 
   /**
@@ -190,6 +204,11 @@ export class SessionStore extends ExternalStore<SessionState> {
       this.setState({ status: 'signedIn', me });
     }
     return me;
+  }
+
+  /** `api.auth.logout()` clears the stored tokens when it settles: a sign-in must not store its tokens before. */
+  private async signOutSettled(): Promise<void> {
+    while (this.signingOut) await this.signingOut;
   }
 
   private apply(epoch: number, state: SessionState): SessionState {

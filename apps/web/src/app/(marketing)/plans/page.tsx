@@ -26,6 +26,7 @@ export default async function PlansPage({ searchParams }: PageSearchParams) {
           'POST /billing/checkout → useCheckout()',
           'GET /system/info → billing.enabled',
         ]}
+        className={isNotice(notice) ? 'pt-10 sm:pt-12' : undefined}
       />
     </>
   );

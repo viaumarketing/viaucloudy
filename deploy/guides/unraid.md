@@ -60,7 +60,7 @@ No output means only `docker-compose.yml`.
      - path:
          - /mnt/user/appdata/viaucloudy/docker-compose.yml
          # Add-ons: list the same files as COMPOSE_FILE in .env, for example
-         # - /mnt/user/appdata/viaucloudy/docker-compose.vaapi.yml
+         #- /mnt/user/appdata/viaucloudy/docker-compose.vaapi.yml
    ```
 
    and **Save Changes**. If it asks for web UI labels, you can skip them or enter
@@ -72,7 +72,7 @@ No output means only `docker-compose.yml`.
    `-db-1`) to `/mnt/user/appdata/viaucloudy/.env`
    ([why](../README.md#4-using-your-nass-container-app)).
 
-The `include:` part needs Docker Compose 2.20 or newer. Check with `docker compose version` in the terminal.
+The project file needs Docker Compose 2.24.4 or newer. Check with `docker compose version` in the terminal.
 Current versions of the plugin bring a newer one.
 
 ## 4. First start

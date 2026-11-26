@@ -213,9 +213,10 @@ docker run --rm --network "$network" --entrypoint wget caddy:2.11-alpine -q -O /
   --post-data '{"email":"nobody@example.com","password":"wrong-pass-1","device":{"name":"x","platform":"web"}}' \
   http://caddy:8090/api/v1/auth/login >/dev/null 2>&1 || true
 [[ $(login_ip) == 198.51.100.77 ]] || fail "via caddy:8090 the server saw $(login_ip), expected 198.51.100.77"
-docker run --rm --network "$network" --entrypoint wget caddy:2.11-alpine -q -S -O /dev/null \
-  --header 'X-Forwarded-Proto: https' http://caddy:8090/ 2>&1 | grep -qi strict-transport-security ||
-  fail "no HSTS behind the trusted TLS-terminating tunnel"
+# (Output captured first: `cmd | grep -q` under pipefail fails at random when grep exits before cmd is done.)
+headers=$(docker run --rm --network "$network" --entrypoint wget caddy:2.11-alpine -q -S -O /dev/null \
+  --header 'X-Forwarded-Proto: https' http://caddy:8090/ 2>&1 || true)
+grep -qi strict-transport-security <<<"$headers" || fail "no HSTS behind the trusted TLS-terminating tunnel"
 if curl -s -m 3 -o /dev/null "http://127.0.0.1:8090/"; then fail "port 8090 is reachable from the host"; fi
 ok "visitor address taken from the right end of X-Forwarded-For, HSTS for tunnel HTTPS, 8090 not published"
 
@@ -242,7 +243,8 @@ step "graceful stop, restart and persistence"
 start=$SECONDS
 dc stop server >/dev/null 2>&1
 ((SECONDS - start < 15)) || fail "the server needed $((SECONDS - start))s to stop (SIGTERM not delivered?)"
-dc logs --no-log-prefix server 2>&1 | grep -q '"msg":"shutting down"' || fail "no graceful shutdown in the log"
+server_log=$(dc logs --no-log-prefix server 2>&1)
+grep -q '"msg":"shutting down"' <<<"$server_log" || fail "no graceful shutdown in the log"
 ok "server stopped gracefully in $((SECONDS - start))s"
 dc restart >/dev/null 2>&1
 for service in db server web caddy; do wait_healthy "$service"; done

@@ -5,14 +5,15 @@
 #   2. docker compose up -d
 #   3. open http://<your-NAS-IP>:8080 and create the owner account
 #
-# Add-ons live in separate files and are switched on with COMPOSE_FILE in .env, so this file never needs
-# editing (see .env.example):
+# Add-ons live in separate files, so this file never needs editing. On the command line switch them on with
+# COMPOSE_FILE in .env (see .env.example); NAS container apps list them in their project file (see README.md):
 #   docker-compose.vaapi.yml    Intel / AMD hardware transcoding (VAAPI, Intel Quick Sync)
 #   docker-compose.nvidia.yml   NVIDIA hardware transcoding (NVENC)
 #   docker-compose.tmpfs.yml    transcode scratch space in RAM
 #   docker-compose.https.yml    ports 80 + 443 for automatic HTTPS with your own domain
+#   docker-compose.tunnel.yml   Cloudflare Tunnel for NAS container apps (same as COMPOSE_PROFILES=tunnel)
 #   docker-compose.build.yml    build the images from source instead of downloading them
-# Remote access with Cloudflare Tunnel: set TUNNEL_TOKEN and COMPOSE_PROFILES=tunnel in .env.
+# Remote access with Cloudflare Tunnel: set TUNNEL_TOKEN and COMPOSE_PROFILES=tunnel (or the tunnel add-on).
 #
 # All data lives below DATA_PATH (default ./data) - back up this folder together with .env,
 # or use scripts/backup.sh.

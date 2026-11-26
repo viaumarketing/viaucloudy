@@ -70,7 +70,7 @@ The second command shows the compose files your hardware choice needs. No output
      - path:
          - /mnt/tank/apps/viaucloudy/docker-compose.yml
          # Add-ons: list the same files as COMPOSE_FILE in .env, for example
-         # - /mnt/tank/apps/viaucloudy/docker-compose.vaapi.yml
+         #- /mnt/tank/apps/viaucloudy/docker-compose.vaapi.yml
    ```
 
 4. **Save**. TrueNAS downloads ViauCloudy (a few minutes the first time). **Apps → Installed** then shows

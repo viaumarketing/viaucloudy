@@ -22,6 +22,7 @@ export type DeviceCodeState =
 export const SLOW_DOWN_STEP_MS = 5_000;
 
 const IDLE: DeviceCodeState = Object.freeze({ status: 'idle' });
+const noop = () => undefined;
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -102,8 +103,13 @@ export class DeviceCodeSignIn extends ExternalStore<DeviceCodeState> {
         // Network error / server hiccup: keep polling until the code expires.
         continue;
       }
-      if (signal.aborted) return this.getSnapshot();
-      // The code is redeemed now; a failing /auth/me is reported (the stored tokens stay valid for a retry).
+      // The code is redeemed and its tokens are stored: finish signing in even when the screen was left
+      // meanwhile (the viewer did approve), so the app never ends up half signed in.
+      if (signal.aborted) {
+        void this.session.completeSignIn().catch(noop);
+        return this.getSnapshot();
+      }
+      // A failing /auth/me is reported (the stored tokens stay valid: `session.bootstrap()` retries).
       await this.session.completeSignIn();
       return this.finish(controller, { status: 'approved' });
     }
