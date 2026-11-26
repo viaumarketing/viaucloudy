@@ -6,7 +6,7 @@ than the processor and with far less power, so several people can watch converte
 GPU everything still works, just with fewer simultaneous conversions.
 
 [Which GPUs work](#which-gpus-work) · [Intel and AMD](#intel-and-amd-vaapi-and-quick-sync) ·
-[NVIDIA](#nvidia) · [Check that it works](#check-that-it-works) · [Tuning](#tuning) ·
+[NVIDIA](#nvidia) · [Check that it works](#check-that-it-works) · [When transcoding is slow](#when-transcoding-is-slow) ·
 [Troubleshooting](#troubleshooting)
 
 ## Which GPUs work
@@ -125,7 +125,7 @@ files.
    switches that stream to the CPU by itself and logs `hardware transcode failed; falling back to software`.
    **Now playing** then shows no hardware acceleration for it. Playback continues either way.
 
-## Tuning
+## When transcoding is slow
 
 In **Admin → Settings → Transcoding**:
 

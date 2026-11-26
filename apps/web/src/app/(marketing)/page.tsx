@@ -29,7 +29,10 @@ export default function LandingPage() {
     <>
       <SetupRedirect />
       <section className="relative overflow-hidden">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 -bottom-24 flex justify-center gap-4 opacity-60 [mask-image:linear-gradient(to_top,transparent,black_70%)]">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 -bottom-24 flex justify-center gap-4 opacity-60 [mask-image:linear-gradient(to_top,transparent,black_70%)]"
+        >
           {Array.from({ length: 9 }, (_, i) => (
             <div
               key={i}
@@ -46,7 +49,8 @@ export default function LandingPage() {
             Movies and shows, <span className="text-brand-gradient">streamed from your own cloud.</span>
           </h1>
           <p className="mt-6 max-w-2xl text-lg text-pretty text-muted">
-            Pick a plan, create a profile for everyone at home and start watching on any screen. Cancel anytime.
+            Pick a plan, create a profile for everyone at home and start watching on any screen. Cancel
+            anytime.
           </p>
           <div className="mt-10 flex flex-col gap-3 sm:flex-row">
             <Button asChild size="xl">
@@ -66,7 +70,9 @@ export default function LandingPage() {
           <ul className="grid gap-6 md:grid-cols-3">
             {FEATURES.map((feature) => (
               <li key={feature.title} className="rounded-2xl border border-border bg-surface/70 p-6">
-                <div className="mb-4 flex size-11 items-center justify-center rounded-xl bg-primary/12 text-primary [&_svg]:size-5">{feature.icon}</div>
+                <div className="mb-4 flex size-11 items-center justify-center rounded-xl bg-primary/12 text-primary [&_svg]:size-5">
+                  {feature.icon}
+                </div>
                 <h3 className="font-display text-lg font-bold text-fg">{feature.title}</h3>
                 <p className="mt-2 text-sm text-muted">{feature.body}</p>
               </li>
@@ -76,7 +82,8 @@ export default function LandingPage() {
             <Badge variant="info" size="sm" className="mr-2 align-middle">
               Coming soon
             </Badge>
-            The full storefront — plan comparison, FAQ and featured titles — will use <code className="font-mono text-muted">GET /plans</code> and{' '}
+            The full storefront — plan comparison, FAQ and featured titles — will use{' '}
+            <code className="font-mono text-muted">GET /plans</code> and{' '}
             <code className="font-mono text-muted">GET /system/info</code>.
           </p>
         </div>

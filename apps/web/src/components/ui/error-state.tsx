@@ -43,7 +43,12 @@ export function ErrorState({
           onRetry || action ? (
             <>
               {onRetry && (
-                <Button variant="secondary" onClick={onRetry} loading={retrying} leftIcon={<RefreshCw aria-hidden="true" />}>
+                <Button
+                  variant="secondary"
+                  onClick={onRetry}
+                  loading={retrying}
+                  leftIcon={<RefreshCw aria-hidden="true" />}
+                >
                   Try again
                 </Button>
               )}

@@ -96,12 +96,20 @@ export function LoginForm({ next, notice }: LoginFormProps) {
             label="Password"
             error={errors.password}
             labelAside={
-              <Link href={routes.forgotPassword} className="focus-ring rounded text-xs font-medium text-muted hover:text-fg">
+              <Link
+                href={routes.forgotPassword}
+                className="focus-ring rounded text-xs font-medium text-muted hover:text-fg"
+              >
                 Forgot password?
               </Link>
             }
           >
-            <PasswordInput ref={passwordRef} name="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <PasswordInput
+              ref={passwordRef}
+              name="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
           </FormField>
           <Button type="submit" size="lg" fullWidth loading={signIn.isPending} className="mt-2">
             Sign in

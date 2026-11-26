@@ -12,10 +12,17 @@ describe('safeNext', () => {
     expect(safeNext('/title/abc?tab=episodes')).toBe('/title/abc?tab=episodes');
   });
 
-  it.each([null, undefined, '', 'browse', 'https://evil.test/', '//evil.test', '/\\evil.test', 'javascript:alert(1)', '/a\nb'])(
-    'rejects %j',
-    (value) => expect(safeNext(value)).toBeNull(),
-  );
+  it.each([
+    null,
+    undefined,
+    '',
+    'browse',
+    'https://evil.test/',
+    '//evil.test',
+    '/\\evil.test',
+    'javascript:alert(1)',
+    '/a\nb',
+  ])('rejects %j', (value) => expect(safeNext(value)).toBeNull());
 
   it('never sends the user back to an auth page (loops)', () => {
     expect(safeNext('/login')).toBeNull();
@@ -62,10 +69,22 @@ describe('shouldRetryQuery', () => {
 
 describe('device identity', () => {
   it.each([
-    ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36', 'Chrome on macOS'],
-    ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', 'Safari on iPhone'],
-    ['Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0', 'Firefox on Windows'],
-    ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36 Edg/140.0', 'Edge on Windows'],
+    [
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36',
+      'Chrome on macOS',
+    ],
+    [
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+      'Safari on iPhone',
+    ],
+    [
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0',
+      'Firefox on Windows',
+    ],
+    [
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36 Edg/140.0',
+      'Edge on Windows',
+    ],
     ['curl/8.0', 'Browser'],
   ])('names %s', (ua, name) => expect(describeBrowser(ua)).toBe(name));
 
@@ -85,8 +104,12 @@ describe('device identity', () => {
 
 describe('describeError', () => {
   it('maps API codes to friendly copy, with overrides', () => {
-    expect(describeError(new ApiError(401, 'invalid_credentials', 'server text')).message).toBe('The email or password is incorrect.');
-    expect(describeError(new ApiError(409, 'conflict', 'x'), { conflict: 'Name taken.' }).message).toBe('Name taken.');
+    expect(describeError(new ApiError(401, 'invalid_credentials', 'server text')).message).toBe(
+      'The email or password is incorrect.',
+    );
+    expect(describeError(new ApiError(409, 'conflict', 'x'), { conflict: 'Name taken.' }).message).toBe(
+      'Name taken.',
+    );
     expect(describeError(new ApiError(500, 'weird', 'x'))).toMatchObject({ retryable: true, status: 500 });
   });
 

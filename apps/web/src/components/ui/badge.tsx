@@ -1,7 +1,8 @@
 import type { ComponentProps } from 'react';
 import { cn } from '@/lib/cn';
 
-export type BadgeVariant = 'neutral' | 'brand' | 'success' | 'warning' | 'danger' | 'info' | 'outline' | 'highlight';
+export type BadgeVariant =
+  'neutral' | 'brand' | 'success' | 'warning' | 'danger' | 'info' | 'outline' | 'highlight';
 
 const VARIANTS: Record<BadgeVariant, string> = {
   neutral: 'bg-white/10 text-fg',

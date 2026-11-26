@@ -13,12 +13,22 @@ describe('decide', () => {
 
   it('reports an unreachable server instead of redirecting', () => {
     const error = new TypeError('Failed to fetch');
-    expect(decide('account', view({ status: 'error', error }), '/account')).toEqual({ type: 'unavailable', error });
+    expect(decide('account', view({ status: 'error', error }), '/account')).toEqual({
+      type: 'unavailable',
+      error,
+    });
   });
 
   it('sends signed-out visitors to login with next and a notice', () => {
-    const decision = decide('watch', view({ status: 'signedOut', reason: 'initial' }), '/title/42?tab=episodes');
-    expect(decision).toEqual({ type: 'redirect', to: '/login?next=%2Ftitle%2F42%3Ftab%3Depisodes&notice=signin_required' });
+    const decision = decide(
+      'watch',
+      view({ status: 'signedOut', reason: 'initial' }),
+      '/title/42?tab=episodes',
+    );
+    expect(decision).toEqual({
+      type: 'redirect',
+      to: '/login?next=%2Ftitle%2F42%3Ftab%3Depisodes&notice=signin_required',
+    });
   });
 
   it('explains an expired session', () => {
@@ -29,11 +39,16 @@ describe('decide', () => {
   });
 
   it('goes home after an explicit sign-out', () => {
-    expect(decide('watch', view({ status: 'signedOut', reason: 'signed_out' }), '/browse')).toEqual({ type: 'redirect', to: '/' });
+    expect(decide('watch', view({ status: 'signedOut', reason: 'signed_out' }), '/browse')).toEqual({
+      type: 'redirect',
+      to: '/',
+    });
   });
 
   it('lets any signed-in account into account routes', () => {
-    expect(decide('account', signedIn({ profile: null, entitlements: { active: false } }), '/profiles')).toEqual({ type: 'allow' });
+    expect(
+      decide('account', signedIn({ profile: null, entitlements: { active: false } }), '/profiles'),
+    ).toEqual({ type: 'allow' });
   });
 
   it('sends accounts without a plan to the plans page before asking for a profile', () => {
@@ -44,15 +59,23 @@ describe('decide', () => {
   });
 
   it('asks for a profile when none is selected', () => {
-    expect(decide('watch', signedIn({ profile: null }), '/my-list')).toEqual({ type: 'redirect', to: '/profiles?next=%2Fmy-list' });
+    expect(decide('watch', signedIn({ profile: null }), '/my-list')).toEqual({
+      type: 'redirect',
+      to: '/profiles?next=%2Fmy-list',
+    });
   });
 
   it('treats staff as entitled', () => {
-    expect(decide('watch', signedIn({ role: 'owner', entitlements: { active: false } }), '/browse')).toEqual({ type: 'allow' });
+    expect(decide('watch', signedIn({ role: 'owner', entitlements: { active: false } }), '/browse')).toEqual({
+      type: 'allow',
+    });
   });
 
   it('routes kids profiles from the grown-up home to /kids', () => {
-    expect(decide('watch', signedIn({ profile: kidsProfile() }), '/browse')).toEqual({ type: 'redirect', to: '/kids' });
+    expect(decide('watch', signedIn({ profile: kidsProfile() }), '/browse')).toEqual({
+      type: 'redirect',
+      to: '/kids',
+    });
     expect(decide('watch', signedIn({ profile: kidsProfile() }), '/my-list')).toEqual({ type: 'allow' });
   });
 
@@ -71,7 +94,9 @@ describe('postAuthDestination', () => {
     const session = signedIn({ profile: null, entitlements: { active: false } });
     expect(postAuthDestination(session, null)).toBe('/plans?notice=subscription_required');
     expect(postAuthDestination(session, null, { welcome: true })).toBe('/plans?notice=welcome');
-    expect(postAuthDestination(session, '/browse')).toBe('/plans?notice=subscription_required&next=%2Fbrowse');
+    expect(postAuthDestination(session, '/browse')).toBe(
+      '/plans?notice=subscription_required&next=%2Fbrowse',
+    );
   });
 
   it('sends subscribers to the profile picker, keeping next', () => {
@@ -79,7 +104,9 @@ describe('postAuthDestination', () => {
   });
 
   it('honours non-watch destinations directly', () => {
-    expect(postAuthDestination(signedIn({ profile: null, entitlements: { active: false } }), '/account/billing')).toBe('/account/billing');
+    expect(
+      postAuthDestination(signedIn({ profile: null, entitlements: { active: false } }), '/account/billing'),
+    ).toBe('/account/billing');
     expect(postAuthDestination(signedIn({ role: 'owner', profile: null }), '/admin')).toBe('/admin');
   });
 

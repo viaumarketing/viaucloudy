@@ -1,0 +1,7 @@
+# Cloudflare Tunnel for NAS container apps (Synology, QNAP, Unraid, TrueNAS, OMV), which cannot switch on
+# compose profiles. Command line users can use COMPOSE_PROFILES=tunnel in .env instead. Needs TUNNEL_TOKEN in .env.
+# Needs Docker Compose 2.24.4 or newer (!reset).
+# In the Cloudflare dashboard the tunnel's public hostname must point to the service  http://caddy:8090
+services:
+  cloudflared:
+    profiles: !reset []

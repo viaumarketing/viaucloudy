@@ -43,7 +43,14 @@ const LOBES = [
   { x: 33, y: 30, r: 16 }, // top
   { x: 48, y: 41, r: 10 }, // right
 ];
-const PLAY = { points: [[27, 23.5], [42.5, 32.5], [27, 41.5]], radius: 2.2 };
+const PLAY = {
+  points: [
+    [27, 23.5],
+    [42.5, 32.5],
+    [27, 41.5],
+  ],
+  radius: 2.2,
+};
 
 const round = (n) => Math.round(n * 1000) / 1000;
 const fmt = (...nums) => nums.map(round).join(' ');
@@ -138,7 +145,8 @@ const LOCKUP = (() => {
 const gradient = (id, [from, to], [x1, y1, x2, y2]) =>
   `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${round(x1)}" y1="${round(y1)}" x2="${round(x2)}" y2="${round(y2)}"><stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient>`;
 
-const markGradient = (id) => gradient(id, COLORS.brand, [MARK_BOUNDS.x0, MARK_BOUNDS.y0, MARK_BOUNDS.x1, MARK_BOUNDS.y1]);
+const markGradient = (id) =>
+  gradient(id, COLORS.brand, [MARK_BOUNDS.x0, MARK_BOUNDS.y0, MARK_BOUNDS.x1, MARK_BOUNDS.y1]);
 
 const svgDoc = (viewBox, body, { width, height, title = 'ViauCloudy' } = {}) => {
   const [, , w, h] = viewBox;
@@ -182,7 +190,12 @@ function lockupSvg(tone, opts = {}) {
 
 function wordmarkSvg(tone) {
   const pad = 20;
-  const viewBox = [WORD_BOUNDS.x0 - pad, WORD_BOUNDS.y0 - pad, WORD_BOUNDS.x1 - WORD_BOUNDS.x0 + 2 * pad, WORD_BOUNDS.y1 - WORD_BOUNDS.y0 + 2 * pad];
+  const viewBox = [
+    WORD_BOUNDS.x0 - pad,
+    WORD_BOUNDS.y0 - pad,
+    WORD_BOUNDS.x1 - WORD_BOUNDS.x0 + 2 * pad,
+    WORD_BOUNDS.y1 - WORD_BOUNDS.y0 + 2 * pad,
+  ];
   return svgDoc(viewBox, wordBody({ tone, x: 0, y: 0, scale: 1 }));
 }
 
@@ -260,13 +273,20 @@ function ogImageSvg() {
     `<rect y="400" width="${W}" height="230" fill="url(#vc-og-fade)"/>` +
     `<g transform="translate(${fmt(lx, ly)}) scale(${round(s * 1000) / 1000})">${markBody({ gradientId: 'vc-og-mark' })}${wordBody({ tone: 'dark', x: LOCKUP.textX, y: LOCKUP.baseline, scale: LOCKUP.scale, idPrefix: 'vc-og-word' })}</g>` +
     `<g transform="translate(${fmt(tagX, 322)}) scale(${ts})"><path fill="${COLORS.textMuted}" d="${tag.d}"/></g>`;
-  return svgDoc([0, 0, W, H], body, { width: W, height: H, title: 'ViauCloudy — movies and shows, streamed from your own cloud' });
+  return svgDoc([0, 0, W, H], body, {
+    width: W,
+    height: H,
+    title: 'ViauCloudy — movies and shows, streamed from your own cloud',
+  });
 }
 
 // ---- rasterising ------------------------------------------------------------------------------------------------
 
 /** Renders `svgAt(size)` (an SVG whose width/height are `size`) to a square PNG. */
-const png = (svgAt, size) => sharp(Buffer.from(svgAt(size))).png({ compressionLevel: 9 }).toBuffer();
+const png = (svgAt, size) =>
+  sharp(Buffer.from(svgAt(size)))
+    .png({ compressionLevel: 9 })
+    .toBuffer();
 
 /** ICO with embedded PNGs (supported by every current browser). */
 function ico(images) {
@@ -326,7 +346,9 @@ await write(path.join(iconDir, 'app-icon.svg'), roundedAt(1024));
 await write(path.join(iconDir, 'app-icon-square.svg'), squareAt(1024));
 await write(path.join(iconDir, 'app-icon-maskable.svg'), maskableAt(1024));
 
-const faviconPngs = await Promise.all([16, 32, 48].map(async (size) => ({ size, data: await png(faviconAt, size) })));
+const faviconPngs = await Promise.all(
+  [16, 32, 48].map(async (size) => ({ size, data: await png(faviconAt, size) })),
+);
 const icoData = ico(faviconPngs);
 const renders = {
   'favicon-16.png': faviconPngs[0].data,
@@ -352,7 +374,10 @@ await write(path.join(appDir, 'favicon.ico'), icoData);
 await write(path.join(appDir, 'icon.svg'), favicon);
 await write(path.join(appDir, 'apple-icon.png'), renders['apple-touch-icon.png']);
 await write(path.join(appDir, 'opengraph-image.png'), ogPng);
-await write(path.join(appDir, 'opengraph-image.alt.txt'), 'ViauCloudy — movies and shows, streamed from your own cloud');
+await write(
+  path.join(appDir, 'opengraph-image.alt.txt'),
+  'ViauCloudy — movies and shows, streamed from your own cloud',
+);
 await write(path.join(publicIcons, 'icon-192.png'), renders['icon-192.png']);
 await write(path.join(publicIcons, 'icon-512.png'), renders['icon-512.png']);
 await write(path.join(publicIcons, 'maskable-512.png'), renders['maskable-512.png']);

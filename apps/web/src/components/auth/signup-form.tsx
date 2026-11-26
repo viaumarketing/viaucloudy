@@ -5,7 +5,16 @@ import { UserRoundPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useRef, useState, type FormEvent } from 'react';
 import { GuestOnly } from '@/components/guards/guard';
-import { Alert, Button, Checkbox, EmptyState, FormField, FullPageSpinner, Input, PasswordInput } from '@/components/ui';
+import {
+  Alert,
+  Button,
+  Checkbox,
+  EmptyState,
+  FormField,
+  FullPageSpinner,
+  Input,
+  PasswordInput,
+} from '@/components/ui';
 import { describeError, fieldErrors } from '@/lib/errors';
 import { loginHref, routes } from '@/lib/routes';
 import { collectErrors, PASSWORD_HINT, validateEmail, validateNewPassword } from '@/lib/validation';
@@ -88,14 +97,18 @@ export function SignupForm({ next }: { next: string | null }) {
           <div className="mb-5 grid gap-3 empty:hidden">
             {system.data?.setupRequired && (
               <Alert variant="info" title="This will be the owner account">
-                This server has no accounts yet, so the first one runs it. The <Link href={routes.setup}>setup wizard</Link> walks you
-                through it.
+                This server has no accounts yet, so the first one runs it. The{' '}
+                <Link href={routes.setup}>setup wizard</Link> walks you through it.
               </Alert>
             )}
             {failure && <Alert variant="danger">{failure}</Alert>}
           </div>
           <form noValidate onSubmit={onSubmit} className="grid gap-4" aria-label="Create account">
-            <FormField label="Your name" description="Shown on your first profile. You can change it later." error={errors.displayName}>
+            <FormField
+              label="Your name"
+              description="Shown on your first profile. You can change it later."
+              error={errors.displayName}
+            >
               <Input
                 ref={refs.displayName}
                 name="name"
@@ -120,7 +133,13 @@ export function SignupForm({ next }: { next: string | null }) {
               />
             </FormField>
             <FormField label="Password" required description={PASSWORD_HINT} error={errors.password}>
-              <PasswordInput ref={refs.password} name="new-password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <PasswordInput
+                ref={refs.password}
+                name="new-password"
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
             </FormField>
             <div className="grid gap-1.5">
               <Checkbox
@@ -130,11 +149,19 @@ export function SignupForm({ next }: { next: string | null }) {
                 label={
                   <>
                     I agree to the{' '}
-                    <Link href={routes.terms} className="font-medium text-fg underline underline-offset-2" target="_blank">
+                    <Link
+                      href={routes.terms}
+                      className="font-medium text-fg underline underline-offset-2"
+                      target="_blank"
+                    >
                       Terms of use
                     </Link>{' '}
                     and{' '}
-                    <Link href={routes.privacy} className="font-medium text-fg underline underline-offset-2" target="_blank">
+                    <Link
+                      href={routes.privacy}
+                      className="font-medium text-fg underline underline-offset-2"
+                      target="_blank"
+                    >
                       Privacy notice
                     </Link>
                     .

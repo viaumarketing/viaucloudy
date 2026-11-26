@@ -75,7 +75,8 @@ export function loadDevice(storage: StorageLike | null, userAgent: string): Stor
 
 /** Identity sent with sign-in (`device` in register / login): platform `web`, a stable name, app version. */
 export function webIdentity(): ClientIdentity {
-  if (typeof window === 'undefined') return { platform: 'web', deviceName: 'Web browser', appVersion: APP_VERSION };
+  if (typeof window === 'undefined')
+    return { platform: 'web', deviceName: 'Web browser', appVersion: APP_VERSION };
   let storage: StorageLike | null = null;
   try {
     storage = window.localStorage;

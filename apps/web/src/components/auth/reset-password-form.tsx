@@ -7,7 +7,12 @@ import { useRef, useState, type FormEvent } from 'react';
 import { Alert, Button, EmptyState, FormField, PasswordInput } from '@/components/ui';
 import { describeError } from '@/lib/errors';
 import { routes } from '@/lib/routes';
-import { collectErrors, PASSWORD_HINT, validateNewPassword, validatePasswordConfirmation } from '@/lib/validation';
+import {
+  collectErrors,
+  PASSWORD_HINT,
+  validateNewPassword,
+  validatePasswordConfirmation,
+} from '@/lib/validation';
 import { AuthCard } from './auth-card';
 
 type Field = 'password' | 'confirm';
@@ -46,7 +51,10 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
           <div className="flex size-12 items-center justify-center rounded-xl bg-success/15 text-success">
             <CircleCheck className="size-6" aria-hidden="true" />
           </div>
-          <p className="text-sm text-muted">Your new password is set. For your security, every device was signed out — sign in again to continue.</p>
+          <p className="text-sm text-muted">
+            Your new password is set. For your security, every device was signed out — sign in again to
+            continue.
+          </p>
           <Button asChild fullWidth size="lg">
             <Link href={routes.login}>Sign in</Link>
           </Button>
@@ -76,10 +84,21 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
       )}
       <form noValidate onSubmit={onSubmit} className="grid gap-4" aria-label="Choose a new password">
         <FormField label="New password" description={PASSWORD_HINT} error={errors.password}>
-          <PasswordInput ref={passwordRef} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
+          <PasswordInput
+            ref={passwordRef}
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoFocus
+          />
         </FormField>
         <FormField label="Confirm new password" error={errors.confirm}>
-          <PasswordInput ref={confirmRef} autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+          <PasswordInput
+            ref={confirmRef}
+            autoComplete="new-password"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+          />
         </FormField>
         <Button type="submit" size="lg" fullWidth loading={reset.isPending} className="mt-2">
           Save new password

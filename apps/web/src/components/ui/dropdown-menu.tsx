@@ -43,7 +43,15 @@ export interface DropdownMenuItemProps extends ComponentProps<typeof RadixMenu.I
 }
 
 /** Menu item. With `asChild`, pass a single element (e.g. a Next `<Link>`); the icon is placed inside it. */
-export function DropdownMenuItem({ icon, variant = 'default', shortcut, asChild, className, children, ...props }: DropdownMenuItemProps) {
+export function DropdownMenuItem({
+  icon,
+  variant = 'default',
+  shortcut,
+  asChild,
+  className,
+  children,
+  ...props
+}: DropdownMenuItemProps) {
   return (
     <RadixMenu.Item
       asChild={asChild}
@@ -67,7 +75,11 @@ export function DropdownMenuItem({ icon, variant = 'default', shortcut, asChild,
   );
 }
 
-export function DropdownMenuCheckboxItem({ className, children, ...props }: ComponentProps<typeof RadixMenu.CheckboxItem>) {
+export function DropdownMenuCheckboxItem({
+  className,
+  children,
+  ...props
+}: ComponentProps<typeof RadixMenu.CheckboxItem>) {
   return (
     <RadixMenu.CheckboxItem className={cn(itemClass, 'pl-8', className)} {...props}>
       <RadixMenu.ItemIndicator className="absolute left-2.5 flex">
@@ -79,7 +91,12 @@ export function DropdownMenuCheckboxItem({ className, children, ...props }: Comp
 }
 
 export function DropdownMenuLabel({ className, ...props }: ComponentProps<typeof RadixMenu.Label>) {
-  return <RadixMenu.Label className={cn('px-2.5 py-1.5 text-xs font-semibold tracking-wide text-subtle uppercase', className)} {...props} />;
+  return (
+    <RadixMenu.Label
+      className={cn('px-2.5 py-1.5 text-xs font-semibold tracking-wide text-subtle uppercase', className)}
+      {...props}
+    />
+  );
 }
 
 export function DropdownMenuSeparator({ className, ...props }: ComponentProps<typeof RadixMenu.Separator>) {

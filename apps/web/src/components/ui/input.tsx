@@ -17,7 +17,15 @@ export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 
   ref?: Ref<HTMLInputElement>;
 }
 
-export function Input({ size = 'md', invalid, startAdornment, endAdornment, className, required, ...props }: InputProps) {
+export function Input({
+  size = 'md',
+  invalid,
+  startAdornment,
+  endAdornment,
+  className,
+  required,
+  ...props
+}: InputProps) {
   const { invalid: isInvalid, ...aria } = useFieldControl({ ...props, invalid, required });
   const input = (
     <input
@@ -36,7 +44,9 @@ export function Input({ size = 'md', invalid, startAdornment, endAdornment, clas
   return (
     <div className={cn('relative flex items-center', className)}>
       {startAdornment && (
-        <span className="pointer-events-none absolute left-3 flex text-subtle [&_svg]:size-4">{startAdornment}</span>
+        <span className="pointer-events-none absolute left-3 flex text-subtle [&_svg]:size-4">
+          {startAdornment}
+        </span>
       )}
       {input}
       {endAdornment && <span className="absolute right-1.5 flex">{endAdornment}</span>}
@@ -52,6 +62,11 @@ export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElemen
 export function Textarea({ invalid, className, rows = 4, required, ...props }: TextareaProps) {
   const { invalid: isInvalid, ...aria } = useFieldControl({ ...props, invalid, required });
   return (
-    <textarea rows={rows} {...props} {...aria} className={cn(controlClassName(isInvalid), 'min-h-20 resize-y py-2.5', className)} />
+    <textarea
+      rows={rows}
+      {...props}
+      {...aria}
+      className={cn(controlClassName(isInvalid), 'min-h-20 resize-y py-2.5', className)}
+    />
   );
 }

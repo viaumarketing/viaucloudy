@@ -8,7 +8,7 @@ slightly in other versions. Allow about 20 minutes.
 [5. Hardware transcoding](#5-hardware-transcoding) · [6. Backups and updates](#6-backups-and-updates) ·
 [Troubleshooting](#troubleshooting)
 
-> **Port 8080 is taken on QNAP.** The QTS admin page itself uses port 8080, so this guide uses **8090** for
+> **Port 8080 is taken on QNAP.** The QTS admin page itself uses port 8080, so this guide uses **8180** for
 > ViauCloudy.
 
 ## 1. Prepare the NAS
@@ -43,15 +43,15 @@ slightly in other versions. Allow about 20 minutes.
 ## 2. Get the ViauCloudy files
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/viaumarketing/viaucloudy/main/deploy/scripts/install.sh | bash -s -- --no-start --port 8090
+curl -fsSL https://raw.githubusercontent.com/viaumarketing/viaucloudy/main/deploy/scripts/install.sh | bash -s -- --no-start --port 8180
 ```
 
 | Question | Answer |
 |---|---|
 | Install folder | press Enter for `/share/Container/viaucloudy` |
 | Folder with your movies and TV shows | e.g. `/share/Multimedia` |
-| Port for the website | press Enter for `8090` |
-| Address people will use | press Enter (it suggests `http://<NAS-IP>:8090`) |
+| Port for the website | press Enter for `8180` |
+| Address people will use | press Enter (it suggests `http://<NAS-IP>:8180`) |
 | PUID / PGID | the numbers from step 1.6 |
 | Time zone | press Enter, or type e.g. `Europe/Amsterdam` |
 | Hardware transcoding | `intel` on Intel models with `/dev/dri` (see [step 5](#5-hardware-transcoding)), otherwise `none` |
@@ -88,7 +88,7 @@ both files.
 5. **Containers** should list `viaucloudy-db-1`, `viaucloudy-server-1`, `viaucloudy-web-1` and
    `viaucloudy-caddy-1`. If the names start differently, add `COMPOSE_PROJECT_NAME=<prefix>` (the part before
    `-db-1`) to `.env`, otherwise the backup script cannot find the database
-   ([why](../README.md#running-viaucloudy-from-your-nass-container-app)).
+   ([why](../README.md#4-using-your-nass-container-app)).
 
 > **If Validate complains about `include`**, your Container Station is too old for it. Update Container
 > Station in App Center, or start ViauCloudy over SSH instead. The containers then appear under
@@ -100,11 +100,11 @@ both files.
 
 ## 4. First start
 
-1. Open **`http://192.168.1.10:8090/setup`** (your NAS address) and follow
-   [First-run setup](../README.md#first-run-setup).
+1. Open **`http://192.168.1.10:8180/setup`** (your NAS address) and follow
+   [First-run setup](../README.md#3-first-run-setup).
 2. When you add libraries, your media folder is called `/media` inside ViauCloudy: `Multimedia/Movies` becomes
    `/media/Movies`. QNAP's `.@__thumb` and `@Recycle` folders are ignored automatically.
-3. If the QTS firewall (**QuFirewall**) is installed, allow TCP port 8090 from your home network.
+3. If the QTS firewall (**QuFirewall**) is installed, allow TCP port 8180 from your home network.
 
 ## 5. Hardware transcoding
 
@@ -139,23 +139,29 @@ crontab /etc/config/crontab && /etc/init.d/crond.sh restart
 This runs every night at 03:00. Test it once by hand:
 `/share/Container/viaucloudy/scripts/backup.sh --dest /share/Container/viaucloudy-backups`.
 Copy the backups off the NAS with **HBS 3 (Hybrid Backup Sync)**. Restoring:
-[Backups and restore](../README.md#backups-and-restore).
+[Backups and restore](../README.md#6-backups-and-restore).
 
-**Updating:**
+**Updating.** Container Station owns the containers, so `update.sh` refuses to touch them. Instead, in the
+SSH window:
 
 ```bash
-/share/Container/viaucloudy/scripts/update.sh
+/share/Container/viaucloudy/scripts/backup.sh --dest /share/Container/viaucloudy-backups
+cd /share/Container/viaucloudy && docker compose pull
 ```
 
-It makes a backup, downloads the new version and re-creates the containers.
+The second command downloads the new version. Then let Container Station re-create the containers with it:
+**Applications → viaucloudy → Edit**, and save without changes, or use its re-create / redeploy action if your
+version has one. Database changes are applied automatically when the new version starts.
+(Started ViauCloudy over SSH instead of as an application? Then simply run
+`/share/Container/viaucloudy/scripts/update.sh`.)
 
 ## Troubleshooting
 
-General problems: [Troubleshooting](../README.md#troubleshooting). QNAP specifics:
+General problems: [Troubleshooting](../README.md#7-troubleshooting). QNAP specifics:
 
 | Problem | What to do |
 |---|---|
-| The ViauCloudy page shows the QTS login instead | You used port 8080. Set `HTTP_PORT=8090` and `PUBLIC_URL=http://<NAS-IP>:8090` in `.env` and re-create the application. |
+| The ViauCloudy page shows the QTS login instead | You used port 8080. Set `HTTP_PORT=8180` and `PUBLIC_URL=http://<NAS-IP>:8180` in `.env` and re-create the application. |
 | `port is already allocated` | Another app uses the port. Pick a free one for `HTTP_PORT` (and `PUBLIC_URL`). |
 | `required variable POSTGRES_PASSWORD is missing` | Container Station could not read `/share/Container/viaucloudy/.env`. Check that the path in the YAML is exactly right, or start over SSH as shown above. |
 | Library empty, `permission denied` on `/media/...` | Give the PUID user **Read only** on the shared folder: **Control Panel → Privilege → Shared Folders → Edit Shared Folder Permission**. |

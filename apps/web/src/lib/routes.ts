@@ -58,14 +58,27 @@ export const AUTH_PAGES: readonly string[] = [
 ];
 
 /** Why a guard sent the user somewhere; shown as a friendly notice on the target page. */
-export type Notice = 'signin_required' | 'session_expired' | 'subscription_required' | 'profile_required' | 'welcome';
+export type Notice =
+  'signin_required' | 'session_expired' | 'subscription_required' | 'profile_required' | 'welcome';
 
 export const NOTICE_MESSAGES: Record<Notice, { title: string; body: string }> = {
-  signin_required: { title: 'Sign in to continue', body: 'That page is only available to signed-in members.' },
-  session_expired: { title: 'Your session expired', body: 'For your security you were signed out. Sign in again to pick up where you left off.' },
-  subscription_required: { title: 'Choose a plan to start watching', body: 'Your account does not have an active plan right now. Pick one below and you are ready to go.' },
+  signin_required: {
+    title: 'Sign in to continue',
+    body: 'That page is only available to signed-in members.',
+  },
+  session_expired: {
+    title: 'Your session expired',
+    body: 'For your security you were signed out. Sign in again to pick up where you left off.',
+  },
+  subscription_required: {
+    title: 'Choose a plan to start watching',
+    body: 'Your account does not have an active plan right now. Pick one below and you are ready to go.',
+  },
   profile_required: { title: 'Who is watching?', body: 'Choose a profile to continue.' },
-  welcome: { title: 'Welcome to ViauCloudy', body: 'Your account is ready. Choose a plan to start watching.' },
+  welcome: {
+    title: 'Welcome to ViauCloudy',
+    body: 'Your account is ready. Choose a plan to start watching.',
+  },
 };
 
 /** `/browse?x=1#y` → `/browse`. */
@@ -79,7 +92,8 @@ export const isWatchPath = (path: string): boolean => {
   return WATCH_PREFIXES.some((prefix) => p === prefix || p.startsWith(`${prefix}/`));
 };
 
-export const isNotice = (value: unknown): value is Notice => typeof value === 'string' && value in NOTICE_MESSAGES;
+export const isNotice = (value: unknown): value is Notice =>
+  typeof value === 'string' && value in NOTICE_MESSAGES;
 
 /**
  * Validates a `?next=` value: same-origin absolute paths only (no `//host`, no `/\host`, no schemes), and never an

@@ -22,13 +22,15 @@ export function MarketingHeader() {
   const session = useSession();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
-  const openHref = session.needsProfile || !session.isEntitled ? routes.profiles : watchHome(session.isKidsProfile);
+  const openHref =
+    session.needsProfile || !session.isEntitled ? routes.profiles : watchHome(session.isKidsProfile);
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/5 bg-bg/75 backdrop-blur-xl supports-[backdrop-filter]:bg-bg/60">
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-6 px-4 sm:px-6 lg:px-8">
-        <Link href={routes.home} className="focus-ring -m-1 rounded-md p-1" aria-label="ViauCloudy home">
-          <Logo className="h-7 sm:h-8" decorative />
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:gap-6 sm:px-6 lg:px-8">
+        <Link href={routes.home} className="focus-ring -m-1 shrink-0 rounded-md p-1" aria-label="ViauCloudy home">
+          <Logo className="hidden h-8 sm:block" decorative />
+          <Logo variant="mark" className="h-9 sm:hidden" decorative />
         </Link>
         <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
           {LINKS.map((link) => (
@@ -45,7 +47,7 @@ export function MarketingHeader() {
             </Link>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-2 sm:gap-3">
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-3">
           {session.isLoading ? (
             <Skeleton className="h-9 w-40 rounded-md" />
           ) : session.isSignedIn ? (
@@ -67,16 +69,29 @@ export function MarketingHeader() {
           )}
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger asChild>
-              <IconButton label="Open menu" icon={<Menu aria-hidden="true" />} tooltip={false} className="md:hidden" />
+              <IconButton
+                label="Open menu"
+                icon={<Menu aria-hidden="true" />}
+                tooltip={false}
+                className="md:hidden"
+              />
             </SheetTrigger>
             <SheetContent title="Menu" side="right">
               <nav aria-label="Mobile" className="flex flex-col gap-1 pt-2">
                 {session.isSignedIn && (
-                  <Link href={openHref} onClick={() => setMenuOpen(false)} className="focus-ring rounded-md px-3 py-3 text-base font-semibold text-fg hover:bg-white/5">
+                  <Link
+                    href={openHref}
+                    onClick={() => setMenuOpen(false)}
+                    className="focus-ring rounded-md px-3 py-3 text-base font-semibold text-fg hover:bg-white/5"
+                  >
                     Open ViauCloudy
                   </Link>
                 )}
-                {[...LINKS, { href: routes.about, label: 'About' }, { href: routes.activate, label: 'Activate a TV' }].map((link) => (
+                {[
+                  ...LINKS,
+                  { href: routes.about, label: 'About' },
+                  { href: routes.activate, label: 'Activate a TV' },
+                ].map((link) => (
                   <Link
                     key={link.href}
                     href={link.href}

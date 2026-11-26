@@ -5,7 +5,13 @@ import type { ReactElement, ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
 /** Mount once near the root (Providers does). */
-export function TooltipProvider({ children, delayDuration = 300 }: { children: ReactNode; delayDuration?: number }) {
+export function TooltipProvider({
+  children,
+  delayDuration = 300,
+}: {
+  children: ReactNode;
+  delayDuration?: number;
+}) {
   return <RadixTooltip.Provider delayDuration={delayDuration}>{children}</RadixTooltip.Provider>;
 }
 
@@ -21,7 +27,15 @@ export interface TooltipProps {
 }
 
 /** Hover / focus hint. Not a replacement for an accessible name: icon buttons still need `aria-label`. */
-export function Tooltip({ content, children, side = 'top', align = 'center', open, onOpenChange, className }: TooltipProps) {
+export function Tooltip({
+  content,
+  children,
+  side = 'top',
+  align = 'center',
+  open,
+  onOpenChange,
+  className,
+}: TooltipProps) {
   return (
     <RadixTooltip.Root open={open} onOpenChange={onOpenChange}>
       <RadixTooltip.Trigger asChild>{children}</RadixTooltip.Trigger>

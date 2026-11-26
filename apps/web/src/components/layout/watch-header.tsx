@@ -38,7 +38,9 @@ const KIDS_NAV: NavLink[] = [
 ];
 
 const isActive = (pathname: string, href: string) =>
-  href === routes.browse || href === routes.kids ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+  href === routes.browse || href === routes.kids
+    ? pathname === href
+    : pathname === href || pathname.startsWith(`${href}/`);
 
 /**
  * Streaming app header: transparent over the hero, solid once scrolled. Kids profiles get a simplified nav with
@@ -61,7 +63,11 @@ export function WatchHeader() {
       )}
     >
       <div className="flex h-16 items-center gap-4 px-4 sm:px-6 lg:h-[4.5rem] lg:gap-8 lg:px-12">
-        <Link href={isKidsProfile ? routes.kids : routes.browse} className="focus-ring -m-1 flex items-center gap-2 rounded-md p-1" aria-label="ViauCloudy home">
+        <Link
+          href={isKidsProfile ? routes.kids : routes.browse}
+          className="focus-ring -m-1 flex items-center gap-2 rounded-md p-1"
+          aria-label="ViauCloudy home"
+        >
           <Logo className="hidden h-7 sm:block" decorative />
           <Logo variant="mark" className="h-8 sm:hidden" decorative />
           {isKidsProfile && <Badge variant="highlight">Kids</Badge>}
@@ -94,7 +100,11 @@ export function WatchHeader() {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="min-w-48">
             {nav.map((link) => (
-              <DropdownMenuItem key={link.href} asChild className={cn(isActive(pathname, link.href) && 'font-semibold')}>
+              <DropdownMenuItem
+                key={link.href}
+                asChild
+                className={cn(isActive(pathname, link.href) && 'font-semibold')}
+              >
                 <Link href={link.href} aria-current={isActive(pathname, link.href) ? 'page' : undefined}>
                   {link.label}
                 </Link>

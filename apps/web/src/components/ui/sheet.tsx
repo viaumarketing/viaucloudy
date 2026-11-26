@@ -27,7 +27,15 @@ export interface SheetContentProps extends ComponentProps<typeof RadixDialog.Con
 }
 
 /** Drawer sliding in from an edge (mobile navigation, filters, detail panels). */
-export function SheetContent({ side = 'right', title, hideTitle, description, className, children, ...props }: SheetContentProps) {
+export function SheetContent({
+  side = 'right',
+  title,
+  hideTitle,
+  description,
+  className,
+  children,
+  ...props
+}: SheetContentProps) {
   return (
     <RadixDialog.Portal>
       <DialogOverlay />

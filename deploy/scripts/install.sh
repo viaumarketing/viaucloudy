@@ -17,8 +17,14 @@ set -euo pipefail
 REPO_RAW_BASE=${VIAUCLOUDY_RAW_BASE:-https://raw.githubusercontent.com/viaumarketing/viaucloudy}
 FILES=(
   docker-compose.yml docker-compose.vaapi.yml docker-compose.nvidia.yml docker-compose.tmpfs.yml
-  docker-compose.https.yml .env.example caddy/Caddyfile README.md
+  docker-compose.https.yml docker-compose.tunnel.yml .env.example caddy/Caddyfile
   scripts/_common.sh scripts/install.sh scripts/backup.sh scripts/restore.sh scripts/update.sh
+)
+# Guides, copied for reading offline; replaced without a .bak, and a missing one is not an error.
+DOC_FILES=(
+  README.md guides/synology.md guides/qnap.md guides/unraid.md guides/truenas-scale.md guides/omv.md
+  guides/linux.md guides/hardware-transcoding.md guides/remote-access.md guides/payments.md guides/metadata.md
+  guides/media-naming.md
 )
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
@@ -269,7 +275,7 @@ fetch() { # fetch <relative path> <destination>
   fi
 }
 
-mkdir -p "$install_dir/caddy" "$install_dir/scripts"
+mkdir -p "$install_dir/caddy" "$install_dir/scripts" "$install_dir/guides"
 if [[ -n $local_source && $local_source == "$install_dir" ]]; then
   log "Using the files in $install_dir"
 else
@@ -285,6 +291,16 @@ else
       warn "$f was replaced by the new version (your previous copy is $f.bak)"
     fi
     mv "$tmp" "$install_dir/$f"
+  done
+  for f in "${DOC_FILES[@]}"; do
+    tmp=$(mktemp "$install_dir/.download.XXXXXX")
+    if fetch "$f" "$tmp" 2>/dev/null; then
+      chmod 644 "$tmp"
+      mv "$tmp" "$install_dir/$f"
+    else
+      rm -f "$tmp"
+      warn "could not get $f (documentation only; read it at https://github.com/viaumarketing/viaucloudy/tree/main/deploy)"
+    fi
   done
   chmod 755 "$install_dir"/scripts/*.sh
   chmod 644 "$install_dir"/docker-compose*.yml "$install_dir/.env.example" "$install_dir/caddy/Caddyfile"
@@ -348,6 +364,25 @@ fi
 # ------------------------------------------------------------------------------------------------------
 cd "$install_dir"
 "${compose_cmd[@]}" config -q || die "the configuration is not valid - check $env_file"
+
+# A NAS app manager may already run this install under another project name (TrueNAS: ix-<app>, Portainer:
+# the stack name). Starting it here too would run a second PostgreSQL on the same files and corrupt them.
+project=$("${compose_cmd[@]}" config 2>/dev/null | awk '/^name:/ { print $2; exit }') || true
+pg_dir=$data_path/postgres
+[[ -d $pg_dir ]] && pg_dir=$(cd "$pg_dir" && pwd -P)
+ids=$(docker ps -aq --no-trunc)
+if [[ -n $ids && -n $project ]]; then
+  # shellcheck disable=SC2086  # one argument per container id
+  while IFS='|' read -r name other source; do
+    [[ -n $source ]] || continue
+    [[ -d $source ]] && source=$(cd "$source" && pwd -P)
+    if [[ $source == "$pg_dir" && $other != "$project" ]]; then
+      msg="the database folder $pg_dir is already used by the container '${name#/}' (Docker Compose project '${other:-none}'). ViauCloudy seems to run already, e.g. from your NAS app manager: start / update it there, or add COMPOSE_PROJECT_NAME=${other:-<name>} to $env_file."
+      if ((start)); then die "$msg Nothing was started (a second database on the same files would damage them)."; fi
+      warn "$msg Do not start this copy as well."
+    fi
+  done < <(docker inspect -f '{{.Name}}|{{index .Config.Labels "com.docker.compose.project"}}|{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Source}}{{end}}{{end}}' $ids 2>/dev/null)
+fi
 
 if ((!start)); then
   log "Files are ready in $install_dir. Start ViauCloudy with:  cd $install_dir && ${compose_cmd[*]} up -d"

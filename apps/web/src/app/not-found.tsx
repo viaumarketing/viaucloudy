@@ -20,8 +20,12 @@ export default function NotFound() {
           <Compass className="size-8" aria-hidden="true" />
         </div>
         <p className="font-display text-sm font-bold tracking-widest text-primary uppercase">Error 404</p>
-        <h1 className="mt-3 font-display text-3xl font-extrabold tracking-tight text-fg sm:text-5xl">Lost in the clouds</h1>
-        <p className="mt-4 max-w-md text-muted">The page you are looking for does not exist or has moved. Let’s get you back to something good.</p>
+        <h1 className="mt-3 font-display text-3xl font-extrabold tracking-tight text-fg sm:text-5xl">
+          Lost in the clouds
+        </h1>
+        <p className="mt-4 max-w-md text-muted">
+          The page you are looking for does not exist or has moved. Let’s get you back to something good.
+        </p>
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
           <Button asChild size="lg">
             <Link href={routes.profiles}>Go to ViauCloudy</Link>

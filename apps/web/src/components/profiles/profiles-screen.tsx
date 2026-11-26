@@ -90,9 +90,16 @@ export function ProfilesScreen({ next, manage: initialManage = false, selectId }
         </h1>
 
         {profiles.isError ? (
-          <ErrorState error={profiles.error} onRetry={() => void profiles.refetch()} retrying={profiles.isFetching} />
+          <ErrorState
+            error={profiles.error}
+            onRetry={() => void profiles.refetch()}
+            retrying={profiles.isFetching}
+          />
         ) : (
-          <ul className="flex max-w-4xl flex-wrap justify-center gap-x-4 gap-y-6 sm:gap-x-8 sm:gap-y-8" aria-busy={profiles.isPending || undefined}>
+          <ul
+            className="flex max-w-4xl flex-wrap justify-center gap-x-4 gap-y-6 sm:gap-x-8 sm:gap-y-8"
+            aria-busy={profiles.isPending || undefined}
+          >
             {profiles.isPending
               ? Array.from({ length: 3 }, (_, i) => (
                   <li key={i} className="flex w-28 flex-col items-center gap-3 sm:w-36">
@@ -114,7 +121,11 @@ export function ProfilesScreen({ next, manage: initialManage = false, selectId }
                 ))}
             {!profiles.isPending && !kidsSession && (
               <li>
-                <AddProfileTile canAdd={canAdd} maxProfiles={maxProfiles} onClick={() => setEditor({ mode: 'create' })} />
+                <AddProfileTile
+                  canAdd={canAdd}
+                  maxProfiles={maxProfiles}
+                  onClick={() => setEditor({ mode: 'create' })}
+                />
               </li>
             )}
           </ul>
@@ -122,15 +133,28 @@ export function ProfilesScreen({ next, manage: initialManage = false, selectId }
 
         <div className="mt-12 flex flex-wrap items-center justify-center gap-3">
           {!kidsSession && list.length > 0 && (
-            <Button variant={manage ? 'primary' : 'outline'} size="lg" onClick={() => setManage((m) => !m)} aria-pressed={manage}>
+            <Button
+              variant={manage ? 'primary' : 'outline'}
+              size="lg"
+              onClick={() => setManage((m) => !m)}
+              aria-pressed={manage}
+            >
               {manage ? 'Done' : 'Manage profiles'}
             </Button>
           )}
         </div>
       </main>
 
-      <PinDialog profile={pinFor} onOpenChange={(open) => !open && setPinFor(null)} onSubmit={(pin) => (pinFor ? choose(pinFor, pin) : Promise.resolve('pin_required'))} />
-      <ProfileEditorDialog target={editor} onOpenChange={(open) => !open && setEditor(null)} canDelete={list.length > 1} />
+      <PinDialog
+        profile={pinFor}
+        onOpenChange={(open) => !open && setPinFor(null)}
+        onSubmit={(pin) => (pinFor ? choose(pinFor, pin) : Promise.resolve('pin_required'))}
+      />
+      <ProfileEditorDialog
+        target={editor}
+        onOpenChange={(open) => !open && setEditor(null)}
+        canDelete={list.length > 1}
+      />
     </div>
   );
 }
@@ -145,7 +169,9 @@ interface ProfileTileProps {
 }
 
 function ProfileTile({ profile, manage, current, busy, disabled, onClick }: ProfileTileProps) {
-  const label = manage ? `Edit ${profile.name}` : `${profile.name}${profile.hasPin ? ', locked' : ''}${profile.isKids ? ', kids profile' : ''}`;
+  const label = manage
+    ? `Edit ${profile.name}`
+    : `${profile.name}${profile.hasPin ? ', locked' : ''}${profile.isKids ? ', kids profile' : ''}`;
   return (
     <button
       type="button"
@@ -155,7 +181,7 @@ function ProfileTile({ profile, manage, current, busy, disabled, onClick }: Prof
       aria-busy={busy || undefined}
       className="focus-ring group flex w-28 flex-col items-center gap-3 rounded-xl outline-offset-4 sm:w-36"
     >
-      <span className="relative">
+      <span className="relative flex">
         <Avatar
           src={profile.avatarUrl}
           name={profile.name}
@@ -188,7 +214,15 @@ function ProfileTile({ profile, manage, current, busy, disabled, onClick }: Prof
   );
 }
 
-function AddProfileTile({ canAdd, maxProfiles, onClick }: { canAdd: boolean; maxProfiles: number; onClick: () => void }) {
+function AddProfileTile({
+  canAdd,
+  maxProfiles,
+  onClick,
+}: {
+  canAdd: boolean;
+  maxProfiles: number;
+  onClick: () => void;
+}) {
   const tile = (
     <button
       type="button"
@@ -208,7 +242,14 @@ function AddProfileTile({ canAdd, maxProfiles, onClick }: { canAdd: boolean; max
   );
   if (canAdd) return tile;
   return (
-    <Tooltip content={<>Your plan allows {maxProfiles} {maxProfiles === 1 ? 'profile' : 'profiles'}. Upgrade on the Plans page for more.</>}>
+    <Tooltip
+      content={
+        <>
+          Your plan allows {maxProfiles} {maxProfiles === 1 ? 'profile' : 'profiles'}. Upgrade on the Plans
+          page for more.
+        </>
+      }
+    >
       {tile}
     </Tooltip>
   );

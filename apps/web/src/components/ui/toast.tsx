@@ -13,7 +13,11 @@ export interface ToastOptions {
   variant?: ToastVariant;
   /** Milliseconds before auto-dismiss (default 5 s; errors 8 s). `Infinity` keeps it until dismissed. */
   duration?: number;
-  action?: { label: string; onClick: () => void; /** Describes the action for screen readers. */ altText?: string };
+  action?: {
+    label: string;
+    onClick: () => void;
+    /** Describes the action for screen readers. */ altText?: string;
+  };
   /** Re-using an id replaces that toast instead of stacking a duplicate. */
   id?: string;
 }
@@ -49,7 +53,10 @@ export class ToastStore {
 
   dismiss = (id?: string) => {
     this.set(this.items.map((t) => (id === undefined || t.id === id ? { ...t, open: false } : t)));
-    setTimeout(() => this.set(this.items.filter((t) => t.open || (id !== undefined && t.id !== id))), EXIT_MS);
+    setTimeout(
+      () => this.set(this.items.filter((t) => t.open || (id !== undefined && t.id !== id))),
+      EXIT_MS,
+    );
   };
 
   private set(items: ToastItem[]) {
@@ -87,7 +94,9 @@ function ToastView({ item, store }: { item: ToastItem; store: ToastStore }) {
       {ICONS[variant]}
       <div className="grid flex-1 gap-1">
         <RadixToast.Title className="text-sm font-semibold text-fg">{item.title}</RadixToast.Title>
-        {item.description && <RadixToast.Description className="text-sm text-muted">{item.description}</RadixToast.Description>}
+        {item.description && (
+          <RadixToast.Description className="text-sm text-muted">{item.description}</RadixToast.Description>
+        )}
         {item.action && (
           <RadixToast.Action
             altText={item.action.altText ?? item.action.label}

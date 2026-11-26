@@ -11,7 +11,9 @@
 #   a forced HLS transcode (master + variant playlist + first segment), direct play with a Range request,
 #   forged X-Forwarded-For (must not escape the per-IP sign-in limit), the internal Cloudflare Tunnel entrance
 #   caddy:8090 (client IP + HSTS), process uids / capabilities, graceful stop, restart + down/up persistence,
-#   backup.sh + restore.sh, then docker compose down -v.
+#   backup.sh + restore.sh, the second-database guard of the scripts (the same install started under another
+#   compose project from another folder, as TrueNAS / Portainer do: backup/restore/update/install must refuse,
+#   --project and COMPOSE_PROJECT_NAME must work), then docker compose down -v.
 #
 # Environment: SERVER_IMAGE, WEB_IMAGE, PORT (default 18080), PROJECT (compose project name, default
 # viaucloudy-smoke), WORKDIR (default: a new temporary folder), KEEP=1 to leave the stack running.
@@ -32,6 +34,8 @@ BASE=http://127.0.0.1:$PORT
 MOVIE="$MEDIA/movies/Test Movie (2020)/Test Movie (2020).mp4"
 PUID_TEST=1234
 PGID_TEST=2345
+NAS_PROJECT=$PROJECT-nasui
+NAS_DIR=$WORKDIR/nasui
 
 step() { printf '\n\033[1m### %s\033[0m\n' "$*"; }
 ok() { printf '  ok: %s\n' "$*"; }
@@ -49,6 +53,7 @@ cleanup() {
     echo "Stack left running in $STACK (project $PROJECT). Remove with: (cd $STACK && docker compose down -v) && rm -rf $WORKDIR"
     return
   fi
+  if [[ -f $NAS_DIR/.env ]]; then (cd "$NAS_DIR" && docker compose -p "$NAS_PROJECT" down -v >/dev/null 2>&1) || true; fi
   if [[ -f $STACK/.env ]]; then dc down -v --remove-orphans >/dev/null 2>&1 || true; fi
   rm -rf "$WORKDIR"
 }
@@ -73,10 +78,10 @@ field() { jq -r "$1" "$OUT/last.json"; }
 resolve() { printf '%s/%s' "${1%/*}" "$2"; }
 login_ip() { sleep 1; dc logs --no-log-prefix server 2>/dev/null | grep '"url":"/api/v1/auth/login' | tail -1 | jq -r .req.remoteAddress; }
 
-wait_healthy() {
-  local service=$1 timeout=${2:-240} id status="" waited=0
+wait_healthy() { # <service> [timeout] [project]
+  local service=$1 timeout=${2:-240} project=${3:-$PROJECT} id status="" waited=0
   while ((waited < timeout)); do
-    id=$(dc ps -q "$service" 2>/dev/null || true)
+    id=$(docker ps -q --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=$service" | head -n 1)
     if [[ -n $id ]]; then
       status=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$id")
       [[ $status == healthy ]] && { ok "$service healthy after ${waited}s"; return 0; }
@@ -259,6 +264,53 @@ TOKEN=""
 code=$(api POST /auth/login '{"email":"owner@example.com","password":"correct-horse-9","device":{"name":"smoke","platform":"web"}}')
 [[ $code == 200 ]] || fail "owner login after restore answered $code"
 ok "backup $(basename "$backup") restored, owner can sign in"
+
+# -------------------------------------------------------------------------------------------------------------
+step "second-database guard: the same install run by a NAS app manager under another project name"
+# Like TrueNAS (ix-<app>) or Portainer: its own copy of the files elsewhere, its own project name, same data.
+mkdir -p "$NAS_DIR"
+cp -r "$STACK"/docker-compose*.yml "$STACK/caddy" "$NAS_DIR/"
+grep -vE '^(COMPOSE_PROJECT_NAME|DATA_PATH|TRANSCODE_PATH)=' "$STACK/.env" >"$NAS_DIR/.env"
+printf 'DATA_PATH=%s\nTRANSCODE_PATH=%s\n' "$STACK/data" "$STACK/data/transcode" >>"$NAS_DIR/.env"
+nas() { (cd "$NAS_DIR" && docker compose -p "$NAS_PROJECT" "$@"); }
+ours() { docker ps -aq --filter "label=com.docker.compose.project=$PROJECT"; }
+expect_refusal() { # <what> <command...>: must fail with the guard message and create no container in PROJECT
+  local what=$1 output
+  shift
+  if output=$("$@" 2>&1); then fail "$what did not refuse: $output"; fi
+  grep -q 'second database' <<<"$output" || fail "$what failed for another reason: $output"
+  [[ -z $(ours) ]] || fail "$what created containers in project $PROJECT"
+  ok "$what refuses: $(grep -m1 -o 'used by the container [^,]*' <<<"$output")"
+}
+dc down >/dev/null 2>&1
+nas up -d >/dev/null 2>&1
+wait_healthy server 240 "$NAS_PROJECT"
+expect_refusal "backup.sh" "$STACK/scripts/backup.sh"
+expect_refusal "restore.sh" "$STACK/scripts/restore.sh" --yes latest
+expect_refusal "update.sh" "$STACK/scripts/update.sh" --no-backup
+expect_refusal "install.sh (re-run)" "$DEPLOY/scripts/install.sh" --yes --dir "$STACK"
+"$STACK/scripts/backup.sh" --project "$NAS_PROJECT" --keep 5 >/dev/null || fail "backup.sh --project $NAS_PROJECT"
+ok "backup.sh --project $NAS_PROJECT works"
+if output=$("$STACK/scripts/update.sh" --project "$NAS_PROJECT" --no-backup 2>&1); then fail "update.sh recreated containers of another folder"; fi
+grep -qF "was started from $NAS_DIR" <<<"$output" || fail "update.sh --project: $output"
+ok "update.sh --project refuses to recreate containers created from $NAS_DIR"
+
+nas stop >/dev/null 2>&1
+expect_refusal "backup.sh (database stopped)" "$STACK/scripts/backup.sh"
+nas_db=$(docker ps -aq --filter "label=com.docker.compose.project=$NAS_PROJECT" --filter label=com.docker.compose.service=db)
+sed -i "s/^COMPOSE_PROJECT_NAME=.*/COMPOSE_PROJECT_NAME=$NAS_PROJECT/" "$STACK/.env"
+"$STACK/scripts/backup.sh" --keep 5 >/dev/null || fail "backup.sh with COMPOSE_PROJECT_NAME=$NAS_PROJECT in .env"
+[[ $(docker inspect -f '{{.State.Running}}' "$nas_db") == false ]] || fail "backup.sh left the stopped database running"
+[[ -z $(ours) ]] || fail "backup.sh created containers in project $PROJECT"
+ok "COMPOSE_PROJECT_NAME in .env honoured; the stopped database was started for the dump and stopped again"
+sed -i "s/^COMPOSE_PROJECT_NAME=.*/COMPOSE_PROJECT_NAME=$PROJECT/" "$STACK/.env"
+nas down >/dev/null 2>&1
+dc up -d >/dev/null 2>&1
+wait_healthy server
+TOKEN=""
+code=$(api POST /auth/login '{"email":"owner@example.com","password":"correct-horse-9","device":{"name":"smoke","platform":"web"}}')
+[[ $code == 200 ]] || fail "owner login after the guard tests answered $code"
+ok "database intact after switching projects"
 
 step "done"
 echo "All checks passed."

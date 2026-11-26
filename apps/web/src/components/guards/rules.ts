@@ -33,7 +33,10 @@ export function decide(requirement: Requirement, session: SessionFacts, path: st
   if (state.status === 'error') return { type: 'unavailable', error: state.error };
   if (state.status === 'signedOut') {
     if (state.reason === 'signed_out') return { type: 'redirect', to: routes.home };
-    return { type: 'redirect', to: loginHref(path, state.reason === 'expired' ? 'session_expired' : 'signin_required') };
+    return {
+      type: 'redirect',
+      to: loginHref(path, state.reason === 'expired' ? 'session_expired' : 'signin_required'),
+    };
   }
 
   if (requirement === 'account') return { type: 'allow' };
@@ -45,9 +48,13 @@ export function decide(requirement: Requirement, session: SessionFacts, path: st
   }
 
   if (!session.isEntitled) {
-    return { type: 'redirect', to: withParams(routes.plans, { notice: 'subscription_required', next: safeNext(path) }) };
+    return {
+      type: 'redirect',
+      to: withParams(routes.plans, { notice: 'subscription_required', next: safeNext(path) }),
+    };
   }
-  if (session.needsProfile) return { type: 'redirect', to: withParams(routes.profiles, { next: safeNext(path) }) };
+  if (session.needsProfile)
+    return { type: 'redirect', to: withParams(routes.profiles, { next: safeNext(path) }) };
   if (session.isKidsProfile && pathOnly(path) === routes.browse) return { type: 'redirect', to: routes.kids };
   return { type: 'allow' };
 }

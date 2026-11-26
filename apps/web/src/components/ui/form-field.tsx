@@ -25,8 +25,12 @@ export function useFieldControl(props: {
   required?: boolean;
 }) {
   const field = useContext(FieldContext);
-  const describedBy = [props['aria-describedby'], field?.descriptionId, field?.errorId].filter(Boolean).join(' ');
-  const invalid = props.invalid ?? (props['aria-invalid'] === true || props['aria-invalid'] === 'true' || field?.invalid === true);
+  const describedBy = [props['aria-describedby'], field?.descriptionId, field?.errorId]
+    .filter(Boolean)
+    .join(' ');
+  const invalid =
+    props.invalid ??
+    (props['aria-invalid'] === true || props['aria-invalid'] === 'true' || field?.invalid === true);
   return {
     id: props.id ?? field?.id,
     'aria-describedby': describedBy || undefined,
@@ -71,7 +75,9 @@ export function FormField({
   return (
     <FieldContext.Provider value={{ id, descriptionId, errorId, invalid: !!error, required }}>
       <div className={cn('flex flex-col gap-1.5', className)}>
-        <div className={cn('flex items-baseline justify-between gap-3', hideLabel && !labelAside && 'sr-only')}>
+        <div
+          className={cn('flex items-baseline justify-between gap-3', hideLabel && !labelAside && 'sr-only')}
+        >
           <label htmlFor={id} className={cn('text-sm font-medium text-fg', hideLabel && 'sr-only')}>
             {label}
             {required && (

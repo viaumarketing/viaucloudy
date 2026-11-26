@@ -1,251 +1,337 @@
 # Installing ViauCloudy on a NAS
 
+ViauCloudy turns your NAS into your own subscription streaming service: a storefront where people choose a
+package and pay, a web player and TV/phone apps, and an admin dashboard for libraries, plans and users. It runs
+in Docker and reads your movie and TV folders **read-only**: it never changes, moves or deletes your files.
+
+**Step-by-step for your NAS:** [Synology](guides/synology.md) · [QNAP](guides/qnap.md) ·
+[Unraid](guides/unraid.md) · [TrueNAS SCALE](guides/truenas-scale.md) · [openmediavault](guides/omv.md) ·
+[Any Linux computer / Raspberry Pi](guides/linux.md)
+
+**After installing:** [Hardware transcoding](guides/hardware-transcoding.md) ·
+[Access from the internet](guides/remote-access.md) · [Payments with Stripe](guides/payments.md) ·
+[Posters and descriptions (TMDB / TheTVDB)](guides/metadata.md) · [Naming your files](guides/media-naming.md)
+
+On this page: [1. What you need](#1-what-you-need) · [2. Quick start](#2-quick-start-5-minutes) ·
+[3. First-run setup](#3-first-run-setup) · [4. Using your NAS's container app](#4-using-your-nass-container-app) ·
+[5. Updates](#5-updates) · [6. Backups](#6-backups-and-restore) · [7. Troubleshooting](#7-troubleshooting) ·
+[8. Files and settings](#8-files-and-settings)
+
 ViauCloudy runs as five small Docker containers that start together:
 
 | Container | What it does |
 |---|---|
-| `server` | Media server: scans your folders, streams and transcodes video, accounts and subscriptions |
-| `web` | The website: storefront, web player, admin dashboard |
-| `db` | PostgreSQL database (not reachable from your network) |
+| `server` | Media server: scans your folders, streams and converts video, accounts and subscriptions |
+| `web` | The website: storefront, web player, admin dashboard, TV sign-in page |
+| `db` | PostgreSQL 16 database (only the server can reach it) |
 | `caddy` | The single entrance on port **8080**; also does HTTPS for your own domain |
-| `cloudflared` | Optional: Cloudflare Tunnel for access from the internet without opening ports |
+| `cloudflared` | Optional: Cloudflare Tunnel, for access from the internet without opening router ports |
 
-You need a NAS (or Linux PC) with **Docker and Docker Compose v2**, **2 GB of RAM or more** (4 GB+
-recommended), and SSH access. Your media folder is mounted **read-only**: ViauCloudy never changes or deletes
-your files.
+Everything ViauCloudy stores lives in **one folder** on the NAS (the "ViauCloudy folder", for example
+`/volume1/docker/viaucloudy`): your settings in `.env`, the database, artwork and certificates in `data/`.
 
-- [1. Install](#1-install) · [2. First start](#2-first-start) · [3. Hardware transcoding](#3-hardware-transcoding)
-- [4. Access from the internet](#4-access-from-the-internet) · [5. Backups](#5-backups) · [6. Updates](#6-updates)
-- [7. Troubleshooting](#7-troubleshooting) · [Files and settings](#files-and-settings)
+## 1. What you need
 
-## 1. Install
+| | Minimum | Recommended |
+|---|---|---|
+| Processor | 64-bit: Intel/AMD (x86-64) or ARM (arm64), 2 cores | 4 cores, and an Intel CPU with graphics or an NVIDIA card for [hardware transcoding](guides/hardware-transcoding.md) |
+| Memory | 2 GB of RAM free for ViauCloudy | 4 GB or more in the NAS (8 GB or more to transcode in RAM) |
+| Disk | about 2.5 GB for the program, plus artwork, database and transcoding space (10 GB or more) | the ViauCloudy folder on an SSD or cache pool |
+| Software | Docker with **Docker Compose v2**, and SSH access to the NAS | the current version of your NAS's container app |
 
-The installer asks a few questions (folder, media folder, port, address, user ids, time zone, hardware
-transcoding), each with a sensible default you can accept with Enter, creates
-`.env` with a random database password and starts ViauCloudy. Running it again later is safe: it never
-overwrites your `.env`.
+- **Not supported:** 32-bit systems (32-bit ARM, i386). Images are published for `linux/amd64` and `linux/arm64`.
+- **Memory use** (measured on a test system): about 0.2 GB for all containers together while idle, plus about
+  0.25 GB (720p) to 0.4 GB (1080p) for each video being converted at that moment.
+- **Direct play or transcoding.** When a device can play a file as it is, ViauCloudy simply sends the file
+  ("direct play"). That costs almost no CPU. It converts ("transcodes") only when the device cannot play the
+  file, or when the viewer's plan allows a lower quality than the file has. A 1080p movie watched on the 720p
+  **Basic** plan is always converted. Without a GPU, one 1080p conversion keeps several CPU cores busy. A
+  Celeron, Atom or ARM NAS manages about one at a time.
+- **Hardware transcoding** (much faster, several viewers at once) works with Intel graphics (Quick Sync, found on
+  most Intel Celeron, Pentium, Core and N-series NAS processors), AMD Radeon graphics and NVIDIA cards, on
+  x86-64 systems. AMD Ryzen NAS processors without graphics (e.g. V1500B, R1600) and ARM systems always convert
+  on the CPU. Details: [hardware-transcoding.md](guides/hardware-transcoding.md).
+- **Upload speed** matters for viewers outside your home. A converted stream needs about 3 Mbit/s (720p),
+  6 Mbit/s (1080p) or 16 Mbit/s (4K) per viewer. Direct play needs the file's own bitrate.
+
+## 2. Quick start (5 minutes)
+
+This is the same on every NAS and Linux computer. Your [NAS guide](#installing-viaucloudy-on-a-nas) shows each
+step with the exact clicks for its interface, and how to run ViauCloudy from the NAS's own container app instead
+of the command line.
+
+**1. Open a terminal on the NAS.** Enable SSH in the NAS settings. Then, on your computer, open a terminal
+(Windows: **PowerShell**, macOS: **Terminal**) and run `ssh your-user@NAS-IP`. `NAS-IP` is the NAS's address on
+your network, for example `192.168.1.10`.
+
+**2. Find your user and group id.** Type `id` and press Enter. Note the numbers after `uid=` and `gid=`:
+
+```text
+uid=1026(alex) gid=100(users) groups=100(users),101(administrators)
+```
+
+Here PUID is **1026** and PGID is **100**. This user must be allowed to read your media folder.
+
+**3. Run the installer:**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/viaumarketing/viaucloudy/main/deploy/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/viaumarketing/viaucloudy/main/deploy/scripts/install.sh | sudo bash
 ```
 
-Run it as root (see your NAS below). Prefer to do it by hand? Download `viaucloudy-<version>.zip` from the
-[Releases page](https://github.com/viaumarketing/viaucloudy/releases) and unzip it into one folder on the NAS (or copy
-the `deploy/` folder of the repository), rename `.env.example` to `.env`, fill in the three required values at the
-top, then run `docker compose up -d` in that folder.
+(If you are already logged in as `root`, as on Unraid, leave out `sudo`.) It asks a few questions. Press Enter
+to accept the suggestion shown in [brackets]:
 
-### Synology (DSM 7.2)
+| Question | What to answer |
+|---|---|
+| Install folder | the ViauCloudy folder, e.g. `/volume1/docker/viaucloudy` on Synology |
+| Folder with your movies and TV shows | your media folder, e.g. `/volume1/video` |
+| Port for the website | `8080`, or another free port (QNAP uses 8080 for its own admin page: choose e.g. `8180`) |
+| Address people will use | `http://NAS-IP:8080` for now; change it when you set up [internet access](guides/remote-access.md) |
+| User id / Group id (PUID / PGID) | the numbers from step 2 |
+| Time zone | e.g. `Europe/Amsterdam`, `America/New_York` |
+| Hardware transcoding | `intel`, `amd`, `nvidia` or `none` (it suggests what it finds) |
+| Cloudflare Tunnel token | press Enter to skip |
 
-1. **Package Center** → install **Container Manager**.
-2. **Control Panel → Terminal & SNMP** → tick **Enable SSH service** → **Apply**.
-3. Find your user and group id: **Control Panel → User & Group** shows the names; the ids come from SSH in step 4
-   (`id yourname`, typically `uid=1026` and `gid=100`).
-4. On your computer open a terminal (Windows: PowerShell) and run `ssh yourname@<NAS-IP>`, then `sudo -i`.
-5. Run the install command above. Accept the folder `/volume1/docker/viaucloudy`; the media folder is usually
-   `/volume1/video`.
-6. If the Synology firewall is on: **Control Panel → Security → Firewall → Edit Rules** → allow port **8080**.
+The installer creates the folder, writes the settings file `.env` with a random database password, downloads
+ViauCloudy and starts it. When it says `ViauCloudy is running`, continue with the
+[first-run setup](#3-first-run-setup). Running it again later is safe: it never overwrites your `.env`.
 
-The containers appear in **Container Manager → Container**, where you can see their status and stop / start them.
-For logs use the commands in [Troubleshooting](#7-troubleshooting).
-Hardware transcoding works on Intel models (e.g. DS224+, DS423+, DS920+): answer `intel` in the installer.
+<details>
+<summary>Other ways: without questions, from a release download, or completely by hand</summary>
 
-### QNAP (QTS / QuTS hero)
+- **Without questions** (all options: `install.sh --help`):
 
-1. **App Center** → install **Container Station** and open it once.
-2. **Control Panel → Network & File Services → Telnet / SSH** → enable SSH → **Apply**.
-3. `ssh admin@<NAS-IP>` from your computer, then run the install command. Folder: `/share/Container/viaucloudy`,
-   media for example `/share/Multimedia`. Use `PUID=1000`/`PGID=100` or the ids from `id <user>`.
+  ```bash
+  sudo ./install.sh --yes --dir /volume1/docker/viaucloudy --media /volume1/video \
+    --port 8080 --public-url http://192.168.1.10:8080 --puid 1026 --pgid 100 --tz Europe/Amsterdam --hw intel
+  ```
 
-### Unraid (6.12 / 7)
+  `--no-start` only writes the files (the NAS guides use this before starting ViauCloudy from the NAS app),
+  `--version 1.2.3` picks a release, `--tunnel-token` switches on Cloudflare Tunnel.
+- **From a release download:** download `viaucloudy-<version>.zip` from the
+  [Releases page](https://github.com/viaumarketing/viaucloudy/releases) (under **Assets**), unzip it on the NAS and
+  run `sudo ./scripts/install.sh` inside the unzipped folder. It uses the files next to it, and its `.env.example`
+  is pinned to that release.
+- **By hand:** put `docker-compose.yml`, `.env.example`, `caddy/Caddyfile` and the `docker-compose.*.yml` add-ons
+  from this folder into one folder on the NAS. Copy `.env.example` to `.env` and fill in `POSTGRES_PASSWORD`
+  (letters and digits, e.g. the output of `openssl rand -hex 24`), `MEDIA_PATH`, `PUBLIC_URL`, `PUID` and `PGID`.
+  Then run `sudo docker compose up -d` in that folder.
 
-1. **Apps** → install **Docker Compose Manager** (adds `docker compose`).
-2. Open the terminal (**>_** icon, top right) and run the install command. Folder:
-   `/mnt/user/appdata/viaucloudy`, media for example `/mnt/user/Media`, `PUID=99`, `PGID=100`.
-3. Keep `appdata` on a cache pool (Shares → appdata → Primary storage: Cache) - the database is much faster there.
+</details>
 
-Intel GPUs need the **Intel GPU TOP** plugin, NVIDIA GPUs the **Nvidia-Driver** plugin (see section 3).
+## 3. First-run setup
 
-### TrueNAS SCALE (24.10 or newer)
+Open **`http://NAS-IP:8080/setup`** in a browser (with your port, if you chose another one).
 
-1. **Apps** → **Configuration → Choose Pool** (this starts Docker).
-2. **Datasets** → create a dataset for ViauCloudy, e.g. `tank/apps/viaucloudy` (Dataset Preset: Apps).
-3. Make sure the media dataset can be read by the user you will use (the `apps` user is uid/gid **568**).
-4. **System → Shell**, then `sudo -i` and run the install command with
-   `--dir /mnt/tank/apps/viaucloudy` added at the end (`... | bash -s -- --dir /mnt/tank/apps/viaucloudy`).
-   The folder is required on TrueNAS: the system disk is replaced on every TrueNAS update.
+1. **Create the owner account.** The first account on a new server becomes the **owner**, the administrator who
+   can change everything. It cannot be deleted or demoted, so use an e-mail address you will keep.
+2. **Posters and descriptions:** **Admin → Settings → Metadata**. Paste a **TMDB** key (free for personal use)
+   and, for TV shows, optionally a **TheTVDB** key. Check the metadata language and country. Do this before you
+   add libraries, otherwise run **Refresh all metadata** afterwards. How to get the keys:
+   [metadata.md](guides/metadata.md).
+3. **Libraries:** **Admin → Libraries → Add library**. Enter a name, choose **Movies** or **TV Shows** and pick the
+   folder. Inside ViauCloudy your media folder is called **`/media`**, so the NAS folder `/volume1/video/Movies`
+   is `/media/Movies`. Never mix movies and shows in one library. The first scan starts right away. Naming tips:
+   [media-naming.md](guides/media-naming.md).
+4. **Plans and payments.** A new server has three monthly plans in US dollars: **Basic** (7.99, 720p, 1 screen),
+   **Standard** (13.99, 1080p, 2 screens) and **Premium** (19.99, 4K, 4 screens, downloads). Change names,
+   prices, currency and limits in **Admin → Plans**. The default currency for new plans is in **Admin → Settings →
+   Payments**. To take payments, connect Stripe: [payments.md](guides/payments.md). Family and friends can get a
+   free plan or a complimentary subscription (**Admin → Users**) without Stripe.
+5. **E-mail (recommended):** **Admin → Settings → Email**. Enter your mail server as an address such as
+   `smtps://user:password@smtp.example.com:465`, plus the sender. Without it, e-mails such as password resets are
+   not sent; they are only written to the server log.
+6. **Who may sign up.** Sign-up is open, so customers can create an account and subscribe. For a private server,
+   switch off **Registration open** in **Admin → Settings** and create accounts in **Admin → Users**.
+7. **TVs** sign in with a code: the TV shows a code and the address **`PUBLIC_URL/activate`**, which viewers open
+   on their phone or computer.
 
-ViauCloudy runs next to the TrueNAS app catalog (it does not appear under **Apps**); it starts again
-automatically after a reboot.
+A setting you put in `.env` (such as `TMDB_API_KEY`) wins over the dashboard and is shown there read-only.
 
-### Any Linux server
+## 4. Using your NAS's container app
 
-Install Docker Engine (<https://docs.docker.com/engine/install/>), then run the install command with `sudo`.
-Default folder: `/opt/viaucloudy`.
+The NAS guides start ViauCloudy from the NAS's own container app: Synology **Container Manager**, QNAP
+**Container Station**, Unraid **Compose Manager**, TrueNAS **Apps**, openmediavault **Compose**. There you can
+start, stop and watch it like any other app. All of them work the same way:
 
-### Without questions (scripts, automation)
+1. The installer (with `--no-start`) prepares the ViauCloudy folder and `.env` as usual. **All settings stay in
+   that `.env`.**
+2. In the NAS app you create a project (also called stack or application) named **`viaucloudy`** and paste this
+   short **project file** into it. Put your own ViauCloudy folder in each line:
+
+   ```yaml
+   # ViauCloudy project file. All settings are in /share/Container/viaucloudy/.env
+   include:
+     - path:
+         - /share/Container/viaucloudy/docker-compose.yml
+         # Add-ons: remove the # at the start of a line to switch one on.
+         #- /share/Container/viaucloudy/docker-compose.vaapi.yml    # Intel / AMD hardware transcoding
+         #- /share/Container/viaucloudy/docker-compose.nvidia.yml   # NVIDIA hardware transcoding
+         #- /share/Container/viaucloudy/docker-compose.tmpfs.yml    # transcode in RAM
+         #- /share/Container/viaucloudy/docker-compose.https.yml    # own domain with HTTPS (ports 80 + 443)
+         #- /share/Container/viaucloudy/docker-compose.tunnel.yml   # Cloudflare Tunnel
+   ```
+
+3. **Add-ons are switched on only in the project file.** NAS apps ignore the `COMPOSE_FILE` and
+   `COMPOSE_PROFILES` lines in `.env`. Still keep `COMPOSE_FILE` in `.env` listing the **same** files. The helper
+   scripts (`update.sh`, `backup.sh`, `restore.sh`) run from the command line and use it, so they start
+   ViauCloudy with the same add-ons. The installer already writes `COMPOSE_FILE` for the hardware you chose. For
+   the tunnel, `COMPOSE_PROFILES=tunnel` in `.env` does the same for the command line as the tunnel line does
+   in the project file.
+4. **The project name must match.** After the first start, look at the container names in the NAS app (or run
+   `sudo docker ps`). The database must be called `viaucloudy-db-1`. If the NAS app adds its own prefix (TrueNAS
+   calls it `ix-viaucloudy-db-1`), add one line to `.env` with that prefix: `COMPOSE_PROJECT_NAME=ix-viaucloudy`.
+   Otherwise the helper scripts cannot find the running database.
+
+**Synology is the exception:** Container Manager creates the project straight from the ViauCloudy folder (no project
+file), and you add hardware transcoding with two lines in `docker-compose.yml`. See
+[synology.md](guides/synology.md).
+
+The project file needs **Docker Compose 2.24.4 or newer**. Check this over SSH with `sudo docker compose version`
+(older Synology systems: `sudo docker-compose version`). On older versions, start ViauCloudy from the command line
+instead (`cd` into the ViauCloudy folder, then `sudo docker compose up -d`). The NAS app still shows the
+containers, their status and their logs.
+
+## 5. Updates
 
 ```bash
-sudo ./install.sh --yes --dir /volume1/docker/viaucloudy --media /volume1/video \
-  --port 8080 --public-url http://192.168.1.10:8080 --puid 1026 --pgid 100 --tz Europe/Amsterdam --hw intel
+sudo /volume1/docker/viaucloudy/scripts/update.sh        # your ViauCloudy folder
 ```
 
-`./install.sh --help` lists every option (`--tunnel-token`, `--version`, `--no-start`, ...).
+It makes a backup, downloads the new version, restarts ViauCloudy and removes the old images. Database changes are
+applied automatically when the new version starts. Without the script:
+`sudo docker compose pull && sudo docker compose up -d` in the ViauCloudy folder.
 
-## 2. First start
+**Started from a NAS app with a project file** (QNAP, Unraid, TrueNAS, openmediavault)? Then the NAS app owns the
+containers, and `update.sh` stops with `ViauCloudy ... was started from ..., not from ...` instead of replacing
+the app's setup. Update in three steps: run `backup.sh`, run `sudo docker compose pull` in the ViauCloudy folder
+(downloads the new version), then let the NAS app re-create the containers. Your NAS guide shows the exact click.
+On Synology, Container Manager uses the ViauCloudy folder itself, so `update.sh` works there.
 
-1. Open **http://\<NAS-IP\>:8080**. The first account you create becomes the **owner** (administrator).
-2. **Admin → Libraries** → add your folders. Your media folder is visible inside ViauCloudy as `/media`, so a
-   NAS folder `/volume1/video/Movies` becomes `/media/Movies`. File naming tips:
-   [MEDIA_NAMING.md](https://github.com/viaumarketing/viaucloudy/blob/main/docs/MEDIA_NAMING.md).
-3. **Admin → Settings** → enter a TMDB API key (free at themoviedb.org) for posters and descriptions, and
-   optionally TheTVDB, Stripe (payments) and e-mail (SMTP).
-4. Stripe: in the Stripe dashboard add the webhook endpoint `<PUBLIC_URL>/api/v1/billing/webhook`.
-5. TVs sign in with a code at `<PUBLIC_URL>/activate`.
+`VIAUCLOUDY_VERSION` in `.env` decides which version you get:
 
-Need another media folder (for example on a second volume)? Create `docker-compose.override.yml` next to
-`docker-compose.yml`:
+| Value | You get |
+|---|---|
+| `latest` | the newest build of the main branch, including changes that are not released yet |
+| `stable` | the newest release |
+| `1.2` | the newest 1.2.x release (bug fixes only) |
+| `1.2.3` | exactly this release |
 
-```yaml
-services:
-  server:
-    volumes:
-      - /volume2/Anime:/media2:ro
-    environment:
-      - MEDIA_ROOTS=/media,/media2
-```
+For a service with paying customers use `stable` or a fixed version. Switch with `update.sh --version 1.2.3`.
+Going back to an older version is not supported once the database has been updated: restore the backup that
+`update.sh` made just before, then set the old version.
 
-and add it to `COMPOSE_FILE` in `.env` (e.g. `COMPOSE_FILE=docker-compose.yml:docker-compose.override.yml`).
-
-## 3. Hardware transcoding
-
-Transcoding converts videos a device cannot play directly. A GPU does this far faster than the CPU and lets
-several people watch at once. All add-ons are switched on in `.env` with `COMPOSE_FILE`, followed by
-`docker compose up -d`.
-
-**Intel / AMD** (most NAS with an Intel Celeron, Pentium, Core or N100 CPU; AMD Ryzen with Radeon graphics):
-
-1. Check over SSH that the NAS has a GPU device: `ls -l /dev/dri` must list `renderD128`.
-2. In `.env`: `COMPOSE_FILE=docker-compose.yml:docker-compose.vaapi.yml`
-3. `docker compose up -d`. In **Admin → Settings → Transcoding** choose **VAAPI** (Intel and AMD) or
-   **Quick Sync** (Intel, often faster) - or set `HW_ACCEL=qsv` in `.env`.
-4. Check: `docker compose exec server vainfo --display drm --device /dev/dri/renderD128` lists the supported
-   codecs. The server log says `GPU /dev/dri/renderD128 is available for hardware transcoding`.
-
-**NVIDIA**: install the NVIDIA driver and container toolkit first (Unraid: Nvidia-Driver plugin; TrueNAS: Apps →
-Configuration → Settings → Install NVIDIA Drivers; Linux: NVIDIA Container Toolkit). Check with `nvidia-smi`, then
-set `COMPOSE_FILE=docker-compose.yml:docker-compose.nvidia.yml` and run `docker compose up -d`.
-`docker compose exec server nvidia-smi` must show the GPU.
-
-**Transcoding in RAM** (8 GB+ RAM): add `docker-compose.tmpfs.yml` to `COMPOSE_FILE` (combine with `:`, e.g.
-`docker-compose.yml:docker-compose.vaapi.yml:docker-compose.tmpfs.yml`), then run
-`docker compose up -d --renew-anon-volumes` once.
-
-## 4. Access from the internet
-
-Pick one. Afterwards set `PUBLIC_URL` in `.env` to the new address and run `docker compose up -d`.
-
-**A. Cloudflare Tunnel** - no open ports, works behind any router.
-
-1. Cloudflare dashboard → **Zero Trust → Networks → Tunnels → Create a tunnel → Cloudflared**, give it a name.
-2. Copy the token (the long text after `--token` in the install command shown).
-3. **Public Hostname** tab → add e.g. `watch.example.com`, Service **Type HTTP**, **URL `caddy:8090`**
-   (8090, not 8080: this entrance exists only inside Docker and trusts the visitor address Cloudflare passes on,
-   so sign-in limits apply to each visitor instead of to all of them together).
-4. In `.env`: `TUNNEL_TOKEN=<token>`, `COMPOSE_PROFILES=tunnel`, `PUBLIC_URL=https://watch.example.com`.
-5. `docker compose up -d`
-
-Cloudflare's terms limit how much video may be served through their network. For a busy service, use B.
-
-**B. Your own domain with automatic HTTPS** (needs a public IP address and port forwarding):
-
-1. DNS: an `A` record for `watch.example.com` pointing at your public IP address.
-2. In `.env`: `SITE_ADDRESS=watch.example.com, :8080`, `PUBLIC_URL=https://watch.example.com`,
-   `COMPOSE_FILE=docker-compose.yml:docker-compose.https.yml`.
-3. Router: forward TCP 80 and TCP+UDP 443 to the NAS. If the NAS itself uses 80/443 (Synology, QNAP), set
-   `HTTP_REDIRECT_PORT=8081` and `HTTPS_PORT=8443` and forward router port 80 → 8081, 443 → 8443.
-4. `docker compose up -d`. The certificate is issued within a minute (`docker compose logs caddy`).
-
-**C. Tailscale** - private access for family and friends only: install Tailscale on the NAS and on their devices,
-then use `http://<nas-tailscale-name>:8080`.
-
-**Already using another reverse proxy?** (Synology **Login Portal → Advanced → Reverse Proxy**, Nginx Proxy Manager,
-Traefik, Tailscale Serve.) Point it at `http://<NAS-IP>:8080` and tell ViauCloudy which address the proxy connects
-from, so it sees each visitor's own address: in `.env` set `TRUSTED_PROXIES` to the proxy's IP address, or, for a
-proxy running on the NAS itself, `TRUSTED_PROXIES=172.16.0.0/12` (Docker's internal network; only if your home
-network does not use 172.16.x - 172.31.x addresses). Never put your whole home network there: anyone in it could
-then pretend to be someone else and get around the sign-in attempt limit.
-
-## 5. Backups
+## 6. Backups and restore
 
 ```bash
 sudo /volume1/docker/viaucloudy/scripts/backup.sh --dest /volume1/backup/viaucloudy --keep 14
 ```
 
-Each backup is a folder `viaucloudy-YYYYMMDD-HHMMSS` with the database, the settings/artwork folder and your
-`.env` (it contains passwords - keep backups private). ViauCloudy keeps running meanwhile. Your media files are
-not part of it. Schedule it daily:
+Each backup is a folder `viaucloudy-YYYYMMDD-HHMMSS` with:
 
-- **Synology**: Control Panel → Task Scheduler → Create → Scheduled Task → User-defined script. General: user
-  `root`. Schedule: daily 03:00. Task Settings → Run command:
-  `bash /volume1/docker/viaucloudy/scripts/backup.sh --dest /volume1/backup/viaucloudy`
-- **Unraid**: User Scripts plugin → Add New Script → paste the command → schedule Daily.
-- **TrueNAS**: System → Advanced → Cron Jobs → Add (user root, daily).
-- **QNAP / Linux**: a cron entry, e.g. `0 3 * * * /share/Container/viaucloudy/scripts/backup.sh`
-  (QNAP: add it to `/etc/config/crontab`, then run
-  `crontab /etc/config/crontab && /etc/init.d/crond.sh restart`).
+| File | Contains |
+|---|---|
+| `database.dump` | accounts, subscriptions, plans, libraries, watch history, dashboard settings |
+| `config.tar.gz` | the secret key that keeps everyone signed in, downloaded and uploaded artwork |
+| `settings.tar.gz` | your `.env`, the compose files and `caddy/` (contains passwords: keep backups private) |
+| `caddy-data.tar.gz` | HTTPS certificates, if Caddy has any |
+| `MANIFEST.txt` | what was saved, with the image versions |
 
-Restore (replaces the current database and settings; asks for confirmation):
+ViauCloudy keeps running meanwhile. `--keep 14` keeps the 14 newest backups (default 7). Without `--dest` backups
+go to `BACKUP_PATH` from `.env`, or `backups/` in the ViauCloudy folder. **Your media files are not part of it.**
+Keep a copy off the NAS (USB disk, second NAS, cloud). Your NAS guide shows how to run the backup every night.
+
+Restore (replaces the current database and settings; asks you to type `restore` to confirm):
 
 ```bash
 sudo ./scripts/restore.sh latest                         # newest backup in ./backups
 sudo ./scripts/restore.sh /volume1/backup/viaucloudy/viaucloudy-20260101-030000
 ```
 
-Moving to a new NAS: install ViauCloudy there, copy the backup folder over, run `restore.sh <folder>`.
+`--from <folder>` makes `latest` look in another folder, `--skip-config` restores only the database. Your current
+`.env` is left alone; the backed-up one is unpacked into `restored-settings-<date>/` so you can copy keys from it.
 
-## 6. Updates
-
-```bash
-sudo /volume1/docker/viaucloudy/scripts/update.sh
-```
-
-It makes a backup, downloads the new version, restarts and removes the old images. Database changes are applied
-automatically. To stay on or move to a specific release: `update.sh --version 1.2.0`.
+**Moving to a new NAS:** install ViauCloudy there, copy a backup folder over, run `restore.sh <folder>`, then check
+`PUBLIC_URL` and `MEDIA_PATH` in `.env`. Libraries remember folders as `/media/...` paths, so keep the same folder
+layout inside your media folder.
 
 ## 7. Troubleshooting
 
-All commands run in the ViauCloudy folder (`cd /volume1/docker/viaucloudy`).
+All commands run in the ViauCloudy folder (`cd /volume1/docker/viaucloudy`), with `sudo`.
+
+**Logs:** `sudo docker compose logs -f server` follows the media server (Ctrl+C stops). Also `web`, `caddy`, `db`.
+Your NAS app shows the same in each container's **Log** tab. More detail: `LOG_LEVEL=debug` in `.env`, then
+`sudo docker compose up -d`.
+
+**Is it running?** `sudo docker compose ps`: `db`, `server`, `web` and `caddy` should be `Up (healthy)`. In a browser,
+`http://NAS-IP:8080/api/v1/health` answers `{"status":"ok",...,"database":"ok"}` when the server and database work.
 
 | Problem | Fix |
 |---|---|
-| `POSTGRES_PASSWORD is not set` / `MEDIA_PATH is not set` / `PUBLIC_URL is not set` | Fill in the three values at the top of `.env`. |
-| Page does not load | `docker compose ps` - all should be `Up` (`healthy`). Port taken? Change `HTTP_PORT`. Firewall? Allow the port. |
-| `server` keeps restarting | `docker compose logs server`. A database password error means `POSTGRES_PASSWORD` was changed after the first start - put the old one back. |
-| `... is not writable by 1026:100` | `PUID`/`PGID` do not match the owner of the data folder: `sudo chown -R <PUID>:<PGID> data/config data/transcode`. |
+| `POSTGRES_PASSWORD is not set` / `MEDIA_PATH is not set` / `PUBLIC_URL is not set` | Fill in the three values at the top of `.env` (no `#` in front, value after the `=`). |
+| The page does not load | `docker compose ps`: all `Up`? Port taken (QNAP uses 8080)? Change `HTTP_PORT`. NAS firewall on? Allow the port. Use `http://`, not `https://`. |
+| `server` keeps restarting | `docker compose logs server`. `password authentication failed` means `POSTGRES_PASSWORD` was changed after the first start: put the old one back (it is in your backups' `settings.tar.gz`). |
+| `... is not writable by 1026:100` | `PUID`/`PGID` cannot write the data folder: `sudo chown -R <PUID>:<PGID> data/config data/transcode`. |
 | `/config is mounted read-only` | Only the media folder may end in `:ro` in `docker-compose.yml` / your override file. |
-| Library is empty / folder not found | The media folder must be readable by `PUID`; paths inside ViauCloudy start with `/media`. |
-| `GPU /dev/dri/renderD128 ... not accessible` | Run `sudo chmod 666 /dev/dri/renderD128` on the NAS (again after each reboot), or set `PUID=0`. |
-| HTTPS certificate fails | Ports 80/443 must reach the NAS from the internet and DNS must point at your IP: `docker compose logs caddy`. If it says `permission denied`: `sudo chown -R root:root data/caddy`. |
-| Everyone gets "too many attempts" when signing in | All visitors arrive from one address: Cloudflare Tunnel must use `caddy:8090`; another reverse proxy needs `TRUSTED_PROXIES` (see [section 4](#4-access-from-the-internet)). |
+| Library is empty / folder not found | Paths inside ViauCloudy start with `/media`. Check what the server can read: `sudo docker compose exec -u <PUID>:<PGID> server ls /media` (your numbers). `Permission denied`: give that user read access to the shared folder in the NAS's permission settings. |
+| New files do not appear | Libraries are scanned every 6 hours, about 30 seconds after a change (when **Watch for changes** is on), and when you click **Scan**. Network shares often send no change notices: click **Scan** or shorten the scan interval. Files still being copied (0 bytes), hidden files and `Extras`/`Sample` folders are skipped. See [media-naming.md](guides/media-naming.md). |
+| No posters or wrong title | Enter the TMDB key, then **Refresh all metadata**. Wrong match: **Fix match** on the title, or put the id in the folder name (`{tmdb-27205}`). See [metadata.md](guides/metadata.md). |
+| Video buffers or starts slowly | **Admin → Now playing** shows direct play or transcode, the GPU used and the conversion speed. Below **1x** the NAS cannot keep up: see [hardware-transcoding.md](guides/hardware-transcoding.md#when-transcoding-is-slow). |
+| `GPU /dev/dri/renderD128 ... not accessible` | See [hardware-transcoding.md → Troubleshooting](guides/hardware-transcoding.md#troubleshooting). |
+| Everyone gets "too many attempts" when signing in | All visitors seem to come from one address: Cloudflare Tunnel must point at `caddy:8090`; another reverse proxy needs `TRUSTED_PROXIES` ([remote-access.md](guides/remote-access.md#another-reverse-proxy-in-front)). |
+| HTTPS certificate fails | Ports 80/443 must reach the NAS from the internet and DNS must point at your IP: `docker compose logs caddy`. `permission denied`: `sudo chown -R root:root data/caddy`. |
+| Wrong address in e-mails, TV sign-in or after paying | `PUBLIC_URL` in `.env` must be the address people really use. Change it, then `sudo docker compose up -d`. |
+| Subscriptions are not activated after paying | Stripe cannot reach the webhook: [payments.md → Troubleshooting](guides/payments.md#troubleshooting). |
+| Owner password forgotten and no e-mail set up | Click **Forgot password** on the sign-in page, then find the reset e-mail (with its link) in `sudo docker compose logs server`. |
+| `backup.sh` cannot find the database | The project name does not match: see [section 4](#4-using-your-nass-container-app), point 4. |
 
-Logs: `docker compose logs -f server` (also `web`, `caddy`, `db`). Restart everything: `docker compose restart`.
+Restart everything: `sudo docker compose restart`. Stop: `sudo docker compose stop`. Start: `sudo docker compose up -d`.
 
-## Files and settings
+## 8. Files and settings
 
 ```
 viaucloudy/
-├── README.md                     this guide
-├── .env                          your settings (every option explained in .env.example)
+├── README.md                     this guide (guides/ has one per NAS)
+├── .env                          your settings - every option is explained in .env.example
 ├── docker-compose.yml            the stack - no need to edit
-├── docker-compose.*.yml          add-ons: vaapi, nvidia, tmpfs, https, build
+├── docker-compose.*.yml          add-ons: vaapi, nvidia, tmpfs, https, tunnel
 ├── caddy/Caddyfile               reverse proxy configuration
 ├── scripts/                      install.sh, backup.sh, restore.sh, update.sh
 ├── data/                         everything ViauCloudy stores (DATA_PATH)
 │   ├── postgres/                 database
 │   ├── config/                   secret key, artwork, image cache
-│   ├── transcode/                temporary transcodes (safe to delete)
+│   ├── transcode/                temporary transcodes (safe to delete while stopped)
 │   └── caddy/                    HTTPS certificates
 └── backups/                      created by backup.sh
 ```
 
-Building the images yourself or developing: see [deploy/docker/README-dev.md](https://github.com/viaumarketing/viaucloudy/blob/main/deploy/docker/README-dev.md).
+The most important settings in `.env` (change one, then run `sudo docker compose up -d`, or restart the project in
+your NAS app):
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `POSTGRES_PASSWORD` | required | Database password, letters and digits only. Never change it after the first start |
+| `MEDIA_PATH` | required | Your media folder on the NAS, visible as `/media` inside ViauCloudy (read-only) |
+| `PUBLIC_URL` | required | Address people use: `http://192.168.1.10:8080` or `https://watch.example.com`. Used in e-mails, TV sign-in and payment redirects |
+| `HTTP_PORT` | `8080` | Port on the NAS for the website |
+| `PUID` / `PGID` | `1000` | User/group that owns the files ViauCloudy writes; must be able to read `MEDIA_PATH` |
+| `TZ` | `Etc/UTC` | Time zone, e.g. `Europe/Amsterdam` |
+| `DATA_PATH` / `TRANSCODE_PATH` | `./data` / `./data/transcode` | Where data and conversion scratch files go (an SSD is best) |
+| `VIAUCLOUDY_VERSION` | `latest` | Version to run ([Updates](#5-updates)) |
+| `COMPOSE_FILE` | `docker-compose.yml` | Add-ons for the command line, separated by `:`, e.g. `docker-compose.yml:docker-compose.vaapi.yml` |
+| `COMPOSE_PROFILES`, `TUNNEL_TOKEN` | not set | Cloudflare Tunnel ([remote-access.md](guides/remote-access.md)) |
+| `COMPOSE_PROJECT_NAME` | not set | Only when your NAS app uses another project name ([section 4](#4-using-your-nass-container-app)) |
+| `SITE_ADDRESS`, `HTTP_REDIRECT_PORT`, `HTTPS_PORT` | `:8080` | Own domain with automatic HTTPS ([remote-access.md](guides/remote-access.md)) |
+| `TRUSTED_PROXIES` | empty | Only when another reverse proxy sits in front of ViauCloudy ([remote-access.md](guides/remote-access.md)) |
+| `HW_ACCEL`, `VAAPI_DEVICE`, `RENDER_GID`, `NVIDIA_VISIBLE_DEVICES`, `TRANSCODE_TMPFS_SIZE` | not set | [Hardware transcoding](guides/hardware-transcoding.md) |
+| `TMDB_API_KEY`, `TVDB_API_KEY`, `TVDB_PIN`, `STRIPE_*`, `SMTP_URL`, `MAIL_FROM` | not set | Normally entered in **Admin → Settings**; set here, they win and are read-only there |
+| `BACKUP_PATH` | `./backups` | Default destination of `backup.sh` |
+| `LOG_LEVEL` | `info` | `debug` for troubleshooting |
+
+API documentation: `PUBLIC_URL/api/docs`. Building the images yourself or developing: see
+[docker/README-dev.md](https://github.com/viaumarketing/viaucloudy/blob/main/deploy/docker/README-dev.md) in the
+repository.
+
+**Before you sell subscriptions:** you need the rights to stream the movies and shows you offer, in every country
+you sell to, and commercial licences for the metadata services ([metadata.md](guides/metadata.md)). ViauCloudy is
+the software; you are responsible for the content you serve.

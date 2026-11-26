@@ -85,11 +85,11 @@ No output means only `docker-compose.yml`.
 4. **Save**, select the new line and click **Up**. The first start downloads ViauCloudy (a few minutes).
 5. **Services → Compose → Containers** lists `viaucloudy-db-1`, `viaucloudy-server-1`, `viaucloudy-web-1` and
    `viaucloudy-caddy-1`. If the names start differently, add `COMPOSE_PROJECT_NAME=<prefix>` (the part before
-   `-db-1`) to `.env` ([why](../README.md#running-viaucloudy-from-your-nass-container-app)).
+   `-db-1`) to `.env` ([why](../README.md#4-using-your-nass-container-app)).
 
 ## 4. First start
 
-Open **`http://<OMV-IP>:8080/setup`** and follow [First-run setup](../README.md#first-run-setup). When you add
+Open **`http://<OMV-IP>:8080/setup`** and follow [First-run setup](../README.md#3-first-run-setup). When you add
 libraries, your media folder is called `/media` inside ViauCloudy: `media/Movies` becomes `/media/Movies`.
 
 ## 5. Hardware transcoding
@@ -114,19 +114,18 @@ Check that it works: [hardware-transcoding.md → Check that it works](hardware-
 
 Store the backups on another disk than the ViauCloudy folder, and copy them off the machine as well (for example
 with the **rsync** service or the **openmediavault-borgbackup** plugin). Restoring:
-[Backups and restore](../README.md#backups-and-restore).
+[Backups and restore](../README.md#6-backups-and-restore).
 
-**Updating:** over SSH as `root`,
+**Updating.** The compose plugin owns the containers, so `update.sh` refuses to touch them. Instead:
 
-```bash
-/srv/dev-disk-by-uuid-XXXX/appdata/viaucloudy/scripts/update.sh
-```
-
-It makes a backup, downloads the new version and re-creates the containers.
+1. Make a backup over SSH:
+   `/srv/dev-disk-by-uuid-XXXX/appdata/viaucloudy/scripts/backup.sh --dest /srv/dev-disk-by-uuid-ZZZZ/backups/viaucloudy`
+2. **Services → Compose → Files** → select `viaucloudy` → **Pull** (downloads the new version), then **Up**
+   (re-creates the containers with it). Database changes are applied automatically when the new version starts.
 
 ## Troubleshooting
 
-General problems: [Troubleshooting](../README.md#troubleshooting). openmediavault specifics:
+General problems: [Troubleshooting](../README.md#7-troubleshooting). openmediavault specifics:
 
 | Problem | What to do |
 |---|---|

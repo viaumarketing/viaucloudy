@@ -70,14 +70,14 @@ No output means only `docker-compose.yml`.
 5. The Docker tab now lists `viaucloudy-db-1`, `viaucloudy-server-1`, `viaucloudy-web-1` and
    `viaucloudy-caddy-1`. If the names start differently, add `COMPOSE_PROJECT_NAME=<prefix>` (the part before
    `-db-1`) to `/mnt/user/appdata/viaucloudy/.env`
-   ([why](../README.md#running-viaucloudy-from-your-nass-container-app)).
+   ([why](../README.md#4-using-your-nass-container-app)).
 
 The `include:` part needs Docker Compose 2.20 or newer. Check with `docker compose version` in the terminal.
 Current versions of the plugin bring a newer one.
 
 ## 4. First start
 
-Open **`http://<Unraid-IP>:8080/setup`** and follow [First-run setup](../README.md#first-run-setup). When you
+Open **`http://<Unraid-IP>:8080/setup`** and follow [First-run setup](../README.md#3-first-run-setup). When you
 add libraries, your media share is called `/media` inside ViauCloudy: `/mnt/user/media/Movies` becomes
 `/media/Movies`.
 
@@ -124,20 +124,18 @@ Then check that it works: [hardware-transcoding.md → Check that it works](hard
 3. **Save Changes**, set the schedule to **Scheduled Daily**, then **Apply**. Click **Run Script** to test it.
 
 If you also use an appdata backup plugin, keep this script anyway: a copy of the database folder taken while
-the database runs may not be restorable. Restoring: [Backups and restore](../README.md#backups-and-restore).
+the database runs may not be restorable. Restoring: [Backups and restore](../README.md#6-backups-and-restore).
 
-**Updating:** in the terminal,
+**Updating.** Compose Manager owns the containers, so `update.sh` refuses to touch them. Instead:
 
-```bash
-/mnt/user/appdata/viaucloudy/scripts/update.sh
-```
-
-It makes a backup, downloads the new version and re-creates the containers. Compose Manager's **Update Stack**
-also works, but makes no backup.
+1. Make a backup in the terminal:
+   `/mnt/user/appdata/viaucloudy/scripts/backup.sh --dest /mnt/user/backups/viaucloudy`
+2. **Docker** tab → **Compose** section → **Update Stack** for `viaucloudy`. It downloads the new version and
+   re-creates the containers. Database changes are applied automatically when the new version starts.
 
 ## Troubleshooting
 
-General problems: [Troubleshooting](../README.md#troubleshooting). Unraid specifics:
+General problems: [Troubleshooting](../README.md#7-troubleshooting). Unraid specifics:
 
 | Problem | What to do |
 |---|---|

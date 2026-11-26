@@ -38,7 +38,8 @@ export function AvatarPicker({ value, onChange, kidsFirst, ...props }: AvatarPic
       </div>
     );
   }
-  if (avatars.isError) return <ErrorState size="sm" error={avatars.error} onRetry={() => void avatars.refetch()} />;
+  if (avatars.isError)
+    return <ErrorState size="sm" error={avatars.error} onRetry={() => void avatars.refetch()} />;
 
   const order = kidsFirst ? ['kids' as const, ...ORDER.filter((c) => c !== 'kids')] : ORDER;
   const groups = order
@@ -69,7 +70,12 @@ export function AvatarPicker({ value, onChange, kidsFirst, ...props }: AvatarPic
                 )}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- static SVGs from the media server */}
-                <img src={api.absolute(avatar.url)} alt="" className="size-full object-cover" loading="lazy" />
+                <img
+                  src={api.absolute(avatar.url)}
+                  alt=""
+                  className="size-full object-cover"
+                  loading="lazy"
+                />
                 <RadixRadioGroup.Indicator className="absolute right-1 bottom-1 flex size-5 items-center justify-center rounded-full bg-fg text-bg">
                   <Check className="size-3.5" strokeWidth={3} aria-hidden="true" />
                 </RadixRadioGroup.Indicator>

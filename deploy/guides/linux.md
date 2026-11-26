@@ -38,7 +38,7 @@ older distributions: they may lack Compose v2.
    other suggestions. The PUID/PGID default to the user who ran `sudo`. Hardware transcoding: see
    [hardware-transcoding.md](hardware-transcoding.md) (NVIDIA needs the toolkit installed first).
 4. When it prints `ViauCloudy is running`, open **`http://<server-IP>:8080/setup`** and follow
-   [First-run setup](../README.md#first-run-setup).
+   [First-run setup](../README.md#3-first-run-setup).
 
 Everything is in `/opt/viaucloudy`: settings in `.env`, data in `data/`. Day-to-day commands, run in that folder:
 
@@ -70,7 +70,7 @@ sudo docker compose down            # stop ViauCloudy (your data stays)
 ```
 
 Use a destination on another disk, and copy it off the machine too (rsync, restic, borg, cloud storage).
-Restoring: [Backups and restore](../README.md#backups-and-restore).
+Restoring: [Backups and restore](../README.md#6-backups-and-restore).
 
 **Updating:**
 
@@ -101,7 +101,7 @@ ViauCloudy's images are built for 64-bit ARM (`arm64`) too, so it runs on a Rasp
 
 ## Troubleshooting
 
-General problems: [Troubleshooting](../README.md#troubleshooting). Linux specifics:
+General problems: [Troubleshooting](../README.md#7-troubleshooting). Linux specifics:
 
 | Problem | What to do |
 |---|---|

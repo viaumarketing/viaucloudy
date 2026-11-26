@@ -1,7 +1,16 @@
 'use client';
 
 import { useSession } from '@viaucloudy/app-core';
-import { ChevronDown, CircleQuestionMark, CreditCard, LayoutDashboard, LogOut, MonitorSmartphone, Settings, Users } from 'lucide-react';
+import {
+  ChevronDown,
+  CircleQuestionMark,
+  CreditCard,
+  LayoutDashboard,
+  LogOut,
+  MonitorSmartphone,
+  Settings,
+  Users,
+} from 'lucide-react';
 import Link from 'next/link';
 import {
   Avatar,
@@ -28,11 +37,16 @@ export function AccountMenu() {
         aria-label={`Account menu for ${user.displayName ?? user.email}`}
       >
         <Avatar src={profile?.avatarUrl} name={name} size="sm" decorative />
-        <ChevronDown className="size-4 text-muted transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
+        <ChevronDown
+          className="size-4 text-muted transition-transform group-data-[state=open]:rotate-180"
+          aria-hidden="true"
+        />
       </DropdownMenuTrigger>
       <DropdownMenuContent>
         <DropdownMenuLabel className="normal-case tracking-normal">
-          <span className="block truncate text-sm font-semibold text-fg">{user.displayName ?? 'Your account'}</span>
+          <span className="block truncate text-sm font-semibold text-fg">
+            {user.displayName ?? 'Your account'}
+          </span>
           <span className="block truncate text-xs font-normal text-muted">{user.email}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />

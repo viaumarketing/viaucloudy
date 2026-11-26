@@ -1,0 +1,144 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { SystemInfo } from '@viaucloudy/contracts';
+import { describe, expect, it } from 'vitest';
+import { FakeApi, Reply } from '../../../test/fake-api';
+import { makeMe, makeTokens } from '../../../test/fixtures';
+import { navigation } from '../../../test/navigation';
+import { renderApp } from '../../../test/render';
+import { LoginForm } from './login-form';
+import { ResetPasswordForm } from './reset-password-form';
+import { SignupForm } from './signup-form';
+
+const systemInfo = (overrides: Partial<SystemInfo> = {}): SystemInfo => ({
+  name: 'Cloud Nine',
+  version: '0.1.0',
+  setupRequired: false,
+  registrationOpen: true,
+  billing: { enabled: false, publishableKey: null, currency: 'usd' },
+  metadata: { tmdb: false, tvdb: false },
+  publicUrl: 'http://localhost:3000',
+  activationUrl: 'http://localhost:3000/activate',
+  ...overrides,
+});
+
+describe('LoginForm', () => {
+  it('validates before calling the API', async () => {
+    const api = new FakeApi().on('GET', '/system/info', () => systemInfo());
+    renderApp(<LoginForm next={null} notice={null} />, { api });
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
+    expect(screen.getByLabelText('Email')).toHaveAccessibleDescription('Enter your email address.');
+    expect(screen.getByLabelText('Email')).toHaveFocus();
+    expect(api.calls.some((c) => c.path === '/auth/login')).toBe(false);
+  });
+
+  it('explains wrong credentials', async () => {
+    const api = new FakeApi()
+      .on('GET', '/system/info', () => systemInfo())
+      .on('POST', '/auth/login', () => {
+        throw Reply.error(401, 'invalid_credentials');
+      });
+    renderApp(<LoginForm next={null} notice={null} />, { api });
+    await userEvent.type(await screen.findByLabelText('Email'), 'robin@example.test');
+    await userEvent.type(screen.getByLabelText('Password'), 'wrong password');
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/do not match an account/i);
+  });
+
+  it('signs in with the web device identity and continues to next', async () => {
+    const me = makeMe({ profile: null });
+    let signedIn = false;
+    const api = new FakeApi()
+      .on('GET', '/system/info', () => systemInfo())
+      .on('POST', '/auth/login', () => {
+        signedIn = true;
+        return makeTokens(me);
+      });
+    const { setMe } = renderApp(<LoginForm next="/my-list" notice="session_expired" />, { api });
+    expect(await screen.findByText('Your session expired')).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Email'), 'Robin@Example.test ');
+    await userEvent.type(screen.getByLabelText('Password'), 'correct horse');
+    setMe(me);
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(navigation.router.replace).toHaveBeenCalledWith('/profiles?next=%2Fmy-list'));
+    expect(signedIn).toBe(true);
+    const login = api.calls.find((c) => c.path === '/auth/login');
+    expect(login?.body).toMatchObject({
+      email: 'Robin@Example.test',
+      password: 'correct horse',
+      device: { platform: 'web', name: 'Test browser' },
+    });
+  });
+});
+
+describe('SignupForm', () => {
+  it('requires accepting the terms and a long enough password', async () => {
+    const api = new FakeApi().on('GET', '/system/info', () => systemInfo());
+    renderApp(<SignupForm next={null} />, { api });
+    await userEvent.type(await screen.findByLabelText(/email/i), 'robin@example.test');
+    await userEvent.type(screen.getByLabelText(/^password/i), 'short');
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    expect(screen.getByLabelText(/^password/i)).toHaveAccessibleDescription(/at least 8 characters/i);
+    expect(screen.getByText('Please accept the terms to continue.')).toBeInTheDocument();
+    expect(api.calls.some((c) => c.path === '/auth/register')).toBe(false);
+  });
+
+  it('registers and sends a new member to plans with a welcome', async () => {
+    const me = makeMe({ entitlements: { active: false, planName: null } });
+    const api = new FakeApi()
+      .on('GET', '/system/info', () => systemInfo())
+      .on('POST', '/auth/register', () => makeTokens(me));
+    const { setMe } = renderApp(<SignupForm next={null} />, { api });
+    await userEvent.type(await screen.findByLabelText(/your name/i), 'Robin');
+    await userEvent.type(screen.getByLabelText(/email/i), 'robin@example.test');
+    await userEvent.type(screen.getByLabelText(/^password/i), 'a long passphrase');
+    await userEvent.click(screen.getByRole('checkbox', { name: /i agree/i }));
+    setMe(me);
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    await waitFor(() => expect(navigation.router.replace).toHaveBeenCalledWith('/plans?notice=welcome'));
+    expect(api.calls.find((c) => c.path === '/auth/register')?.body).toMatchObject({
+      displayName: 'Robin',
+      email: 'robin@example.test',
+    });
+  });
+
+  it('points to sign-in for a taken email', async () => {
+    const api = new FakeApi()
+      .on('GET', '/system/info', () => systemInfo())
+      .on('POST', '/auth/register', () => {
+        throw Reply.error(409, 'conflict');
+      });
+    renderApp(<SignupForm next={null} />, { api });
+    await userEvent.type(await screen.findByLabelText(/email/i), 'robin@example.test');
+    await userEvent.type(screen.getByLabelText(/^password/i), 'a long passphrase');
+    await userEvent.click(screen.getByRole('checkbox', { name: /i agree/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    expect(await screen.findByText(/already exists/i)).toBeInTheDocument();
+  });
+
+  it('says so when the server does not accept sign-ups', async () => {
+    const api = new FakeApi().on('GET', '/system/info', () => systemInfo({ registrationOpen: false }));
+    renderApp(<SignupForm next={null} />, { api });
+    expect(await screen.findByRole('heading', { name: 'Sign-ups are closed' })).toBeInTheDocument();
+  });
+});
+
+describe('ResetPasswordForm', () => {
+  it('rejects a missing token up front', () => {
+    renderApp(<ResetPasswordForm token={null} />);
+    expect(screen.getByRole('heading', { name: 'This reset link does not work' })).toBeInTheDocument();
+  });
+
+  it('sets the new password', async () => {
+    const api = new FakeApi().on('POST', '/auth/password/reset', () => ({ ok: true }));
+    renderApp(<ResetPasswordForm token="abc123" />, { api });
+    await userEvent.type(screen.getByLabelText('New password'), 'a brand new phrase');
+    await userEvent.type(screen.getByLabelText('Confirm new password'), 'a brand new phrase');
+    await userEvent.click(screen.getByRole('button', { name: 'Save new password' }));
+    expect(await screen.findByRole('heading', { name: 'Password changed' })).toBeInTheDocument();
+    expect(api.calls.find((c) => c.path === '/auth/password/reset')?.body).toEqual({
+      token: 'abc123',
+      password: 'a brand new phrase',
+    });
+  });
+});

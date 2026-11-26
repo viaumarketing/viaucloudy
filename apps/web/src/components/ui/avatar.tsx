@@ -40,7 +40,11 @@ export function Avatar({ src, name, size = 'md', decorative, className }: Avatar
   const url = src ? api.absolute(src) : null;
   return (
     <RadixAvatar.Root
-      className={cn('relative inline-flex shrink-0 overflow-hidden bg-surface-elevated select-none', SIZES[size], className)}
+      className={cn(
+        'relative inline-flex shrink-0 overflow-hidden bg-surface-elevated select-none',
+        SIZES[size],
+        className,
+      )}
       aria-hidden={decorative || undefined}
     >
       {url && <RadixAvatar.Image src={url} alt={decorative ? '' : name} className="size-full object-cover" />}

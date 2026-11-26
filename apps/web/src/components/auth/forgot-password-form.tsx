@@ -40,10 +40,12 @@ export function ForgotPasswordForm() {
             <MailCheck className="size-6" aria-hidden="true" />
           </div>
           <p className="text-sm text-muted">
-            If an account exists for <strong className="text-fg">{email.trim()}</strong>, we have sent a link to reset its password. The link
-            works for one hour.
+            If an account exists for <strong className="text-fg">{email.trim()}</strong>, we have sent a link
+            to reset its password. The link works for one hour.
           </p>
-          <p className="text-sm text-muted">No email? Check your spam folder, or ask the server owner to check that email is set up.</p>
+          <p className="text-sm text-muted">
+            No email? Check your spam folder, or ask the server owner to check that email is set up.
+          </p>
         </div>
       </AuthCard>
     );
@@ -61,7 +63,11 @@ export function ForgotPasswordForm() {
     >
       {forgot.error && (
         <Alert variant="danger" className="mb-5">
-          {describeError(forgot.error, { rate_limited: 'Too many requests. Wait a few minutes and try again.' }).message}
+          {
+            describeError(forgot.error, {
+              rate_limited: 'Too many requests. Wait a few minutes and try again.',
+            }).message
+          }
         </Alert>
       )}
       <form noValidate onSubmit={onSubmit} className="grid gap-4" aria-label="Request password reset">

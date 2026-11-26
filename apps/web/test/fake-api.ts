@@ -24,6 +24,10 @@ export class FakeApi {
     return this;
   }
 
+  has(method: string, path: string): boolean {
+    return this.routes.has(`${method} ${path}`);
+  }
+
   readonly fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = new URL(typeof input === 'string' ? input : input.toString(), 'http://localhost');
     const method = (init?.method ?? 'GET').toUpperCase();
@@ -31,7 +35,8 @@ export class FakeApi {
     const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
     this.calls.push({ method, path, body });
     const handler = this.routes.get(`${method} ${path}`);
-    if (!handler) return json(404, { error: { code: 'not_found', message: `No fake route for ${method} ${path}` } });
+    if (!handler)
+      return json(404, { error: { code: 'not_found', message: `No fake route for ${method} ${path}` } });
     try {
       return json(200, await handler({ body, url }));
     } catch (err) {
@@ -42,4 +47,7 @@ export class FakeApi {
 }
 
 const json = (status: number, body: unknown) =>
-  new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+  new Response(body === undefined ? null : JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });

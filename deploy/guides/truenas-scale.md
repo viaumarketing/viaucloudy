@@ -46,9 +46,9 @@ system disk, which TrueNAS updates replace.
 | Hardware transcoding | `intel`, `amd`, `nvidia` or `none`, see [step 5](#5-hardware-transcoding-and-gpu-allocation) |
 | Cloudflare Tunnel token | press Enter to skip |
 
-TrueNAS names an app's containers `ix-<app name>-...`. Tell the helper scripts about it (this matters:
-without it, `backup.sh` cannot find the running database,
-[why](../README.md#running-viaucloudy-from-your-nass-container-app)):
+TrueNAS names an app's containers `ix-<app name>-...`. Tell the helper scripts about it. Without it, the backup
+and restore scripts stop with an error instead of working on the running database
+([why](../README.md#4-using-your-nass-container-app)):
 
 ```bash
 echo 'COMPOSE_PROJECT_NAME=ix-viaucloudy' | sudo tee -a /mnt/tank/apps/viaucloudy/.env
@@ -89,7 +89,7 @@ To change the configuration later: edit `.env`, then **Apps → Installed → vi
 
 ## 4. First start
 
-Open **`http://<TrueNAS-IP>:8080/setup`** and follow [First-run setup](../README.md#first-run-setup). When
+Open **`http://<TrueNAS-IP>:8080/setup`** and follow [First-run setup](../README.md#3-first-run-setup). When
 you add libraries, your media dataset is called `/media` inside ViauCloudy: `/mnt/tank/media/Movies` becomes
 `/media/Movies`.
 
@@ -127,20 +127,23 @@ Settings → Cron Jobs → Add**:
 - Save. Use **Run Now** in the job's menu to test it.
 
 Protect the backups dataset with snapshots and a replication or Cloud Sync task (**Data Protection**).
-Restoring: [Backups and restore](../README.md#backups-and-restore).
+Restoring: [Backups and restore](../README.md#6-backups-and-restore).
 
-**Updating:** in **System → Shell**,
+**Updating.** TrueNAS owns the containers, so `update.sh` refuses to touch them. Instead, in
+**System → Shell**:
 
 ```bash
-sudo /mnt/tank/apps/viaucloudy/scripts/update.sh
+sudo bash /mnt/tank/apps/viaucloudy/scripts/backup.sh --dest /mnt/tank/backups/viaucloudy
+cd /mnt/tank/apps/viaucloudy && sudo docker compose pull
 ```
 
-It makes a backup, downloads the new version and re-creates the containers, using the same files as the app's
-YAML as long as `COMPOSE_FILE` matches it.
+The second command downloads the new version. Then let TrueNAS re-create the containers with it:
+**Apps → Installed → viaucloudy → Edit → Save** (no changes needed). Database changes are applied
+automatically when the new version starts.
 
 ## Troubleshooting
 
-General problems: [Troubleshooting](../README.md#troubleshooting). TrueNAS specifics:
+General problems: [Troubleshooting](../README.md#7-troubleshooting). TrueNAS specifics:
 
 | Problem | What to do |
 |---|---|
@@ -148,5 +151,6 @@ General problems: [Troubleshooting](../README.md#troubleshooting). TrueNAS speci
 | Database container restarts, log shows `could not change permissions of directory` | The ViauCloudy dataset uses an ACL preset that blocks `chmod`. Create a new dataset with the **Generic** preset and install into it (an existing install: run the installer for the new folder, then `restore.sh` a backup there). |
 | `... is not writable by 568:568` | The folder does not let the server set its owner (ACL dataset). Use a **Generic** dataset as above. |
 | Library empty, `permission denied` on `/media/...` | Give user `apps` read access to the media dataset (step 1.4). |
-| `backup.sh` started a container called `viaucloudy-db-1` | `COMPOSE_PROJECT_NAME=ix-viaucloudy` is missing in `.env`. Stop it immediately with `sudo docker rm -f viaucloudy-db-1`, add the line, and run the backup again. |
+| A script stops with `The database folder ... is used by the container ix-viaucloudy-db-1` | `COMPOSE_PROJECT_NAME=ix-viaucloudy` is missing in `.env`. Add it (step 2) and run the script again. |
+| `update.sh` says `ViauCloudy ... was started from ..., not from ...` | Expected: TrueNAS owns the containers. Update as described in [step 6](#6-backups-and-updates). |
 | Logs | **Apps → Installed → viaucloudy → Workloads**: the log icon next to each container. Or `cd /mnt/tank/apps/viaucloudy && sudo docker compose logs -f server`. |

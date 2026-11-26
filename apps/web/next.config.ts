@@ -10,7 +10,9 @@ const API_INTERNAL_URL = process.env.API_INTERNAL_URL ?? 'http://localhost:4000'
 
 function appVersion(): string {
   try {
-    const pkg = JSON.parse(readFileSync(path.join(process.cwd(), 'package.json'), 'utf8')) as { version?: string };
+    const pkg = JSON.parse(readFileSync(path.join(process.cwd(), 'package.json'), 'utf8')) as {
+      version?: string;
+    };
     return pkg.version ?? '0.0.0';
   } catch {
     return '0.0.0';
@@ -21,7 +23,12 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   reactStrictMode: true,
   poweredByHeader: false,
-  transpilePackages: ['@viaucloudy/api-client', '@viaucloudy/contracts', '@viaucloudy/design-tokens', '@viaucloudy/app-core'],
+  transpilePackages: [
+    '@viaucloudy/api-client',
+    '@viaucloudy/contracts',
+    '@viaucloudy/design-tokens',
+    '@viaucloudy/app-core',
+  ],
   images: { unoptimized: true },
   env: { NEXT_PUBLIC_APP_VERSION: appVersion() },
   async rewrites() {

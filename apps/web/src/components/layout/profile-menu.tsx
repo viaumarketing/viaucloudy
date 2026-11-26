@@ -1,7 +1,15 @@
 'use client';
 
 import { useProfiles, useSelectProfile, useSession } from '@viaucloudy/app-core';
-import { ChevronDown, CircleQuestionMark, LayoutDashboard, LogOut, Pencil, Settings, Users } from 'lucide-react';
+import {
+  ChevronDown,
+  CircleQuestionMark,
+  LayoutDashboard,
+  LogOut,
+  Pencil,
+  Settings,
+  Users,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { watchHome } from '@/components/guards/rules';
@@ -49,16 +57,24 @@ export function ProfileMenu() {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="focus-ring group flex items-center gap-1.5 rounded-md p-0.5" aria-label={`Profile menu, ${profile.name}`}>
+      <DropdownMenuTrigger
+        className="focus-ring group flex items-center gap-1.5 rounded-md p-0.5"
+        aria-label={`Profile menu, ${profile.name}`}
+      >
         <Avatar src={profile.avatarUrl} name={profile.name} size="sm" decorative />
-        <ChevronDown className="hidden size-4 text-muted transition-transform group-data-[state=open]:rotate-180 sm:block" aria-hidden="true" />
+        <ChevronDown
+          className="hidden size-4 text-muted transition-transform group-data-[state=open]:rotate-180 sm:block"
+          aria-hidden="true"
+        />
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-64">
         <DropdownMenuLabel className="flex items-center gap-2.5 normal-case tracking-normal">
           <Avatar src={profile.avatarUrl} name={profile.name} size="sm" decorative />
           <span className="grid">
             <span className="truncate text-sm font-semibold text-fg">{profile.name}</span>
-            <span className="truncate text-xs font-normal text-muted">{isKidsProfile ? 'Kids profile' : user.email}</span>
+            <span className="truncate text-xs font-normal text-muted">
+              {isKidsProfile ? 'Kids profile' : user.email}
+            </span>
           </span>
         </DropdownMenuLabel>
         {others.length > 0 && (
@@ -70,7 +86,15 @@ export function ProfileMenu() {
                 key={p.id}
                 disabled={select.isPending}
                 onSelect={() => switchTo(p.id)}
-                icon={<Avatar src={p.avatarUrl} name={p.name} size="xs" decorative className="[&_svg]:text-current" />}
+                icon={
+                  <Avatar
+                    src={p.avatarUrl}
+                    name={p.name}
+                    size="xs"
+                    decorative
+                    className="[&_svg]:text-current"
+                  />
+                }
               >
                 {p.name}
                 {p.hasPin && <span className="sr-only"> (locked)</span>}

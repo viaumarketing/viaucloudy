@@ -19,7 +19,7 @@ for the TV sign-in page (`PUBLIC_URL/activate`) and for Stripe's return pages.
 
 [A. Cloudflare Tunnel](#option-a-cloudflare-tunnel) · [B. Tailscale](#option-b-tailscale) ·
 [C. Own domain](#option-c-your-own-domain-with-automatic-https) ·
-[Another reverse proxy](#already-have-a-reverse-proxy) ·
+[Another reverse proxy](#another-reverse-proxy-in-front) ·
 [PUBLIC_URL, TRUST_PROXY, TRUSTED_PROXIES](#public_url-trust_proxy-and-trusted_proxies)
 
 ## Option A: Cloudflare Tunnel
@@ -61,19 +61,12 @@ Then `sudo docker compose up -d`. A `cloudflared` container starts, and the tunn
 dashboard within a minute. Open `https://watch.example.com`.
 
 **Running ViauCloudy from a NAS app with an `include:` file** (QNAP, Unraid, TrueNAS, openmediavault)? NAS
-apps do not read `COMPOSE_PROFILES` from ViauCloudy's `.env`. Create the file `docker-compose.tunnel.yml` in
-the ViauCloudy folder:
-
-```yaml
-# Starts the Cloudflare Tunnel container without COMPOSE_PROFILES (for NAS apps)
-services:
-  cloudflared:
-    profiles: !reset []
-```
-
-Add it to the app's `include:` list and to `COMPOSE_FILE` in `.env` (for example
-`COMPOSE_FILE=docker-compose.yml:docker-compose.tunnel.yml`), and keep `TUNNEL_TOKEN` in `.env`. This needs
-Docker Compose 2.24 or newer. On Synology, `COMPOSE_PROFILES=tunnel` in `.env` works as described above.
+apps do not read `COMPOSE_PROFILES` from ViauCloudy's `.env`. Use the add-on file `docker-compose.tunnel.yml`
+from the ViauCloudy folder instead: add it to the app's `include:` list and to `COMPOSE_FILE` in `.env` (for
+example `COMPOSE_FILE=docker-compose.yml:docker-compose.tunnel.yml`), and keep `TUNNEL_TOKEN` in `.env`
+(`COMPOSE_PROFILES` is then not needed). This needs Docker Compose 2.24.4 or newer (`docker compose version`).
+On Synology, where Container Manager uses the ViauCloudy folder directly, `COMPOSE_PROFILES=tunnel` in `.env`
+works as described above.
 
 ### Cloudflare terms and media caveats
 
@@ -150,7 +143,7 @@ loopback". Then use the LAN address at home, or add the domain to your local DNS
 On Synology you can also use DSM's own reverse proxy and certificate instead:
 [synology.md → Access from the internet](synology.md#8-access-from-the-internet).
 
-## Already have a reverse proxy?
+## Another reverse proxy in front
 
 If Nginx Proxy Manager, Traefik, the Synology/QNAP reverse proxy or your router's proxy should stay the front
 door, point it at `http://NAS-IP:8080` (no special buffering or WebSocket settings needed; allow long read
@@ -172,7 +165,7 @@ sign-in attempt limit. Set `PUBLIC_URL` to the proxy's public address.
 - **`TRUST_PROXY`**: already set to `1` in `docker-compose.yml`, so the media server trusts exactly one proxy
   in front of it: Caddy. You do not need to change it.
 - **`TRUSTED_PROXIES`**: which proxies *in front of Caddy* may report the visitor's address on port 8080 / the
-  HTTPS port. Leave it empty unless you use [another reverse proxy](#already-have-a-reverse-proxy). Cloudflare
+  HTTPS port. Leave it empty unless you use [another reverse proxy](#another-reverse-proxy-in-front). Cloudflare
   Tunnel (through `caddy:8090`) and Tailscale need nothing here.
 
 **Sign-in says "too many attempts" for everyone?** All visitors arrive from one address: the tunnel points to

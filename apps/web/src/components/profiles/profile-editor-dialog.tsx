@@ -8,7 +8,13 @@ import {
   useSetProfilePin,
   useUpdateProfile,
 } from '@viaucloudy/app-core';
-import { KIDS_DEFAULT_MATURITY, MATURITY_LEVELS, PROFILE_NAME_MAX_LENGTH, type MaturityLevel, type Profile } from '@viaucloudy/contracts';
+import {
+  KIDS_DEFAULT_MATURITY,
+  MATURITY_LEVELS,
+  PROFILE_NAME_MAX_LENGTH,
+  type MaturityLevel,
+  type Profile,
+} from '@viaucloudy/contracts';
 import { Lock, LockOpen, Trash } from 'lucide-react';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import {
@@ -99,16 +105,26 @@ export function ProfileEditorDialog({ target, onOpenChange, canDelete }: Profile
     setDraft((d) => ({
       ...d,
       isKids,
-      maturityLevel: isKids ? (d.maturityLevel > KIDS_MAX ? KIDS_DEFAULT_MATURITY : d.maturityLevel) : d.maturityLevel,
+      maturityLevel: isKids
+        ? d.maturityLevel > KIDS_MAX
+          ? KIDS_DEFAULT_MATURITY
+          : d.maturityLevel
+        : d.maturityLevel,
     }));
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     const name = draft.name.trim();
     if (!name) return setNameError('Give the profile a name.');
-    if (name.length > PROFILE_NAME_MAX_LENGTH) return setNameError(`Use at most ${PROFILE_NAME_MAX_LENGTH} characters.`);
+    if (name.length > PROFILE_NAME_MAX_LENGTH)
+      return setNameError(`Use at most ${PROFILE_NAME_MAX_LENGTH} characters.`);
     setNameError(null);
-    const input = { name, isKids: draft.isKids, maturityLevel: draft.maturityLevel, ...(draft.avatar ? { avatar: draft.avatar } : {}) };
+    const input = {
+      name,
+      isKids: draft.isKids,
+      maturityLevel: draft.maturityLevel,
+      ...(draft.avatar ? { avatar: draft.avatar } : {}),
+    };
     if (editing) {
       update.mutate(
         { id: editing.id, input },
@@ -155,13 +171,26 @@ export function ProfileEditorDialog({ target, onOpenChange, canDelete }: Profile
           <DialogHeader>
             <DialogTitle>{editing ? 'Edit profile' : 'Add a profile'}</DialogTitle>
             <DialogDescription>
-              {editing ? 'Change how this profile looks and what it can watch.' : 'Add a profile for another person watching on this account.'}
+              {editing
+                ? 'Change how this profile looks and what it can watch.'
+                : 'Add a profile for another person watching on this account.'}
             </DialogDescription>
           </DialogHeader>
-          <form noValidate onSubmit={onSubmit} className="grid gap-5" aria-label={editing ? 'Edit profile' : 'Add a profile'}>
+          <form
+            noValidate
+            onSubmit={onSubmit}
+            className="grid gap-5"
+            aria-label={editing ? 'Edit profile' : 'Add a profile'}
+          >
             {failureMessage && <Alert variant="danger">{failureMessage}</Alert>}
             <div className="flex items-end gap-4">
-              <Avatar src={avatarUrlFor(draft.avatar, editing)} name={draft.name || 'New profile'} size="lg" decorative className="hidden sm:inline-flex" />
+              <Avatar
+                src={avatarUrlFor(draft.avatar, editing)}
+                name={draft.name || 'New profile'}
+                size="lg"
+                decorative
+                className="hidden sm:inline-flex"
+              />
               <FormField label="Name" error={nameError} className="flex-1">
                 <Input
                   value={draft.name}
@@ -189,7 +218,10 @@ export function ProfileEditorDialog({ target, onOpenChange, canDelete }: Profile
               label="Kids profile"
               description="A simpler home with titles rated for children (7+ and under) only."
             />
-            <FormField label="Maturity rating" description="This profile only sees titles rated at or below this level.">
+            <FormField
+              label="Maturity rating"
+              description="This profile only sees titles rated at or below this level."
+            >
               <Select
                 value={String(draft.maturityLevel)}
                 onValueChange={(v) => setDraft((d) => ({ ...d, maturityLevel: Number(v) as MaturityLevel }))}
@@ -199,7 +231,12 @@ export function ProfileEditorDialog({ target, onOpenChange, canDelete }: Profile
             {editing && !editing.isKids && <PinSection profile={editing} />}
             <DialogFooter className="items-center sm:justify-between">
               {editing && canDelete ? (
-                <Button variant="ghost" className="text-danger hover:bg-danger/10" leftIcon={<Trash aria-hidden="true" />} onClick={() => setConfirmDelete(true)}>
+                <Button
+                  variant="ghost"
+                  className="text-danger hover:bg-danger/10"
+                  leftIcon={<Trash aria-hidden="true" />}
+                  onClick={() => setConfirmDelete(true)}
+                >
                   Delete profile
                 </Button>
               ) : (
@@ -229,7 +266,11 @@ export function ProfileEditorDialog({ target, onOpenChange, canDelete }: Profile
       >
         {remove.error && (
           <Alert variant="danger">
-            {describeError(remove.error, { conflict: 'An account needs at least one profile, so this one cannot be deleted.' }).message}
+            {
+              describeError(remove.error, {
+                conflict: 'An account needs at least one profile, so this one cannot be deleted.',
+              }).message
+            }
           </Alert>
         )}
       </ConfirmDialog>
@@ -283,13 +324,24 @@ function PinSection({ profile }: { profile: Profile }) {
   };
 
   return (
-    <section className="grid gap-3 rounded-lg border border-border bg-white/[0.02] p-4" aria-label="Profile lock">
+    <section
+      className="grid gap-3 rounded-lg border border-border bg-white/[0.02] p-4"
+      aria-label="Profile lock"
+    >
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          {profile.hasPin ? <Lock className="size-4 text-primary" aria-hidden="true" /> : <LockOpen className="size-4 text-muted" aria-hidden="true" />}
+          {profile.hasPin ? (
+            <Lock className="size-4 text-primary" aria-hidden="true" />
+          ) : (
+            <LockOpen className="size-4 text-muted" aria-hidden="true" />
+          )}
           <div>
             <p className="text-sm font-medium text-fg">Profile lock</p>
-            <p className="text-xs text-muted">{profile.hasPin ? 'A 4-digit PIN is needed to open this profile.' : 'Anyone on this account can open this profile.'}</p>
+            <p className="text-xs text-muted">
+              {profile.hasPin
+                ? 'A 4-digit PIN is needed to open this profile.'
+                : 'Anyone on this account can open this profile.'}
+            </p>
           </div>
         </div>
         {!open && (
@@ -319,11 +371,20 @@ function PinSection({ profile }: { profile: Profile }) {
             </p>
           )}
           <div className="flex flex-wrap gap-2 sm:col-span-2">
-            <Button size="sm" onClick={() => submit(pin)} loading={setPin.isPending && setPin.variables?.pin !== null}>
+            <Button
+              size="sm"
+              onClick={() => submit(pin)}
+              loading={setPin.isPending && setPin.variables?.pin !== null}
+            >
               Save PIN
             </Button>
             {profile.hasPin && (
-              <Button size="sm" variant="outline" onClick={() => submit(null)} loading={setPin.isPending && setPin.variables?.pin === null}>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => submit(null)}
+                loading={setPin.isPending && setPin.variables?.pin === null}
+              >
                 Remove lock
               </Button>
             )}

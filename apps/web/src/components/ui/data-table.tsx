@@ -92,12 +92,20 @@ export function DataTable<T>({
   return (
     <div className={cn('w-full overflow-x-auto rounded-xl border border-border bg-surface', className)}>
       <table className="w-full border-collapse text-sm" aria-busy={loading || undefined}>
-        <caption className={cn(showCaption ? 'px-4 pt-4 text-left font-semibold text-fg' : 'sr-only')}>{caption}</caption>
+        <caption className={cn(showCaption ? 'px-4 pt-4 text-left font-semibold text-fg' : 'sr-only')}>
+          {caption}
+        </caption>
         <thead>
           <tr className="border-b border-border">
             {columns.map((column) => {
               const active = sort?.columnId === column.id;
-              const ariaSort = active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : column.sortable ? 'none' : undefined;
+              const ariaSort = active
+                ? sort.direction === 'asc'
+                  ? 'ascending'
+                  : 'descending'
+                : column.sortable
+                  ? 'none'
+                  : undefined;
               return (
                 <th
                   key={column.id}
@@ -149,10 +157,19 @@ export function DataTable<T>({
                 </tr>
               ))
             : rows.map((row) => (
-                <tr key={rowKey(row)} className="border-b border-border transition-colors last:border-0 hover:bg-white/[0.03]">
+                <tr
+                  key={rowKey(row)}
+                  className="border-b border-border transition-colors last:border-0 hover:bg-white/[0.03]"
+                >
                   {columns.map((column) => {
-                    const content = column.cell ? column.cell(row) : String((row as Record<string, unknown>)[column.id] ?? '');
-                    const cellClass = cn('px-4 py-3 text-fg', ALIGN[column.align ?? 'left'], column.className);
+                    const content = column.cell
+                      ? column.cell(row)
+                      : String((row as Record<string, unknown>)[column.id] ?? '');
+                    const cellClass = cn(
+                      'px-4 py-3 text-fg',
+                      ALIGN[column.align ?? 'left'],
+                      column.className,
+                    );
                     return column.rowHeader ? (
                       <th key={column.id} scope="row" className={cn(cellClass, 'font-medium')}>
                         {content}

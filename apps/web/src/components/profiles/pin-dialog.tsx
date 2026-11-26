@@ -4,7 +4,15 @@ import type { Profile } from '@viaucloudy/contracts';
 import { Lock } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { Avatar, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui';
+import {
+  Avatar,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { routes } from '@/lib/routes';
 
@@ -131,15 +139,22 @@ export function PinDialog({ profile, onOpenChange, onSubmit }: PinDialogProps) {
                 })}
               </div>
             </div>
-            <p id={errorId} role="alert" className={cn('min-h-5 text-sm font-medium text-danger', !error && 'invisible')}>
+            <p
+              id={errorId}
+              role="alert"
+              className={cn('min-h-5 text-sm font-medium text-danger', !error && 'invisible')}
+            >
               {error}
             </p>
             <div className="flex w-full flex-col gap-2">
               <Button type="submit" fullWidth loading={busy} disabled={pin.length !== PIN_LENGTH}>
                 Unlock
               </Button>
-              <Link href={routes.accountProfiles} className="focus-ring rounded text-xs text-muted hover:text-fg">
-                Forgot the PIN? The account owner can reset it in Account → Profiles.
+              <Link
+                href={routes.accountProfiles}
+                className="focus-ring rounded text-xs text-muted hover:text-fg"
+              >
+                Forgot the PIN? Reset it in Account → Profiles.
               </Link>
             </div>
           </form>

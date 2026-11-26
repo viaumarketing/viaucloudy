@@ -13,7 +13,10 @@ export default async function ActivatePage({ searchParams }: PageSearchParams) {
       <PlaceholderPage
         title="Activate a TV"
         description="Enter the code shown on your TV (or scan its QR code), check which device it is, then approve or deny the sign-in."
-        apis={['GET /auth/device-code/{userCode} → useDeviceCodeInfo()', 'POST /auth/device-code/approve → useApproveDeviceCode()']}
+        apis={[
+          'GET /auth/device-code/{userCode} → useDeviceCodeInfo()',
+          'POST /auth/device-code/approve → useApproveDeviceCode()',
+        ]}
       >
         {code && (
           <p className="text-sm text-subtle">

@@ -21,7 +21,11 @@ export default async function PlansPage({ searchParams }: PageSearchParams) {
       <PlaceholderPage
         title="Plans & pricing"
         description="Plan cards with price, screens, profiles, maximum quality and downloads; “Choose plan” starts Stripe Checkout (free plans activate at once) and continues to ?next= afterwards."
-        apis={['GET /plans → usePlans()', 'POST /billing/checkout → useCheckout()', 'GET /system/info → billing.enabled']}
+        apis={[
+          'GET /plans → usePlans()',
+          'POST /billing/checkout → useCheckout()',
+          'GET /system/info → billing.enabled',
+        ]}
       />
     </>
   );

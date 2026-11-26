@@ -16,7 +16,14 @@ export interface LoadMoreProps {
 }
 
 /** "Load more" for cursor-paginated lists (`useInfiniteQuery` → hasNextPage / fetchNextPage). */
-export function LoadMore({ hasMore, loading, onLoadMore, auto = false, label = 'Load more', className }: LoadMoreProps) {
+export function LoadMore({
+  hasMore,
+  loading,
+  onLoadMore,
+  auto = false,
+  label = 'Load more',
+  className,
+}: LoadMoreProps) {
   const ref = useRef<HTMLDivElement>(null);
   const latest = useRef({ hasMore, loading, onLoadMore });
   useEffect(() => {

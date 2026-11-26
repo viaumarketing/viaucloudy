@@ -28,8 +28,10 @@ export function makeProfile(overrides: Partial<Profile> = {}): Profile {
   };
 }
 
-export const kidsProfile = () => makeProfile({ id: IDS.kids, name: 'Pip', isKids: true, maturityLevel: 7, avatar: 'kids-01' });
-export const lockedProfile = () => makeProfile({ id: IDS.locked, name: 'Quinn', hasPin: true, avatar: 'space-02' });
+export const kidsProfile = () =>
+  makeProfile({ id: IDS.kids, name: 'Pip', isKids: true, maturityLevel: 7, avatar: 'kids-01' });
+export const lockedProfile = () =>
+  makeProfile({ id: IDS.locked, name: 'Quinn', hasPin: true, avatar: 'space-02' });
 
 export function makeEntitlements(overrides: Partial<EntitlementsSummary> = {}): EntitlementsSummary {
   return {
@@ -44,11 +46,23 @@ export function makeEntitlements(overrides: Partial<EntitlementsSummary> = {}): 
   };
 }
 
-export function makeMe(overrides: { role?: Me['user']['role']; profile?: Profile | null; entitlements?: Partial<EntitlementsSummary> } = {}): Me {
+export function makeMe(
+  overrides: {
+    role?: Me['user']['role'];
+    profile?: Profile | null;
+    entitlements?: Partial<EntitlementsSummary>;
+  } = {},
+): Me {
   const role = overrides.role ?? 'user';
   const staff = role !== 'user';
   return {
-    user: { id: IDS.user, email: 'robin@example.test', displayName: 'Robin', role, createdAt: '2026-01-02T03:04:05.000Z' },
+    user: {
+      id: IDS.user,
+      email: 'robin@example.test',
+      displayName: 'Robin',
+      role,
+      createdAt: '2026-01-02T03:04:05.000Z',
+    },
     profile: overrides.profile === undefined ? makeProfile() : overrides.profile,
     subscription: null,
     entitlements: makeEntitlements({ isStaff: staff, ...overrides.entitlements }),
@@ -57,5 +71,10 @@ export function makeMe(overrides: { role?: Me['user']['role']; profile?: Profile
 }
 
 export function makeTokens(me: Me): AuthTokens {
-  return { accessToken: `token-${me.profile?.id ?? 'none'}`, expiresIn: 900, user: me.user, profileId: me.profile?.id ?? null };
+  return {
+    accessToken: `token-${me.profile?.id ?? 'none'}`,
+    expiresIn: 900,
+    user: me.user,
+    profileId: me.profile?.id ?? null,
+  };
 }

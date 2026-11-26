@@ -36,12 +36,17 @@ export interface DescribedError {
 }
 
 /** Turns anything thrown by the api-client (or fetch) into a message fit for the UI. */
-export function describeError(error: unknown, overrides: Partial<Record<string, string>> = {}): DescribedError {
+export function describeError(
+  error: unknown,
+  overrides: Partial<Record<string, string>> = {},
+): DescribedError {
   if (error instanceof ApiError) {
     const message =
       overrides[error.code] ??
       MESSAGES[error.code] ??
-      (error.status >= 500 ? 'The server ran into a problem. Try again in a moment.' : 'That did not work. Try again.');
+      (error.status >= 500
+        ? 'The server ran into a problem. Try again in a moment.'
+        : 'That did not work. Try again.');
     return { code: error.code, status: error.status, message, retryable: isTransientError(error) };
   }
   if (error instanceof TypeError) {

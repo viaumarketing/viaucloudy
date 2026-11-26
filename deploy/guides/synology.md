@@ -106,7 +106,7 @@ Container Manager downloads ViauCloudy (a few minutes the first time) and starts
    Ports: Custom → Destination port, TCP, `8080`**, Source IP **All** (or your home network), Action **Allow**,
    then **OK** and **Apply**.
 2. Open **`http://192.168.1.10:8080/setup`** (your NAS address) and follow
-   [First-run setup](../README.md#first-run-setup).
+   [First-run setup](../README.md#3-first-run-setup).
 3. When you add libraries, your `video` folder is called `/media` inside ViauCloudy: `video/Movies` becomes
    `/media/Movies`. Synology's `@eaDir` thumbnail folders are ignored automatically.
 
@@ -177,7 +177,7 @@ this file. Running the installer again replaces it, keeping your version as `doc
    `backup/viaucloudy`.
 
 Copy the backup folder off the NAS as well, for example with **Hyper Backup** to a USB disk, another NAS or
-cloud storage. Restoring is described in [Backups and restore](../README.md#backups-and-restore).
+cloud storage. Restoring is described in [Backups and restore](../README.md#6-backups-and-restore).
 
 **Updating.** Over SSH:
 
@@ -188,6 +188,11 @@ sudo /volume1/docker/viaucloudy/scripts/update.sh
 It makes a backup first, downloads the new version and re-creates the containers. Or create a second
 user-defined script task (user **root**) with the command `bash /volume1/docker/viaucloudy/scripts/update.sh`.
 Leave it unscheduled and click **Run** whenever you want to update.
+
+If `update.sh` stops with `ViauCloudy ... was started from ..., not from /volume1/docker/viaucloudy`, your
+Container Manager keeps its own copy of the project. Then update in three steps: run `backup.sh` (above),
+run `cd /volume1/docker/viaucloudy && sudo docker compose pull` to download the new version, and in Container
+Manager use **Project → viaucloudy → Action → Build** to re-create the containers.
 
 ## 8. Access from the internet
 
@@ -213,7 +218,7 @@ All options are explained in [remote-access.md](remote-access.md). Synology spec
 
 ## Troubleshooting
 
-General problems: [Troubleshooting](../README.md#troubleshooting). Synology specifics:
+General problems: [Troubleshooting](../README.md#7-troubleshooting). Synology specifics:
 
 | Problem | What to do |
 |---|---|

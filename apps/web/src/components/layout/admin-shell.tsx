@@ -64,7 +64,10 @@ function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
               active ? 'bg-primary/12 text-fg' : 'text-muted hover:bg-white/5 hover:text-fg',
             )}
           >
-            <Icon className={cn('size-4.5 shrink-0', active ? 'text-primary' : 'text-subtle')} aria-hidden="true" />
+            <Icon
+              className={cn('size-4.5 shrink-0', active ? 'text-primary' : 'text-subtle')}
+              aria-hidden="true"
+            />
             {label}
           </Link>
         );
@@ -81,7 +84,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh bg-bg lg:grid lg:grid-cols-[15.5rem_1fr]">
       <aside className="sticky top-0 hidden h-dvh flex-col gap-6 border-r border-border bg-bg-alt px-3 py-5 lg:flex">
-        <Link href={routes.admin} className="focus-ring mx-2 flex items-center gap-2 rounded-md" aria-label="Admin dashboard">
+        <Link
+          href={routes.admin}
+          className="focus-ring mx-2 flex items-center gap-2 rounded-md"
+          aria-label="Admin dashboard"
+        >
           <Logo className="h-7" decorative />
         </Link>
         <AdminNav />
@@ -99,7 +106,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-bg/85 px-4 backdrop-blur-xl sm:px-6">
           <Sheet open={navOpen} onOpenChange={setNavOpen}>
             <SheetTrigger asChild>
-              <IconButton label="Open admin navigation" icon={<Menu aria-hidden="true" />} tooltip={false} className="lg:hidden" />
+              <IconButton
+                label="Open admin navigation"
+                icon={<Menu aria-hidden="true" />}
+                tooltip={false}
+                className="lg:hidden"
+              />
             </SheetTrigger>
             <SheetContent side="left" title="Admin" className="bg-bg-alt">
               <AdminNav onNavigate={() => setNavOpen(false)} />

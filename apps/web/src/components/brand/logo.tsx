@@ -22,21 +22,29 @@ export interface LogoProps {
 }
 
 /** The ViauCloudy logo (cloud-play mark + outlined Plus Jakarta Sans wordmark). Size it with height classes. */
-export function Logo({ variant = 'full', tone = 'dark', mono, title = 'ViauCloudy', decorative, className }: LogoProps) {
+export function Logo({
+  variant = 'full',
+  tone = 'dark',
+  mono,
+  title = 'ViauCloudy',
+  decorative,
+  className,
+}: LogoProps) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const markGrad = `vc-mark-${uid}`;
   const wordGrad = `vc-word-${uid}`;
   const a11y = decorative ? { 'aria-hidden': true as const } : { role: 'img', 'aria-label': title };
 
-  const mark = (
-    <path
-      fill={mono ?? `url(#${markGrad})`}
-      fillRule="evenodd"
-      d={MARK_PATH}
-    />
-  );
+  const mark = <path fill={mono ?? `url(#${markGrad})`} fillRule="evenodd" d={MARK_PATH} />;
   const markDefs = mono ? null : (
-    <linearGradient id={markGrad} gradientUnits="userSpaceOnUse" x1={MARK_BOUNDS.x0} y1={MARK_BOUNDS.y0} x2={MARK_BOUNDS.x1} y2={MARK_BOUNDS.y1}>
+    <linearGradient
+      id={markGrad}
+      gradientUnits="userSpaceOnUse"
+      x1={MARK_BOUNDS.x0}
+      y1={MARK_BOUNDS.y0}
+      x2={MARK_BOUNDS.x1}
+      y2={MARK_BOUNDS.y1}
+    >
       <stop offset="0" stopColor={BRAND[0]} />
       <stop offset="1" stopColor={BRAND[1]} />
     </linearGradient>
@@ -53,7 +61,11 @@ export function Logo({ variant = 'full', tone = 'dark', mono, title = 'ViauCloud
         </defs>
       )}
       <path fill={mono ?? WORD_SOLID[tone]} d={WORDMARK.viau} />
-      <path fill={mono ?? `url(#${wordGrad})`} transform={`translate(${WORDMARK.cloudyOffset} 0)`} d={WORDMARK.cloudy} />
+      <path
+        fill={mono ?? `url(#${wordGrad})`}
+        transform={`translate(${WORDMARK.cloudyOffset} 0)`}
+        d={WORDMARK.cloudy}
+      />
     </>
   );
 
@@ -62,7 +74,11 @@ export function Logo({ variant = 'full', tone = 'dark', mono, title = 'ViauCloud
     const side = MARK_BOUNDS.x1 - MARK_BOUNDS.x0 + pad * 2;
     const cy = (MARK_BOUNDS.y0 + MARK_BOUNDS.y1) / 2;
     return (
-      <svg viewBox={`${MARK_BOUNDS.x0 - pad} ${cy - side / 2} ${side} ${side}`} className={cn('h-8 w-auto shrink-0', className)} {...a11y}>
+      <svg
+        viewBox={`${MARK_BOUNDS.x0 - pad} ${cy - side / 2} ${side} ${side}`}
+        className={cn('h-8 w-auto shrink-0', className)}
+        {...a11y}
+      >
         {!decorative && <title>{title}</title>}
         <defs>{markDefs}</defs>
         {mark}

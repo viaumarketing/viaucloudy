@@ -7,9 +7,10 @@ For NAS owners: [../README.md](../README.md). This page is for developers, CI an
 ```
 .dockerignore                    build context filter (context = repository root)
 deploy/
-├── README.md                    the NAS guide (shipped in the release bundle, downloaded by install.sh)
+├── README.md, guides/           the NAS guides (shipped in the release bundle; README.md is downloaded by install.sh)
 ├── docker-compose.yml           the stack (db, server, web, caddy, cloudflared[profile tunnel])
-├── docker-compose.{vaapi,nvidia,tmpfs,https,build}.yml   add-ons, chosen with COMPOSE_FILE in .env
+├── docker-compose.{vaapi,nvidia,tmpfs,https,tunnel,build}.yml   add-ons: COMPOSE_FILE in .env on the command
+│                                line, an `include:` wrapper in NAS container apps
 ├── .env.example                 every variable, documented
 ├── caddy/Caddyfile              reverse proxy (env driven: SITE_ADDRESS, TRUSTED_PROXIES)
 ├── scripts/                     install.sh, backup.sh, restore.sh, update.sh (+ _common.sh)
@@ -23,7 +24,13 @@ deploy/
 ```
 
 `deploy/docker/` and `docker-compose.build.yml` are left out of the release bundle
-(`.github/scripts/build-deploy-bundle.sh`); everything else in `deploy/` is what a NAS user gets.
+(`.github/scripts/build-deploy-bundle.sh`); everything else in `deploy/` is what a NAS user gets - but only
+files tracked by git, so a new add-on file must be committed before it is released.
+
+`docker-compose.tunnel.yml` is just `cloudflared: profiles: !reset []` (Compose 2.24.4+). NAS container apps cannot
+set `COMPOSE_PROFILES`, and with an explicit `-f` or an `include:` wrapper Compose ignores `COMPOSE_FILE` and
+`COMPOSE_PROFILES` from `.env` (`profiles: []` without `!reset` does not work). Nothing in the deployment may rely
+on those two variables for NAS app users.
 
 The `deploy/` folder has the same layout as an installed NAS folder, so `cd deploy && cp .env.example .env &&
 docker compose up -d` works from a checkout (data goes to `deploy/data/`, git-ignored).
@@ -172,17 +179,32 @@ rootless setups) every client appears as the network gateway: safe, but all visi
 no host networking, no privileged mode; media mounted `:ro`; database on an `internal` network, not published.
 Logs: json-file, 5 x 10 MB per container. Restart policy `unless-stopped`.
 
+**Scripts vs. compose project names**: NAS app managers run the stack under their own project name (TrueNAS
+`ix-<app>`, Portainer / Dockge the stack name, Synology the project name), often from their own copy of the files.
+`backup.sh`, `restore.sh` and `update.sh` therefore find the database container by what it mounts
+(`DATA_PATH/postgres`, symlinks resolved) and refuse with an explanation when it belongs to another project than
+theirs (`--project NAME`, else what `docker compose config` resolves: `COMPOSE_PROJECT_NAME` from `.env` or the
+environment, else `name: viaucloudy`). Without that check `compose up -d db` would start a second PostgreSQL on the
+same files. They act on containers by id (`docker exec`, `docker stop` / `docker start`), so a stack created by a
+NAS app manager is backed up and restored as it is; a fresh database container is only created when none exists.
+`update.sh` also refuses to recreate containers whose `com.docker.compose.project.working_dir` is another folder
+(update those in the NAS app), and updates the services enabled here plus those running now (naming a service on
+the command line enables its profile, so a cloudflared started via `docker-compose.tunnel.yml` is updated too).
+`install.sh` refuses to start (warns with `--no-start`) when the data folder already belongs to another project.
+
 ## Smoke test (reviewer)
 
 ```bash
-# 0. lint + compose matrix (all 32 add-on combinations x tunnel profile)
+# 0. lint + compose matrix (all 64 add-on combinations x tunnel profile)
 shellcheck -x deploy/scripts/*.sh deploy/docker/server/entrypoint.sh deploy/docker/smoke-stack.sh
 cd deploy && sed -e 's/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=x1/' -e 's|^MEDIA_PATH=$|MEDIA_PATH=/srv|' \
   -e 's|^PUBLIC_URL=$|PUBLIC_URL=http://h:8080|' .env.example > /tmp/vc.env
-for m in $(seq 0 31); do f=(-f docker-compose.yml); i=0; for o in vaapi nvidia tmpfs https build; do
+for m in $(seq 0 63); do f=(-f docker-compose.yml); i=0; for o in vaapi nvidia tmpfs https build tunnel; do
   (( m >> i & 1 )) && f+=(-f docker-compose.$o.yml); i=$((i+1)); done
   for p in "" tunnel; do COMPOSE_PROFILES=$p docker compose --env-file /tmp/vc.env "${f[@]}" config -q || echo "FAIL $m $p"; done
-done; cd ..
+done
+docker compose --env-file /tmp/vc.env -f docker-compose.yml -f docker-compose.tunnel.yml config --services  # lists cloudflared
+cd ..
 
 # 1. build both images, tagged :local ($P = the proxy hooks from "Behind a proxy", or leave it empty)
 docker buildx build $P --build-arg APT_HTTPS=true -f deploy/docker/server.Dockerfile -t viaucloudy-server:local --load .
@@ -203,7 +225,12 @@ creation + scan + catalog lookup, a forced HLS transcode (master, variant, first
 right-most `X-Forwarded-For` entry, HSTS), 8090 not reachable from the host, only Caddy publishing ports, the node
 process uid / `CapEff` 0 / `NoNewPrivs`, `secret.key` mode 600 owned by PUID, `/media` read-only, no error lines in
 the server log, graceful `docker compose stop` (< 15 s), restart and down/up persistence, `backup.sh` +
-`restore.sh --yes latest`, and finally `docker compose down -v`.
+`restore.sh --yes latest`, the second-database guard (the same install started from a copy of the files in
+another folder under the project `<PROJECT>-nasui`, as TrueNAS / Portainer do: `backup.sh`, `restore.sh`,
+`update.sh` and a re-run of `install.sh` must refuse without creating a container, `backup.sh --project` and
+`COMPOSE_PROJECT_NAME` in `.env` must work - also with that database stopped, which is started for the dump and
+stopped again - and `update.sh --project` must refuse to recreate containers of the other folder), and finally
+`docker compose down -v`.
 
 `update.sh` needs a registry: push the images to a throw-away `registry:2` on `localhost:15000`, add an override
 with `image: localhost:15000/viaucloudy-server:${VIAUCLOUDY_VERSION}` (same for web) to `COMPOSE_FILE`, push a

@@ -41,11 +41,7 @@ export function RadioGroup<T extends string = string>({
     <RadixRadioGroup.Root
       orientation={orientation}
       onValueChange={(v) => onValueChange?.(v as T)}
-      className={cn(
-        'grid gap-2',
-        orientation === 'horizontal' && 'grid-flow-col auto-cols-fr',
-        className,
-      )}
+      className={cn('grid gap-2', orientation === 'horizontal' && 'grid-flow-col auto-cols-fr', className)}
       {...props}
     >
       {options.map((option) => {

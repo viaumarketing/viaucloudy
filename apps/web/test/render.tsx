@@ -14,17 +14,24 @@ export interface RenderAppOptions extends Omit<RenderOptions, 'wrapper'> {
 }
 
 /** Renders inside the real provider stack (api-client + session + query client + tooltips + toasts) on a fake API. */
-export function renderApp(ui: ReactElement, { me = null, api = new FakeApi(), ...options }: RenderAppOptions = {}) {
+export function renderApp(
+  ui: ReactElement,
+  { me = null, api = new FakeApi(), ...options }: RenderAppOptions = {},
+) {
   let current = me;
-  api.on('POST', '/auth/refresh', () => {
+  // Session routes answer as `me` unless the test registered its own.
+  const fallback = (method: string, path: string, handler: Parameters<FakeApi['on']>[2]) => {
+    if (!api.has(method, path)) api.on(method, path, handler);
+  };
+  fallback('POST', '/auth/refresh', () => {
     if (!current) throw Reply.error(401, 'unauthorized');
     return makeTokens(current);
   });
-  api.on('GET', '/auth/me', () => {
+  fallback('GET', '/auth/me', () => {
     if (!current) throw Reply.error(401, 'unauthorized');
     return current;
   });
-  api.on('POST', '/auth/logout', () => {
+  fallback('POST', '/auth/logout', () => {
     current = null;
     return { ok: true };
   });
@@ -35,7 +42,10 @@ export function renderApp(ui: ReactElement, { me = null, api = new FakeApi(), ..
     fetch: api.fetch,
   });
   const queryClient = createQueryClient();
-  queryClient.setDefaultOptions({ queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } });
+  queryClient.setDefaultOptions({
+    queries: { retry: false, staleTime: Infinity },
+    mutations: { retry: false },
+  });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <ViauCloudyProvider api={client} session={session} queryClient={queryClient}>
       <TooltipProvider delayDuration={0}>
