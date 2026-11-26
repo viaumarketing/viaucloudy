@@ -18,7 +18,9 @@ describe('<SessionEvents>', () => {
     });
     expect(await findByText('Your session expired')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(navigation.router.push).toHaveBeenCalledWith('/login?next=%2Fplans%3Fref%3Demail&notice=session_expired');
+    expect(navigation.router.push).toHaveBeenCalledWith(
+      '/login?next=%2Fplans%3Fref%3Demail&notice=session_expired',
+    );
   });
 
   it('stays quiet on an explicit sign-out', async () => {
