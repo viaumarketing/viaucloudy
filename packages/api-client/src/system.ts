@@ -1,13 +1,25 @@
-import type { HealthStatus, SystemInfo } from '@viaucloudy/contracts';
-import type { HttpClient } from './http';
+import { HealthStatus, type SystemInfo } from '@viaucloudy/contracts';
+import { ApiError, type HttpClient } from './http';
 
 /** Client for the `system` domain (see docs/API.md). Owned by the server `system` module. */
 export class SystemApi {
   constructor(protected readonly http: HttpClient) {}
 
-  /** GET /health — rejects with `ApiError` (status 503) while the server's database is unreachable. */
-  health(): Promise<HealthStatus> {
-    return this.http.request<HealthStatus>('GET', '/health', { auth: false });
+  /**
+   * GET /health — the server's `HealthStatus`, also while it is degraded: the 503 the server answers when its
+   * database is unreachable resolves with `status: 'degraded'`. Rejects with `ApiError` for anything else (e.g. a
+   * 502/503 from a reverse proxy whose upstream is down) and on network errors.
+   */
+  async health(): Promise<HealthStatus> {
+    try {
+      return await this.http.request<HealthStatus>('GET', '/health', { auth: false });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 503) {
+        const degraded = HealthStatus.safeParse(err.body);
+        if (degraded.success) return degraded.data;
+      }
+      throw err;
+    }
   }
 
   /** GET /system/info — public bootstrap info (server name, setup state, billing/metadata availability). */

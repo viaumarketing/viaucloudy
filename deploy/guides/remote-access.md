@@ -17,6 +17,15 @@ After switching, always set **`PUBLIC_URL`** in `.env` to the new address and ap
 (`sudo docker compose up -d`, or re-create the project/app in your NAS app). ViauCloudy uses it in e-mails,
 for the TV sign-in page (`PUBLIC_URL/activate`) and for Stripe's return pages.
 
+**Safety first:**
+
+- **Never forward port 8080** (`HTTP_PORT`) on your router. It is plain HTTP: passwords and sign-in codes would
+  cross the internet unencrypted. Options A and C give you HTTPS; option B is encrypted by Tailscale.
+- **Never forward your NAS's own admin ports** (for example Synology 5000/5001, QNAP 8080/443, TrueNAS and
+  Unraid 80/443) and turn on two-step sign-in for the NAS administrators. Keep the NAS system and ViauCloudy
+  updated.
+- Use a long, unique password for the ViauCloudy owner account: it controls payments and all accounts.
+
 [A. Cloudflare Tunnel](#option-a-cloudflare-tunnel) · [B. Tailscale](#option-b-tailscale) ·
 [C. Own domain](#option-c-your-own-domain-with-automatic-https) ·
 [Another reverse proxy](#another-reverse-proxy-in-front) ·
@@ -103,8 +112,10 @@ reach ViauCloudy. Nothing is exposed to the internet, and you need no domain.
 4. Open `http://<NAS Tailscale name or 100.x.y.z address>:8080`.
 5. If most viewers use Tailscale, set `PUBLIC_URL` to that address, e.g. `PUBLIC_URL=http://nas.tailnet-name.ts.net:8080`.
 
-Smart TVs usually cannot run Tailscale. They can watch at home through the LAN address. Tailscale connections
-reach ViauCloudy directly, so each device's own address is seen: nothing to configure for the sign-in limit.
+Samsung and LG TVs cannot run Tailscale (Android TV / Google TV and Apple TV have a Tailscale app). They can
+watch at home through the LAN address. Tailscale connections reach ViauCloudy directly, so each device's own
+address is seen: nothing to configure for the sign-in limit. Online payments need option A or C: Stripe cannot
+reach a Tailscale address.
 
 ## Option C: Your own domain with automatic HTTPS
 
@@ -119,7 +130,7 @@ your router with what a "what is my IP" website shows. If they differ, or the ro
    **CNAME** to the DDNS name instead. (With Cloudflare DNS: set the record to **DNS only**, grey cloud.)
 2. **Ports on the NAS.** The add-on publishes ports 80 and 443. If the NAS already uses them (Synology, QNAP,
    TrueNAS and Unraid web interfaces often do), choose free ones in `.env`, for example
-   `HTTP_REDIRECT_PORT=8880` and `HTTPS_PORT=8443`.
+   `HTTP_REDIRECT_PORT=8081` and `HTTPS_PORT=8443`.
 3. **Router:** forward **TCP 80** to the NAS's `HTTP_REDIRECT_PORT` (default 80), and **TCP and UDP 443** to its
    `HTTPS_PORT` (default 443). Let's Encrypt connects to ports 80/443 from the internet, so the outside ports must
    be 80 and 443 even if the inside ones differ. Give the NAS a fixed address (DHCP reservation) in the router.
@@ -162,8 +173,9 @@ sign-in attempt limit. Set `PUBLIC_URL` to the proxy's public address.
 - **`PUBLIC_URL`**: the one address people use, without a trailing slash, for example
   `https://watch.example.com`. Wrong values show up as TV sign-in codes pointing to the wrong address, links in
   e-mails that do not open, or Stripe returning to the wrong page after payment.
-- **`TRUST_PROXY`**: already set to `1` in `docker-compose.yml`, so the media server trusts exactly one proxy
-  in front of it: Caddy. You do not need to change it.
+- **`TRUST_PROXY`**: already set in `docker-compose.yml`, so the media server uses the visitor address that
+  Caddy passes on. This is safe because only Caddy can reach the media server and Caddy always replaces that
+  address with the one it checked itself. You do not need to change it.
 - **`TRUSTED_PROXIES`**: which proxies *in front of Caddy* may report the visitor's address on port 8080 / the
   HTTPS port. Leave it empty unless you use [another reverse proxy](#another-reverse-proxy-in-front). Cloudflare
   Tunnel (through `caddy:8090`) and Tailscale need nothing here.

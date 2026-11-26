@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import type { DeviceCodeResponse } from '@viaucloudy/contracts';
+import { StrictMode, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiError, deferred, FakeServer, networkFailure } from '../../test/fakeServer';
 import { makeMe, makeTokens } from '../../test/fixtures';
@@ -175,5 +176,19 @@ describe('DeviceCodeSignIn', () => {
     unmount();
     await vi.advanceTimersByTimeAsync(20_000);
     expect(server.callsTo('POST', '/auth/device-code/poll')).toHaveLength(0);
+  });
+
+  it('useDeviceCodeSignIn requests a single code under StrictMode', async () => {
+    const server = new FakeServer()
+      .on('POST', '/auth/device-code', CODE)
+      .on('POST', '/auth/device-code/poll', apiError(400, 'authorization_pending'));
+    const { wrapper } = setup({ server, cookie: false, bootstrap: false });
+    const strict = ({ children }: { children?: ReactNode }) => (
+      <StrictMode>{wrapper({ children })}</StrictMode>
+    );
+    const { result } = renderHook(() => useDeviceCodeSignIn(), { wrapper: strict });
+    await act(flush);
+    expect(result.current.state.status).toBe('pending');
+    expect(server.callsTo('POST', '/auth/device-code')).toHaveLength(1);
   });
 });

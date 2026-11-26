@@ -359,6 +359,8 @@ const accountRoutes: FastifyPluginAsyncZod = async (app) => {
               `If you did not make this change, contact the server owner right away.`,
           })
           .catch((err: unknown) => request.log.warn({ err }, 'failed to send email-change notice'));
+        // Receipts and the Billing Portal follow the new address. Never fails the request.
+        await app.services.billing.syncCustomerEmail(user.id, updated.email);
         await app.services.audit.record({
           actorUserId: user.id,
           action: 'user.email_change',

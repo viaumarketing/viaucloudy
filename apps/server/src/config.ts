@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { isIP } from 'node:net';
 import path from 'node:path';
 import { z } from 'zod';
 
@@ -15,6 +16,63 @@ const list = z
       .map((s) => s.trim())
       .filter(Boolean),
   );
+
+/**
+ * Which peers may report the client address / protocol / host (X-Forwarded-For, -Proto, -Host):
+ *  - `true`: every peer (the default — dev, or a server only reachable through its reverse proxy).
+ *  - `false` (or `0`): nobody; request.ip is the TCP peer.
+ *  - a hop count `N`: the N nearest hops, whatever their address. docker-compose uses `1` (Caddy is the only
+ *    hop and the server port is not published). Only safe when clients cannot reach the server directly.
+ *  - a comma-separated list of IPs / CIDRs (and proxy-addr's `loopback`, `linklocal`, `uniquelocal`): only
+ *    proxies at those addresses, e.g. `TRUST_PROXY=172.18.0.0/16,loopback`.
+ */
+export type TrustProxy = boolean | number | string[];
+
+const TRUST_PROXY_RANGES = new Set(['loopback', 'linklocal', 'uniquelocal']);
+
+function isAddressOrCidr(entry: string): boolean {
+  if (TRUST_PROXY_RANGES.has(entry)) return true;
+  const [address, prefix, ...rest] = entry.split('/');
+  const family = isIP(address ?? '');
+  if (!family || rest.length) return false;
+  if (prefix === undefined) return true;
+  if (!/^\d{1,3}$/.test(prefix)) return false;
+  return Number(prefix) <= (family === 4 ? 32 : 128);
+}
+
+/** Parses TRUST_PROXY (see `TrustProxy`). Null when the value is none of the accepted forms. */
+export function parseTrustProxy(raw: string): TrustProxy | null {
+  const value = raw.trim().toLowerCase();
+  if (['true', 'yes', 'on'].includes(value)) return true;
+  if (['false', 'no', 'off'].includes(value)) return false;
+  if (/^\d+$/.test(value)) {
+    const hops = Number(value);
+    return hops === 0 ? false : Number.isSafeInteger(hops) ? hops : null;
+  }
+  const entries = value
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return entries.length && entries.every(isAddressOrCidr) ? entries : null;
+}
+
+/**
+ * The value for Fastify's `trustProxy` option. A hop count becomes a function: Fastify 5 treats a bare number
+ * as "trust nobody" (it cannot check the peer), while proxy-addr calls the function with each address's hop.
+ */
+export function fastifyTrustProxy(setting: TrustProxy): boolean | string[] | ((address: string, hop: number) => boolean) {
+  if (typeof setting === 'number') return (_address, hop) => hop < setting;
+  return setting;
+}
+
+const trustProxy = z.string().transform((raw, ctx): TrustProxy => {
+  const parsed = parseTrustProxy(raw);
+  if (parsed === null) {
+    ctx.addIssue({ code: 'custom', message: 'Expected true, false, a hop count or a comma-separated list of IPs/CIDRs' });
+    return z.NEVER;
+  }
+  return parsed;
+});
 
 /**
  * Process configuration (environment variables). Everything that an admin may change at runtime
@@ -37,7 +95,8 @@ const EnvSchema = z.object({
   /** HS256 secret for access/stream tokens. Auto-generated into CONFIG_DIR/secret.key when unset. */
   JWT_SECRET: z.string().min(32).optional(),
   CORS_ORIGINS: list.default([]),
-  TRUST_PROXY: bool.default(true),
+  /** See `TrustProxy`. */
+  TRUST_PROXY: trustProxy.default(true),
   FFMPEG_PATH: z.string().default('ffmpeg'),
   FFPROBE_PATH: z.string().default('ffprobe'),
   /** Run background jobs (scans, metadata refresh). Disable to run an API-only replica. */
@@ -71,7 +130,7 @@ export interface AppConfig {
   mediaRoots: string[];
   jwtSecret: string;
   corsOrigins: string[];
-  trustProxy: boolean;
+  trustProxy: TrustProxy;
   ffmpegPath: string;
   ffprobePath: string;
   jobsEnabled: boolean;

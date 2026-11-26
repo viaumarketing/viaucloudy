@@ -4,7 +4,7 @@ import { createApiClient } from '@viaucloudy/api-client';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { apiError, deferred, FakeServer, networkFailure } from '../../test/fakeServer';
-import { IDS, kidsProfile, makeMe, makeTokens } from '../../test/fixtures';
+import { IDS, kidsProfile, makeJwt, makeMe, makeTokens } from '../../test/fixtures';
 import { BASE_URL, setup } from '../../test/setup';
 import { useApi, useSessionStore, ViauCloudyProvider } from '../client/context';
 import { queryKeys } from '../query/keys';
@@ -103,6 +103,25 @@ describe('bootstrap — native token mode', () => {
     const { session } = setup({ server, storage, cookie: false, bootstrap: false });
     expect((await session.bootstrap()).status).toBe('error');
     await expect(storage.load()).resolves.toEqual({ accessToken: 'expired', refreshToken: 'still-valid' });
+  });
+
+  it('keeps the stored sign-in when the refresh is answered 502/503 (server restarting behind a proxy)', async () => {
+    const storage = createMemoryTokenStorage({ accessToken: 'expired', refreshToken: 'still-valid' });
+    const server = new FakeServer()
+      .on('GET', '/auth/me', apiError(401, 'unauthorized'))
+      .once('POST', '/auth/refresh', apiError(502, 'http_error'))
+      .once('POST', '/auth/refresh', apiError(503, 'service_unavailable'));
+    const { session } = setup({ server, storage, cookie: false, bootstrap: false });
+    expect((await session.bootstrap()).status).toBe('error');
+    await expect(storage.load()).resolves.toEqual({ accessToken: 'expired', refreshToken: 'still-valid' });
+    expect((await session.bootstrap()).status).toBe('error');
+
+    server
+      .on('POST', '/auth/refresh', makeTokens({ accessToken: 'fresh', refreshToken: 'rotated' }))
+      .on('GET', '/auth/me', (req) =>
+        req.headers.authorization === 'Bearer fresh' ? makeMe() : apiError(401, 'unauthorized'),
+      );
+    expect((await session.bootstrap()).status).toBe('signedIn');
   });
 
   it('is signed out without any request when nothing is stored', async () => {
@@ -278,6 +297,20 @@ describe('session expiry', () => {
     expect(result.current.store.getSnapshot()).toEqual({ status: 'signedOut', reason: 'expired' });
   });
 
+  it('survives a transparent refresh answered 503 while signed in', async () => {
+    const storage = createMemoryTokenStorage({ accessToken: 'a', refreshToken: 'r' });
+    const server = new FakeServer()
+      .once('GET', '/auth/me', makeMe())
+      .on('GET', '/devices', apiError(401, 'unauthorized'))
+      .on('POST', '/auth/refresh', apiError(503, 'service_unavailable'));
+    const { session, wrapper } = setup({ server, storage, cookie: false });
+    const { result } = renderHook(() => ({ view: useSession(), devices: useDevices() }), { wrapper });
+    await waitFor(() => expect(result.current.devices.isError).toBe(true));
+    await act(() => session.handleSessionExpired());
+    expect(result.current.view.status).toBe('signedIn');
+    await expect(storage.load()).resolves.toEqual({ accessToken: 'a', refreshToken: 'r' });
+  });
+
   it('survives a refresh that fails because the network dropped', async () => {
     const server = new FakeServer()
       .once('POST', '/auth/refresh', makeTokens({ refreshToken: undefined }))
@@ -364,6 +397,84 @@ describe('profile selection', () => {
       profileId: null,
     });
     expect(queryClient.getQueryData(queryKeys.profile.home(IDS.adult))).toBeUndefined();
+  });
+
+  describe('a profile picked in another tab (shared cookie session)', () => {
+    async function adultTab() {
+      const server = new FakeServer()
+        .once(
+          'POST',
+          '/auth/refresh',
+          makeTokens({ accessToken: makeJwt({ pid: IDS.adult }), refreshToken: undefined }),
+        )
+        .on('GET', '/auth/me', makeMe())
+        .on('GET', '/catalog/home', (req) =>
+          req.headers.authorization === `Bearer ${makeJwt({ pid: IDS.adult })}`
+            ? { billboard: null, rows: [] }
+            : apiError(401, 'unauthorized'),
+        );
+      const ctx = setup({ server });
+      const view = renderHook(() => ({ session: useSession(), home: useHome() }), { wrapper: ctx.wrapper });
+      await waitFor(() => expect(view.result.current.home.isSuccess).toBe(true));
+      return { ...ctx, view };
+    }
+
+    it('goes back to “Who’s watching?” when this tab’s refresh brings another profile', async () => {
+      const { server, queryClient, view } = await adultTab();
+      // Tab B picked the kids profile; this tab's access token expired: the refresh carries `pid: kids`.
+      server.on(
+        'POST',
+        '/auth/refresh',
+        makeTokens({ accessToken: makeJwt({ pid: IDS.kids }), refreshToken: undefined }),
+      );
+      server.on('GET', '/catalog/home', (req) =>
+        req.headers.authorization === `Bearer ${makeJwt({ pid: IDS.kids })}`
+          ? { billboard: null, rows: [{ id: 'kids-row' }] }
+          : apiError(401, 'unauthorized'),
+      );
+      await act(() => queryClient.invalidateQueries({ queryKey: queryKeys.profile.all }));
+
+      await waitFor(() => expect(view.result.current.session.needsProfile).toBe(true));
+      // The kids catalog never lands in the adult profile's cache.
+      expect(queryClient.getQueryData(queryKeys.profile.home(IDS.adult))).toBeUndefined();
+      expect(server.callsTo('GET', '/auth/me')).toHaveLength(1);
+    });
+
+    it('a selection in this tab is not mistaken for drift', async () => {
+      const { server, session } = await adultTab();
+      server.once(
+        'POST',
+        '/auth/profile',
+        makeTokens({ accessToken: makeJwt({ pid: IDS.kids }), refreshToken: undefined, profileId: IDS.kids }),
+      );
+      server.on('GET', '/auth/me', makeMe({ profile: kidsProfile() }));
+      server.on('GET', '/catalog/home', { billboard: null, rows: [] });
+      const states: Array<string | null> = [];
+      const unsubscribe = session.subscribe(() =>
+        states.push(deriveSession(session.getSnapshot()).profileId),
+      );
+      await act(() => session.selectProfile(IDS.kids));
+      unsubscribe();
+      expect(states).toEqual([IDS.kids]);
+    });
+
+    it('another account in the tokens reloads me (and clears the cache)', async () => {
+      const { server, session, queryClient } = await adultTab();
+      queryClient.setQueryData(queryKeys.account.devices(), [{ id: 'old-account-device' }]);
+      server.on(
+        'GET',
+        '/auth/me',
+        makeMe({ user: { ...makeMe().user, id: IDS.otherUser, email: 'sam@example.test' } }),
+      );
+      act(() =>
+        session.handleTokens({
+          accessToken: makeJwt({ sub: IDS.otherUser, pid: IDS.adult }),
+          refreshToken: null,
+        }),
+      );
+      await waitFor(() => expect(deriveSession(session.getSnapshot()).user?.id).toBe(IDS.otherUser));
+      expect(queryClient.getQueryData(queryKeys.account.devices())).toBeUndefined();
+    });
   });
 
   it('keys catalog queries by the active profile', async () => {

@@ -1,8 +1,9 @@
-import type { ApiClient } from '@viaucloudy/api-client';
+import type { ApiClient, StoredTokens } from '@viaucloudy/api-client';
 import type { Me } from '@viaucloudy/contracts';
 import { ExternalStore } from '../lib/externalStore';
 import { isApiError, isTransientError } from '../lib/errors';
 import { LOADING_SESSION, type SessionState } from './state';
+import { readAccessTokenIdentity } from './tokenClaims';
 import { PersistentTokenStore } from './tokenStorage';
 
 export interface SignInInput {
@@ -34,6 +35,8 @@ export class SessionStore extends ExternalStore<SessionState> {
   private bootstrapping: Promise<SessionState> | null = null;
   /** The server-side logout of the last `signOut()`; a new sign-in waits for it (it clears the stored tokens). */
   private signingOut: Promise<void> | null = null;
+  /** Sign-ins / profile selections in flight: the tokens they store are followed by their own /auth/me. */
+  private issuing = 0;
   private readonly unsubscribeStorage: () => void;
 
   constructor(readonly api: ApiClient) {
@@ -64,7 +67,7 @@ export class SessionStore extends ExternalStore<SessionState> {
   async signIn(input: SignInInput): Promise<Me> {
     const epoch = ++this.epoch;
     await this.signOutSettled();
-    await this.api.auth.login({ email: input.email, password: input.password });
+    await this.issuingTokens(() => this.api.auth.login({ email: input.email, password: input.password }));
     return this.loadMe(epoch);
   }
 
@@ -72,11 +75,13 @@ export class SessionStore extends ExternalStore<SessionState> {
   async signUp(input: SignUpInput): Promise<Me> {
     const epoch = ++this.epoch;
     await this.signOutSettled();
-    await this.api.auth.register({
-      email: input.email,
-      password: input.password,
-      ...(input.displayName ? { displayName: input.displayName } : {}),
-    });
+    await this.issuingTokens(() =>
+      this.api.auth.register({
+        email: input.email,
+        password: input.password,
+        ...(input.displayName ? { displayName: input.displayName } : {}),
+      }),
+    );
     return this.loadMe(epoch);
   }
 
@@ -98,7 +103,9 @@ export class SessionStore extends ExternalStore<SessionState> {
   async selectProfile(profileId: string, options: { pin?: string } = {}): Promise<SelectProfileResult> {
     const epoch = ++this.epoch;
     try {
-      await this.api.auth.selectProfile({ profileId, ...(options.pin ? { pin: options.pin } : {}) });
+      await this.issuingTokens(() =>
+        this.api.auth.selectProfile({ profileId, ...(options.pin ? { pin: options.pin } : {}) }),
+      );
     } catch (err) {
       if (isApiError(err, 'profile_pin_required')) return { ok: false, reason: 'pin_required' };
       if (isApiError(err, 'invalid_pin')) return { ok: false, reason: 'invalid_pin' };
@@ -161,6 +168,26 @@ export class SessionStore extends ExternalStore<SessionState> {
     this.setState({ status: 'signedOut', reason: 'expired' });
   }
 
+  /**
+   * Wire to `ApiClientOptions.onTokens` (`createAppClient` does). Keeps the UI on the identity the server
+   * serves: in cookie mode every tab of a browser shares one server session, and a profile picked (or deleted)
+   * in another tab arrives with this tab's next token refresh. The session then goes back to "Who's watching?"
+   * instead of showing one profile while the catalog is served for another (a kids profile must never browse
+   * on an adult token); another account reloads `/auth/me`. Tokens that are not readable JWTs are ignored.
+   */
+  handleTokens(tokens: StoredTokens): void {
+    if (this.issuing > 0) return;
+    const state = this.getSnapshot();
+    if (state.status !== 'signedIn') return;
+    const identity = readAccessTokenIdentity(tokens.accessToken);
+    if (!identity) return;
+    if (identity.userId !== state.me.user.id) {
+      void this.refreshMe();
+    } else if (state.me.profile && identity.profileId !== state.me.profile.id) {
+      this.patchMe((me) => ({ ...me, profile: null }));
+    }
+  }
+
   /** Stops listening to cross-tab storage events. */
   destroy(): void {
     this.unsubscribeStorage();
@@ -204,6 +231,15 @@ export class SessionStore extends ExternalStore<SessionState> {
       this.setState({ status: 'signedIn', me });
     }
     return me;
+  }
+
+  private async issuingTokens<T>(issue: () => Promise<T>): Promise<T> {
+    this.issuing++;
+    try {
+      return await issue();
+    } finally {
+      this.issuing--;
+    }
   }
 
   /** `api.auth.logout()` clears the stored tokens when it settles: a sign-in must not store its tokens before. */

@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { SERVED_IMAGE_WIDTHS } from '@viaucloudy/contracts';
+import { ApiError, HttpClient } from './http';
+import { IMAGE_WIDTHS, imageUrl, snapImageWidth } from './images';
+import { SystemApi } from './system';
+
+/** A client whose fetch answers every request with `status` and `body` (JSON unless a string). */
+function clientAnswering(status: number, body: unknown) {
+  const fetchImpl = (async () =>
+    new Response(typeof body === 'string' ? body : JSON.stringify(body), {
+      status,
+      headers: { 'content-type': typeof body === 'string' ? 'text/plain' : 'application/json' },
+    })) as typeof fetch;
+  return new HttpClient({ baseUrl: 'https://watch.example.com', identity: { platform: 'web', deviceName: 'Test' }, fetch: fetchImpl });
+}
+
+const caught = (p: Promise<unknown>) => p.then(() => null, (e: unknown) => e);
+
+describe('ApiError', () => {
+  it('keeps the parsed error envelope as body next to code/message/details', async () => {
+    const envelope = { error: { code: 'stream_limit_reached', message: 'Too many streams', details: { maxStreams: 2 } } };
+    const err = await caught(clientAnswering(409, envelope).request('POST', '/playback/start', { auth: false }));
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({ status: 409, code: 'stream_limit_reached', message: 'Too many streams', details: { maxStreams: 2 }, body: envelope });
+  });
+
+  it('keeps non-envelope bodies (JSON or text) so callers can read them', async () => {
+    const json = await caught(clientAnswering(502, { upstream: 'down' }).request('GET', '/x', { auth: false }));
+    expect(json).toMatchObject({ status: 502, code: 'http_error', body: { upstream: 'down' } });
+    const text = await caught(clientAnswering(502, 'Bad Gateway').request('GET', '/x', { auth: false }));
+    expect(text).toMatchObject({ status: 502, code: 'http_error', message: 'HTTP 502', body: 'Bad Gateway' });
+  });
+});
+
+describe('SystemApi.health', () => {
+  const degraded = { status: 'degraded', version: '0.1.0', uptimeSeconds: 12, database: 'error' };
+
+  it('resolves with the HealthStatus while the server reports itself degraded (503)', async () => {
+    expect(await new SystemApi(clientAnswering(503, degraded)).health()).toEqual(degraded);
+    expect(await new SystemApi(clientAnswering(200, { ...degraded, status: 'ok', database: 'ok' })).health()).toMatchObject({ status: 'ok' });
+  });
+
+  it('still rejects for a 503 that is not a health report, and for other statuses', async () => {
+    expect(await caught(new SystemApi(clientAnswering(503, 'Service Unavailable')).health())).toMatchObject({ status: 503 });
+    expect(await caught(new SystemApi(clientAnswering(503, { error: { code: 'internal_error', message: 'x' } })).health())).toBeInstanceOf(ApiError);
+    expect(await caught(new SystemApi(clientAnswering(500, degraded)).health())).toMatchObject({ status: 500 });
+  });
+});
+
+describe('images', () => {
+  it('uses the server-side width list', () => {
+    expect(IMAGE_WIDTHS).toBe(SERVED_IMAGE_WIDTHS);
+    expect(snapImageWidth(1)).toBe(92);
+    expect(snapImageWidth(300)).toBe(342);
+    expect(snapImageWidth(342)).toBe(342);
+    expect(snapImageWidth(10_000)).toBe(3840);
+    expect(imageUrl('https://watch.example.com/', 'tmdb_abc', 400)).toBe('https://watch.example.com/api/v1/images/tmdb_abc?w=500&format=webp');
+    expect(imageUrl('', null, 400)).toBeNull();
+  });
+});

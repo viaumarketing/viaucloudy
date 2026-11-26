@@ -176,8 +176,8 @@ export const settingsRoutes: FastifyPluginAsyncZod = async (app) => {
         clear.push(key);
       }
 
-      for (const [key, value] of plan.set) await settings.set(key, value as never);
-      await settings.reset(clear);
+      // One transaction: a failure part-way never leaves a half-saved form behind.
+      await settings.setMany(Object.fromEntries(plan.set), { reset: clear });
 
       if (plan.set.length || clear.length) {
         await app.services.audit.record({

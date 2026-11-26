@@ -11,6 +11,7 @@ import {
   SubscriptionSummary,
 } from '@viaucloudy/contracts';
 import { errors } from '../../lib/errors';
+import { isKidsSession, kidsProfileForbidden } from '../profiles/service';
 import type { Actor } from './plans';
 import type { BillingModuleService } from './service';
 
@@ -28,6 +29,14 @@ const secured = [{ bearerAuth: [] }];
 
 /** Pricing page + account billing routes (`/plans`, `/billing/*` except the webhook). */
 export const billingRoutes: FastifyPluginAsyncZod<BillingRouteOptions> = async (app, { service }) => {
+  /** Kids profile sessions may see the subscription but never buy, change, cancel or manage it. */
+  const notOnKidsProfile = async (request: FastifyRequest) => {
+    if (!request.auth) throw errors.unauthorized();
+    if (await isKidsSession(app.db, request.auth)) throw kidsProfileForbidden('Managing the subscription');
+  };
+  /** Account auth for billing mutations. */
+  const manage = [app.authenticate, notOnKidsProfile];
+
   app.get(
     '/plans',
     {
@@ -48,7 +57,7 @@ export const billingRoutes: FastifyPluginAsyncZod<BillingRouteOptions> = async (
   app.post(
     '/billing/checkout',
     {
-      onRequest: [app.authenticate],
+      onRequest: manage,
       schema: {
         tags: ['billing'],
         summary: 'Start a subscription (Stripe Checkout URL, or immediate activation for free plans)',
@@ -63,7 +72,7 @@ export const billingRoutes: FastifyPluginAsyncZod<BillingRouteOptions> = async (
   app.post(
     '/billing/change-plan',
     {
-      onRequest: [app.authenticate],
+      onRequest: manage,
       schema: { tags: ['billing'], summary: 'Switch plan', security: secured, body: ChangePlanRequest, response: { 200: SubscriptionSummary } },
     },
     async (request) => {
@@ -75,7 +84,7 @@ export const billingRoutes: FastifyPluginAsyncZod<BillingRouteOptions> = async (
   app.post(
     '/billing/cancel',
     {
-      onRequest: [app.authenticate],
+      onRequest: manage,
       schema: { tags: ['billing'], summary: 'Cancel at period end', security: secured, response: { 200: SubscriptionSummary } },
     },
     async (request) => {
@@ -87,7 +96,7 @@ export const billingRoutes: FastifyPluginAsyncZod<BillingRouteOptions> = async (
   app.post(
     '/billing/resume',
     {
-      onRequest: [app.authenticate],
+      onRequest: manage,
       schema: { tags: ['billing'], summary: 'Undo a pending cancellation', security: secured, response: { 200: SubscriptionSummary } },
     },
     async (request) => {
@@ -99,7 +108,7 @@ export const billingRoutes: FastifyPluginAsyncZod<BillingRouteOptions> = async (
   app.post(
     '/billing/portal',
     {
-      onRequest: [app.authenticate],
+      onRequest: manage,
       schema: { tags: ['billing'], summary: 'Stripe Billing Portal URL', security: secured, response: { 200: BillingRedirect } },
     },
     async (request) => service.portal(actorOf(request).userId),

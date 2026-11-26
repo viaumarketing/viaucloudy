@@ -289,6 +289,40 @@ describe('heartbeats', () => {
     expect(progressCalls(server)).toHaveLength(5);
   });
 
+  it('a heartbeat requested while one is in flight is sent right after it (never dropped)', async () => {
+    const slow = deferred<unknown>();
+    const server = playbackServer();
+    const { adapter } = await playing(server);
+    server.once('POST', '/playback/:id/progress', () => slow.promise);
+    adapter.tick(9_000);
+    await vi.advanceTimersByTimeAsync(10_000); // the periodic heartbeat hangs …
+    adapter.pause(); // … while the viewer pauses and seeks
+    adapter.seekTo(500_000);
+    await flush();
+    expect(progressCalls(server)).toHaveLength(1);
+    slow.resolve({ ok: true });
+    await flush();
+    expect(progressCalls(server).map((c) => c.body)).toEqual([
+      { positionMs: 9_000, state: 'playing' },
+      { positionMs: 500_000, state: 'paused' },
+    ]);
+  });
+
+  it('a slow heartbeat of the previous session does not hold back the next session’s', async () => {
+    const slow = deferred<unknown>();
+    const server = playbackServer();
+    const { controller } = await playing(server);
+    server.once('POST', '/playback/:id/progress', () => slow.promise);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await controller.playNext();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(progressCalls(server).map((c) => c.path)).toEqual([
+      `/playback/${IDS.session1}/progress`,
+      `/playback/${IDS.session2}/progress`,
+    ]);
+    slow.resolve({ ok: true });
+  });
+
   it('halts on a server stop instruction without calling stop', async () => {
     const server = playbackServer();
     const { controller, adapter, onSessionEnd } = await playing(server);
@@ -475,6 +509,30 @@ describe('tracks & quality', () => {
     });
   });
 
+  it('keeps a text subtitle picked while an audio switch is in flight', async () => {
+    const pending = deferred<unknown>();
+    const server = playbackServer().on('POST', '/playback/:id/switch', () => pending.promise);
+    const { controller, adapter } = await playing(server);
+    const switching = controller.selectAudioTrack(2);
+    await flush();
+    await controller.selectSubtitleTrack('sub-en'); // side-loaded at once
+    pending.resolve(makePlaybackInfo({ selectedAudioIndex: 2, selectedSubtitleId: null }));
+    await expect(switching).resolves.toBe(true);
+    expect(controller.getSnapshot()).toMatchObject({ selectedAudioIndex: 2, selectedSubtitleId: 'sub-en' });
+    expect(adapter.subtitles.at(-1)).toMatchObject({ id: 'sub-en' });
+
+    // …and the next server switch carries it.
+    server.on(
+      'POST',
+      '/playback/:id/switch',
+      makePlaybackInfo({ selectedAudioIndex: 1, selectedSubtitleId: 'sub-en' }),
+    );
+    await controller.selectAudioTrack(1);
+    expect(server.calls.filter((c) => c.path.endsWith('/switch')).at(-1)!.body).toMatchObject({
+      subtitle: { kind: 'external', id: 'sub-en' },
+    });
+  });
+
   it('uses the server for subtitles when the adapter cannot side-load', async () => {
     const server = playbackServer().on(
       'POST',
@@ -491,6 +549,77 @@ describe('tracks & quality', () => {
     });
   });
 
+  it('runs overlapping switches one at a time, in order', async () => {
+    const first = deferred<unknown>();
+    const server = playbackServer()
+      .once('POST', '/playback/:id/switch', () => first.promise)
+      .on('POST', '/playback/:id/switch', (req) =>
+        makePlaybackInfo({
+          selectedAudioIndex: (req.body as { audioStreamIndex: number }).audioStreamIndex,
+          streamUrl: `/api/v1/stream/${IDS.session1}/master.m3u8?token=t1&v=2`,
+        }),
+      );
+    const { controller, adapter } = await playing(server);
+    const a = controller.selectAudioTrack(2);
+    const b = controller.selectAudioTrack(1);
+    await flush();
+    expect(server.calls.filter((c) => c.path.endsWith('/switch'))).toHaveLength(1);
+    expect(controller.getSnapshot().switching).toBe(true);
+
+    first.resolve(
+      makePlaybackInfo({
+        selectedAudioIndex: 2,
+        streamUrl: `/api/v1/stream/${IDS.session1}/master.m3u8?token=t1&v=1`,
+      }),
+    );
+    await expect(a).resolves.toBe(true);
+    expect(controller.getSnapshot().switching).toBe(true); // the second one is still running
+    await expect(b).resolves.toBe(true);
+    expect(server.calls.filter((c) => c.path.endsWith('/switch')).map((c) => c.body)).toEqual([
+      { positionMs: 0, audioStreamIndex: 2 },
+      { positionMs: 0, audioStreamIndex: 1 },
+    ]);
+    expect(controller.getSnapshot()).toMatchObject({ selectedAudioIndex: 1, switching: false });
+    expect(adapter.loads.at(-1)!.url).toContain('v=2');
+  });
+
+  it('a refused transcoder keeps the current stream and lets the heartbeat tell whether the session lives', async () => {
+    const busy = apiError(503, 'transcode_limit_reached', { maxConcurrent: 2 });
+    const server = playbackServer().on('POST', '/playback/:id/switch', busy);
+    const { controller, adapter } = await playing(server);
+    adapter.tick(300_000);
+    await expect(controller.selectQuality('2160p')).resolves.toBe(false);
+    await flush();
+    expect(controller.getSnapshot()).toMatchObject({
+      status: 'playing',
+      switching: false,
+      switchError: { code: 'transcode_limit_reached', retryable: true },
+    });
+    expect(progressCalls(server)).toHaveLength(1);
+    expect(adapter.loads).toHaveLength(1);
+
+    // The server did end the session this time: the heartbeat's stop instruction halts playback.
+    server.on('POST', '/playback/:id/progress', { ok: true, stop: { reason: 'transcode_limit_reached' } });
+    await controller.selectQuality('2160p');
+    await flush();
+    expect(controller.getSnapshot()).toMatchObject({
+      status: 'error',
+      error: { code: 'transcode_limit_reached' },
+    });
+    expect(stopCalls(server)).toHaveLength(0);
+  });
+
+  it('a switch refused for the stream limit ends playback (the server stopped the session)', async () => {
+    const server = playbackServer().on('POST', '/playback/:id/switch', apiError(409, 'stream_limit_reached'));
+    const { controller } = await playing(server);
+    await expect(controller.selectQuality('720p')).resolves.toBe(false);
+    expect(controller.getSnapshot()).toMatchObject({
+      status: 'error',
+      error: { code: 'stream_limit_reached' },
+    });
+    expect(stopCalls(server)).toHaveLength(0);
+  });
+
   it('a switch on an ended session shows the error; other failures keep playing', async () => {
     const server = playbackServer()
       .once('POST', '/playback/:id/switch', networkFailure)
@@ -500,6 +629,87 @@ describe('tracks & quality', () => {
     expect(controller.getSnapshot()).toMatchObject({ status: 'playing', switching: false });
     await expect(controller.selectAudioTrack(2)).resolves.toBe(false);
     expect(controller.getSnapshot()).toMatchObject({ status: 'error', error: { code: 'stream_ended' } });
+  });
+});
+
+describe('while a stream loads', () => {
+  /** An adapter whose `load()` settles when the test says so, emitting what a real element does meanwhile. */
+  class SlowAdapter extends FakeAdapter {
+    pending: Array<ReturnType<typeof deferred<void>>> = [];
+    override load(url: string, startPositionMs: number, mimeType: string): Promise<void> {
+      super.load(url, startPositionMs, mimeType);
+      this.position = 0; // the element's clock restarts until the metadata arrived and the seek applied
+      const loaded = deferred<void>();
+      this.pending.push(loaded);
+      return loaded.promise.then(() => {
+        this.position = startPositionMs;
+      });
+    }
+  }
+
+  it('ignores the old stream’s events and reports the last known position', async () => {
+    const server = playbackServer().on(
+      'POST',
+      '/playback/:id/switch',
+      makePlaybackInfo({ streamUrl: `/api/v1/stream/${IDS.session1}/master.m3u8?token=t1&v=1` }),
+    );
+    const ctx = create(server, { autoplayNextEpisode: false });
+    const adapter = new SlowAdapter();
+    ctx.controller.attach(adapter);
+    const starting = ctx.controller.start({ titleId: IDS.show, episodeId: IDS.ep1 });
+    await flush();
+    adapter.pending[0]!.resolve();
+    await starting;
+    adapter.tick(1_705_000); // inside the credits: up-next is showing
+    expect(ctx.controller.getSnapshot().upNext).not.toBeNull();
+
+    const switching = ctx.controller.selectQuality('720p');
+    await flush();
+    expect(adapter.loads).toHaveLength(2);
+    adapter.emit({ type: 'timeupdate', positionMs: 0 });
+    adapter.emit({ type: 'paused' });
+    expect(ctx.controller.getSnapshot()).toMatchObject({
+      positionMs: 1_705_000,
+      status: 'playing',
+      upNext: { episode: { episodeId: IDS.ep2 }, countdownMs: null },
+    });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(progressCalls(server).at(-1)!.body).toMatchObject({ positionMs: 1_705_000 });
+
+    adapter.pending[1]!.resolve();
+    await expect(switching).resolves.toBe(true);
+    adapter.tick(1_706_000);
+    expect(ctx.controller.getSnapshot().positionMs).toBe(1_706_000);
+  });
+
+  it('stopping during the first load saves the start position, not the element’s 0', async () => {
+    const server = playbackServer().on(
+      'POST',
+      '/playback/start',
+      makePlaybackInfo({ startPositionMs: 420_000 }),
+    );
+    const ctx = create(server);
+    const adapter = new SlowAdapter();
+    ctx.controller.attach(adapter);
+    void ctx.controller.start({ titleId: IDS.show, episodeId: IDS.ep1 });
+    await flush();
+    expect(adapter.loads).toHaveLength(1);
+    await ctx.controller.stop();
+    expect(stopCalls(server)[0]!.body).toEqual({ positionMs: 420_000 });
+  });
+
+  it('a player that throws once released (unmounting native player) still stops cleanly', async () => {
+    const { controller, adapter, server } = await playing();
+    adapter.tick(42_000);
+    adapter.pause = () => {
+      throw new Error('NativeSharedObjectNotFoundException');
+    };
+    adapter.unload = () => {
+      throw new Error('NativeSharedObjectNotFoundException');
+    };
+    await controller.stop();
+    expect(controller.getSnapshot().status).toBe('idle');
+    expect(stopCalls(server)[0]!.body).toEqual({ positionMs: 42_000 });
   });
 });
 

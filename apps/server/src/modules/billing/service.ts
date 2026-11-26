@@ -693,6 +693,32 @@ export class BillingModuleService implements BillingService {
     return ended.length + stripeLive.length;
   }
 
+  async syncCustomerEmail(userId: string, email: string): Promise<void> {
+    let customerId: string | null = null;
+    try {
+      const gateway = await this.gateway();
+      if (!gateway) return;
+      const [user] = await this.db.select({ customerId: users.stripeCustomerId }).from(users).where(eq(users.id, userId));
+      customerId = user?.customerId ?? null;
+      if (!customerId) return;
+      await gateway.updateCustomer(customerId, { email });
+      this.log.info({ userId, customerId }, 'updated the Stripe customer email');
+    } catch (err) {
+      this.log.error({ err, userId, customerId }, 'could not update the Stripe customer email');
+      await this.services.audit.record({
+        actorUserId: userId,
+        action: 'billing.customer_email_sync_failed',
+        targetType: 'user',
+        targetId: userId,
+        meta: {
+          customerId,
+          reason: isStripeNotFound(err) ? 'customer_not_found' : 'provider_error',
+          message: String((err as Error)?.message ?? err).slice(0, 300),
+        },
+      });
+    }
+  }
+
   // ---- Jobs ----------------------------------------------------------------------------------------------
 
   /** Ends manual/free grants past their end date. Returns how many were ended. */

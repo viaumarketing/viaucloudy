@@ -12,7 +12,7 @@ Stripe dashboard links below are as of 2025/2026. Stripe moves menus around, but
 
 [1. Test mode first](#1-start-in-test-mode) · [2. Keys](#2-api-keys) · [3. Webhook](#3-the-webhook) ·
 [4. Customer portal](#4-customer-portal) · [5. Plans](#5-plans-prices-trials-and-coupons) · [6. Test](#6-test-a-purchase) ·
-[7. Going live](#7-going-live) · [Taxes](#taxes) · [Troubleshooting](#troubleshooting)
+[7. Going live](#7-going-live) · [Before you sell](#before-you-sell) · [Troubleshooting](#troubleshooting)
 
 ## What you need first
 
@@ -87,7 +87,7 @@ on their account page). Stripe only opens it after you saved its settings once, 
 
 ## 5. Plans, prices, trials and coupons
 
-Plans are managed in **Admin → Plans**: name, description, monthly or yearly price, number of screens and
+Plans are managed in **Admin → Plans & pricing**: name, description, monthly or yearly price, number of screens and
 profiles, maximum quality (480p to 4K), downloads, and which libraries are included. ViauCloudy creates a
 matching Product and Price in Stripe the first time a plan is sold. Do not edit those prices in Stripe.
 
@@ -121,12 +121,20 @@ matching Product and Price in Stripe the first time a plan is sold. Do not edit 
    automatically at the first live sale.
 5. Make one real purchase with your own card and refund it in Stripe.
 
-## Taxes
+## Before you sell
 
-ViauCloudy charges exactly the plan price and does not switch on Stripe Tax or collect tax IDs at checkout.
-If you must charge VAT or sales tax, include it in your prices and handle your filings with your accountant, or
-check Stripe's tax features in your Stripe account. Selling subscriptions to consumers can create tax
-obligations in the customer's country (for example EU VAT on digital services). Get advice for your situation.
+- **Content rights.** You need a streaming licence for every title you sell access to, in every country you
+  sell to. Stripe's terms forbid selling access to content without the rights holder's permission, and Stripe
+  can close such accounts and hold back payouts.
+- **Metadata licences.** A paid service needs commercial licences from TMDB and TheTVDB ([metadata.md](metadata.md)).
+- **Terms and privacy.** Your storefront links to **Terms of use** (`PUBLIC_URL/legal/terms`) and **Privacy**
+  (`PUBLIC_URL/legal/privacy`). Their content must be yours: subscription and cancellation terms, refunds, who
+  runs the service, and what personal data you keep (accounts, watch history, payments via Stripe).
+- **Taxes.** ViauCloudy charges exactly the plan price and does not switch on Stripe Tax or collect tax IDs at
+  checkout. If you must charge VAT or sales tax, include it in your prices and handle your filings with your
+  accountant, or check Stripe's tax features in your Stripe account. Selling subscriptions to consumers can
+  create tax obligations in the customer's country (for example EU VAT on digital services). Get advice for
+  your situation.
 
 ## Testing without internet access
 
@@ -153,7 +161,7 @@ answer. The server log (`sudo docker compose logs server | grep -i stripe`) show
 | Timed out / could not connect | Stripe cannot reach `PUBLIC_URL` from the internet: check [remote access](remote-access.md), and that the URL is HTTPS for live mode. |
 | `400` with `Invalid Stripe webhook signature` | The signing secret in ViauCloudy does not belong to this endpoint (test vs live, or an old endpoint). Copy it again. |
 | `400` with `Missing Stripe-Signature header` | Something between Stripe and ViauCloudy changed the request: the endpoint URL points at another proxy or page. |
-| `billing_not_configured` | The secret key or the webhook signing secret is missing in **Admin → Settings → Payments**. |
+| `503` with `billing_not_configured` | The secret key or the webhook signing secret is missing in **Admin → Settings → Payments**. |
 | `404` | Wrong endpoint URL. It must end in `/api/v1/billing/webhook`. |
 | Checkout says the plan is not available / Stripe error in the log | Wrong or test/live-mixed keys. Check that publishable and secret key are from the same mode. |
 | Customer paid but is not active | Webhook deliveries failed (see above). Stripe retries failed deliveries for several days; once fixed, use **Resend** on the failed event. |

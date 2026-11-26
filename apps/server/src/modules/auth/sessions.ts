@@ -322,9 +322,27 @@ export async function revokeSessions(
     .set({ revokedAt: now })
     .where(and(...conds))
     .returning({ id: sessions.id, deviceId: sessions.deviceId });
+  const deviceIds = await settleRevokedSessions(app, filter.userId, revoked, reason, filter.deviceId ? [filter.deviceId] : []);
+  return { sessionIds: revoked.map((s) => s.id), deviceIds };
+}
+
+/**
+ * Follow-up once sessions are revoked (by revokeSessions, or inside another transaction — e.g. deleting a kids
+ * profile — after it committed): drops their auth-cache entries so outstanding access tokens answer 401 at once,
+ * marks devices left without a live session as revoked (`alsoDeviceIds`: devices to revoke even without a
+ * session) and stops streams on those devices. Returns the revoked device ids.
+ */
+export async function settleRevokedSessions(
+  app: FastifyInstance,
+  userId: string,
+  revoked: ReadonlyArray<{ id: string; deviceId: string }>,
+  reason: string,
+  alsoDeviceIds: readonly string[] = [],
+): Promise<string[]> {
+  const now = new Date();
   for (const s of revoked) app.invalidateSessionCache(s.id);
 
-  const candidateDevices = [...new Set([...revoked.map((s) => s.deviceId), ...(filter.deviceId ? [filter.deviceId] : [])])];
+  const candidateDevices = [...new Set([...revoked.map((s) => s.deviceId), ...alsoDeviceIds])];
   let deviceIds: string[] = [];
   if (candidateDevices.length) {
     const liveSession = app.db
@@ -336,7 +354,7 @@ export async function revokeSessions(
       .set({ revokedAt: now })
       .where(
         and(
-          eq(devices.userId, filter.userId),
+          eq(devices.userId, userId),
           inArray(devices.id, candidateDevices),
           isNull(devices.revokedAt),
           notExists(liveSession),
@@ -347,7 +365,7 @@ export async function revokeSessions(
   }
 
   if (deviceIds.length) await stopDeviceStreams(app, deviceIds, reason);
-  return { sessionIds: revoked.map((s) => s.id), deviceIds };
+  return deviceIds;
 }
 
 /** Stops active playback on signed-out devices. Best effort: sign-out must succeed even if this fails. */

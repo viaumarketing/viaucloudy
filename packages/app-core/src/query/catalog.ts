@@ -355,7 +355,8 @@ function useMyListToggle(inMyList: boolean) {
     [run, inMyList],
   );
   const mutateAsync = useCallback(
-    (titleId: string, options?: MutateOptionsFor<MyListVariables>) => runAsync({ titleId, inMyList }, options),
+    (titleId: string, options?: MutateOptionsFor<MyListVariables>) =>
+      runAsync({ titleId, inMyList }, options),
     [runAsync, inMyList],
   );
   return { ...mutation, mutate, mutateAsync };

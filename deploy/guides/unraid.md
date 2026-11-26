@@ -15,7 +15,8 @@ Applications). Menu names can differ slightly in other versions. Allow about 15 
    **Community Applications** plugin first.)
 3. **Shares:**
    - `appdata` holds ViauCloudy's files. Keep it on your SSD cache pool, which makes the database much faster:
-     **Shares → appdata → Primary storage: Cache, Secondary storage: None**.
+     **Shares → appdata → Primary storage: Cache, Secondary storage: None**. With **Settings → Global Share
+     Settings → Permit exclusive shares: Yes**, Unraid then also skips its slower share layer for it.
    - Your media share, for example `media` with the folders `Movies` and `TV Shows`. It is at
      `/mnt/user/media`.
 4. Unraid's usual owner for share files is user `nobody` (**PUID 99**) and group `users` (**PGID 100**).
@@ -43,7 +44,7 @@ curl -fsSL https://raw.githubusercontent.com/viaumarketing/viaucloudy/main/deplo
 It ends with `Files are ready in /mnt/user/appdata/viaucloudy`. See which compose files your choice needs:
 
 ```bash
-grep COMPOSE_FILE /mnt/user/appdata/viaucloudy/.env
+grep '^COMPOSE_FILE=' /mnt/user/appdata/viaucloudy/.env
 ```
 
 No output means only `docker-compose.yml`.

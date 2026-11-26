@@ -18,6 +18,18 @@ pnpm typecheck && pnpm test
 Server env (`apps/server/.env`, all optional in dev): `DATABASE_URL`, `PUBLIC_URL`, `MEDIA_ROOTS`,
 `TMDB_API_KEY`, `TVDB_API_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` … see `apps/server/src/config.ts`.
 
+`TRUST_PROXY` decides whose `X-Forwarded-For` / `-Proto` / `-Host` the server believes (client IPs feed the
+sign-in rate limits, so they must not be forgeable):
+
+| Value | Meaning |
+|---|---|
+| `true` (default) | every peer — fine in dev and when nothing but the reverse proxy can reach the server |
+| `false` or `0` | nobody; the client IP is the TCP peer |
+| a hop count, e.g. `1` | the N nearest hops, whatever their address (`docker-compose.yml` uses `1`: Caddy is the only hop and the server port is not published). Never use it on a server clients can reach directly. |
+| comma-separated IPs / CIDRs, e.g. `172.18.0.0/16,loopback` | only proxies at those addresses (`loopback`, `linklocal`, `uniquelocal` are accepted too) |
+
+Anything else stops the server at start-up with a configuration error.
+
 ## Server conventions
 
 - Module layout: `src/modules/<name>/index.ts` (Fastify plugin, default export) + `service.ts`,

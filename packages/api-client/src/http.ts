@@ -59,6 +59,12 @@ export class ApiError extends Error {
     public readonly code: ErrorCode | (string & {}),
     message: string,
     public readonly details?: unknown,
+    /**
+     * The decoded response body (parsed JSON, else the raw text; undefined when empty). Usually the
+     * `{ error: { code, message, details } }` envelope, but some endpoints answer an error status with a regular
+     * payload — e.g. `GET /health` → 503 with a `HealthStatus` while the database is unreachable.
+     */
+    public readonly body?: unknown,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -203,7 +209,7 @@ export class HttpClient {
     }
     if (!res.ok) {
       const err = (data as { error?: { code?: string; message?: string; details?: unknown } } | undefined)?.error;
-      throw new ApiError(res.status, err?.code ?? 'http_error', err?.message ?? `HTTP ${res.status}`, err?.details);
+      throw new ApiError(res.status, err?.code ?? 'http_error', err?.message ?? `HTTP ${res.status}`, err?.details, data);
     }
     return data as T;
   }

@@ -36,6 +36,7 @@ export {
 } from './session/store';
 export { DeviceCodeSignIn, SLOW_DOWN_STEP_MS, type DeviceCodeState } from './session/deviceCode';
 export { bindQueryClient } from './session/queryBinding';
+export { readAccessTokenIdentity, type AccessTokenIdentity } from './session/tokenClaims';
 export {
   createMemoryTokenStorage,
   createSecureStoreTokenStorage,
@@ -63,7 +64,14 @@ export {
 
 // Queries
 export { queryKeys, type QueryKeys } from './query/keys';
-export { flattenPages, type Cursor, type InfiniteQueryOptions, type QueryOptions } from './query/options';
+export {
+  flattenPages,
+  keepPreviousWithin,
+  usePreviousDataWithin,
+  type Cursor,
+  type InfiniteQueryOptions,
+  type QueryOptions,
+} from './query/options';
 export { CacheTransaction, mapTitleObjects } from './query/catalogCache';
 export * from './query/system';
 export * from './query/account';

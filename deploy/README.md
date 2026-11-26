@@ -10,7 +10,7 @@
     "## 7. Troubleshooting"                 -> ../README.md#7-troubleshooting
                                                (linux, omv, qnap, synology, truenas-scale, unraid)
   This file links to these guide headings: hardware-transcoding.md#troubleshooting,
-  hardware-transcoding.md#when-transcoding-is-slow, payments.md#troubleshooting,
+  hardware-transcoding.md#when-transcoding-is-slow, payments.md#troubleshooting, payments.md#before-you-sell,
   remote-access.md#another-reverse-proxy-in-front.
   Guide file names are also listed in DOC_FILES in deploy/scripts/install.sh (copied into every install):
   update that list when you add, rename or remove a guide.
@@ -46,6 +46,21 @@ ViauCloudy runs as five small Docker containers that start together:
 
 Everything ViauCloudy stores lives in **one folder** on the NAS (the "ViauCloudy folder", for example
 `/volume1/docker/viaucloudy`): your settings in `.env`, the database, artwork and certificates in `data/`.
+
+> **Read this first**
+>
+> - **You need the rights to what you sell.** Charging for access to movies and shows needs a streaming licence
+>   for every title, in every country you sell to. Discs you bought, recordings and downloads do not include
+>   one. Stripe's terms also forbid selling access to content without the rights holder's permission.
+> - **Posters and descriptions:** TMDB and TheTVDB are free only for non-commercial use. A paid service needs
+>   their commercial licences ([metadata.md](guides/metadata.md)).
+> - **From the internet only over HTTPS.** Never forward port 8080, or your NAS's own admin ports, on your
+>   router: passwords would travel unencrypted. Use one of the ways in
+>   [remote-access.md](guides/remote-access.md). Cloudflare's terms limit video through its network (see there).
+> - **Keep `.env` and your backups private** (database password, API keys), and keep a copy of the backups off
+>   the NAS ([section 6](#6-backups-and-restore)).
+> - Paying customers also need your terms of use and privacy policy, and subscriptions can create tax
+>   obligations ([payments.md](guides/payments.md#before-you-sell)).
 
 ## 1. What you need
 
@@ -116,19 +131,20 @@ ViauCloudy and starts it. When it says `ViauCloudy is running`, continue with th
 <details>
 <summary>Other ways: without questions, from a release download, or completely by hand</summary>
 
-- **Without questions** (all options: `install.sh --help`):
+- **Without questions** (all options: add `--help` instead):
 
   ```bash
-  sudo ./install.sh --yes --dir /volume1/docker/viaucloudy --media /volume1/video \
-    --port 8080 --public-url http://192.168.1.10:8080 --puid 1026 --pgid 100 --tz Europe/Amsterdam --hw intel
+  curl -fsSL https://raw.githubusercontent.com/viaumarketing/viaucloudy/main/deploy/scripts/install.sh | sudo bash -s -- \
+    --yes --dir /volume1/docker/viaucloudy --media /volume1/video --port 8080 \
+    --public-url http://192.168.1.10:8080 --puid 1026 --pgid 100 --tz Europe/Amsterdam --hw intel
   ```
 
   `--no-start` only writes the files (the NAS guides use this before starting ViauCloudy from the NAS app),
   `--version 1.2.3` picks a release, `--tunnel-token` switches on Cloudflare Tunnel.
 - **From a release download:** download `viaucloudy-<version>.zip` from the
   [Releases page](https://github.com/viaumarketing/viaucloudy/releases) (under **Assets**), unzip it on the NAS and
-  run `sudo ./scripts/install.sh` inside the unzipped folder. It uses the files next to it, and its `.env.example`
-  is pinned to that release.
+  run `sudo bash scripts/install.sh` inside the unzipped folder. It uses the files next to it, and its
+  `.env.example` is pinned to that release.
 - **By hand:** put `docker-compose.yml`, `.env.example`, `caddy/Caddyfile` and the `docker-compose.*.yml` add-ons
   from this folder into one folder on the NAS. Copy `.env.example` to `.env` and fill in `POSTGRES_PASSWORD`
   (letters and digits, e.g. the output of `openssl rand -hex 24`), `MEDIA_PATH`, `PUBLIC_URL`, `PUID` and `PGID`.
@@ -152,9 +168,9 @@ Open **`http://NAS-IP:8080/setup`** in a browser (with your port, if you chose a
    [media-naming.md](guides/media-naming.md).
 4. **Plans and payments.** A new server has three monthly plans in US dollars: **Basic** (7.99, 720p, 1 screen),
    **Standard** (13.99, 1080p, 2 screens) and **Premium** (19.99, 4K, 4 screens, downloads). Change names,
-   prices, currency and limits in **Admin → Plans**. The default currency for new plans is in **Admin → Settings →
-   Payments**. To take payments, connect Stripe: [payments.md](guides/payments.md). Family and friends can get a
-   free plan or a complimentary subscription (**Admin → Users**) without Stripe.
+   prices, currency and limits in **Admin → Plans & pricing**. The default currency for new plans is in
+   **Admin → Settings → Payments**. To take payments, connect Stripe: [payments.md](guides/payments.md). Family
+   and friends can get a free plan or a complimentary subscription (**Admin → Users**) without Stripe.
 5. **E-mail (recommended):** **Admin → Settings → Email**. Enter your mail server as an address such as
    `smtps://user:password@smtp.example.com:465`, plus the sender. Without it, e-mails such as password resets are
    not sent; they are only written to the server log.
@@ -235,8 +251,15 @@ On Synology, Container Manager uses the ViauCloudy folder itself, so `update.sh`
 | `1.2.3` | exactly this release |
 
 For a service with paying customers use `stable` or a fixed version. Switch with `update.sh --version 1.2.3`.
-Going back to an older version is not supported once the database has been updated: restore the backup that
-`update.sh` made just before, then set the old version.
+
+**Going back to an older version** only works with the backup made before the update (`update.sh` makes one;
+the database of the new version cannot be used by an older one). In this order:
+
+1. Set the old version in `.env`, for example `VIAUCLOUDY_VERSION=1.2.2`.
+2. Re-create the containers with it: `sudo docker compose pull && sudo docker compose up -d`. NAS app: run
+   `sudo docker compose pull`, then re-create the project in the app. The server may log errors until step 3.
+3. Restore the backup from before the update: `sudo ./scripts/restore.sh <that backup folder>`
+   ([section 6](#6-backups-and-restore)).
 
 ## 6. Backups and restore
 
@@ -258,7 +281,7 @@ ViauCloudy keeps running meanwhile. `--keep 14` keeps the 14 newest backups (def
 go to `BACKUP_PATH` from `.env`, or `backups/` in the ViauCloudy folder. **Your media files are not part of it.**
 Keep a copy off the NAS (USB disk, second NAS, cloud). Your NAS guide shows how to run the backup every night.
 
-Restore (replaces the current database and settings; asks you to type `restore` to confirm):
+Restore (replaces the current database and the `data/config` folder; asks you to type `restore` to confirm):
 
 ```bash
 sudo ./scripts/restore.sh latest                         # newest backup in ./backups
@@ -309,7 +332,7 @@ Restart everything: `sudo docker compose restart`. Stop: `sudo docker compose st
 ```
 viaucloudy/
 ├── README.md                     this guide (guides/ has one per NAS)
-├── .env                          your settings - every option is explained in .env.example
+├── .env                          your settings - .env.example explains the options
 ├── docker-compose.yml            the stack - no need to edit
 ├── docker-compose.*.yml          add-ons: vaapi, nvidia, tmpfs, https, tunnel
 ├── caddy/Caddyfile               reverse proxy configuration
@@ -345,10 +368,9 @@ your NAS app):
 | `BACKUP_PATH` | `./backups` | Default destination of `backup.sh` |
 | `LOG_LEVEL` | `info` | `debug` for troubleshooting |
 
+`BACKUP_PATH` and `COMPOSE_PROJECT_NAME` are not in `.env.example`: add the line yourself when you need one.
+
 API documentation: `PUBLIC_URL/api/docs`. Building the images yourself or developing: see
 [docker/README-dev.md](https://github.com/viaumarketing/viaucloudy/blob/main/deploy/docker/README-dev.md) in the
-repository.
-
-**Before you sell subscriptions:** you need the rights to stream the movies and shows you offer, in every country
-you sell to, and commercial licences for the metadata services ([metadata.md](guides/metadata.md)). ViauCloudy is
-the software; you are responsible for the content you serve.
+repository. ViauCloudy is the software; you are responsible for the content you serve
+([Read this first](#installing-viaucloudy-on-a-nas)).

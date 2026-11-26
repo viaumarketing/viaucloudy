@@ -124,4 +124,10 @@ export interface BillingService {
    * before deleting an account so Stripe stops billing. Returns how many subscriptions were ended.
    */
   revokeSubscriptions(userId: string, opts?: { actorUserId?: string | null; ip?: string }): Promise<number>;
+  /**
+   * Copies an account's new email address to its Stripe customer (receipts, invoices, Billing Portal). No-op
+   * without Stripe keys or when the account has no Stripe customer yet. Never throws: a failure is logged and
+   * audit-logged (`billing.customer_email_sync_failed`), the email change itself stands.
+   */
+  syncCustomerEmail(userId: string, email: string): Promise<void>;
 }

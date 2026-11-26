@@ -5,7 +5,7 @@ import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import Fastify, { type FastifyServerOptions } from 'fastify';
 import { jsonSchemaTransform, serializerCompiler, validatorCompiler, type ZodTypeProvider } from 'fastify-type-provider-zod';
-import { loadConfig, type AppConfig } from './config';
+import { fastifyTrustProxy, loadConfig, type AppConfig } from './config';
 import { createDb, type DbHandle } from './db/client';
 import adminModule from './modules/admin';
 import authModule from './modules/auth';
@@ -44,7 +44,7 @@ export async function buildApp(opts: BuildAppOptions = {}) {
 
   const app = Fastify({
     logger,
-    trustProxy: config.trustProxy,
+    trustProxy: fastifyTrustProxy(config.trustProxy),
     bodyLimit: 5 * 1024 * 1024,
     routerOptions: { ignoreTrailingSlash: true },
   }).withTypeProvider<ZodTypeProvider>();

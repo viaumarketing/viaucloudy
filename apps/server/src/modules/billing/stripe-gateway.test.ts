@@ -98,6 +98,10 @@ describe('billing: StripeApiGateway (mocked Stripe API)', () => {
     expect(await gateway.createCustomer({ email: 'a@example.com', name: null, metadata: { userId: vars.USER_ID } })).toEqual({ id: 'cus_new' });
     expect(calls.at(-1)!.params).toEqual({ email: 'a@example.com', 'metadata[userId]': vars.USER_ID });
 
+    on('POST', '/v1/customers/cus_new', () => ({ body: { id: 'cus_new', object: 'customer', email: 'b@example.com' } }));
+    await gateway.updateCustomer('cus_new', { email: 'b@example.com' });
+    expect(calls.at(-1)).toMatchObject({ method: 'POST', path: '/v1/customers/cus_new', params: { email: 'b@example.com' } });
+
     expect(await gateway.createPortalSession({ customerId: 'cus_new', returnUrl: 'https://watch.example.com/account' })).toEqual({
       url: 'https://billing.stripe.com/p/session/x',
     });

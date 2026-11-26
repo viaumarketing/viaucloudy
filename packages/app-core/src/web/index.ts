@@ -13,4 +13,5 @@ export {
   type LocalStorageTokenStorageOptions,
 } from './tokenStorage';
 export { createVideoElementAdapter, type HlsAttacher, type VideoElementAdapterOptions } from './videoAdapter';
+export { useVideoElementAdapter, type VideoElementAdapterBinding } from './useVideoElementAdapter';
 export { documentVisibility } from './visibility';

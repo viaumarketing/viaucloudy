@@ -1,4 +1,4 @@
-import { createApiClient, type ApiClient, type ApiClientOptions } from '@viaucloudy/api-client';
+import { API_PREFIX, createApiClient, type ApiClient, type ApiClientOptions } from '@viaucloudy/api-client';
 import { SessionStore } from '../session/store';
 import { createMemoryTokenStorage, PersistentTokenStore, type TokenStorage } from '../session/tokenStorage';
 
@@ -17,8 +17,9 @@ export interface AppClient {
 }
 
 /**
- * Creates the api-client and the session store wired together: tokens persist through `storage`, and a
- * rejected refresh (`onSessionExpired`) signs the session out.
+ * Creates the api-client and the session store wired together: tokens persist through `storage`, a rejected
+ * refresh (`onSessionExpired`) signs the session out, and issued tokens keep the session on the profile the
+ * server serves (`session.handleTokens`).
  *
  *   const { api, session } = createAppClient({
  *     baseUrl: '', identity: { platform: 'web', deviceName: 'Chrome on macOS' },
@@ -26,14 +27,25 @@ export interface AppClient {
  *   });
  */
 export function createAppClient(options: AppClientOptions): AppClient {
-  const { storage = createMemoryTokenStorage(), onSessionExpired, ...clientOptions } = options;
+  const {
+    storage = createMemoryTokenStorage(),
+    onSessionExpired,
+    onTokens,
+    fetch: fetchImpl,
+    ...clientOptions
+  } = options;
   let session: SessionStore | null = null;
   const api = createApiClient({
     ...clientOptions,
+    fetch: keepSessionWhenRefreshUnavailable(fetchImpl ?? ((...args) => globalThis.fetch(...args))),
     tokenStore: new PersistentTokenStore(storage),
     onSessionExpired: () => {
       void session?.handleSessionExpired();
       onSessionExpired?.();
+    },
+    onTokens: (tokens) => {
+      session?.handleTokens(tokens);
+      onTokens?.(tokens);
     },
   });
   session = new SessionStore(api);
@@ -42,6 +54,32 @@ export function createAppClient(options: AppClientOptions): AppClient {
 
 /**
  * A session store for an `ApiClient` built elsewhere. Forward its `onSessionExpired` to
- * `session.handleSessionExpired()` (401s seen by queries are forwarded by `ViauCloudyProvider` as well).
+ * `session.handleSessionExpired()` and its `onTokens` to `session.handleTokens()` (401s seen by queries and
+ * mutations are forwarded by `ViauCloudyProvider` as well).
  */
 export const createSessionStore = (api: ApiClient): SessionStore => new SessionStore(api);
+
+const REFRESH_PATH = `${API_PREFIX}/auth/refresh`;
+
+const requestUrl = (input: Parameters<typeof fetch>[0]): string =>
+  typeof input === 'string' ? input : 'url' in input ? input.url : input.href;
+
+/**
+ * The api-client's transparent refresh clears the stored tokens on every failed refresh response, also on a
+ * 502/503 from a reverse proxy while the server restarts or a 429 — which would sign a TV or phone out for good.
+ * Such answers are turned into network failures here: the refresh fails, the tokens stay, the next attempt
+ * succeeds once the server is back. A real rejection (401) still ends the session.
+ */
+function keepSessionWhenRefreshUnavailable(fetchImpl: typeof fetch): typeof fetch {
+  return async (input, init) => {
+    const response = await fetchImpl(input, init);
+    if (
+      (response.status >= 500 || response.status === 429) &&
+      (init?.method ?? 'GET').toUpperCase() === 'POST' &&
+      requestUrl(input).split('?')[0]!.endsWith(REFRESH_PATH)
+    ) {
+      throw new TypeError(`The server could not refresh the session (HTTP ${response.status})`);
+    }
+    return response;
+  };
+}

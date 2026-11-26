@@ -191,6 +191,8 @@ export class PlaybackController extends ExternalStore<PlaybackSnapshot> {
   private upNextDismissed = false;
   /** Subtitle chosen client-side (side-loaded VTT) since the last server response; undefined = none. */
   private localSubtitle: SubtitleSelection | null | undefined = undefined;
+  /** Bumped by every client-side subtitle choice (a switch response must not undo one made meanwhile). */
+  private localSubtitleSeq = 0;
 
   constructor(options: PlaybackControllerOptions) {
     super(IDLE);
@@ -363,6 +365,7 @@ export class PlaybackController extends ExternalStore<PlaybackSnapshot> {
     const wasPaused = this.adapter?.isPaused() ?? false;
     const body: SwitchPlaybackRequest = { positionMs, ...change };
     if (change.subtitle === undefined && this.localSubtitle !== undefined) body.subtitle = this.localSubtitle;
+    const localSubtitleSeq = this.localSubtitleSeq;
 
     let info: PlaybackInfo;
     try {
@@ -386,14 +389,18 @@ export class PlaybackController extends ExternalStore<PlaybackSnapshot> {
     const reload =
       streamIdentity(current.streamUrl) !== streamIdentity(info.streamUrl) ||
       current.mimeType !== info.mimeType;
-    this.localSubtitle = undefined;
+    // A text subtitle picked client-side while this switch was in flight stays (unless the new stream burns one in).
+    const burnsIn =
+      info.subtitleTracks.find((t) => t.id === info.selectedSubtitleId)?.requiresBurnIn ?? false;
+    const keepLocal = this.localSubtitleSeq !== localSubtitleSeq && change.subtitle === undefined && !burnsIn;
+    if (!keepLocal) this.localSubtitle = undefined;
     const request = this.getSnapshot().request;
     this.update({
       info,
       switchError: null,
       durationMs: info.durationMs || this.getSnapshot().durationMs,
       selectedAudioIndex: info.selectedAudioIndex,
-      selectedSubtitleId: info.selectedSubtitleId,
+      selectedSubtitleId: keepLocal ? this.getSnapshot().selectedSubtitleId : info.selectedSubtitleId,
       nextEpisode: info.nextEpisode ?? this.getSnapshot().nextEpisode,
       request: request && change.maxQuality ? { ...request, maxQuality: change.maxQuality } : request,
     });
@@ -421,6 +428,7 @@ export class PlaybackController extends ExternalStore<PlaybackSnapshot> {
     const sideloadable = track === null || (track.url !== null && !track.requiresBurnIn);
     if (this.adapter?.setSubtitleTrack && !burnedIn && sideloadable) {
       this.localSubtitle = track ? { kind: track.kind, id: track.id } : null;
+      this.localSubtitleSeq++;
       this.update({ selectedSubtitleId: track?.id ?? null });
       this.applySubtitle(this.adapter);
       return true;
@@ -465,7 +473,8 @@ export class PlaybackController extends ExternalStore<PlaybackSnapshot> {
     } finally {
       if (this.heartbeat === beat) this.heartbeat = null;
     }
-    if (beat.queued && generation === this.generation && this.sessionId === sessionId) await this.sendHeartbeat();
+    if (beat.queued && generation === this.generation && this.sessionId === sessionId)
+      await this.sendHeartbeat();
   }
 
   // ---- internals ---------------------------------------------------------------------------------------------

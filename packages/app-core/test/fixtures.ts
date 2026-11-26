@@ -300,3 +300,13 @@ export function makePlaybackInfo(overrides: Partial<PlaybackInfo> = {}): Playbac
     ...overrides,
   };
 }
+
+/** An (unsigned) access token shaped like the server's JWT: `sub` = user, `pid` = selected profile. */
+export function makeJwt(
+  claims: { sub?: string; pid?: string | null; [claim: string]: unknown } = {},
+): string {
+  const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const payload = { sub: IDS.user, sid: 'session-1', did: IDS.device, role: 'member', ...claims };
+  if (payload.pid === null) delete payload.pid;
+  return `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode(payload)}.signature`;
+}

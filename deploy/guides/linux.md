@@ -66,10 +66,11 @@ sudo docker compose down            # stop ViauCloudy (your data stays)
 **Nightly backup with cron.** Run `sudo crontab -e` and add the line:
 
 ```text
-0 3 * * * /opt/viaucloudy/scripts/backup.sh --dest /mnt/backup/viaucloudy --keep 14 >/dev/null 2>&1
+0 3 * * * /opt/viaucloudy/scripts/backup.sh --dest /mnt/backup/viaucloudy --keep 14 > /var/log/viaucloudy-backup.log 2>&1
 ```
 
-Use a destination on another disk, and copy it off the machine too (rsync, restic, borg, cloud storage).
+Use a destination on another disk, and copy it off the machine too (rsync, restic, borg, cloud storage). If no
+new backup folder appears, `/var/log/viaucloudy-backup.log` says why.
 Restoring: [Backups and restore](../README.md#6-backups-and-restore).
 
 **Updating:**

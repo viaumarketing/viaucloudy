@@ -52,7 +52,7 @@ and restore scripts stop with an error instead of working on the running databas
 
 ```bash
 echo 'COMPOSE_PROJECT_NAME=ix-viaucloudy' | sudo tee -a /mnt/tank/apps/viaucloudy/.env
-grep COMPOSE_FILE /mnt/tank/apps/viaucloudy/.env
+sudo grep '^COMPOSE_FILE=' /mnt/tank/apps/viaucloudy/.env
 ```
 
 The second command shows the compose files your hardware choice needs. No output means only
@@ -84,7 +84,8 @@ The second command shows the compose files your hardware choice needs. No output
    You should see `ix-viaucloudy-db-1`, `ix-viaucloudy-server-1`, `ix-viaucloudy-web-1` and
    `ix-viaucloudy-caddy-1`. If the prefix is different, put that prefix in `COMPOSE_PROJECT_NAME` in `.env`.
 
-To change the configuration later: edit `.env`, then **Apps → Installed → viaucloudy → Edit → Save**
+To change the configuration later: edit `.env` in the shell (`sudo nano /mnt/tank/apps/viaucloudy/.env`; the
+file is readable only by root, as it holds your passwords), then **Apps → Installed → viaucloudy → Edit → Save**
 (re-creates the containers). The YAML only changes when you add or remove add-on files.
 
 ## 4. First start

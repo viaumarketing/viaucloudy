@@ -14,9 +14,10 @@ import {
   UpdateProfileRequest,
 } from '@viaucloudy/contracts';
 import type { DbOrTx } from '../../db/client';
-import { playbackSessions, profiles, users } from '../../db/schema';
+import { playbackSessions, profiles, sessions, users } from '../../db/schema';
 import { AppError, errors } from '../../lib/errors';
 import { hashPassword, verifyPassword } from '../../lib/passwords';
+import { settleRevokedSessions } from '../auth/sessions';
 import { wrongCurrentPassword } from '../auth/util';
 import { AVATARS, getRenderedAvatar, isAvatarKey, pickAvatar } from './avatars';
 import { avatarUrl, effectiveMaturity, isKidsSession, kidsProfileForbidden, listProfiles, serializeProfile } from './service';
@@ -215,7 +216,7 @@ const profilesModule: FastifyPluginAsyncZod = async (app) => {
     async (request) => {
       const auth = request.auth!;
       if (await isKidsSession(app.db, auth)) throw kidsProfileForbidden('Deleting profiles');
-      await app.db.transaction(async (tx) => {
+      const { isKids, signedOut } = await app.db.transaction(async (tx) => {
         await lockAccount(tx, auth.userId);
         const profile = await findOwnedProfile(tx, request.params.id, auth.userId);
         const [{ count } = { count: 0 }] = await tx
@@ -225,15 +226,28 @@ const profilesModule: FastifyPluginAsyncZod = async (app) => {
         if (count <= 1) throw errors.conflict('An account needs at least one profile');
         // Its playback rows are about to cascade away: end the streams first so no transcoder is orphaned.
         await stopProfileStreams(tx, profile.id);
-        // Watch history, My List, ratings cascade; sessions that had it selected fall back to "no profile".
+        // Sessions that had it selected fall back to "no profile" (FK set null) — fine for an adult profile, but
+        // a device handed to a child would then refresh into the profile picker, outside the kids limits. Sign
+        // those devices out instead (before the delete: afterwards the selection is gone).
+        const signedOut = profile.isKids
+          ? await tx
+              .update(sessions)
+              .set({ revokedAt: new Date() })
+              .where(and(eq(sessions.userId, auth.userId), eq(sessions.profileId, profile.id), isNull(sessions.revokedAt)))
+              .returning({ id: sessions.id, deviceId: sessions.deviceId })
+          : [];
+        // Watch history, My List, ratings cascade.
         await tx.delete(profiles).where(and(eq(profiles.id, profile.id), eq(profiles.userId, auth.userId)));
+        return { isKids: profile.isKids, signedOut };
       });
+      if (signedOut.length) await settleRevokedSessions(app, auth.userId, signedOut, 'profile_deleted');
       await app.services.audit.record({
         actorUserId: auth.userId,
         action: 'profile.delete',
         targetType: 'profile',
         targetId: request.params.id,
         ip: request.ip,
+        ...(isKids ? { meta: { isKids, revokedSessions: signedOut.length } } : {}),
       });
       return { ok: true as const };
     },

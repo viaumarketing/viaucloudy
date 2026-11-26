@@ -1,4 +1,5 @@
-# Continuous integration: typecheck, tests and production builds for every pull request and every push to main.
+# Continuous integration: typecheck, tests, production builds and the NAS deployment files, for every pull request
+# and every push to main.
 # See docs/CI.md for what each job does and how to reproduce it locally.
 name: CI
 
@@ -121,3 +122,56 @@ jobs:
         run: pnpm --filter @viaucloudy/web build
       - name: Check standalone output
         run: test -f apps/web/.next/standalone/apps/web/server.js
+
+  # What NAS owners run: the helper scripts, every compose add-on combination, the Caddyfile and the release
+  # bundle. No Node.js needed.
+  deploy:
+    name: Deploy files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Shellcheck
+        run: shellcheck -x deploy/scripts/*.sh deploy/docker/server/entrypoint.sh deploy/docker/smoke-stack.sh .github/scripts/*.sh
+
+      - name: Compose files (all add-on combinations, with and without the tunnel profile)
+        working-directory: deploy
+        run: |
+          env_file="$RUNNER_TEMP/ci.env"
+          sed -e 's/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=ci0123/' -e 's|^MEDIA_PATH=$|MEDIA_PATH=/srv/media|' \
+            -e 's|^PUBLIC_URL=$|PUBLIC_URL=http://192.168.1.10:8080|' .env.example > "$env_file"
+          addons=(vaapi nvidia tmpfs https build tunnel)
+          failed=0
+          for ((mask = 0; mask < 1 << ${#addons[@]}; mask++)); do
+            files=(-f docker-compose.yml)
+            for i in "${!addons[@]}"; do
+              if ((mask >> i & 1)); then files+=(-f "docker-compose.${addons[i]}.yml"); fi
+            done
+            for profiles in "" tunnel; do
+              if ! COMPOSE_PROFILES=$profiles docker compose --env-file "$env_file" "${files[@]}" config -q; then
+                echo "::error::docker compose config failed for: ${files[*]} (COMPOSE_PROFILES='$profiles')"
+                failed=1
+              fi
+            done
+          done
+          # The tunnel add-on must switch cloudflared on without COMPOSE_PROFILES (NAS container apps).
+          docker compose --env-file "$env_file" -f docker-compose.yml -f docker-compose.tunnel.yml config --services |
+            grep -qx cloudflared || { echo "::error::docker-compose.tunnel.yml does not enable cloudflared"; failed=1; }
+          exit "$failed"
+
+      - name: Caddyfile (LAN default and own domain)
+        working-directory: deploy
+        run: |
+          image="$(sed -n 's/^ *image: *\(caddy:[^ ]*\) *$/\1/p' docker-compose.yml | head -n 1)"
+          echo "Validating with $image"
+          for site in ':8080' 'watch.example.com, :8080'; do
+            docker run --rm -e "SITE_ADDRESS=$site" -e TRUSTED_PROXIES= \
+              -v "$PWD/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" "$image" \
+              caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          done
+
+      - name: Release bundle
+        run: .github/scripts/build-deploy-bundle.sh 0.0.0-ci "$RUNNER_TEMP/bundle"

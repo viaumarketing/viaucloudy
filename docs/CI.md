@@ -4,7 +4,7 @@ Everything runs on GitHub Actions. The files live in `.github/`:
 
 | Workflow | Runs on | What it does |
 |---|---|---|
-| **CI** (`workflows/ci.yml`) | every pull request, every push to `main` | typecheck, tests, production builds |
+| **CI** (`workflows/ci.yml`) | every pull request, every push to `main` | typecheck, tests, production builds, NAS deployment files |
 | **Docker images** (`workflows/docker.yml`) | every pull request, every push to `main`, releases | builds the server and web images for amd64 + arm64, smoke-tests them, pushes to GHCR (not for PRs) |
 | **Release** (`workflows/release.yml`) | pushing a `v*` tag; manual run for app builds | publishes versioned images, the NAS download bundle and the GitHub release; optional EAS builds of the mobile/TV apps |
 | **Dependabot** (`dependabot.yml`) | Mondays 05:00 UTC | grouped dependency update PRs |
@@ -21,6 +21,7 @@ the smallest permissions they need (read-only everywhere, `packages: write` only
 | **Server tests & build** | the server's Vitest suite against a real PostgreSQL 16 service container and the real `ffmpeg`/`ffprobe` (installed with apt); then the production bundle (`tsup`) and a check that the SQL migrations in `apps/server/drizzle` match the schema (a warning here, a hard failure at release time) |
 | **Package & web unit tests** | `pnpm -r --if-present --filter '!@viaucloudy/server' test` - the shared packages, the web app, and any package added later (`packages/app-core`, `apps/mobile`, ...) are picked up automatically |
 | **Web build** | `next build` of `apps/web` (with the Next.js build cache) and a check that the standalone server was produced |
+| **Deploy files** | what NAS owners run: `shellcheck` of the helper, entrypoint and CI scripts; `docker compose config` for all 64 add-on combinations (with and without the tunnel profile); `caddy validate` of the Caddyfile (LAN and own-domain setups); a test run of the release bundle script |
 
 All jobs share `.github/actions/setup-workspace`: pnpm from the `packageManager` field of `package.json`,
 Node.js from `.nvmrc` with the pnpm store cached, then `pnpm install --frozen-lockfile` (fails if
@@ -35,7 +36,13 @@ TEST_DATABASE_ADMIN_URL=postgres://postgres:postgres@localhost:5432/postgres pnp
 pnpm -r --if-present --filter '!@viaucloudy/server' test
 pnpm --filter @viaucloudy/web build
 .github/scripts/check-migrations.sh warn     # leaves any generated migration in apps/server/drizzle
+shellcheck -x deploy/scripts/*.sh deploy/docker/server/entrypoint.sh deploy/docker/smoke-stack.sh .github/scripts/*.sh
+.github/scripts/build-deploy-bundle.sh 0.0.0-test /tmp/bundle
 ```
+
+The compose and Caddyfile checks of **Deploy files** are plain shell in `workflows/ci.yml`; the same compose loop
+is in `deploy/docker/README-dev.md` ("Smoke test"). [actionlint](https://github.com/rhysd/actionlint) checks the
+workflow files themselves (`actionlint` in the repository root).
 
 ## Docker images
 
@@ -69,7 +76,7 @@ them and nothing of them ends up in the published images.
 | Tag | Pushed when | Use it for |
 |---|---|---|
 | `1.2.3` | release `v1.2.3` | pinning an exact version |
-| `1.2`, `1` | release `v1.2.x` / `v1.x` (no `1`-style tag for `v0.*`) | patch / minor updates automatically |
+| `1.2`, `1` | release `v1.2.x` / `v1.x`, not for pre-releases (no `1`-style tag for `v0.*`) | patch / minor updates automatically |
 | `stable` | every non-pre-release (`v1.2.3`, not `v1.3.0-rc.1`) | "newest release" on a NAS |
 | `latest` | every push to `main` | the newest code (may be unreleased) |
 | `sha-1a2b3c4` | every push | a specific commit |
@@ -108,13 +115,16 @@ docker buildx imagetools inspect ghcr.io/viaumarketing/viaucloudy-server:1.2.3 -
    - **publish** - only after the images are on GHCR, creates the GitHub release: install/update instructions,
      image names, GitHub's generated list of merged PRs, and the downloads.
 
-If a step fails nothing half-done is published: fix the problem, delete the tag
-(`git push --delete origin v1.2.3 && git tag -d v1.2.3`) and tag again. Re-running the failed jobs from the
-Actions tab also works when the cause was temporary.
+The release page (with the download bundle) appears only after both images are pushed, but the images are
+pushed before the bundle and the release page are done. If **verify** fails, nothing is published. If a later
+step fails, `1.2.3`, `1.2`, `1` and `stable` may already point at the new images. Re-run the failed jobs from
+the Actions tab when the cause was temporary. Otherwise fix the problem, delete the tag
+(`git push --delete origin v1.2.3 && git tag -d v1.2.3`) and tag the fixed commit again; the image tags are
+simply overwritten.
 
-What NAS owners do: open the release page, download `viaucloudy-1.2.3.zip` under **Assets**, unzip it into a
-folder on the NAS and follow `README.md` inside it. To update later they pull the new images in their NAS's
-container app (or `docker compose pull && docker compose up -d`).
+What NAS owners do: new installs follow `deploy/README.md` (the installer, or the release zip from **Assets**
+for exactly that version). Existing installs run `scripts/update.sh` (backup, pull, recreate), or follow their
+NAS guide when the NAS's container app owns the containers. The release notes say both.
 
 ## Mobile and TV app builds (EAS)
 
@@ -138,22 +148,30 @@ Every Monday Dependabot opens grouped PRs (each one runs CI and the image builds
   React/React DOM (pinned for Expo via `overrides`), Expo/React Native minor and major versions (follow the Expo
   SDK) and `@types/node` majors (follow `.nvmrc`) are ignored on purpose.
 - **GitHub Actions**: one PR for all action updates.
-- **Docker**: one PR for Dockerfile base images (Node.js major ignored) and one for the Compose stack
-  (Caddy etc.). Dependabot only changes literal tags: the Dockerfiles take `NODE_VERSION` / `UBUNTU_VERSION`
-  as build arguments and image tags such as `${CLOUDFLARED_VERSION:-latest}` are variables, so bump those by
-  hand.
+- **Docker Compose**: one PR for the image tags in `deploy/docker-compose*.yml` (Caddy etc.).
   **PostgreSQL major versions are never proposed**: a new major cannot open an existing database without a
-  dump/restore, so that upgrade must be planned and documented by hand.
+  dump/restore, so that upgrade must be planned and documented by hand. Tags written as variables
+  (`${CLOUDFLARED_VERSION:-latest}`, our own images) are not touched.
+- **Dockerfiles**: Dependabot only changes literal tags. The Dockerfiles take their base images from the
+  `NODE_VERSION` / `UBUNTU_VERSION` build arguments, so today it proposes nothing for them: bump those defaults
+  by hand (Node.js major together with `.nvmrc` and `engines` in `package.json`). The entry stays in
+  `dependabot.yml` for any literal tag added later (Node.js majors ignored).
 
 ## One-time repository setup
 
+0. **Before the first run** (organisation settings, only if your organisation restricts them):
+   - Organisation → **Settings → Actions → General → Policies**: allow the third-party actions used here
+     (`docker/*`, `pnpm/action-setup`, `softprops/action-gh-release`, `expo/expo-github-action`), or allow all
+     actions. A blocked action fails the workflow before any step runs.
+   - Organisation → **Settings → Packages → Package creation**: allow **Public** packages, otherwise step 1 is
+     not possible.
 1. **Make the images public** after the first push to `main` (otherwise NAS users need to log in to GHCR):
    GitHub → the organisation → **Packages** → `viaucloudy-server` → **Package settings** → **Change
    visibility** → Public. Repeat for `viaucloudy-web`. Under **Manage Actions access** the repository should
    have the **Write** role (it gets it automatically when its workflow created the package).
 2. **Protect `main`**: Settings → Rules → Rulesets → New branch ruleset → target the default branch → *Require
    status checks to pass* and add `Typecheck`, `Server tests & build`, `Package & web unit tests`, `Web build`,
-   `server image` and `web image`.
+   `Deploy files`, `server image` and `web image`.
 3. **Protect release tags** (optional): a tag ruleset for `v*` that only maintainers may create.
 4. Settings → Code security: enable **Dependabot alerts** and **security updates** (version updates are
    configured by `dependabot.yml`).

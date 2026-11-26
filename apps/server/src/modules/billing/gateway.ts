@@ -53,6 +53,7 @@ export interface CheckoutSessionInput {
 
 export interface StripeGateway {
   createCustomer(input: { email: string; name?: string | null; metadata: Record<string, string> }): Promise<{ id: string }>;
+  updateCustomer(id: string, input: { email: string }): Promise<void>;
   createCheckoutSession(input: CheckoutSessionInput): Promise<{ id: string; url: string }>;
   createPortalSession(input: { customerId: string; returnUrl: string }): Promise<{ url: string }>;
   /** Null when the subscription does not exist (deleted test data, wrong account). */

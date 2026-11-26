@@ -4,10 +4,10 @@ The shared React layer of every ViauCloudy client — the Next.js web app, the E
 react-native-tvos TV app and the Vite Tizen/webOS app. It ships TypeScript source (consumers compile it:
 Next `transpilePackages`, Metro, Vite).
 
-| Entry                      | Contents                                                                                                                                     | Runs in                                                                                     |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `@viaucloudy/app-core`     | client factory + provider, session store, TanStack Query hooks + keys, `PlaybackController` / `usePlayback`, capability profiles, formatters | everywhere (no DOM globals — checked by `tsconfig.native.json` and a node-environment test) |
-| `@viaucloudy/app-core/web` | `detectWebCapabilities`, `createWebTokenStorage`, `createLocalStorageTokenStorage`, `createVideoElementAdapter`, `documentVisibility`        | browsers, Tizen, webOS                                                                      |
+| Entry                      | Contents                                                                                                                                                        | Runs in                                                                                     |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `@viaucloudy/app-core`     | client factory + provider, session store, TanStack Query hooks + keys, `PlaybackController` / `usePlayback`, capability profiles, formatters                    | everywhere (no DOM globals — checked by `tsconfig.native.json` and a node-environment test) |
+| `@viaucloudy/app-core/web` | `detectWebCapabilities`, `createWebTokenStorage`, `createLocalStorageTokenStorage`, `createVideoElementAdapter`, `useVideoElementAdapter`, `documentVisibility` | browsers, Tizen, webOS                                                                      |
 
 Peer dependencies: `react` 19.3, `@tanstack/react-query` ^5.108.
 
@@ -69,7 +69,7 @@ Tizen / webOS: `createAppClient({ …, storage: createLocalStorageTokenStorage()
 
 `ViauCloudyProvider` renders `QueryClientProvider`, bootstraps the session on mount (`bootstrap={false}` to do it
 yourself) and binds the query cache to the session: sign-out / expiry / another account → `queryClient.clear()`;
-another profile → every profile-scoped cache is removed; a query failing with 401 → expiry check.
+another profile → every profile-scoped cache is removed; a query or mutation failing with 401 → expiry check.
 `useApi()` returns the api-client (e.g. `api.image(key, 342)`), `useSessionStore()` the store.
 
 ## Session
@@ -89,7 +89,15 @@ Actions on `useSessionStore()` (or the mutation hooks `useSignIn`, `useSignUp`, 
 `selectProfile(id, { pin })` → `{ ok: true, me } | { ok: false, reason: 'pin_required' | 'invalid_pin' | 'rate_limited' }`,
 `refreshMe()` (never rejects), `patchMe(fn)`. Bootstrap: web refreshes via the cookie then loads `/auth/me`; native
 uses the stored access token (refreshed transparently on 401) or the stored refresh token. A refresh that fails
-offline never signs anyone out.
+offline — or is answered 5xx / 429, e.g. by a reverse proxy while the server restarts — never signs anyone out; only a
+rejected refresh (401) does. A sign-in started while a sign-out is still revoking waits for it (the logout clears the
+stored tokens when it settles).
+
+The session always shows the profile the server serves: when a profile switch succeeded but `/auth/me` failed, or a
+token refresh brings another profile (web cookie mode: every tab shares one server session, so a profile picked in
+another tab arrives with this tab's next refresh), the session goes back to `needsProfile` instead of showing one
+profile while the catalog is served for another. `createAppClient` wires this (`onTokens` → `session.handleTokens`);
+for an api-client built elsewhere forward `onTokens` and `onSessionExpired` yourself.
 
 TV sign-in by code:
 
@@ -129,7 +137,10 @@ part of every key) or **admin** (owner/admin). Infinite hooks page with the serv
 ∞ = `useInfiniteQuery`. Mutations invalidate what they change, e.g. plan changes refresh `me`, the subscription,
 invoices and every profile's catalog; profile maturity edits invalidate that profile's catalog; admin title /
 collection / library edits invalidate the viewers' catalog; finishing playback refreshes Continue Watching, the
-title's progress and history. My List / rating changes patch `userState` in every cached card and detail at once.
+title's progress and history. My List / rating changes patch `userState` in every cached card and detail at once;
+a failure rolls back only its own change (overlapping toggles keep theirs) and the listings are re-synced once the
+last one settled. Hooks that keep previous results while new ones load (browse, search, seasons, match candidates)
+never show another profile's or title's data (`keepPreviousWithin(prefix)` / `usePreviousDataWithin` for your own).
 Keys come from `queryKeys` (`['vc', 'public' | 'account' | 'profile' | 'admin', …]`) for your own prefetching.
 
 ## Playback
@@ -137,12 +148,13 @@ Keys come from `queryKeys` (`['vc', 'public' | 'account' | 'profile' | 'admin', 
 `PlaybackController` is framework-agnostic; `usePlayback` binds it to React (autoplay follows the profile's
 `autoplayNextEpisode`, unmount stops the session with its final position). Platforms implement `PlayerAdapter`
 (`load(url, startMs, mime)`, `play`, `pause`, `seekTo`, `getPositionMs`, `getDurationMs`, `isPaused`, `isBuffering`,
-`subscribe(events)`, optional `setSubtitleTrack`, `unload`); `/web` ships `createVideoElementAdapter(video, { attachHls })`.
+`subscribe(events)`, optional `setSubtitleTrack`, `unload`); `/web` ships `createVideoElementAdapter(video, { attachHls })`
+and the `useVideoElementAdapter({ attachHls })` hook (`{ ref, adapter }`).
 
 ```tsx
-const [adapter, setAdapter] = useState<PlayerAdapter | null>(null);
+const video = useVideoElementAdapter({ attachHls }); // from /web: one adapter per mounted <video>
 const { state, controller } = usePlayback({
-  adapter,
+  adapter: video.adapter,
   capabilities: () => detectWebCapabilities(),
   visibility: documentVisibility,
   onEpisodeChange: (ep) => history.replaceState(null, '', `/watch/${ep.titleId}?episode=${ep.episodeId}`),
@@ -150,7 +162,7 @@ const { state, controller } = usePlayback({
 useEffect(() => {
   void controller.start({ titleId, episodeId });
 }, [controller, titleId, episodeId]); // no-op for the episode already playing
-<video ref={(el) => setAdapter(el ? createVideoElementAdapter(el, { attachHls }) : null)} />;
+<video ref={video.ref} playsInline />; // not an inline ref creating adapters: that re-renders forever
 {
   state.canSkipIntro && <Button onClick={() => controller.skipIntro()}>Skip intro</Button>;
 }
@@ -158,7 +170,7 @@ useEffect(() => {
   state.upNext && (
     <UpNext
       episode={state.upNext.episode}
-      seconds={state.upNext.countdownMs}
+      countdownMs={state.upNext.countdownMs} // null = autoplay off: show a "Next episode" button
       onPlay={() => controller.playNext()}
       onDismiss={() => controller.cancelAutoplay()}
     />
@@ -174,9 +186,11 @@ useEffect(() => {
 }
 ```
 
-It sends heartbeats every `heartbeatIntervalMs` (10 s) and on pause / seek / hidden; switches audio, subtitles and
-quality through `/playback/{id}/switch` and reloads at the current position when the stream changed (text subtitles
-are side-loaded without a reload when the adapter supports it); exposes skip intro / credits from the markers;
+It sends heartbeats every `heartbeatIntervalMs` (10 s) and on pause / seek / hidden (one requested while another is
+in flight follows right after it); switches audio, subtitles and quality through `/playback/{id}/switch` — one at a
+time, in order — and reloads at the current position when the stream changed (text subtitles are side-loaded without
+a reload when the adapter supports it; a refused switch keeps the current stream and sets `state.switchError`); while
+a stream loads, the player's transitional events and clock are ignored (the last known position is reported); exposes skip intro / credits from the markers;
 prefetches the next episode 30 s before the credits and runs a 10 s autoplay countdown (paused while paused);
 honours server stop instructions; maps errors to `PlaybackError.code` (`stream_limit_reached` with who is watching,
 `subscription_required`, `content_not_in_plan`, `maturity_restricted`, `stream_ended` + `reason`,

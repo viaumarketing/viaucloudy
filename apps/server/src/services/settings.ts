@@ -1,4 +1,4 @@
-import { inArray } from 'drizzle-orm';
+import { inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AppConfig } from '../config';
 import type { Db } from '../db/client';
@@ -109,8 +109,46 @@ export class SettingsService {
     this.cache.set(key, parsed);
   }
 
-  async setMany(values: Partial<{ [K in SettingKey]: SettingValue<K> }>): Promise<void> {
-    for (const [k, v] of Object.entries(values)) await this.set(k as SettingKey, v as never);
+  /**
+   * All-or-nothing update: validates every value first (one ZodError listing every invalid key, paths prefixed
+   * with the key), then upserts them and deletes the `reset` keys (back to their defaults) in one transaction.
+   * The cache changes only after the commit, so a failure leaves both the table and the cache as they were.
+   */
+  async setMany(
+    values: Partial<{ [K in SettingKey]: SettingValue<K> }>,
+    opts: { reset?: readonly SettingKey[] } = {},
+  ): Promise<void> {
+    const parsed: Array<[SettingKey, unknown]> = [];
+    const issues: z.core.$ZodIssue[] = [];
+    for (const [rawKey, raw] of Object.entries(values)) {
+      if (!Object.prototype.hasOwnProperty.call(SETTINGS, rawKey)) {
+        issues.push({ code: 'custom', message: `Unknown setting "${rawKey}"`, path: [rawKey], input: raw });
+        continue;
+      }
+      const key = rawKey as SettingKey;
+      const result = SETTINGS[key].schema.safeParse(raw);
+      if (result.success) parsed.push([key, result.data]);
+      else issues.push(...result.error.issues.map((issue) => ({ ...issue, path: [key, ...issue.path] })));
+    }
+    const reset = [...new Set(opts.reset ?? [])];
+    for (const key of reset) {
+      if (parsed.some(([k]) => k === key)) issues.push({ code: 'custom', message: 'Cannot set and reset the same setting', path: [key], input: undefined });
+    }
+    if (issues.length) throw new z.ZodError(issues);
+    if (parsed.length === 0 && reset.length === 0) return;
+
+    const now = new Date();
+    await this.db.transaction(async (tx) => {
+      if (parsed.length) {
+        await tx
+          .insert(settingsTable)
+          .values(parsed.map(([key, value]) => ({ key, value })))
+          .onConflictDoUpdate({ target: settingsTable.key, set: { value: sql`excluded.value`, updatedAt: now } });
+      }
+      if (reset.length) await tx.delete(settingsTable).where(inArray(settingsTable.key, reset));
+    });
+    for (const [key, value] of parsed) this.cache.set(key, value);
+    for (const key of reset) this.cache.delete(key);
   }
 
   async reset(keys: SettingKey[]): Promise<void> {

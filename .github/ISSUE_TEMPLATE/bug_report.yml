@@ -38,6 +38,7 @@ body:
         - QNAP (Container Station)
         - Unraid
         - TrueNAS SCALE
+        - openmediavault
         - Other Linux server / Docker
         - Docker Desktop (Windows or macOS)
         - Other
@@ -81,7 +82,8 @@ body:
     attributes:
       label: Logs
       description: |
-        Server logs from around the time of the problem. In your NAS's container app open the **viaucloudy-server**
-        container → **Log**, or run `docker compose logs --tail 200 server`. For website problems the browser
+        Server logs from around the time of the problem. In your NAS's container app open the
+        **viaucloudy-server-1** container (TrueNAS: **ix-viaucloudy-server-1**) → **Log**, or run
+        `sudo docker compose logs --tail 200 server` in your ViauCloudy folder. For website problems the browser
         console output helps too.
       render: shell

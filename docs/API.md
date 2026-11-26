@@ -41,8 +41,11 @@ Each domain section names its owning server module (`apps/server/src/modules/<mo
   The session remembers the profile so refreshed tokens keep it.
 - **Kids profile sessions** (`pid` is a kids profile) are for watching: they may edit their own profile's
   name/avatar/languages/autoplay and tighten (never loosen) its restrictions, but answer `403 forbidden` for adding
-  or deleting profiles, editing other profiles, turning kids mode off / raising the maturity level, and looking up
-  or approving TV sign-in codes. Otherwise PIN locks on grown-up profiles could be sidestepped.
+  or deleting profiles, editing other profiles, turning kids mode off / raising the maturity level, looking up
+  or approving TV sign-in codes, and billing changes (checkout, change plan, cancel, resume, billing portal).
+  Otherwise PIN locks on grown-up profiles could be sidestepped. Deleting a kids profile signs out every session
+  that has it selected (its tokens answer 401 at once), so that device cannot refresh into a profile-less session;
+  sessions on a deleted adult profile just fall back to "no profile selected".
 - **TV sign-in**: device authorization flow (like "visit example.com/activate and enter code").
 
 ## system (module: `system`) — owned by the auth/account agent
@@ -65,7 +68,7 @@ Each domain section names its owning server module (`apps/server/src/modules/<mo
 | POST | `/auth/password/forgot` | public (rate-limited) | `{ email }` → `{ ok: true }` always (no enumeration). Emails a link `${PUBLIC_URL}/reset-password?token=…` (1h TTL). |
 | POST | `/auth/password/reset` | public (rate-limited) | `{ token, password }` → `{ ok: true }`; revokes all sessions. 400 `invalid_token` if unknown/expired/used. |
 | POST | `/auth/password/change` | account | `{ currentPassword, newPassword }` → `{ ok: true }`; revokes other sessions. Wrong current password → 403 `invalid_credentials` (never 401, which clients treat as an expired token). |
-| PATCH | `/auth/account` | account | `{ displayName?, email?, currentPassword (required when changing email) }` → `Me['user']`. 403 `invalid_credentials`, 409 `conflict` (email taken). An email change voids pending reset links and notifies the old address. |
+| PATCH | `/auth/account` | account | `{ displayName?, email?, currentPassword (required when changing email) }` → `Me['user']`. 403 `invalid_credentials`, 409 `conflict` (email taken). An email change voids pending reset links, notifies the old address and updates the email of the account's Stripe customer (best effort: a Stripe failure never fails the request; it is logged and audit-logged as `billing.customer_email_sync_failed`). |
 | POST | `/auth/device-code` | public (rate-limited) | `{ device: DeviceInfo }` → `{ deviceCode, userCode: "BCDF-GH23", verificationUrl, verificationUrlComplete, expiresIn: 900, interval: 5 }` |
 | POST | `/auth/device-code/poll` | public | `{ deviceCode }` → `AuthTokens` once approved; otherwise 400 with code `authorization_pending`, `slow_down` (polled faster than `interval`), `expired_token` (also for unknown codes and codes already redeemed), or `forbidden` (denied). |
 | GET | `/auth/device-code/{userCode}` | account | → `{ userCode, deviceName, platform, expiresAt }` (for the confirmation screen). 404 if unknown/expired. 403 from a kids profile session. |
@@ -118,6 +121,10 @@ Shapes:
 
 Billing behaviour (schemas in `packages/contracts/src/billing.ts`, incl. the admin `/admin/plans` and
 `/admin/users/{id}/subscription` routes, which the billing module implements):
+- `checkout`, `change-plan`, `cancel`, `resume` and `portal` answer `403 forbidden` from a kids profile session
+  (reading `/billing/subscription` and `/billing/invoices` is allowed); profile-less and adult-profile sessions of the
+  account may manage billing. When the account's email changes (`PATCH /auth/account`) the Stripe customer's email
+  follows; without Stripe keys or a Stripe customer nothing is sent.
 - Current subscription (`/billing/subscription`, `/auth/me`): the newest non-ended subscription, preferring one that
   grants access; manual/free grants past `currentPeriodEnd` count as ended. `cancelAtPeriodEnd` is also true when a
   cancellation is scheduled for a date at Stripe (`cancel_at`); `resume` clears either.
@@ -200,10 +207,10 @@ Catalog behaviour (schemas in `packages/contracts/src/catalog.ts`):
 
 | Method | Path | Description |
 |---|---|---|
-| POST | `/playback/start` | `{ titleId, episodeId?, mediaFileId?, startPositionMs?, audioStreamIndex?, subtitle?: { kind: 'embedded'\|'external', id: string } \| null, maxQuality?, capabilities: ClientCapabilities }` → `PlaybackInfo`. Enforces subscription, maturity, plan libraries, plan `maxQuality`, and `maxStreams` (409 `stream_limit_reached` with `details.activeSessions`). |
-| POST | `/playback/{sessionId}/progress` | `{ positionMs, state: 'playing'\|'paused'\|'buffering', bandwidthKbps? }` → `{ ok: true, stop?: { reason } }` — heartbeat every 10s; persists resume point; `stop` instructs the client to halt (killed by admin / plan change). |
-| POST | `/playback/{sessionId}/stop` | `{ positionMs }` → `{ ok: true, nextEpisode: NextEpisode \| null }`; finalizes progress & history. |
-| POST | `/playback/{sessionId}/switch` | `{ audioStreamIndex?, subtitle?, maxQuality?, positionMs }` → `PlaybackInfo` (new stream URL; reuses the session slot). |
+| POST | `/playback/start` | `{ titleId, episodeId?, mediaFileId?, startPositionMs?, audioStreamIndex?, subtitle?: { kind: 'embedded'\|'external', id: string } \| null, maxQuality?, capabilities: ClientCapabilities }` → `PlaybackInfo`. Enforces subscription, maturity, plan libraries, plan `maxQuality`, and `maxStreams` (409 `stream_limit_reached` with `details.activeSessions`). 503 `transcode_limit_reached` (`details.maxConcurrent`) when a transcode is needed and every transcoder slot is busy; 415 `unsupported_media` when the file cannot be played directly and the client does not support HLS (`details.reasons`), or an HLS stream would be needed for a file of unknown duration; 404 when no playable file is left; 401 when the device was signed out while the start ran. |
+| POST | `/playback/{sessionId}/progress` | **account** (no profile / subscription check) + the session must belong to the account (404 otherwise). `{ positionMs, state: 'playing'\|'paused'\|'buffering', bandwidthKbps? }` → `{ ok: true, stop?: { reason } }` — heartbeat every 10s; persists resume point; `stop` instructs the client to halt (see stop reasons below). A heartbeat for an ended session answers `stop` with the reason it ended. |
+| POST | `/playback/{sessionId}/stop` | **account** + session ownership only (so a lapsed subscription or a killed stream still saves its final position). `{ positionMs }` → `{ ok: true, nextEpisode: NextEpisode \| null }`; saves the final resume point (also when the session had already ended — unless it was `replaced` by a newer stream on the device, whose resume point wins) and ends the session (history). |
+| POST | `/playback/{sessionId}/switch` | **entitled**; visibility is judged by the session's own profile. `{ audioStreamIndex?, subtitle?, maxQuality?, positionMs }` → `PlaybackInfo` (new stream URL; reuses the session slot). 410 `stream_ended` for an ended session; when the session cannot keep its slot (409 `stream_limit_reached`) or a switch into transcoding finds no free transcoder (503 `transcode_limit_reached`) the session is stopped. |
 | GET | `/playback/next/{titleId}?episodeId=` | → `NextEpisode \| null` |
 | PUT | `/playback/progress` | offline sync: `{ items: { titleId, episodeId?, positionMs, durationMs, watchedAt }[] }` → `{ ok: true }` |
 | GET | `/stream/{sessionId}/master.m3u8?token=` | HLS master playlist (stream token) |
@@ -214,12 +221,41 @@ Catalog behaviour (schemas in `packages/contracts/src/catalog.ts`):
 | GET | `/stream/{sessionId}/trickplay.vtt?token=` (optional) | thumbnail sprite track for scrubbing previews |
 
 - `ClientCapabilities = { platform, containers: string[] ('mp4','mkv','webm','ts'), videoCodecs: string[] ('h264','hevc','av1','vp9'), audioCodecs: string[] ('aac','ac3','eac3','opus','mp3','flac'), maxResolution: { width, height }, hdr: HdrFormat[], supportsHls: boolean, supportsDirectPlay: boolean, maxBitrateKbps?: number }`
-- `PlaybackInfo = { sessionId, method: 'direct_play'\|'direct_stream'\|'transcode', streamType: 'hls'\|'file', streamUrl (absolute path incl. token), streamToken, durationMs, startPositionMs, quality, title: { id, title, type, logo, backdrop }, episode: (Episode & { label }) \| null, audioTracks: { index, language, label, codec, channels, isDefault }[], subtitleTracks: { id, kind, language, label, isForced, url (vtt) \| null, requiresBurnIn }[], selectedAudioIndex, selectedSubtitleId, markers: { introStartMs, introEndMs, creditsStartMs }, nextEpisode: NextEpisode \| null, heartbeatIntervalMs }`
+- `PlaybackInfo = { sessionId, method: 'direct_play'\|'direct_stream'\|'transcode', streamType: 'hls'\|'file', streamUrl (absolute path incl. token), mimeType ('application/vnd.apple.mpegurl' for HLS, else the original container's, e.g. 'video/mp4', 'video/x-matroska'), streamToken, mediaFileId (the file chosen), durationMs, startPositionMs, quality, title: { id, title, type, logo, backdrop }, episode: (Episode & { label }) \| null, audioTracks: { index, language, label, codec, channels, isDefault }[], subtitleTracks: { id, kind, language, label, isForced, isHearingImpaired, url (vtt) \| null, requiresBurnIn }[], selectedAudioIndex, selectedSubtitleId, markers: { introStartMs, introEndMs, creditsStartMs }, nextEpisode: NextEpisode \| null, heartbeatIntervalMs }`
+- Subtitle track ids (`subtitleTracks[].id`, `selectedSubtitleId`, the `subtitle.id` sent back to start/switch and the
+  `{trackId}` of the `.vtt` URL): `e<streamIndex>` for a text/image stream embedded in the file (ffprobe stream
+  index, e.g. `e3`), the sidecar file's UUID for an external `.srt`/`.ass`/`.ssa`/`.vtt`. Image tracks
+  (`requiresBurnIn`) have `url: null`; selecting one burns it into a transcode.
+- Millisecond fields of requests (`startPositionMs`, `positionMs`, offline `positionMs`/`durationMs`) are integers
+  0 … 2 147 483 647 (`MAX_MEDIA_MS`, the int4 columns they are stored in); larger values are `400 validation_failed`.
 - `NextEpisode = { titleId, episodeId, seasonNumber, episodeNumber, name, still, runtimeMinutes, label: "S1:E2" }`
+
+Playback errors (besides the auth / entitlement ones):
+
+| Status | Code | When |
+|---|---|---|
+| 410 | `stream_ended` | any `/stream/...` URL or `switch` of a session that has ended (stopped, replaced, timed out, killed ...) — start a new one |
+| 503 | `transcode_limit_reached` | every transcoder slot (`transcoding.maxConcurrent`) is busy: `start` (retry later) or a `switch` into transcoding (the session is stopped) |
+| 500 | `transcode_failed` | ffmpeg could not produce an HLS segment (after one retry, and after falling back to software when a hardware encoder failed), or subtitles could not be converted to WebVTT |
+| 503 | `segment_not_ready` | an HLS segment was not produced in time, the encoder was repositioned by a newer request (seek / switch), or the server is shutting down — players retry the segment |
+| 415 | `unsupported_media` | `start` / `switch`: no direct play and the client has no HLS (`details.reasons`); `start`: HLS needed for a file of unknown duration; subtitles: a sidecar file too large to convert |
+| 416 | `range_not_satisfiable` | direct play: the `Range` is outside the file (`Content-Range: bytes */<size>`) |
+
+Stop reasons (`progress` → `stop.reason`; also stored as the session's end reason): `stopped` (the client's own
+`stop`), `replaced` (a new stream started on the same device), `timeout` (no heartbeat within
+`playback.heartbeatTimeoutSeconds`), `killed_by_admin`, `subscription_ended`, `stream_limit_reached` (the plan no
+longer covers this stream, or a stale stream could not win its slot back), `transcode_limit_reached` (a stale transcode
+could not get a transcoder back), `profile_deleted`, `library_deleted`, `account_disabled`, `account_deleted`.
+Signing a device out (`logout`, `device_revoked`, `sign_out_all`, `password_change`, `password_reset`,
+`refresh_token_reuse`, `profile_deleted` for a deleted kids profile) ends its streams with that reason too, but that
+device's heartbeat then answers 401 because its token is no longer valid.
 
 Playback rules:
 - Stream slots: a session counts against `maxStreams` while not ended and heartbeat younger than
   `playback.heartbeatTimeoutSeconds`. A background job ends stale sessions and kills their transcoders.
+- File selection skips media files that are missing (`isMissing`) or that ffprobe could not read (`probeError`). Every
+  file (media and sidecar subtitles) is opened by its real path, which must lie inside `MEDIA_ROOTS`: a symlink
+  escaping the roots answers 404 `not_found` (logged as a warning), at start and on every `/stream` request.
 - Progress: `completed` once position ≥ 90% (`playback.completedThreshold`) or past `creditsStartMs`; completed
   episodes advance Continue Watching to the next episode. A `watch_history` row is written when ≥ 5 min or
   ≥ 50% was watched.

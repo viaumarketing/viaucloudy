@@ -40,6 +40,10 @@ export class StripeApiGateway implements StripeGateway {
     return { id: customer.id };
   }
 
+  async updateCustomer(id: string, input: { email: string }) {
+    await this.stripe.customers.update(id, { email: input.email });
+  }
+
   async createCheckoutSession(input: CheckoutSessionInput) {
     const session = await this.stripe.checkout.sessions.create({
       mode: 'subscription',

@@ -61,7 +61,7 @@ Keep the ViauCloudy folder **outside** the plugin's `compose` folder, as here. T
 the plugin can never touch your database. See which compose files your choice needs:
 
 ```bash
-grep COMPOSE_FILE /srv/dev-disk-by-uuid-XXXX/appdata/viaucloudy/.env
+grep '^COMPOSE_FILE=' /srv/dev-disk-by-uuid-XXXX/appdata/viaucloudy/.env
 ```
 
 No output means only `docker-compose.yml`.

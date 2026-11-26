@@ -1,10 +1,15 @@
-import { PgBoss } from 'pg-boss';
+import { randomUUID } from 'node:crypto';
+import { PgBoss, type QueuePolicy } from 'pg-boss';
 import type { FastifyBaseLogger } from 'fastify';
 
 export type JobHandler<T = unknown> = (data: T) => Promise<void>;
 
 export interface JobOptions {
-  /** Deduplicate: only one queued/active job with this key at a time. */
+  /**
+   * Deduplicate: per key, at most one job waiting and one running at a time. Enqueuing while a job with the
+   * same key is already waiting is a no-op (resolves `null`); enqueuing while one is running queues exactly one
+   * follow-up, which starts after the running job finished (so a change that arrived mid-run is not lost).
+   */
   singletonKey?: string;
   retryLimit?: number;
   startAfterSeconds?: number;
@@ -25,16 +30,42 @@ export interface JobQueue {
   stop(): Promise<void>;
 }
 
+/**
+ * pg-boss enforces `singletonKey` only through a queue policy (unique indexes per policy); the default
+ * `standard` policy ignores the key entirely. Queues fed by enqueue() therefore use `stately` — per key one
+ * job per state (waiting / retrying / running), which is the JobOptions.singletonKey contract — and jobs sent
+ * without a key get a unique one so they never collapse onto the shared "no key" slot.
+ * Cron queues (schedule()) stay `standard`: their jobs carry no key, and pg-boss already sends each cron
+ * occurrence once (its own throttle slot), even with several instances.
+ */
+export const KEYED_QUEUE_POLICY: QueuePolicy = 'stately';
+export const CRON_QUEUE_POLICY: QueuePolicy = 'standard';
+
+/** Queued jobs carried over when a queue has to be recreated with another policy (a policy cannot be changed). */
+const MIGRATE_MAX_JOBS = 10_000;
+
+export interface PgBossJobQueueOptions {
+  /** Postgres schema holding pg-boss's tables. Default `pgboss`; tests use their own. */
+  schema?: string;
+  /** How often idle workers poll (pg-boss default: 2s). */
+  pollingIntervalSeconds?: number;
+}
+
 export class PgBossJobQueue implements JobQueue {
   private boss: PgBoss;
   private started = false;
   private pending: Array<() => Promise<void>> = [];
+  /** Queues that receive cron jobs. Filled synchronously by schedule() so policies are known before start(). */
+  private readonly cronQueues = new Set<string>();
+  /** Queues created / verified with their policy by this instance. */
+  private readonly ready = new Map<string, Promise<void>>();
 
   constructor(
     databaseUrl: string,
     private readonly log: FastifyBaseLogger,
+    private readonly opts: PgBossJobQueueOptions = {},
   ) {
-    this.boss = new PgBoss({ connectionString: databaseUrl, schema: 'pgboss' });
+    this.boss = new PgBoss({ connectionString: databaseUrl, schema: opts.schema ?? 'pgboss' });
     this.boss.on('error', (err: unknown) => this.log.error({ err }, 'pg-boss error'));
   }
 
@@ -43,10 +74,48 @@ export class PgBossJobQueue implements JobQueue {
     else this.pending.push(fn);
   }
 
+  /** The policy a queue must have: `standard` for cron queues, `stately` for everything else. */
+  policyOf(name: string): QueuePolicy {
+    return this.cronQueues.has(name) ? CRON_QUEUE_POLICY : KEYED_QUEUE_POLICY;
+  }
+
+  /** Creates the queue with its policy (once per instance), recreating one an older release made with another. */
+  private ensureQueue(name: string): Promise<void> {
+    let ready = this.ready.get(name);
+    if (!ready) {
+      ready = this.createOrMigrate(name, this.policyOf(name));
+      ready.catch(() => this.ready.delete(name));
+      this.ready.set(name, ready);
+    }
+    return ready;
+  }
+
+  private async createOrMigrate(name: string, policy: QueuePolicy): Promise<void> {
+    await this.boss.createQueue(name, { policy });
+    const existing = await this.boss.getQueue(name);
+    if (!existing || existing.policy === policy) return;
+
+    // pg-boss cannot change a queue's policy: recreate it and re-send what was still waiting.
+    const waiting = await this.boss.findJobs<object>(name, { queued: true, limit: MIGRATE_MAX_JOBS });
+    await this.boss.deleteQueue(name);
+    await this.boss.createQueue(name, { policy });
+    let requeued = 0;
+    for (const job of waiting) {
+      const id = await this.boss.send(name, job.data, {
+        singletonKey: job.singletonKey ?? randomUUID(),
+        retryLimit: job.retryLimit,
+        startAfter: job.startAfter,
+      });
+      if (id) requeued++;
+    }
+    this.log.warn({ queue: name, from: existing.policy, to: policy, waiting: waiting.length, requeued }, 'recreated job queue with a new policy');
+  }
+
   async register<T>(name: string, handler: JobHandler<T>, opts: { concurrency?: number } = {}): Promise<void> {
     await this.whenStarted(async () => {
-      await this.boss.createQueue(name);
-      await this.boss.work<T>(name, { batchSize: 1, localConcurrency: opts.concurrency ?? 1 }, async (jobs) => {
+      await this.ensureQueue(name);
+      const polling = this.opts.pollingIntervalSeconds ? { pollingIntervalSeconds: this.opts.pollingIntervalSeconds } : {};
+      await this.boss.work<T>(name, { batchSize: 1, localConcurrency: opts.concurrency ?? 1, ...polling }, async (jobs) => {
         for (const job of jobs) {
           try {
             await handler(job.data);
@@ -61,17 +130,20 @@ export class PgBossJobQueue implements JobQueue {
 
   async enqueue<T>(name: string, data: T, opts: JobOptions = {}): Promise<string | null> {
     if (!this.started) throw new Error('Job queue not started');
-    await this.boss.createQueue(name);
+    await this.ensureQueue(name);
+    const keyed = this.policyOf(name) !== CRON_QUEUE_POLICY;
     return this.boss.send(name, data as object, {
-      singletonKey: opts.singletonKey,
+      // A keyless job on a keyed-policy queue gets a key of its own, so it is never deduplicated.
+      singletonKey: opts.singletonKey ?? (keyed ? `job:${randomUUID()}` : undefined),
       retryLimit: opts.retryLimit ?? 2,
       startAfter: opts.startAfterSeconds,
     });
   }
 
   async schedule<T>(name: string, cron: string, data?: T): Promise<void> {
+    this.cronQueues.add(name);
     await this.whenStarted(async () => {
-      await this.boss.createQueue(name);
+      await this.ensureQueue(name);
       await this.boss.schedule(name, cron, (data ?? {}) as object, { tz: 'UTC' });
     });
   }

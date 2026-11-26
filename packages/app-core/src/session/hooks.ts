@@ -77,8 +77,12 @@ export function useDeviceCodeSignIn(options: { autoStart?: boolean } = {}): UseD
   const autoStart = options.autoStart ?? true;
 
   useEffect(() => {
-    if (autoStart) void flow.start();
-    return () => flow.cancel();
+    // Deferred a tick: StrictMode's mount → unmount → mount must not request (and throw away) a second code.
+    const timer = autoStart ? setTimeout(() => void flow.start(), 0) : undefined;
+    return () => {
+      clearTimeout(timer);
+      flow.cancel();
+    };
   }, [flow, autoStart]);
 
   const start = useCallback(() => flow.start(), [flow]);

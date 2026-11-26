@@ -60,7 +60,7 @@ curl -fsSL https://raw.githubusercontent.com/viaumarketing/viaucloudy/main/deplo
 It ends with `Files are ready in /share/Container/viaucloudy`. Now see which compose files your choice needs:
 
 ```bash
-grep COMPOSE_FILE /share/Container/viaucloudy/.env
+grep '^COMPOSE_FILE=' /share/Container/viaucloudy/.env
 ```
 
 No output means only `docker-compose.yml`. `COMPOSE_FILE=docker-compose.yml:docker-compose.vaapi.yml` means
@@ -132,13 +132,14 @@ have no graphics unit.
 
 ```bash
 mkdir -p /share/Container/viaucloudy-backups
-echo "0 3 * * * /share/Container/viaucloudy/scripts/backup.sh --dest /share/Container/viaucloudy-backups --keep 14 >/dev/null 2>&1" >> /etc/config/crontab
+echo "0 3 * * * PATH=$(dirname "$(command -v docker)"):/bin:/usr/bin:/sbin:/usr/sbin /share/Container/viaucloudy/scripts/backup.sh --dest /share/Container/viaucloudy-backups --keep 14 > /share/Container/viaucloudy-backups/last-run.log 2>&1" >> /etc/config/crontab
 crontab /etc/config/crontab && /etc/init.d/crond.sh restart
 ```
 
-This runs every night at 03:00. Test it once by hand:
-`/share/Container/viaucloudy/scripts/backup.sh --dest /share/Container/viaucloudy-backups`.
-Copy the backups off the NAS with **HBS 3 (Hybrid Backup Sync)**. Restoring:
+This runs every night at 03:00. (The `PATH=` part lets the task find Container Station's `docker` command.)
+Test it once by hand: `/share/Container/viaucloudy/scripts/backup.sh --dest /share/Container/viaucloudy-backups`.
+The next morning, check that a new `viaucloudy-<date>-<time>` folder is there; if not, `last-run.log` in the
+same folder says why. Copy the backups off the NAS with **HBS 3 (Hybrid Backup Sync)**. Restoring:
 [Backups and restore](../README.md#6-backups-and-restore).
 
 **Updating.** Container Station owns the containers, so `update.sh` refuses to touch them. Instead, in the

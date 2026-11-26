@@ -489,6 +489,28 @@ describe('invalidation rules', () => {
     expect(server.callsTo('GET', '/auth/me').length).toBe(meCalls + 1);
   });
 
+  it('a library scan that finishes refreshes the admin lists, stats and the viewers’ catalog', async () => {
+    const status = (state: 'scanning' | 'idle') => [
+      { libraryId: ID, state, progress: null, currentPath: null, startedAt: null, lastSummary: null },
+    ];
+    const server = new FakeServer()
+      .once('GET', '/admin/libraries/scan-status', status('scanning'))
+      .on('GET', '/admin/libraries/scan-status', status('idle'));
+    const { wrapper, queryClient } = await adminContext(server);
+    queryClient.setQueryData(queryKeys.admin.titles(), { pages: [], pageParams: [] });
+    queryClient.setQueryData(queryKeys.profile.home(P), { billboard: null, rows: [] });
+    // The poll is driven by hand here (refetchInterval would be 2 s).
+    const { result } = renderHook(() => hooks.useScanStatus({ refetchInterval: false }), { wrapper });
+    await waitFor(() => expect(result.current.data?.[0]?.state).toBe('scanning'));
+    expect(queryClient.getQueryState(queryKeys.admin.titles())?.isInvalidated).toBe(false);
+    await act(() => result.current.refetch());
+    await waitFor(() => expect(result.current.data?.[0]?.state).toBe('idle'));
+    await waitFor(() =>
+      expect(queryClient.getQueryState(queryKeys.admin.titles())?.isInvalidated).toBe(true),
+    );
+    expect(queryClient.getQueryState(queryKeys.profile.home(P))?.isInvalidated).toBe(true);
+  });
+
   it('admin hooks stay disabled for viewers', async () => {
     const server = new FakeServer();
     const ctx = setup({ server, me: makeMe() });

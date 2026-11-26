@@ -98,6 +98,13 @@ export class FakeStripeGateway implements StripeGateway {
     return { id: customer.id };
   }
 
+  async updateCustomer(id: string, input: { email: string }) {
+    this.record('updateCustomer', [id, input]);
+    const customer = this.customers.get(id);
+    if (!customer) throw notFound('customer', id);
+    customer.email = input.email;
+  }
+
   async createCheckoutSession(input: CheckoutSessionInput) {
     this.record('createCheckoutSession', [input]);
     if (!this.customers.has(input.customerId)) throw notFound('customer', input.customerId, 'customer');

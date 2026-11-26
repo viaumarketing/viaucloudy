@@ -1,6 +1,5 @@
 import { constants as fsConstants } from 'node:fs';
 import { access } from 'node:fs/promises';
-import path from 'node:path';
 import { and, count, desc, eq, gt, inArray, isNull, lt, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { FastifyBaseLogger } from 'fastify';
 import {
@@ -54,6 +53,8 @@ import type { HwAccel } from './ffmpeg-args';
 import { mimeForContainer } from './file-stream';
 import { keyframeSegments, uniformSegments, type Segment } from './hls';
 import type { KeyframeIndexer } from './keyframes';
+import { resolveInMediaRoots } from './media-paths';
+import { playbackRaceError } from './race-errors';
 import type { StreamPlan, TranscodeManager } from './transcoder';
 import {
   audioTracks,
@@ -273,6 +274,9 @@ export class PlaybackModuleService implements PlaybackService {
         })
         .returning({ id: playbackSessions.id });
       return { sessionId: row!.id, replaced: replacedRows.map((r) => r.id) };
+    }).catch((err: unknown) => {
+      // E.g. the device was signed out (its row deleted) between authentication and the insert: 401, not 500.
+      throw playbackRaceError(err) ?? err;
     });
     for (const id of replaced) await this.releaseStream(id);
 
@@ -383,8 +387,11 @@ export class PlaybackModuleService implements PlaybackService {
       isKids: profileRow.isKids,
     };
     const title = await this.loadTitleForViewer(session.titleId, viewer);
-    const [file] = await this.db.select().from(mediaFiles).where(eq(mediaFiles.id, session.mediaFileId));
-    if (!file || file.isMissing) throw errors.notFound('Media file');
+    const [row] = await this.db.select().from(mediaFiles).where(eq(mediaFiles.id, session.mediaFileId));
+    if (!row || row.isMissing) throw errors.notFound('Media file');
+    const realPath = await this.confinedPath(row.path, { mediaFileId: row.id, sessionId });
+    if (!realPath) throw errors.notFound('Media file');
+    const file: MediaFileRow = { ...row, path: realPath };
     const episode = session.episodeId ? ((await this.db.query.episodes.findFirst({ where: (e, { eq: q }) => q(e.id, session.episodeId!) })) ?? null) : null;
     const subs = (await this.externalSubtitlesFor([file.id])).get(file.id) ?? [];
     const caps = (session.clientInfo as { capabilities: ClientCapabilities }).capabilities;
@@ -736,8 +743,10 @@ export class PlaybackModuleService implements PlaybackService {
     if (!row) throw errors.notFound('Playback session');
     if (row.session.userId !== claims.sub) throw errors.forbidden('Stream token does not belong to this session');
     if (row.session.endedAt) throw new AppError(410, ErrorCodes.streamEnded, 'This playback session has ended');
-    if (!this.inMediaRoots(row.media.path)) throw errors.notFound('Media file');
-    return { ...row, decision: row.session.decision as unknown as StoredDecision };
+    // Every /stream route opens the file (direct play, remux, transcode, subtitle extraction) by this real path.
+    const realPath = await this.confinedPath(row.media.path, { mediaFileId: row.media.id, sessionId });
+    if (!realPath) throw errors.notFound('Media file');
+    return { session: row.session, media: { ...row.media, path: realPath }, decision: row.session.decision as unknown as StoredDecision };
   }
 
   /** HLS plan for the session's current generation (cached; remux layouts need the keyframe index). */
@@ -780,8 +789,10 @@ export class PlaybackModuleService implements PlaybackService {
     const track = subtitleTracks(s.media.subtitleStreams, subs, 'en').find((t) => t.id === trackId);
     if (!track) throw errors.notFound('Subtitle track');
     if (!track.isText) throw errors.notFound('Subtitle track (image subtitles are burned in)');
-    if (track.external && !this.inMediaRoots(track.external.path)) throw errors.notFound('Subtitle track');
-    return track;
+    if (!track.external) return track;
+    const realPath = await this.confinedPath(track.external.path, { subtitleId: track.external.id, sessionId: s.session.id });
+    if (!realPath) throw errors.notFound('Subtitle track');
+    return { ...track, external: { ...track.external, path: realPath } };
   }
 
   // ==========================================================================================================
@@ -853,10 +864,10 @@ export class PlaybackModuleService implements PlaybackService {
     const rows = await this.db
       .select()
       .from(mediaFiles)
-      .where(and(owner, eq(mediaFiles.isMissing, false), ...(mediaFileId ? [eq(mediaFiles.id, mediaFileId)] : [])));
-    const usable = rows.filter((f) => this.inMediaRoots(f.path));
-    if (usable.length === 0) throw errors.notFound('Media file');
-    return usable;
+      // Files that vanished or that ffprobe could not read are never offered (their facts are unknown).
+      .where(and(owner, eq(mediaFiles.isMissing, false), isNull(mediaFiles.probeError), ...(mediaFileId ? [eq(mediaFiles.id, mediaFileId)] : [])));
+    if (rows.length === 0) throw errors.notFound('Media file');
+    return rows;
   }
 
   private async externalSubtitlesFor(fileIds: string[]): Promise<Map<string, ExternalSubtitleRow[]>> {
@@ -954,9 +965,12 @@ export class PlaybackModuleService implements PlaybackService {
       return (b.file.bitrate ?? 0) - (a.file.bitrate ?? 0);
     });
     for (const e of evaluated) {
+      const realPath = await this.confinedPath(e.file.path, { mediaFileId: e.file.id });
+      if (!realPath) continue;
       try {
-        await access(e.file.path, fsConstants.R_OK);
-        return e;
+        await access(realPath, fsConstants.R_OK);
+        // From here on (keyframe scan, stored plan) the file is opened by its real path.
+        return { ...e, file: { ...e.file, path: realPath } };
       } catch {
         this.deps.log.warn({ mediaFileId: e.file.id, path: e.file.path }, 'media file is not readable');
       }
@@ -1121,9 +1135,19 @@ export class PlaybackModuleService implements PlaybackService {
     }
   }
 
-  private inMediaRoots(p: string): boolean {
-    const resolved = path.resolve(p);
-    return this.deps.config.mediaRoots.some((root) => resolved === root || resolved.startsWith(root.endsWith(path.sep) ? root : `${root}${path.sep}`));
+  /**
+   * Real path of a media / sidecar file when it is inside MEDIA_ROOTS, else null. A symlink that escapes the
+   * roots is logged as a warning (someone linked a file from elsewhere on the NAS into a library).
+   */
+  private async confinedPath(file: string, context: Record<string, unknown>): Promise<string | null> {
+    const result = await resolveInMediaRoots(file, this.deps.config.mediaRoots);
+    if (result.ok) return result.path;
+    if (result.reason === 'outside_media_roots') {
+      this.deps.log.warn({ ...context, path: file }, 'refusing to open a file whose real path is outside MEDIA_ROOTS');
+    } else {
+      this.deps.log.warn({ ...context, path: file }, 'media file is missing or not readable');
+    }
+    return null;
   }
 
   private buildInfo(o: {

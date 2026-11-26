@@ -199,8 +199,9 @@ Manager use **Project → viaucloudy → Action → Build** to re-create the con
 All options are explained in [remote-access.md](remote-access.md). Synology specifics:
 
 - **Cloudflare Tunnel** works as described there. Put `TUNNEL_TOKEN` and `COMPOSE_PROFILES=tunnel` in `.env`
-  (you can edit it in the SSH window with `sudo vi /volume1/docker/viaucloudy/.env`, or in File Station with
-  Text Editor; turn on **Show hidden files** in File Station's settings to see `.env`). Then use **Action → Build**.
+  and use **Action → Build**. To edit `.env`: in the SSH window `sudo vi /volume1/docker/viaucloudy/.env` (only
+  root may change it, because it holds your passwords). File Station with Text Editor also works if your account
+  may write the file; turn on **Show hidden files** in File Station's settings to see `.env`.
 - **Your own domain:** DSM itself uses ports 80 and 443, so ViauCloudy's own HTTPS add-on would need other
   ports. The easiest way on Synology is DSM's built-in reverse proxy with a free Let's Encrypt certificate:
   1. Router: forward TCP ports 80 and 443 to the NAS. DNS: point `watch.example.com` at your public IP
@@ -215,6 +216,9 @@ All options are explained in [remote-access.md](remote-access.md). Synology spec
   5. In `.env`: `PUBLIC_URL=https://watch.example.com` and `TRUSTED_PROXIES=172.16.0.0/12` (so ViauCloudy sees
      each visitor's own address; only if your home network does not use `172.16.x`–`172.31.x` addresses).
      Apply with **Action → Build**.
+  6. **Protect DSM itself**: with 80 and 443 forwarded, the internet may also reach DSM's sign-in page. Turn on
+     **Control Panel → Security → Protection → Auto Block**, and 2-factor authentication for every administrator
+     (**Personal → Security → Sign-in Method**). Never forward 5000/5001.
 
 ## Troubleshooting
 

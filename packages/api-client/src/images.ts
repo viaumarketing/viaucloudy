@@ -1,11 +1,11 @@
+import { SERVED_IMAGE_WIDTHS, snapToServedImageWidth, type ServedImageWidth } from '@viaucloudy/contracts';
 import { API_PREFIX } from './http';
 
-/** Widths the image endpoint serves (requests are snapped up to the nearest). */
-export const IMAGE_WIDTHS = [92, 154, 185, 342, 500, 780, 1280, 1920, 3840] as const;
-export type ImageWidth = (typeof IMAGE_WIDTHS)[number];
+/** Widths the image endpoint serves (requests are snapped up to the nearest). The server's own list. */
+export const IMAGE_WIDTHS = SERVED_IMAGE_WIDTHS;
+export type ImageWidth = ServedImageWidth;
 
-export const snapImageWidth = (w: number): ImageWidth =>
-  IMAGE_WIDTHS.find((s) => s >= w) ?? IMAGE_WIDTHS[IMAGE_WIDTHS.length - 1]!;
+export const snapImageWidth = (w: number): ImageWidth => snapToServedImageWidth(w);
 
 /** Build an artwork URL from an image key (null-safe). */
 export function imageUrl(

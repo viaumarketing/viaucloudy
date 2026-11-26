@@ -22,6 +22,7 @@ import type {
   ScanStatus,
   UpdateLibraryRequest,
 } from '@viaucloudy/contracts';
+import { useEffect, useRef } from 'react';
 import { useApi } from '../client/context';
 import { invalidateCatalog, invalidateTitle } from './admin';
 import { queryKeys } from './keys';
@@ -39,45 +40,73 @@ const SCAN_POLL_MS = 2_000;
 const isScanning = (statuses: Array<ScanStatus | undefined> | undefined) =>
   !!statuses?.some((s) => !!s && s.state !== 'idle');
 
+/** A finished scan changed titles, files, counts and what viewers see. */
+const afterScanFinished = (queryClient: QueryClient) =>
+  Promise.all([
+    queryClient.invalidateQueries({ queryKey: queryKeys.admin.titlesAll() }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.admin.mediaFilesAll() }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.admin.stats() }),
+    invalidateCatalog(queryClient),
+  ]);
+
+/** Scans run in the background, after their mutation settled: refresh their results once one finishes. */
+function useRefreshAfterScan(scanning: boolean) {
+  const queryClient = useQueryClient();
+  const wasScanning = useRef(scanning);
+  useEffect(() => {
+    if (wasScanning.current && !scanning) void afterScanFinished(queryClient);
+    wasScanning.current = scanning;
+  }, [scanning, queryClient]);
+}
+
 // ---- libraries -----------------------------------------------------------------------------------------------
 
-/** GET /admin/libraries — with counts and scan status; polls while a scan is queued or running. */
+/**
+ * GET /admin/libraries — with counts and scan status; polls while a scan is queued or running, then refreshes
+ * the admin title / file lists, stats and the viewers' catalog.
+ */
 export function useLibraries(options?: QueryOptions<Library[]>) {
   const api = useApi();
   const scope = useAdminScope();
-  return useQuery({
+  const result = useQuery({
     refetchInterval: (query) => (isScanning(query.state.data?.map((l) => l.scan)) ? SCAN_POLL_MS : false),
     ...options,
     queryKey: queryKeys.admin.libraries(),
     queryFn: () => api.library.list(),
     enabled: isEnabled(scope, options),
   });
+  useRefreshAfterScan(isScanning(result.data?.map((l) => l.scan)));
+  return result;
 }
 
 export function useLibrary(libraryId: string | null | undefined, options?: QueryOptions<Library>) {
   const api = useApi();
   const scope = useAdminScope();
   const id = libraryId ?? '';
-  return useQuery({
+  const result = useQuery({
     refetchInterval: (query) => (isScanning([query.state.data?.scan]) ? SCAN_POLL_MS : false),
     ...options,
     queryKey: queryKeys.admin.library(id),
     queryFn: () => api.library.get(id),
     enabled: isEnabled(scope, options, id.length > 0),
   });
+  useRefreshAfterScan(isScanning([result.data?.scan]));
+  return result;
 }
 
 /** GET /admin/libraries/scan-status — polls every 2 s while any library scans. */
 export function useScanStatus(options?: QueryOptions<ScanStatus[]>) {
   const api = useApi();
   const scope = useAdminScope();
-  return useQuery({
+  const result = useQuery({
     refetchInterval: (query) => (isScanning(query.state.data) ? SCAN_POLL_MS : false),
     ...options,
     queryKey: queryKeys.admin.scanStatus(),
     queryFn: () => api.library.scanStatus(),
     enabled: isEnabled(scope, options),
   });
+  useRefreshAfterScan(isScanning(result.data));
+  return result;
 }
 
 /** Library changes alter counts, scan state, dashboard stats and — enable/disable/delete — the catalog. */

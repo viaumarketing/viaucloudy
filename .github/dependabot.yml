@@ -85,6 +85,8 @@ updates:
         patterns: ['*']
 
   # ---- Container base images (Dockerfiles) -----------------------------------------------------------------
+  # The Dockerfiles currently take their base image tags from build arguments (NODE_VERSION, UBUNTU_VERSION),
+  # which Dependabot cannot update; bump those defaults by hand. This entry covers any literal tag added later.
   - package-ecosystem: docker
     directories:
       - /deploy/docker

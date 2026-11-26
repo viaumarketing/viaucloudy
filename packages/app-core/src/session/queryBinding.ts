@@ -31,7 +31,11 @@ export function bindQueryClient(session: SessionStore, queryClient: QueryClient)
     }
   });
   const onUpdate = (event: { type: string; action?: { type: string; error?: unknown } }) => {
-    if (event.type === 'updated' && event.action?.type === 'error' && isApiError(event.action.error, 'unauthorized'))
+    if (
+      event.type === 'updated' &&
+      event.action?.type === 'error' &&
+      isApiError(event.action.error, 'unauthorized')
+    )
       void session.handleSessionExpired();
   };
   const unsubscribeQueries = queryClient.getQueryCache().subscribe(onUpdate);

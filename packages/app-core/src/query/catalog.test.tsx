@@ -172,24 +172,25 @@ describe('My List (optimistic)', () => {
     }
 
     it('a failure undoes only its own change, never a pending neighbour’s', async () => {
-      const { first, second, listed, flags, server } = await twoAdds();
+      const { first, second, listed, flags, queryClient } = await twoAdds();
+      const invalidated = () => queryClient.getQueryState(queryKeys.profile.myList(P))?.isInvalidated;
       first.resolve(apiError(500, 'internal_error'));
       await waitFor(() => expect(listed()).toEqual([IDS.show]));
       expect(flags()).toEqual([false, true]);
+      expect(invalidated()).toBe(false); // no re-sync while a toggle is still pending
 
       // Both failed (e.g. offline): exactly the original state, without the first title coming back.
       second.resolve(apiError(500, 'internal_error'));
       await waitFor(() => expect(listed()).toEqual([]));
       expect(flags()).toEqual([false, false]);
-      // The listings are re-synced once, after the last toggle settled.
-      await waitFor(() => expect(server.callsTo('GET', '/my-list')).toHaveLength(1));
+      // The listings are re-synced after the last toggle settled.
+      await waitFor(() => expect(invalidated()).toBe(true));
     });
 
     it('a failure keeps a neighbour that already succeeded', async () => {
       const { first, second, listed, flags, server } = await twoAdds();
       first.resolve({ ok: true });
       await waitFor(() => expect(server.callsTo('PUT', `/my-list/${IDS.show}`)).toHaveLength(1));
-      expect(server.callsTo('GET', '/my-list')).toHaveLength(0);
       second.resolve(apiError(500, 'internal_error'));
       await waitFor(() => expect(listed()).toEqual([IDS.movie]));
       expect(flags()).toEqual([true, false]);
@@ -415,7 +416,14 @@ describe('catalog queries', () => {
   it('keeps the episode list while switching seasons, never across titles', async () => {
     const pending = deferred<unknown>();
     const season = (n: number): SeasonEpisodes => ({
-      season: { id: IDS.ep1, seasonNumber: n, name: `Season ${n}`, episodeCount: 0, airDate: null, poster: null },
+      season: {
+        id: IDS.ep1,
+        seasonNumber: n,
+        name: `Season ${n}`,
+        episodeCount: 0,
+        airDate: null,
+        poster: null,
+      },
       episodes: [],
     });
     const server = new FakeServer().on('GET', '/titles/:id/seasons/:n', (_req, params) =>
@@ -424,7 +432,7 @@ describe('catalog queries', () => {
     const { wrapper } = await signedIn(server);
     const { result, rerender } = renderHook(({ id, n }) => useSeason(id, n), {
       wrapper,
-      initialProps: { id: IDS.show, n: 1 },
+      initialProps: { id: IDS.show as string, n: 1 },
     });
     await waitFor(() => expect(result.current.data?.season.seasonNumber).toBe(1));
     rerender({ id: IDS.show, n: 2 });

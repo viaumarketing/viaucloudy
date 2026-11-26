@@ -30,8 +30,8 @@ commercial agreement with TMDB. See the API terms of use and the commercial-use 
 themoviedb.org, and contact TMDB before you launch.
 
 **Attribution.** TMDB requires its logo (less prominent than your own) and the notice *"This product uses the
-TMDB API but is not endorsed or certified by TMDB."* in your apps. ViauCloudy's About screens are meant to show
-it. Do not remove it.
+TMDB API but is not endorsed or certified by TMDB."* in your apps. ViauCloudy's website footer shows the notice
+and credits TheTVDB. Do not remove it.
 
 ## TheTVDB API key
 
@@ -46,8 +46,8 @@ Without a TheTVDB key, shows use TMDB.
 3. Your keys are in your TheTVDB account dashboard (**API Keys**). Paste the key (and PIN, if your key needs
    one) into **Admin → Settings → Metadata**.
 
-**Attribution.** TheTVDB requires that you credit it as a source (name or logo with a link to thetvdb.com),
-again on the apps' About screens.
+**Attribution.** TheTVDB requires that you credit it as a source (name or logo with a link to thetvdb.com).
+The website footer does this.
 
 ## Check that it works
 
@@ -67,4 +67,4 @@ again on the apps' About screens.
 | `TVDB rejected the API key` | Wrong key, or a user-supported key without PIN. |
 | Wrong movie or show | **Fix match** on the title, or put `{tmdb-...}` / `{tvdb-...}` / `{imdb-tt...}` in the folder name and scan. |
 | Descriptions in the wrong language | Change the metadata language for the library, then **Refresh all metadata**. |
-| Provider errors in the log (timeouts) | The NAS needs internet access to `api.themoviedb.org`, `image.tmdb.org` and `api4.thetvdb.com`. Check DNS, firewall or proxy settings on the NAS. |
+| Provider errors in the log (timeouts) | The NAS needs internet access to `api.themoviedb.org`, `image.tmdb.org`, `api4.thetvdb.com` and `artworks.thetvdb.com`. Check DNS, firewall or proxy settings on the NAS. |

@@ -72,6 +72,25 @@ describe('createVideoElementAdapter', () => {
     expect(events).toEqual([{ type: 'error', error: new Error('manifest failed') }]);
   });
 
+  it('settles a load superseded by another load or by unload() (no dangling listeners)', async () => {
+    const video = videoElement();
+    const adapter = createVideoElementAdapter(video);
+    const first = adapter.load('https://x.test/a.mp4', 10_000, 'video/mp4');
+    const second = adapter.load('https://x.test/b.mp4', 20_000, 'video/mp4');
+    await expect(first).rejects.toMatchObject({ name: 'AbortError' });
+    video.dispatchEvent(new Event('loadedmetadata'));
+    await second;
+    expect(adapter.getPositionMs()).toBe(20_000);
+
+    const third = adapter.load('https://x.test/c.mp4', 0, 'video/mp4');
+    adapter.unload!();
+    await expect(third).rejects.toMatchObject({ name: 'AbortError' });
+    // A late event of the replaced source changes nothing.
+    video.currentTime = 5;
+    video.dispatchEvent(new Event('loadedmetadata'));
+    expect(adapter.getPositionMs()).toBe(5_000);
+  });
+
   it('maps element events to player events while subscribed', () => {
     const video = videoElement();
     const adapter = createVideoElementAdapter(video);

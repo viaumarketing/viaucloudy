@@ -112,20 +112,21 @@ jobs:
           cat > notes.md <<EOF
           ## Install or update
 
-          **New install:** download **viaucloudy-${version}.zip** below (Assets), unzip it into a folder on your NAS
-          and follow the README inside (Synology, QNAP, Unraid, TrueNAS and plain Docker guides):
+          **New install:** follow the guide for your NAS (Synology, QNAP, Unraid, TrueNAS, openmediavault, Linux):
           ${REPO_URL}/blob/${TAG}/deploy/README.md
+          To install exactly this release, download **viaucloudy-${version}.zip** below (Assets), unzip it on the NAS
+          and run \`sudo bash scripts/install.sh\` in the unzipped folder.
 
-          **Update an existing install:** back up your data folder first. If your \`.env\` pins a version
-          (\`VIAUCLOUDY_VERSION=1.1.0\`), change that line to \`VIAUCLOUDY_VERSION=${version}\`. Then pull the new
-          images and recreate the containers, as described for your NAS in the README, or on the command line in
-          the folder that contains \`docker-compose.yml\`:
+          **Update an existing install** (in your ViauCloudy folder; it makes a backup first):
 
           \`\`\`
-          docker compose pull && docker compose up -d
+          sudo ./scripts/update.sh --version ${version}
           \`\`\`
 
-          Database migrations run automatically when the server starts.
+          Use \`--version stable\` instead to follow every new release from now on. Started ViauCloudy from your
+          NAS's container app (QNAP, Unraid, TrueNAS, openmediavault)? Then update as described in your NAS guide
+          (README section 5). Database migrations run automatically when the server starts. Going back to an older
+          version needs the backup made before the update.
 
           **Container images** (linux/amd64 and linux/arm64):
 

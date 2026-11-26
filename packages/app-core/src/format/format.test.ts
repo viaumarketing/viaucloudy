@@ -30,6 +30,8 @@ describe('runtime & durations', () => {
     expect(formatRuntime(0)).toBe('');
     expect(formatRuntime(null)).toBe('');
     expect(formatRuntime(-5)).toBe('');
+    expect(formatRuntime(0.4)).toBe('1m');
+    expect(formatRuntime(Number.NaN)).toBe('');
   });
 
   it('formats millisecond durations, never "0m" for something playable', () => {
@@ -60,6 +62,8 @@ describe('relative time & dates', () => {
 
   it('uses Intl.RelativeTimeFormat with numeric auto', () => {
     expect(formatRelativeTime('2026-11-26T11:59:30Z', { now })).toBe('just now');
+    expect(formatRelativeTime('2026-11-26T11:59:30Z', { now: new Date('not a date') })).toBe('');
+    expect(formatRelativeTime('garbage', { now })).toBe('');
     expect(formatRelativeTime('2026-11-26T11:57:00Z', { now })).toBe('3 minutes ago');
     expect(formatRelativeTime('2026-11-25T12:00:00Z', { now })).toBe('yesterday');
     expect(formatRelativeTime('2026-11-28T12:00:00Z', { now })).toBe('in 2 days');
