@@ -1,0 +1,218 @@
+import type { ApiClient } from '@viaucloudy/api-client';
+import type { Me } from '@viaucloudy/contracts';
+import { ExternalStore } from '../lib/externalStore';
+import { isApiError, isTransientError } from '../lib/errors';
+import { LOADING_SESSION, type SessionState } from './state';
+import { PersistentTokenStore } from './tokenStorage';
+
+export interface SignInInput {
+  email: string;
+  password: string;
+}
+
+export interface SignUpInput extends SignInInput {
+  displayName?: string;
+}
+
+export type ProfileSelectionFailure = 'pin_required' | 'invalid_pin' | 'rate_limited';
+
+export type SelectProfileResult = { ok: true; me: Me } | { ok: false; reason: ProfileSelectionFailure };
+
+const noop = () => undefined;
+
+/**
+ * Framework-agnostic session state machine (`loading` → `signedOut` | `signedIn` | `error`). Subscribe with
+ * `useSyncExternalStore(store.subscribe, store.getSnapshot)` — or use the React hooks in this package.
+ *
+ * Every transition bumps an epoch; async work started under an older epoch never overwrites newer state (a
+ * slow `/auth/me` cannot resurrect a session the user just signed out of, or show the previous profile).
+ */
+export class SessionStore extends ExternalStore<SessionState> {
+  private epoch = 0;
+  private meSeq = 0;
+  private bootstrapped = false;
+  private bootstrapping: Promise<SessionState> | null = null;
+  private readonly unsubscribeStorage: () => void;
+
+  constructor(readonly api: ApiClient) {
+    super(LOADING_SESSION);
+    const tokens = api.http.tokens;
+    this.unsubscribeStorage =
+      tokens instanceof PersistentTokenStore && tokens.storage.subscribe
+        ? tokens.storage.subscribe((event) => this.onStorageEvent(tokens, event))
+        : noop;
+  }
+
+  /**
+   * Restores the session: web (cookie mode) refreshes via the httpOnly cookie, native apps use their stored
+   * tokens; then loads `/auth/me`. Concurrent calls share one run; once settled it is a no-op unless the last
+   * attempt failed with `error` or `force` is set.
+   */
+  bootstrap(options: { force?: boolean } = {}): Promise<SessionState> {
+    if (this.bootstrapping) return this.bootstrapping;
+    const current = this.getSnapshot();
+    if (this.bootstrapped && !options.force && current.status !== 'error') return Promise.resolve(current);
+    this.bootstrapping = this.runBootstrap().finally(() => {
+      this.bootstrapped = true;
+      this.bootstrapping = null;
+    });
+    return this.bootstrapping;
+  }
+
+  async signIn(input: SignInInput): Promise<Me> {
+    const epoch = ++this.epoch;
+    await this.api.auth.login({ email: input.email, password: input.password });
+    return this.loadMe(epoch);
+  }
+
+  /** Creates the account (the first account on a server becomes its owner) and signs in. */
+  async signUp(input: SignUpInput): Promise<Me> {
+    const epoch = ++this.epoch;
+    await this.api.auth.register({
+      email: input.email,
+      password: input.password,
+      ...(input.displayName ? { displayName: input.displayName } : {}),
+    });
+    return this.loadMe(epoch);
+  }
+
+  /** Signs out immediately in the UI; revokes the server session in the background (tokens are always cleared). */
+  async signOut(): Promise<void> {
+    ++this.epoch;
+    this.bootstrapped = true;
+    this.setState({ status: 'signedOut', reason: 'signed_out' });
+    await this.api.auth.logout().catch(noop);
+  }
+
+  /**
+   * "Who's watching?": selects a profile (with its PIN when locked) and reloads `/auth/me`. PIN problems are
+   * returned, not thrown, so a PIN pad can react; other errors reject.
+   */
+  async selectProfile(profileId: string, options: { pin?: string } = {}): Promise<SelectProfileResult> {
+    const epoch = ++this.epoch;
+    try {
+      await this.api.auth.selectProfile({ profileId, ...(options.pin ? { pin: options.pin } : {}) });
+    } catch (err) {
+      if (isApiError(err, 'profile_pin_required')) return { ok: false, reason: 'pin_required' };
+      if (isApiError(err, 'invalid_pin')) return { ok: false, reason: 'invalid_pin' };
+      if (isApiError(err, 'rate_limited')) return { ok: false, reason: 'rate_limited' };
+      throw err;
+    }
+    return { ok: true, me: await this.loadMe(epoch) };
+  }
+
+  /**
+   * Reloads `/auth/me` (after plan, profile or account changes). Never rejects: resolves null when signed out
+   * or when the request failed (the current state is kept).
+   */
+  async refreshMe(): Promise<Me | null> {
+    if (this.getSnapshot().status !== 'signedIn') return null;
+    const epoch = this.epoch;
+    const seq = ++this.meSeq;
+    try {
+      const me = await this.api.auth.me();
+      if (epoch === this.epoch && seq === this.meSeq && this.getSnapshot().status === 'signedIn') {
+        this.setState({ status: 'signedIn', me });
+      }
+      return me;
+    } catch (err) {
+      if (isApiError(err, 'unauthorized')) await this.handleSessionExpired();
+      return null;
+    }
+  }
+
+  /** Finishes a sign-in whose tokens are already stored (TV sign-in by code). */
+  completeSignIn(): Promise<Me> {
+    return this.loadMe(++this.epoch);
+  }
+
+  /** Applies a local change to `me` (e.g. the account returned by `PATCH /auth/account`). */
+  patchMe(update: (me: Me) => Me): void {
+    const state = this.getSnapshot();
+    if (state.status !== 'signedIn') return;
+    ++this.meSeq; // an older in-flight refresh must not undo the patch
+    this.setState({ status: 'signedIn', me: update(state.me) });
+  }
+
+  /**
+   * Wire to `ApiClientOptions.onSessionExpired` (`createAppClient` does). Signs out only when the refresh was
+   * really rejected — the api-client clears the tokens then; after a network failure they are kept and the
+   * session survives.
+   */
+  async handleSessionExpired(): Promise<void> {
+    if (this.getSnapshot().status !== 'signedIn') return;
+    if (!(await this.tokensCleared())) return;
+    if (this.getSnapshot().status !== 'signedIn') return;
+    ++this.epoch;
+    this.setState({ status: 'signedOut', reason: 'expired' });
+  }
+
+  /** Stops listening to cross-tab storage events. */
+  destroy(): void {
+    this.unsubscribeStorage();
+  }
+
+  // ---- internals ------------------------------------------------------------------------------------------
+
+  private async runBootstrap(): Promise<SessionState> {
+    const epoch = ++this.epoch;
+    if (this.getSnapshot().status === 'error') this.setState(LOADING_SESSION);
+    try {
+      const tokens = await this.api.http.tokens.get();
+      if (!tokens.accessToken) {
+        if (this.api.http.usesCookieRefresh) {
+          // Rejects with an ApiError when the cookie is missing, expired or revoked; network errors are TypeErrors.
+          await this.api.auth.refresh();
+        } else if (!tokens.refreshToken || !(await this.api.http.refresh())) {
+          // The single-flight refresh clears the stored tokens when the server rejects them, not when offline.
+          return (await this.tokensCleared())
+            ? this.apply(epoch, { status: 'signedOut', reason: 'initial' })
+            : this.apply(epoch, { status: 'error', error: new Error('The server could not be reached') });
+        }
+      }
+      // With a stored access token, an expired one is refreshed transparently on the first 401.
+      const me = await this.api.auth.me();
+      return this.apply(epoch, { status: 'signedIn', me });
+    } catch (err) {
+      const rejected =
+        !isTransientError(err) && (!isApiError(err, 'unauthorized') || (await this.tokensCleared()));
+      if (!rejected) return this.apply(epoch, { status: 'error', error: err });
+      if (epoch === this.epoch) await this.api.http.clearTokens().catch(noop);
+      return this.apply(epoch, { status: 'signedOut', reason: 'initial' });
+    }
+  }
+
+  private async loadMe(epoch: number): Promise<Me> {
+    const me = await this.api.auth.me();
+    if (epoch === this.epoch) {
+      ++this.meSeq;
+      this.bootstrapped = true;
+      this.setState({ status: 'signedIn', me });
+    }
+    return me;
+  }
+
+  private apply(epoch: number, state: SessionState): SessionState {
+    if (epoch !== this.epoch) return this.getSnapshot();
+    this.setState(state);
+    return state;
+  }
+
+  private async tokensCleared(): Promise<boolean> {
+    const tokens = await this.api.http.tokens.get();
+    return !tokens.accessToken && !tokens.refreshToken;
+  }
+
+  private onStorageEvent(tokens: PersistentTokenStore, event: 'cleared' | 'updated'): void {
+    const status = this.getSnapshot().status;
+    if (event === 'cleared') {
+      tokens.forget();
+      if (status === 'signedIn') {
+        ++this.epoch;
+        this.setState({ status: 'signedOut', reason: 'signed_out' });
+      }
+    } else if (status === 'signedOut') {
+      void tokens.reload().then(() => this.bootstrap({ force: true }));
+    }
+  }
+}

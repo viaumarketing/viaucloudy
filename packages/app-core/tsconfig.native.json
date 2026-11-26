@@ -1,0 +1,11 @@
+{
+  "//": "Checks that the platform-neutral entry (\".\") compiles without DOM typings, as it must run in React Native.",
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "lib": ["ES2023"],
+    "jsx": "react-jsx",
+    "types": ["node"]
+  },
+  "files": ["src/index.ts"]
+}

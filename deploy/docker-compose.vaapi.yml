@@ -1,0 +1,15 @@
+# Hardware transcoding with an Intel or AMD GPU (VAAPI; Intel Quick Sync with HW_ACCEL=qsv).
+#
+# Enable in .env:   COMPOSE_FILE=docker-compose.yml:docker-compose.vaapi.yml
+# Check first that the NAS has the device:   ls -l /dev/dri     (you should see renderD128)
+#
+# The container adds itself to the group that owns /dev/dri/renderD128 automatically. RENDER_GID is only
+# needed when you run the server with a fixed `user:` instead of PUID/PGID.
+services:
+  server:
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - "${RENDER_GID:-video}"
+    environment:
+      - HW_ACCEL=${HW_ACCEL:-vaapi}

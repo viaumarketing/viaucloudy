@@ -13,7 +13,9 @@
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "seed:demo": "tsx --env-file-if-exists=.env scripts/seed-demo.ts",
+    "demo:check": "tsx scripts/demo-check.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",
@@ -41,6 +43,8 @@
     "@types/node": "^22.20.7",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
+    "@viaucloudy/api-client": "workspace:*",
+    "@viaucloudy/design-tokens": "workspace:*",
     "drizzle-kit": "^0.31.11",
     "pino-pretty": "^13.2.0",
     "tsup": "^9.0.0",

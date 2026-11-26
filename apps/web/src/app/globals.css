@@ -1,59 +1,197 @@
 @import 'tailwindcss';
 @import '@viaucloudy/design-tokens/theme.css';
 
-/* Map brand tokens into Tailwind v4 theme → classes like bg-surface, text-muted, from-brand-start ... */
+/*
+ * Brand tokens (packages/design-tokens/src/theme.css → --vc-*) mapped into the Tailwind 4 theme, so classes like
+ * bg-surface, text-muted, outline-focus, rounded-card follow the design tokens. `inline` keeps the var() references.
+ */
+@theme inline {
+  --color-bg: var(--vc-bg);
+  --color-bg-alt: var(--vc-bg-alt);
+  --color-surface: var(--vc-surface);
+  --color-surface-elevated: var(--vc-surface-elevated);
+  --color-surface-hover: var(--vc-surface-hover);
+  --color-overlay: var(--vc-overlay);
+  --color-border: var(--vc-border);
+  --color-border-strong: var(--vc-border-strong);
+  --color-fg: var(--vc-text);
+  --color-muted: var(--vc-text-muted);
+  --color-subtle: var(--vc-text-subtle);
+  --color-primary: var(--vc-primary);
+  --color-primary-hover: var(--vc-primary-hover);
+  --color-primary-pressed: var(--vc-primary-pressed);
+  --color-secondary: var(--vc-secondary);
+  --color-highlight: var(--vc-highlight);
+  --color-success: var(--vc-success);
+  --color-warning: var(--vc-warning);
+  --color-danger: var(--vc-danger);
+  --color-focus: var(--vc-focus);
+  --color-on-primary: #ffffff;
+
+  --radius-sm: var(--vc-radius-sm);
+  --radius-md: var(--vc-radius-md);
+  --radius-lg: var(--vc-radius-lg);
+  --radius-xl: 16px;
+
+  --ease-brand: var(--vc-ease);
+}
+
 @theme {
-  --color-bg: #07090f;
-  --color-bg-alt: #0b0e17;
-  --color-surface: #111624;
-  --color-surface-elevated: #182033;
-  --color-surface-hover: #1f2940;
-  --color-border: rgba(255, 255, 255, 0.08);
-  --color-border-strong: rgba(255, 255, 255, 0.18);
-  --color-fg: #f4f6fb;
-  --color-muted: #a7b0c4;
-  --color-subtle: #6e7892;
-  --color-primary: #4c8dff;
-  --color-primary-hover: #6aa1ff;
-  --color-primary-pressed: #3a75e0;
-  --color-secondary: #9b6bff;
-  --color-highlight: #ffd166;
-  --color-success: #2bd99f;
-  --color-warning: #ffb547;
-  --color-danger: #ff5470;
-  --color-focus: #8fb8ff;
-  --font-display: 'Plus Jakarta Sans Variable', 'Inter Variable', system-ui, sans-serif;
-  --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --ease-brand: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --font-display: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Inter Variable', system-ui, sans-serif;
+  --font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --breakpoint-3xl: 1920px;
+
+  --shadow-popover: 0 12px 40px -8px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.08);
+  --shadow-card: 0 8px 30px -12px rgb(0 0 0 / 0.7);
+  --shadow-glow: 0 0 0 1px rgb(76 141 255 / 0.35), 0 10px 40px -10px rgb(76 141 255 / 0.55);
+
+  --animate-fade-in: fade-in 160ms var(--vc-ease) both;
+  --animate-fade-out: fade-out 120ms ease-in both;
+  --animate-pop-in: pop-in 180ms var(--vc-ease) both;
+  --animate-pop-out: pop-out 120ms ease-in both;
+  --animate-slide-in-right: slide-in-right 240ms var(--vc-ease) both;
+  --animate-slide-out-right: slide-out-right 180ms ease-in both;
+  --animate-slide-in-left: slide-in-left 240ms var(--vc-ease) both;
+  --animate-slide-out-left: slide-out-left 180ms ease-in both;
+  --animate-slide-in-bottom: slide-in-bottom 240ms var(--vc-ease) both;
+  --animate-slide-out-bottom: slide-out-bottom 180ms ease-in both;
+  --animate-toast-in: toast-in 220ms var(--vc-ease) both;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px) scale(0.97);
+    }
+  }
+  @keyframes pop-out {
+    to {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+  @keyframes slide-in-right {
+    from {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes slide-out-right {
+    to {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes slide-in-left {
+    from {
+      transform: translateX(-100%);
+    }
+  }
+  @keyframes slide-out-left {
+    to {
+      transform: translateX(-100%);
+    }
+  }
+  @keyframes slide-in-bottom {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes slide-out-bottom {
+    to {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.98);
+    }
+  }
+  @keyframes shimmer {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
 }
 
 @layer base {
+  html {
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+  }
   html,
   body {
     background: var(--color-bg);
     color: var(--color-fg);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
   :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: rgb(76 141 255 / 0.4);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 1ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 1ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@utility focus-ring {
+  outline: none;
+  &:focus-visible {
     outline: 2px solid var(--color-focus);
     outline-offset: 2px;
   }
 }
 
 @utility bg-brand-gradient {
-  background-image: linear-gradient(135deg, #4c8dff 0%, #9b6bff 100%);
+  background-image: var(--vc-gradient-brand);
 }
+
 @utility text-brand-gradient {
   background-image: linear-gradient(135deg, #6aa1ff 0%, #b38bff 100%);
   background-clip: text;
   -webkit-background-clip: text;
   color: transparent;
 }
+
+@utility bg-hero-fade {
+  background-image: var(--vc-gradient-hero-fade);
+}
+
 @utility scrollbar-none {
   scrollbar-width: none;
   &::-webkit-scrollbar {
     display: none;
   }
+}
+
+/* Soft brand glow behind marketing / auth pages. */
+@utility bg-night-sky {
+  background-color: var(--color-bg);
+  background-image:
+    radial-gradient(60rem 40rem at 10% -10%, rgb(76 141 255 / 0.16), transparent 60%),
+    radial-gradient(50rem 36rem at 100% 110%, rgb(155 107 255 / 0.14), transparent 60%);
 }

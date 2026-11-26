@@ -1,0 +1,14 @@
+# Transcode scratch space in RAM instead of on disk: faster and spares SSDs / HDDs.
+#
+# Enable in .env:   COMPOSE_FILE=docker-compose.yml:docker-compose.tmpfs.yml
+# TRANSCODE_TMPFS_SIZE (default 4g) is the maximum RAM it may use; plan about 1-2 GB per simultaneous
+# transcode. Only use this on a NAS with at least 8 GB of RAM.
+# When switching an existing install, recreate the container once so the old folder mount is dropped:
+#   docker compose up -d --renew-anon-volumes
+services:
+  server:
+    volumes:
+      - type: tmpfs
+        target: /transcode
+        tmpfs:
+          size: ${TRANSCODE_TMPFS_SIZE:-4g}

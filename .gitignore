@@ -28,3 +28,4 @@ apps/server/.data/
 # Smart TV packages
 *.wgt
 *.ipk
+*.tsbuildinfo

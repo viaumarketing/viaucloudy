@@ -1,0 +1,221 @@
+# Release pipeline. Push a tag such as v1.2.3 (or v1.3.0-rc.1 for a pre-release):
+#   1. verify  - the SQL migrations match the database schema (a release must never ship schema drift)
+#   2. images  - builds and pushes ghcr.io/viaumarketing/viaucloudy-{server,web}:1.2.3 (via docker.yml)
+#   3. bundle  - packs deploy/ (compose files, .env.example, scripts, guides) into one download for NAS users
+#   4. publish - creates the GitHub release with notes + the bundle, only after the images are on GHCR
+#
+# Run it manually (Actions -> Release -> Run workflow) to start EAS builds of the mobile / TV apps instead.
+# See docs/CI.md.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      app:
+        description: EAS build - which app (needs apps/<app>/eas.json)
+        type: choice
+        options: [all, mobile, tv]
+        default: all
+      platform:
+        description: EAS build - platform
+        type: choice
+        options: [all, android, ios]
+        default: all
+      profile:
+        description: EAS build - build profile from eas.json
+        type: string
+        default: production
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify release
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - name: Check tag format
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Tag '$TAG' is not a semantic version like v1.2.3 or v1.3.0-rc.1"
+            exit 1
+          fi
+      - name: SQL migrations match the schema
+        run: .github/scripts/check-migrations.sh fail
+
+  images:
+    name: Images
+    needs: verify
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/docker.yml
+    permissions:
+      contents: read
+      packages: write
+
+  bundle:
+    name: Deploy bundle
+    needs: verify
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build bundle
+        env:
+          TAG: ${{ github.ref_name }}
+        run: .github/scripts/build-deploy-bundle.sh "${TAG#v}" dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: deploy-bundle
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish GitHub release
+    needs: [images, bundle]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: deploy-bundle
+          path: dist
+
+      - name: Write release notes header
+        env:
+          TAG: ${{ github.ref_name }}
+          OWNER: ${{ github.repository_owner }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          version="${TAG#v}"
+          ns="ghcr.io/${OWNER,,}"
+          cat > notes.md <<EOF
+          ## Install or update
+
+          **New install:** download **viaucloudy-${version}.zip** below (Assets), unzip it into a folder on your NAS
+          and follow the README inside (Synology, QNAP, Unraid, TrueNAS and plain Docker guides):
+          ${REPO_URL}/blob/${TAG}/deploy/README.md
+
+          **Update an existing install:** back up your data folder first. If your \`.env\` pins a version
+          (\`VIAUCLOUDY_VERSION=1.1.0\`), change that line to \`VIAUCLOUDY_VERSION=${version}\`. Then pull the new
+          images and recreate the containers, as described for your NAS in the README, or on the command line in
+          the folder that contains \`docker-compose.yml\`:
+
+          \`\`\`
+          docker compose pull && docker compose up -d
+          \`\`\`
+
+          Database migrations run automatically when the server starts.
+
+          **Container images** (linux/amd64 and linux/arm64):
+
+          - \`${ns}/viaucloudy-server:${version}\`
+          - \`${ns}/viaucloudy-web:${version}\`
+
+          Checksums for the downloads are in \`SHA256SUMS.txt\`. Each image carries SLSA provenance and an SBOM:
+          \`docker buildx imagetools inspect ${ns}/viaucloudy-server:${version} --format '{{json .Provenance}}'\`
+          EOF
+          cat notes.md
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v3
+        with:
+          name: ViauCloudy ${{ github.ref_name }}
+          body_path: notes.md
+          # GitHub appends "What's changed" (merged PRs since the previous tag) below the header above.
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          fail_on_unmatched_files: true
+          files: |
+            dist/*.zip
+            dist/*.tar.gz
+            dist/SHA256SUMS.txt
+
+  # ---------------------------------------------------------------------------------------------------------
+  # Mobile & TV app builds on Expo Application Services (EAS). Manual only, and a no-op until both exist:
+  #   - the EXPO_TOKEN repository secret (expo.dev -> Account settings -> Access tokens), and
+  #   - apps/mobile/eas.json and/or apps/tv/eas.json (the Expo apps are added to the repo later).
+  # Builds are queued on EAS (--no-wait); follow them on expo.dev. Signing credentials live on EAS, not here.
+  # ---------------------------------------------------------------------------------------------------------
+  eas-check:
+    name: EAS - check prerequisites
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      apps: ${{ steps.check.outputs.apps }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: check
+        env:
+          # Secrets cannot be used in `if:` directly; only whether it is set is passed on.
+          HAS_EXPO_TOKEN: ${{ secrets.EXPO_TOKEN != '' }}
+          APP: ${{ inputs.app }}
+        run: |
+          apps='[]'
+          if [ "$HAS_EXPO_TOKEN" != "true" ]; then
+            echo "::notice title=EAS builds skipped::Add an EXPO_TOKEN repository secret to enable mobile/TV builds."
+          else
+            for a in mobile tv; do
+              if [ "$APP" != "all" ] && [ "$APP" != "$a" ]; then continue; fi
+              if [ -f "apps/$a/eas.json" ]; then
+                apps="$(jq -c --arg a "$a" '. + [$a]' <<< "$apps")"
+              else
+                echo "::notice title=EAS build skipped::apps/$a/eas.json does not exist yet."
+              fi
+            done
+          fi
+          echo "apps=$apps" >> "$GITHUB_OUTPUT"
+          echo "Apps to build: $apps"
+
+  eas-build:
+    name: EAS - ${{ matrix.app }}
+    needs: eas-check
+    if: needs.eas-check.outputs.apps != '[]' && needs.eas-check.outputs.apps != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.eas-check.outputs.apps) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # EAS evaluates app.config.* locally, so workspace dependencies must be installed.
+      - uses: ./.github/actions/setup-workspace
+      - name: Set up EAS CLI
+        uses: expo/expo-github-action@v9
+        with:
+          # EAS servers expect a current CLI, so Expo recommends "latest".
+          eas-version: latest
+          packager: npm
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Queue EAS build
+        working-directory: apps/${{ matrix.app }}
+        env:
+          PLATFORM: ${{ inputs.platform }}
+          PROFILE: ${{ inputs.profile }}
+        run: eas build --platform "$PLATFORM" --profile "$PROFILE" --non-interactive --no-wait

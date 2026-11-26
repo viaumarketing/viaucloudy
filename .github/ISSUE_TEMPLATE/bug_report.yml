@@ -1,0 +1,87 @@
+name: Bug report
+description: Something does not work as expected (server, website, player or an app).
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please **remove passwords, API keys, Stripe keys and email addresses** from anything you paste.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+      placeholder: |
+        1. Opened the website and clicked ...
+        2. ...
+        Expected: ...
+        Actually: ...
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: ViauCloudy version
+      description: Open https://your-site/api/v1/health and copy the "version" value, or give the image tag from your compose file (for example 1.2.3 or latest).
+      placeholder: '1.2.3'
+    validations:
+      required: true
+
+  - type: dropdown
+    id: host
+    attributes:
+      label: Where does ViauCloudy run?
+      options:
+        - Synology (Container Manager)
+        - QNAP (Container Station)
+        - Unraid
+        - TrueNAS SCALE
+        - Other Linux server / Docker
+        - Docker Desktop (Windows or macOS)
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: hardware
+    attributes:
+      label: NAS / server model and CPU
+      description: For example "Synology DS920+ (Intel Celeron J4125)" or "Raspberry Pi 5". Helps with hardware transcoding issues.
+
+  - type: dropdown
+    id: transcoding
+    attributes:
+      label: Hardware transcoding
+      options:
+        - Not used / not sure
+        - Intel Quick Sync (QSV)
+        - VAAPI (Intel / AMD)
+        - NVIDIA NVENC
+
+  - type: dropdown
+    id: clients
+    attributes:
+      label: Affected apps
+      multiple: true
+      options:
+        - Website / web player
+        - Admin dashboard
+        - iPhone / iPad
+        - Android phone / tablet
+        - Android TV / Google TV / Fire TV
+        - Apple TV
+        - Samsung TV (Tizen)
+        - LG TV (webOS)
+        - Server only (no app involved)
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Server logs from around the time of the problem. In your NAS's container app open the **viaucloudy-server**
+        container → **Log**, or run `docker compose logs --tail 200 server`. For website problems the browser
+        console output helps too.
+      render: shell

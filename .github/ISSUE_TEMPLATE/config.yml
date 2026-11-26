@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Installation guides (Synology, QNAP, Unraid, TrueNAS, Docker)
+    url: https://github.com/viaumarketing/viaucloudy/blob/main/deploy/README.md
+    about: Step-by-step setup, remote access and hardware transcoding. Many questions are answered here.
+  - name: Naming your movie and TV folders
+    url: https://github.com/viaumarketing/viaucloudy/blob/main/docs/MEDIA_NAMING.md
+    about: If titles are missing or matched to the wrong movie/show, check the naming guide first.

@@ -1,0 +1,23 @@
+# Build the images from this source checkout instead of downloading them from GHCR.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+# or in .env:   COMPOSE_FILE=docker-compose.yml:docker-compose.build.yml
+#
+# Needs the full repository (the build context is the repository root, one folder up) and Docker with
+# BuildKit (Docker 23 or newer). Building behind a proxy: see docker/README-dev.md.
+services:
+  server:
+    image: viaucloudy-server:local
+    build:
+      context: ..
+      dockerfile: deploy/docker/server.Dockerfile
+      args:
+        VERSION: local
+  web:
+    image: viaucloudy-web:local
+    build:
+      context: ..
+      dockerfile: deploy/docker/web.Dockerfile
+      args:
+        VERSION: local
+        NEXT_PUBLIC_BRAND_NAME: ${NEXT_PUBLIC_BRAND_NAME:-}

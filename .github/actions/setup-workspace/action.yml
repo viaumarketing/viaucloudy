@@ -1,0 +1,30 @@
+name: Set up workspace
+description: >-
+  Installs pnpm (version taken from "packageManager" in the root package.json), Node.js (version from .nvmrc)
+  with the pnpm store cached, and runs `pnpm install --frozen-lockfile`. Run actions/checkout first.
+
+inputs:
+  install:
+    description: Run `pnpm install --frozen-lockfile` after setting up the toolchain.
+    required: false
+    default: 'true'
+
+runs:
+  using: composite
+  steps:
+    # No `version:` input on purpose: the action reads "packageManager" (pnpm@x.y.z) from package.json, so
+    # bumping pnpm is a one-line change there.
+    - name: Set up pnpm
+      uses: pnpm/action-setup@v6
+
+    - name: Set up Node.js
+      uses: actions/setup-node@v7
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+        cache-dependency-path: pnpm-lock.yaml
+
+    - name: Install dependencies
+      if: inputs.install == 'true'
+      shell: bash
+      run: pnpm install --frozen-lockfile

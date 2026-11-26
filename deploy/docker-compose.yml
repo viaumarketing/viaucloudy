@@ -1,0 +1,176 @@
+# ViauCloudy - Docker Compose stack: media server, website, database and the Caddy reverse proxy.
+#
+# Quick start (in the folder that holds this file):
+#   1. cp .env.example .env     then edit POSTGRES_PASSWORD, MEDIA_PATH and PUBLIC_URL
+#   2. docker compose up -d
+#   3. open http://<your-NAS-IP>:8080 and create the owner account
+#
+# Add-ons live in separate files and are switched on with COMPOSE_FILE in .env, so this file never needs
+# editing (see .env.example):
+#   docker-compose.vaapi.yml    Intel / AMD hardware transcoding (VAAPI, Intel Quick Sync)
+#   docker-compose.nvidia.yml   NVIDIA hardware transcoding (NVENC)
+#   docker-compose.tmpfs.yml    transcode scratch space in RAM
+#   docker-compose.https.yml    ports 80 + 443 for automatic HTTPS with your own domain
+#   docker-compose.build.yml    build the images from source instead of downloading them
+# Remote access with Cloudflare Tunnel: set TUNNEL_TOKEN and COMPOSE_PROFILES=tunnel in .env.
+#
+# All data lives below DATA_PATH (default ./data) - back up this folder together with .env,
+# or use scripts/backup.sh.
+#
+# Hardening: every container drops all Linux capabilities except the few it needs (listed per service) and
+# may not gain new privileges. Only Caddy is published; the database has no network route to the outside.
+
+name: viaucloudy
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-no-new-privileges: &no-new-privileges
+  - no-new-privileges:true
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: viaucloudy
+      POSTGRES_DB: viaucloudy
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set - copy .env.example to .env and choose a database password}
+      TZ: ${TZ:-Etc/UTC}
+    volumes:
+      - ${DATA_PATH:-./data}/postgres:/var/lib/postgresql/data
+    shm_size: 256mb
+    networks: [backend]
+    # The image's entrypoint fixes the data folder owner, then switches to the postgres user.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_READ_SEARCH, FOWNER, SETGID, SETUID]
+    security_opt: *no-new-privileges
+    healthcheck:
+      # TCP check: only true once the first-start initialisation has finished.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "viaucloudy", "-d", "viaucloudy"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+    stop_grace_period: 60s
+    logging: *logging
+
+  server:
+    image: ghcr.io/viaumarketing/viaucloudy-server:${VIAUCLOUDY_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Etc/UTC}
+      - PUBLIC_URL=${PUBLIC_URL:?PUBLIC_URL is not set - the address people open, e.g. http://192.168.1.10:8080}
+      # The password travels in PGPASSWORD, so it never needs URL-encoding.
+      - DATABASE_URL=${DATABASE_URL:-postgres://viaucloudy@db:5432/viaucloudy}
+      - PGPASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set - copy .env.example to .env and choose a database password}
+      # Caddy is the only hop in front of the server and sends one, already verified, client address.
+      - TRUST_PROXY=1
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      # Optional: passed to the server only when set in .env. Most of them can also be set in
+      # Admin > Settings; a value set here wins and is shown read-only there.
+      - UMASK
+      - HW_ACCEL
+      - VAAPI_DEVICE
+      - TMDB_API_KEY
+      - TVDB_API_KEY
+      - TVDB_PIN
+      - STRIPE_SECRET_KEY
+      - STRIPE_PUBLISHABLE_KEY
+      - STRIPE_WEBHOOK_SECRET
+      - SMTP_URL
+      - MAIL_FROM
+      - CORS_ORIGINS
+      - JWT_SECRET
+      - AUTH_RATE_LIMIT_PER_MINUTE
+    volumes:
+      - ${DATA_PATH:-./data}/config:/config
+      - ${TRANSCODE_PATH:-./data/transcode}:/transcode
+      - ${MEDIA_PATH:?MEDIA_PATH is not set - put the path of your movies / TV folder in .env}:/media:ro
+    networks: [backend, frontend]
+    # Root only sets up PUID/PGID and folder owners, then the server runs as PUID:PGID without any capability
+    # (see docker/server/entrypoint.sh). KILL lets tini pass `docker stop` on to the server process.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_READ_SEARCH, KILL, SETGID, SETUID]
+    security_opt: *no-new-privileges
+    stop_grace_period: 30s
+    logging: *logging
+
+  web:
+    image: ghcr.io/viaumarketing/viaucloudy-web:${VIAUCLOUDY_VERSION:-latest}
+    restart: unless-stopped
+    init: true
+    depends_on:
+      - server
+    environment:
+      - TZ=${TZ:-Etc/UTC}
+      - API_INTERNAL_URL=http://server:4000
+    networks: [frontend]
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt: *no-new-privileges
+    logging: *logging
+
+  caddy:
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    depends_on:
+      - server
+      - web
+    # 8080 = SITE_ADDRESS (published as HTTP_PORT). 8090 = internal entrance for Cloudflare Tunnel: it trusts
+    # the visitor address reported by containers on this network and is deliberately NOT published.
+    ports:
+      - "${HTTP_PORT:-8080}:8080"
+    environment:
+      - SITE_ADDRESS=${SITE_ADDRESS:-:8080}
+      - TRUSTED_PROXIES=${TRUSTED_PROXIES:-}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${DATA_PATH:-./data}/caddy/data:/data
+      - ${DATA_PATH:-./data}/caddy/config:/config
+    networks: [frontend]
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: *no-new-privileges
+    healthcheck:
+      # Caddy's admin API only listens inside the container.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/reverse_proxy/upstreams"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging: *logging
+
+  # Remote access without opening ports: COMPOSE_PROFILES=tunnel + TUNNEL_TOKEN in .env.
+  # In the Cloudflare dashboard, point the tunnel's public hostname to the service  http://caddy:8090
+  # (the internal entrance that trusts the visitor address Cloudflare reports - not 8080).
+  cloudflared:
+    image: cloudflare/cloudflared:${CLOUDFLARED_VERSION:-latest}
+    profiles: [tunnel]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=${TUNNEL_TOKEN:-}
+    depends_on:
+      - caddy
+    networks: [frontend]
+    cap_drop: [ALL]
+    security_opt: *no-new-privileges
+    logging: *logging
+
+networks:
+  frontend: {}
+  # The database is only reachable by the server and has no internet access.
+  backend:
+    internal: true

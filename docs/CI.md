@@ -1,0 +1,159 @@
+# CI/CD
+
+Everything runs on GitHub Actions. The files live in `.github/`:
+
+| Workflow | Runs on | What it does |
+|---|---|---|
+| **CI** (`workflows/ci.yml`) | every pull request, every push to `main` | typecheck, tests, production builds |
+| **Docker images** (`workflows/docker.yml`) | every pull request, every push to `main`, releases | builds the server and web images for amd64 + arm64, smoke-tests them, pushes to GHCR (not for PRs) |
+| **Release** (`workflows/release.yml`) | pushing a `v*` tag; manual run for app builds | publishes versioned images, the NAS download bundle and the GitHub release; optional EAS builds of the mobile/TV apps |
+| **Dependabot** (`dependabot.yml`) | Mondays 05:00 UTC | grouped dependency update PRs |
+
+No secrets are needed for CI, images or releases: the workflows use the built-in `GITHUB_TOKEN` and ask for
+the smallest permissions they need (read-only everywhere, `packages: write` only for pushing images,
+`contents: write` only for creating the release). A newer push to the same branch or PR cancels the older run.
+
+## CI
+
+| Job | What it checks |
+|---|---|
+| **Typecheck** | `pnpm -r --if-present typecheck` - every workspace package with a `typecheck` script |
+| **Server tests & build** | the server's Vitest suite against a real PostgreSQL 16 service container and the real `ffmpeg`/`ffprobe` (installed with apt); then the production bundle (`tsup`) and a check that the SQL migrations in `apps/server/drizzle` match the schema (a warning here, a hard failure at release time) |
+| **Package & web unit tests** | `pnpm -r --if-present --filter '!@viaucloudy/server' test` - the shared packages, the web app, and any package added later (`packages/app-core`, `apps/mobile`, ...) are picked up automatically |
+| **Web build** | `next build` of `apps/web` (with the Next.js build cache) and a check that the standalone server was produced |
+
+All jobs share `.github/actions/setup-workspace`: pnpm from the `packageManager` field of `package.json`,
+Node.js from `.nvmrc` with the pnpm store cached, then `pnpm install --frozen-lockfile` (fails if
+`pnpm-lock.yaml` is out of date - run `pnpm install` and commit the lockfile).
+
+Reproduce locally (needs PostgreSQL 16 and ffmpeg, see [DEVELOPMENT.md](DEVELOPMENT.md)):
+
+```bash
+pnpm install --frozen-lockfile
+pnpm -r --if-present typecheck
+TEST_DATABASE_ADMIN_URL=postgres://postgres:postgres@localhost:5432/postgres pnpm --filter @viaucloudy/server test
+pnpm -r --if-present --filter '!@viaucloudy/server' test
+pnpm --filter @viaucloudy/web build
+.github/scripts/check-migrations.sh warn     # leaves any generated migration in apps/server/drizzle
+```
+
+## Docker images
+
+| Image | Dockerfile |
+|---|---|
+| `ghcr.io/viaumarketing/viaucloudy-server` | `deploy/docker/server.Dockerfile` |
+| `ghcr.io/viaumarketing/viaucloudy-web` | `deploy/docker/web.Dockerfile` |
+
+Both are built from the repository root for `linux/amd64` and `linux/arm64` (arm64 is emulated with QEMU, so
+these jobs take longer than CI). Each build first makes a native amd64 image and runs
+`.github/scripts/smoke-test.sh` on it:
+
+- **server** - starts it next to PostgreSQL 16 with only `DATABASE_URL` and `PUBLIC_URL` set, waits until
+  `GET /api/v1/health` reports `"status":"ok"` (so the migrations ran) with the expected version, and checks
+  that `ffmpeg`/`ffprobe` work inside the image and `/api/docs/json` answers;
+- **web** - starts it, waits for `GET /` and downloads one `/_next/static` file (catches a standalone build that
+  is missing its static assets);
+- **both** - wait until the image's own Docker `HEALTHCHECK` reports `healthy`, which is what NAS container
+  apps display.
+
+Then the multi-arch build runs (amd64 layers come from the cache) with SLSA provenance (`mode=max`) and an
+SBOM attached, and is pushed unless the run is for a pull request. The build arguments are `VERSION` (`1.2.3`
+for a release, `0.1.0-dev.<sha>` otherwise; the server reports it as `version` in `/api/v1/health`) and
+`REVISION` (the commit). The Dockerfiles compile the JavaScript on the runner's own platform, so QEMU is only
+used for the arm64 package installs and native modules.
+
+The Dockerfiles also accept optional corporate-proxy hooks for building behind a TLS-inspecting firewall
+(`HTTPS_PROXY` build arg, a `ca` build secret); see the comments at the top of each Dockerfile. CI does not use
+them and nothing of them ends up in the published images.
+
+| Tag | Pushed when | Use it for |
+|---|---|---|
+| `1.2.3` | release `v1.2.3` | pinning an exact version |
+| `1.2`, `1` | release `v1.2.x` / `v1.x` (no `1`-style tag for `v0.*`) | patch / minor updates automatically |
+| `stable` | every non-pre-release (`v1.2.3`, not `v1.3.0-rc.1`) | "newest release" on a NAS |
+| `latest` | every push to `main` | the newest code (may be unreleased) |
+| `sha-1a2b3c4` | every push | a specific commit |
+
+Pull-request builds are never pushed. Running the workflow by hand (Actions → Docker images → Run workflow)
+on another branch publishes only a `sha-…` test tag. Forks publish to `ghcr.io/<their-user>/...`.
+
+Inspect what was published:
+
+```bash
+docker buildx imagetools inspect ghcr.io/viaumarketing/viaucloudy-server:1.2.3
+docker buildx imagetools inspect ghcr.io/viaumarketing/viaucloudy-server:1.2.3 --format '{{json .Provenance}}'
+docker buildx imagetools inspect ghcr.io/viaumarketing/viaucloudy-server:1.2.3 --format '{{json .SBOM}}'
+```
+
+## Releases
+
+1. Make sure `main` is green and the migrations are current:
+   `pnpm --filter @viaucloudy/server db:generate`, commit whatever it creates.
+2. Tag and push (semantic versions only; a `-` makes it a pre-release):
+
+   ```bash
+   git tag -a v1.2.3 -m "ViauCloudy 1.2.3"
+   git push origin v1.2.3
+   ```
+
+3. The **Release** workflow then:
+   - **verify** - checks the tag format and fails if the schema has changes without a migration;
+   - **images** - runs the Docker workflow above for the tag (`1.2.3`, `1.2`, `1`, `stable`);
+   - **bundle** - runs `.github/scripts/build-deploy-bundle.sh`: the git-tracked files of `deploy/` (compose
+     file and add-ons, `.env.example`, `caddy/`, helper scripts, guides) in a single `viaucloudy-1.2.3/` folder,
+     as `.zip` and `.tar.gz`, plus `SHA256SUMS.txt`. Left out: `deploy/docker/` (image build files) and
+     `docker-compose.build.yml` (building from source needs a git checkout); a local `.env` or `data/` can never
+     end up in it. `VIAUCLOUDY_VERSION=` in `.env.example` is set to the release, so the download runs exactly
+     that version. Try it locally with `.github/scripts/build-deploy-bundle.sh 0.0.0-test /tmp/bundle`;
+   - **publish** - only after the images are on GHCR, creates the GitHub release: install/update instructions,
+     image names, GitHub's generated list of merged PRs, and the downloads.
+
+If a step fails nothing half-done is published: fix the problem, delete the tag
+(`git push --delete origin v1.2.3 && git tag -d v1.2.3`) and tag again. Re-running the failed jobs from the
+Actions tab also works when the cause was temporary.
+
+What NAS owners do: open the release page, download `viaucloudy-1.2.3.zip` under **Assets**, unzip it into a
+folder on the NAS and follow `README.md` inside it. To update later they pull the new images in their NAS's
+container app (or `docker compose pull && docker compose up -d`).
+
+## Mobile and TV app builds (EAS)
+
+Release → **Run workflow** (Actions tab → Release → Run workflow) queues builds on Expo Application Services.
+It does nothing until both exist:
+
+- an **`EXPO_TOKEN`** repository secret: create a token at expo.dev → Account settings → Access tokens, then in
+  GitHub: Settings → Secrets and variables → Actions → New repository secret;
+- an `eas.json` in `apps/mobile` and/or `apps/tv` (the apps are added later).
+
+Choose the app (`mobile`, `tv` or `all`), platform and the build profile from `eas.json`. Builds are queued with
+`--no-wait`; follow them on expo.dev. Signing keys and store credentials are managed on EAS, never in GitHub.
+
+## Dependabot
+
+Every Monday Dependabot opens grouped PRs (each one runs CI and the image builds):
+
+- **npm** (the whole pnpm workspace): one PR each for Next.js, Fastify, Drizzle, Vitest and Tailwind; one for the
+  remaining runtime minor/patch updates; one for tooling minor/patch updates; other major updates one PR each.
+  New versions are only proposed after 3 days (majors 7) as protection against compromised releases.
+  React/React DOM (pinned for Expo via `overrides`), Expo/React Native minor and major versions (follow the Expo
+  SDK) and `@types/node` majors (follow `.nvmrc`) are ignored on purpose.
+- **GitHub Actions**: one PR for all action updates.
+- **Docker**: one PR for Dockerfile base images (Node.js major ignored) and one for the Compose stack
+  (Caddy etc.). Dependabot only changes literal tags: the Dockerfiles take `NODE_VERSION` / `UBUNTU_VERSION`
+  as build arguments and image tags such as `${CLOUDFLARED_VERSION:-latest}` are variables, so bump those by
+  hand.
+  **PostgreSQL major versions are never proposed**: a new major cannot open an existing database without a
+  dump/restore, so that upgrade must be planned and documented by hand.
+
+## One-time repository setup
+
+1. **Make the images public** after the first push to `main` (otherwise NAS users need to log in to GHCR):
+   GitHub → the organisation → **Packages** → `viaucloudy-server` → **Package settings** → **Change
+   visibility** → Public. Repeat for `viaucloudy-web`. Under **Manage Actions access** the repository should
+   have the **Write** role (it gets it automatically when its workflow created the package).
+2. **Protect `main`**: Settings → Rules → Rulesets → New branch ruleset → target the default branch → *Require
+   status checks to pass* and add `Typecheck`, `Server tests & build`, `Package & web unit tests`, `Web build`,
+   `server image` and `web image`.
+3. **Protect release tags** (optional): a tag ruleset for `v*` that only maintainers may create.
+4. Settings → Code security: enable **Dependabot alerts** and **security updates** (version updates are
+   configured by `dependabot.yml`).

@@ -1,0 +1,137 @@
+# ViauCloudy - Caddy reverse proxy: the single entry point of the stack.
+#
+#   /api/*        -> media server (server:4000): API, HLS playlists/segments, direct-play files, Stripe webhook
+#   everything    -> web app (web:3000): storefront, web player, admin, /activate
+#
+# Two entrances, same website:
+#   SITE_ADDRESS (default ":8080")  published on the NAS (HTTP_PORT). Visitors connect directly, so their
+#        X-Forwarded-For header is ignored unless they come from an address listed in TRUSTED_PROXIES.
+#        "watch.example.com"           automatic HTTPS (Let's Encrypt) on ports 80 + 443 (docker-compose.https.yml)
+#        "watch.example.com, :8080"    both: HTTPS for the internet, plain HTTP 8080 on the LAN
+#   :8090 (internal, never published)  for proxies that run in Docker next to ViauCloudy, such as Cloudflare
+#        Tunnel (service URL http://caddy:8090). Only containers on the stack's network can reach it, so the
+#        visitor address they report is trusted.
+#   TRUSTED_PROXIES  extra proxies allowed to report the visitor address on SITE_ADDRESS (e.g. the address of a
+#        reverse proxy on your router or NAS). Default: none.
+# Why it matters: the media server limits sign-in attempts per visitor address. A trusted X-Forwarded-For from
+# anyone on the LAN would let them pick a new address for every attempt.
+# You normally do not need to edit this file.
+{
+	servers :8090 {
+		name tunnel
+		# Any container on the stack's own Docker networks (cloudflared, a Tailscale sidecar).
+		trusted_proxies static private_ranges
+		# Walk X-Forwarded-For from the right and stop at the first untrusted address: what Cloudflare saw.
+		trusted_proxies_strict
+		client_ip_headers X-Forwarded-For
+		timeouts {
+			read_header 30s
+			idle 5m
+			# No read_body / write limit: uploads and long movie downloads (direct play) may take hours.
+		}
+	}
+	servers {
+		trusted_proxies static {$TRUSTED_PROXIES}
+		trusted_proxies_strict
+		client_ip_headers X-Forwarded-For
+		timeouts {
+			read_header 30s
+			idle 5m
+		}
+	}
+}
+
+(security_headers) {
+	header {
+		X-Content-Type-Options "nosniff"
+		?Referrer-Policy "strict-origin-when-cross-origin"
+		# Only this site may embed its pages (clickjacking protection); kept if the app sends its own CSP.
+		?Content-Security-Policy "frame-ancestors 'self'"
+		?X-Frame-Options "SAMEORIGIN"
+		?Permissions-Policy "camera=(), microphone=(), geolocation=(), usb=(), browsing-topics=()"
+		-Server
+		-X-Powered-By
+	}
+	# HSTS only for HTTPS visits: TLS terminated by Caddy itself, or by a TRUSTED proxy in front of it that says
+	# so (Cloudflare Tunnel). A plain-HTTP visitor sending "X-Forwarded-Proto: https" gets none.
+	@https protocol https
+	header @https Strict-Transport-Security "max-age=31536000"
+	@forwarded_https {
+		not protocol https
+		header X-Forwarded-Proto https
+		vars trusted_proxy true
+	}
+	header @forwarded_https Strict-Transport-Security "max-age=31536000"
+}
+
+(viaucloudy) {
+	import security_headers
+
+	# Access log to stdout (docker compose logs caddy). Stream tokens in URLs (?token=) are masked;
+	# Authorization and Cookie headers are never logged.
+	log {
+		output stdout
+		format filter {
+			request>uri query {
+				replace token REDACTED
+			}
+			wrap json
+		}
+	}
+
+	# Compress text only. Video, audio, images and subtitles-in-segments are already compressed and are often
+	# requested with Range headers, so they pass through untouched.
+	encode {
+		zstd
+		gzip
+		minimum_length 512
+		match {
+			header Content-Type text/*
+			header Content-Type application/json*
+			header Content-Type application/javascript*
+			header Content-Type application/manifest+json*
+			header Content-Type application/xml*
+			header Content-Type application/vnd.apple.mpegurl*
+			header Content-Type application/x-mpegurl*
+			header Content-Type image/svg+xml*
+		}
+	}
+
+	handle /api/* {
+		reverse_proxy {$API_UPSTREAM:server:4000} {
+			# The server sees exactly one client address, resolved above (it trusts only this proxy).
+			header_up X-Forwarded-For {client_ip}
+			header_up X-Real-IP {client_ip}
+			# Streams go out as they are produced: no buffering in either direction.
+			request_buffers 0
+			response_buffers 0
+			flush_interval -1
+			transport http {
+				dial_timeout 10s
+				# HLS segments may take a while to transcode before the first byte (high bitrate / 4K sources).
+				response_header_timeout 5m
+				keepalive 2m
+			}
+		}
+	}
+
+	handle {
+		reverse_proxy {$WEB_UPSTREAM:web:3000} {
+			header_up X-Forwarded-For {client_ip}
+			header_up X-Real-IP {client_ip}
+			transport http {
+				dial_timeout 10s
+				response_header_timeout 2m
+			}
+		}
+	}
+}
+
+{$SITE_ADDRESS::8080} {
+	import viaucloudy
+}
+
+# Internal entrance for Cloudflare Tunnel and other proxies in the same Docker network (not published).
+http://:8090 {
+	import viaucloudy
+}

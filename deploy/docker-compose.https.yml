@@ -1,0 +1,15 @@
+# Automatic HTTPS (Let's Encrypt) for your own domain, handled by Caddy.
+#
+# 1. Create a DNS record for your domain (e.g. watch.example.com) pointing at your public IP address.
+# 2. On your router, forward TCP 80 and TCP+UDP 443 to the NAS (to HTTP_REDIRECT_PORT / HTTPS_PORT).
+# 3. In .env:  SITE_ADDRESS=watch.example.com, :8080
+#              PUBLIC_URL=https://watch.example.com
+#              COMPOSE_FILE=docker-compose.yml:docker-compose.https.yml
+# Ports 80/443 are often taken by the NAS itself (Synology, QNAP): then set e.g. HTTP_REDIRECT_PORT=8081 and
+# HTTPS_PORT=8443 and forward router port 80 -> 8081 and 443 -> 8443.
+services:
+  caddy:
+    ports:
+      - "${HTTP_REDIRECT_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"

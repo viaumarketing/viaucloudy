@@ -10,6 +10,8 @@
   "scripts": {
     "dev:server": "pnpm --filter @viaucloudy/server dev",
     "dev:web": "pnpm --filter @viaucloudy/web dev",
+    "stack": "bash scripts/dev-stack.sh",
+    "seed:demo": "pnpm --filter @viaucloudy/server seed:demo",
     "build": "pnpm -r --if-present build",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",

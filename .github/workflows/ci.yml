@@ -1,0 +1,123 @@
+# Continuous integration: typecheck, tests and production builds for every pull request and every push to main.
+# See docs/CI.md for what each job does and how to reproduce it locally.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Read-only token for every job; nothing here writes to the repository or a registry.
+permissions:
+  contents: read
+
+# A newer push to the same PR / branch cancels the run it supersedes.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+  # Colored output in logs.
+  FORCE_COLOR: '1'
+
+jobs:
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      # Every workspace package that defines a "typecheck" script (server, web, shared packages, and the
+      # mobile/TV apps once they exist).
+      - name: Typecheck all packages
+        run: pnpm -r --if-present typecheck
+
+  server:
+    name: Server tests & build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        # Same major version as the production stack (deploy/).
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      # Admin connection used by apps/server/test/setup/global-setup.ts to create a throw-away database per run.
+      TEST_DATABASE_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+
+      # The tests generate synthetic media (x264/x265/VP9/Opus/AAC) and probe/transcode it with the real binaries.
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg
+          ffmpeg -hide_banner -version | head -n 1
+
+      - name: Run server tests
+        run: pnpm --filter @viaucloudy/server test
+
+      - name: Build server bundle
+        run: |
+          pnpm --filter @viaucloudy/server build
+          test -f apps/server/dist/index.js
+          test -f apps/server/drizzle/meta/_journal.json
+
+      # Migrations are regenerated before a release (docs/DEVELOPMENT.md), so drift is only a warning here.
+      # The release workflow turns it into a hard failure.
+      - name: Check SQL migrations match the schema
+        run: .github/scripts/check-migrations.sh warn
+
+  unit:
+    name: Package & web unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      # Every workspace package with a "test" script except the server (which needs Postgres + ffmpeg and runs
+      # in its own job). New packages such as packages/app-core or apps/mobile are picked up automatically.
+      - name: Run tests
+        run: pnpm -r --if-present --filter '!@viaucloudy/server' test
+
+  web:
+    name: Web build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      # Next.js build cache (https://nextjs.org/docs/app/guides/ci-build-caching).
+      - name: Cache Next.js build
+        uses: actions/cache@v6
+        with:
+          path: apps/web/.next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/web/src/**', 'apps/web/public/**', 'apps/web/*.ts', 'apps/web/*.mjs', 'packages/*/src/**') }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+      - name: Build web app (next build)
+        run: pnpm --filter @viaucloudy/web build
+      - name: Check standalone output
+        run: test -f apps/web/.next/standalone/apps/web/server.js

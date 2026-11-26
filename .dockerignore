@@ -1,0 +1,55 @@
+# Build context for deploy/docker/*.Dockerfile (context = repository root).
+# The images only need the workspace manifests, the lockfile and the sources of
+# apps/server, apps/web and packages/*. Everything else stays out of the context.
+
+# VCS / editor / OS
+.git
+.github
+.vscode
+.idea
+**/.DS_Store
+
+# Dependencies and build output (rebuilt inside the image)
+**/node_modules
+apps/*/.next
+apps/*/dist
+apps/*/build
+apps/*/out
+packages/*/dist
+**/.turbo
+**/coverage
+**/*.tsbuildinfo
+
+# Apps that are not part of the Docker images
+apps/mobile
+apps/tv
+apps/tv-web
+**/.expo
+
+# Server tests and local dev data
+apps/server/test
+**/.data
+**/*.log
+**/.cache
+**/.claude
+
+# Secrets and runtime data - never send these to the Docker daemon
+**/.env
+**/.env.*
+!**/.env.example
+deploy/data
+deploy/backups
+deploy/restored-settings-*
+**/*.pem
+**/*.key
+**/*.crt
+**/*.csr
+**/id_rsa*
+**/id_ed25519*
+**/*.p8
+**/*.p12
+**/*.jks
+**/*.mobileprovision
+
+# Documentation is not needed inside the images
+docs

@@ -1,0 +1,406 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { apiError, deferred, FakeServer, networkFailure } from '../../test/fakeServer';
+import { IDS, kidsProfile, makeMe, makeTokens } from '../../test/fixtures';
+import { setup } from '../../test/setup';
+import { queryKeys } from '../query/keys';
+import { useDevices } from '../query/account';
+import { useHome } from '../query/catalog';
+import { createMemoryTokenStorage } from './tokenStorage';
+import { deriveSession } from './state';
+import { useSession, useSignIn } from './hooks';
+
+describe('bootstrap — web cookie mode', () => {
+  it('refreshes via the cookie, then loads /auth/me', async () => {
+    const me = makeMe();
+    const { session, server } = setup({ me, bootstrap: false });
+    await expect(session.bootstrap()).resolves.toEqual({ status: 'signedIn', me });
+
+    const [refresh] = server.callsTo('POST', '/auth/refresh');
+    expect(refresh!.body).toEqual({});
+    expect(refresh!.headers['x-client']).toBe('web');
+    expect(refresh!.credentials).toBe('include');
+    expect(server.callsTo('GET', '/auth/me')[0]!.headers.authorization).toBe('Bearer access-1');
+  });
+
+  it('is signed out when there is no valid cookie', async () => {
+    const server = new FakeServer().on('POST', '/auth/refresh', apiError(401, 'unauthorized'));
+    const { session } = setup({ server, bootstrap: false });
+    await expect(session.bootstrap()).resolves.toEqual({ status: 'signedOut', reason: 'initial' });
+    expect(server.callsTo('GET', '/auth/me')).toHaveLength(0);
+  });
+
+  it('reports an unreachable server as `error` and recovers on retry', async () => {
+    const server = new FakeServer().once('POST', '/auth/refresh', networkFailure);
+    const { session } = setup({ server, bootstrap: false });
+    const failed = await session.bootstrap();
+    expect(failed.status).toBe('error');
+
+    const me = makeMe();
+    server.on('POST', '/auth/refresh', makeTokens({ refreshToken: undefined })).on('GET', '/auth/me', me);
+    await expect(session.bootstrap()).resolves.toEqual({ status: 'signedIn', me });
+  });
+
+  it('shares one run between concurrent calls and is a no-op afterwards', async () => {
+    const { session, server } = setup({ me: makeMe(), bootstrap: false });
+    await Promise.all([session.bootstrap(), session.bootstrap()]);
+    await session.bootstrap();
+    expect(server.callsTo('POST', '/auth/refresh')).toHaveLength(1);
+  });
+
+  it('bootstraps from the provider on mount', async () => {
+    const { wrapper } = setup({ me: makeMe() });
+    const { result } = renderHook(() => useSession(), { wrapper });
+    expect(result.current.status).toBe('loading');
+    await waitFor(() => expect(result.current.status).toBe('signedIn'));
+    expect(result.current.profileId).toBe(IDS.adult);
+  });
+});
+
+describe('bootstrap — native token mode', () => {
+  it('uses a stored refresh token, persisting the rotated one', async () => {
+    const storage = createMemoryTokenStorage({ accessToken: null, refreshToken: 'stored-refresh' });
+    const me = makeMe();
+    const server = new FakeServer()
+      .on('POST', '/auth/refresh', makeTokens({ accessToken: 'fresh', refreshToken: 'rotated' }))
+      .on('GET', '/auth/me', me);
+    const { session } = setup({ server, storage, cookie: false, bootstrap: false });
+
+    await expect(session.bootstrap()).resolves.toEqual({ status: 'signedIn', me });
+    expect(server.callsTo('POST', '/auth/refresh')[0]!.body).toEqual({ refreshToken: 'stored-refresh' });
+    expect(server.callsTo('POST', '/auth/refresh')[0]!.headers['x-client']).toBeUndefined();
+    await expect(storage.load()).resolves.toEqual({ accessToken: 'fresh', refreshToken: 'rotated' });
+  });
+
+  it('goes straight to /auth/me with a stored access token', async () => {
+    const storage = createMemoryTokenStorage({ accessToken: 'stored-access', refreshToken: 'r' });
+    const server = new FakeServer().on('GET', '/auth/me', makeMe());
+    const { session } = setup({ server, storage, cookie: false, bootstrap: false });
+    expect((await session.bootstrap()).status).toBe('signedIn');
+    expect(server.callsTo('POST', '/auth/refresh')).toHaveLength(0);
+    expect(server.callsTo('GET', '/auth/me')[0]!.headers.authorization).toBe('Bearer stored-access');
+  });
+
+  it('signs out and clears storage when the stored session was revoked', async () => {
+    const storage = createMemoryTokenStorage({ accessToken: 'expired', refreshToken: 'revoked' });
+    const server = new FakeServer()
+      .on('GET', '/auth/me', apiError(401, 'unauthorized'))
+      .on('POST', '/auth/refresh', apiError(401, 'unauthorized'));
+    const { session } = setup({ server, storage, cookie: false, bootstrap: false });
+    await expect(session.bootstrap()).resolves.toEqual({ status: 'signedOut', reason: 'initial' });
+    await expect(storage.load()).resolves.toBeNull();
+  });
+
+  it('keeps the tokens when the refresh fails offline', async () => {
+    const storage = createMemoryTokenStorage({ accessToken: 'expired', refreshToken: 'still-valid' });
+    const server = new FakeServer()
+      .on('GET', '/auth/me', apiError(401, 'unauthorized'))
+      .on('POST', '/auth/refresh', networkFailure);
+    const { session } = setup({ server, storage, cookie: false, bootstrap: false });
+    expect((await session.bootstrap()).status).toBe('error');
+    await expect(storage.load()).resolves.toEqual({ accessToken: 'expired', refreshToken: 'still-valid' });
+  });
+
+  it('is signed out without any request when nothing is stored', async () => {
+    const server = new FakeServer();
+    const { session } = setup({ server, cookie: false, bootstrap: false });
+    await expect(session.bootstrap()).resolves.toEqual({ status: 'signedOut', reason: 'initial' });
+    expect(server.calls).toHaveLength(0);
+  });
+});
+
+describe('sign in / sign up / sign out', () => {
+  it('signs in with the client identity as device and loads me', async () => {
+    const me = makeMe({ profile: null });
+    const server = new FakeServer()
+      .on('POST', '/auth/refresh', apiError(401, 'unauthorized'))
+      .on('POST', '/auth/login', makeTokens({ refreshToken: undefined, profileId: null }))
+      .on('GET', '/auth/me', me);
+    const { session, wrapper } = setup({ server });
+    const { result } = renderHook(() => ({ view: useSession(), signIn: useSignIn() }), { wrapper });
+    await waitFor(() => expect(result.current.view.status).toBe('signedOut'));
+
+    await act(() =>
+      result.current.signIn.mutateAsync({ email: 'robin@example.test', password: 'hunter22!' }),
+    );
+    expect(server.callsTo('POST', '/auth/login')[0]!.body).toEqual({
+      email: 'robin@example.test',
+      password: 'hunter22!',
+      device: { name: 'Test browser', platform: 'web' },
+    });
+    expect(result.current.view).toMatchObject({
+      status: 'signedIn',
+      needsProfile: true,
+      profileId: null,
+      isEntitled: true,
+    });
+    expect(session.getSnapshot()).toEqual({ status: 'signedIn', me });
+  });
+
+  it('rejects a wrong password and stays signed out', async () => {
+    const server = new FakeServer().on('POST', '/auth/login', apiError(401, 'invalid_credentials'));
+    const { session } = setup({ server, bootstrap: false });
+    await expect(session.signIn({ email: 'a@b.test', password: 'nope' })).rejects.toMatchObject({
+      code: 'invalid_credentials',
+    });
+    expect(session.getSnapshot().status).toBe('loading');
+  });
+
+  it('signs up (register) and signs in', async () => {
+    const server = new FakeServer()
+      .on('POST', '/auth/register', makeTokens())
+      .on('GET', '/auth/me', makeMe());
+    const { session } = setup({ server, bootstrap: false });
+    await session.signUp({ email: 'new@example.test', password: 'long-enough', displayName: 'Nova' });
+    expect(server.callsTo('POST', '/auth/register')[0]!.body).toMatchObject({
+      email: 'new@example.test',
+      displayName: 'Nova',
+    });
+    expect(session.getSnapshot().status).toBe('signedIn');
+  });
+
+  it('signs out at once, revokes the session and clears tokens and the query cache', async () => {
+    const storage = createMemoryTokenStorage({ accessToken: 'a', refreshToken: 'r' });
+    const logout = deferred<unknown>();
+    const server = new FakeServer()
+      .on('GET', '/auth/me', makeMe())
+      .on('POST', '/auth/logout', () => logout.promise);
+    const { session, wrapper, queryClient, api } = setup({ server, storage, cookie: false });
+    renderHook(() => useSession(), { wrapper });
+    await waitFor(() => expect(session.getSnapshot().status).toBe('signedIn'));
+    queryClient.setQueryData(queryKeys.account.devices(), []);
+
+    const done = session.signOut();
+    expect(session.getSnapshot()).toEqual({ status: 'signedOut', reason: 'signed_out' });
+    expect(queryClient.getQueryData(queryKeys.account.devices())).toBeUndefined();
+    logout.resolve({ ok: true });
+    await done;
+    expect(server.callsTo('POST', '/auth/logout')[0]!.headers.authorization).toBe('Bearer a');
+    await expect(storage.load()).resolves.toBeNull();
+    expect(await api.http.tokens.get()).toEqual({ accessToken: null, refreshToken: null });
+  });
+
+  it('a slow /auth/me never resurrects a signed-out session', async () => {
+    const me = deferred<unknown>();
+    const server = new FakeServer()
+      .on('POST', '/auth/login', makeTokens())
+      .on('GET', '/auth/me', () => me.promise)
+      .on('POST', '/auth/logout', { ok: true });
+    const { session } = setup({ server, bootstrap: false });
+    const signingIn = session.signIn({ email: 'a@b.test', password: 'x' });
+    await waitFor(() => expect(server.callsTo('GET', '/auth/me')).toHaveLength(1));
+    await session.signOut();
+    me.resolve(makeMe());
+    await signingIn;
+    expect(session.getSnapshot()).toEqual({ status: 'signedOut', reason: 'signed_out' });
+  });
+});
+
+describe('session expiry', () => {
+  it('signs out and clears the cache when a refresh is rejected', async () => {
+    // Bootstrap refreshes fine; afterwards the access token is rejected and the cookie was revoked.
+    const server = new FakeServer()
+      .once('POST', '/auth/refresh', makeTokens({ refreshToken: undefined }))
+      .on('POST', '/auth/refresh', apiError(401, 'unauthorized'))
+      .on('GET', '/auth/me', makeMe())
+      .on('GET', '/devices', apiError(401, 'unauthorized'));
+    const { session, wrapper, queryClient } = setup({ server });
+    queryClient.setQueryData(queryKeys.public.plans(), []);
+    const { result } = renderHook(() => ({ session: useSession(), devices: useDevices() }), { wrapper });
+
+    await waitFor(() => expect(result.current.session.status).toBe('signedOut'));
+    expect(session.getSnapshot()).toEqual({ status: 'signedOut', reason: 'expired' });
+    expect(server.callsTo('POST', '/auth/refresh')).toHaveLength(2);
+    expect(queryClient.getQueryData(queryKeys.public.plans())).toBeUndefined();
+  });
+
+  it('survives a refresh that fails because the network dropped', async () => {
+    const server = new FakeServer()
+      .once('POST', '/auth/refresh', makeTokens({ refreshToken: undefined }))
+      .on('POST', '/auth/refresh', networkFailure)
+      .on('GET', '/auth/me', makeMe())
+      .on('GET', '/devices', apiError(401, 'unauthorized'));
+    const { session, wrapper } = setup({ server });
+    const { result } = renderHook(() => useDevices(), { wrapper });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    await session.handleSessionExpired();
+    expect(session.getSnapshot().status).toBe('signedIn');
+  });
+});
+
+describe('profile selection', () => {
+  async function signedIn() {
+    const server = new FakeServer()
+      .on('POST', '/auth/refresh', makeTokens({ refreshToken: undefined }))
+      .on('GET', '/auth/me', makeMe());
+    const ctx = setup({ server });
+    renderHook(() => useSession(), { wrapper: ctx.wrapper });
+    await waitFor(() => expect(ctx.session.getSnapshot().status).toBe('signedIn'));
+    return ctx;
+  }
+
+  it('surfaces PIN problems as results', async () => {
+    const { session, server } = await signedIn();
+    server.once('POST', '/auth/profile', apiError(403, 'profile_pin_required'));
+    server.once('POST', '/auth/profile', apiError(403, 'invalid_pin'));
+    server.once('POST', '/auth/profile', apiError(429, 'rate_limited'));
+    await expect(session.selectProfile(IDS.kids)).resolves.toEqual({ ok: false, reason: 'pin_required' });
+    await expect(session.selectProfile(IDS.kids, { pin: '0000' })).resolves.toEqual({
+      ok: false,
+      reason: 'invalid_pin',
+    });
+    await expect(session.selectProfile(IDS.kids, { pin: '0001' })).resolves.toEqual({
+      ok: false,
+      reason: 'rate_limited',
+    });
+    expect(server.callsTo('POST', '/auth/profile').map((c) => c.body)).toEqual([
+      { profileId: IDS.kids },
+      { profileId: IDS.kids, pin: '0000' },
+      { profileId: IDS.kids, pin: '0001' },
+    ]);
+    expect(deriveSession(session.getSnapshot()).profileId).toBe(IDS.adult);
+  });
+
+  it('rejects other failures', async () => {
+    const { session, server } = await signedIn();
+    server.once('POST', '/auth/profile', apiError(404, 'not_found'));
+    await expect(session.selectProfile(IDS.kids)).rejects.toMatchObject({ code: 'not_found' });
+  });
+
+  it('switches profile, stores the new token and drops profile-scoped caches', async () => {
+    const { session, server, queryClient, api } = await signedIn();
+    queryClient.setQueryData(queryKeys.profile.home(IDS.adult), { billboard: null, rows: [] });
+    queryClient.setQueryData(queryKeys.account.profiles(), []);
+    const kidsMe = makeMe({ profile: kidsProfile() });
+    server.once(
+      'POST',
+      '/auth/profile',
+      makeTokens({ accessToken: 'kids-token', refreshToken: undefined, profileId: IDS.kids }),
+    );
+    server.on('GET', '/auth/me', kidsMe);
+
+    await expect(session.selectProfile(IDS.kids, { pin: '1234' })).resolves.toEqual({ ok: true, me: kidsMe });
+    expect(deriveSession(session.getSnapshot())).toMatchObject({ profileId: IDS.kids, isKidsProfile: true });
+    expect((await api.http.tokens.get()).accessToken).toBe('kids-token');
+    expect(queryClient.getQueryData(queryKeys.profile.home(IDS.adult))).toBeUndefined();
+    expect(queryClient.getQueryData(queryKeys.account.profiles())).toEqual([]);
+  });
+
+  it('keys catalog queries by the active profile', async () => {
+    const server = new FakeServer()
+      .on('POST', '/auth/refresh', makeTokens({ refreshToken: undefined }))
+      .on('GET', '/auth/me', makeMe())
+      .on('GET', '/catalog/home', { billboard: null, rows: [] });
+    const { wrapper, queryClient } = setup({ server });
+    const { result } = renderHook(() => useHome(), { wrapper });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(queryClient.getQueryCache().find({ queryKey: queryKeys.profile.home(IDS.adult) })).toBeDefined();
+  });
+});
+
+describe('derived helpers', () => {
+  it('derives entitlement, staff and kids flags', () => {
+    const inactive = makeMe({ entitlements: { ...makeMe().entitlements, active: false } });
+    expect(deriveSession({ status: 'signedIn', me: inactive }).isEntitled).toBe(false);
+
+    const admin = makeMe({
+      user: { ...makeMe().user, role: 'admin' },
+      entitlements: { ...inactive.entitlements, isStaff: true },
+    });
+    expect(deriveSession({ status: 'signedIn', me: admin })).toMatchObject({
+      isStaff: true,
+      isEntitled: true,
+      isOwner: false,
+    });
+
+    const owner = makeMe({ user: { ...makeMe().user, role: 'owner' } });
+    expect(deriveSession({ status: 'signedIn', me: owner })).toMatchObject({ isStaff: true, isOwner: true });
+
+    expect(deriveSession({ status: 'signedIn', me: makeMe({ profile: kidsProfile() }) }).isKidsProfile).toBe(
+      true,
+    );
+    expect(deriveSession({ status: 'signedOut', reason: 'initial' })).toMatchObject({
+      isSignedIn: false,
+      needsProfile: false,
+      isEntitled: false,
+      isStaff: false,
+      me: null,
+    });
+  });
+
+  it('is referentially stable per state', () => {
+    const state = { status: 'signedIn', me: makeMe() } as const;
+    expect(deriveSession(state)).toBe(deriveSession(state));
+  });
+});
+
+describe('refreshMe & patchMe', () => {
+  it('reloads me, latest response wins', async () => {
+    const first = deferred<unknown>();
+    const second = deferred<unknown>();
+    const server = new FakeServer()
+      .on('POST', '/auth/refresh', makeTokens({ refreshToken: undefined }))
+      .once('GET', '/auth/me', makeMe());
+    const { session } = setup({ server, bootstrap: false });
+    await session.bootstrap();
+    server.once('GET', '/auth/me', () => first.promise).once('GET', '/auth/me', () => second.promise);
+
+    const a = session.refreshMe();
+    const b = session.refreshMe();
+    second.resolve(makeMe({ user: { ...makeMe().user, displayName: 'Newest' } }));
+    await b;
+    first.resolve(makeMe({ user: { ...makeMe().user, displayName: 'Stale' } }));
+    await a;
+    expect(deriveSession(session.getSnapshot()).user?.displayName).toBe('Newest');
+  });
+
+  it('resolves null instead of rejecting when offline', async () => {
+    const { session, server } = setup({ me: makeMe(), bootstrap: false });
+    await session.bootstrap();
+    server.on('GET', '/auth/me', networkFailure);
+    await expect(session.refreshMe()).resolves.toBeNull();
+    expect(session.getSnapshot().status).toBe('signedIn');
+  });
+
+  it('patches me locally', async () => {
+    const { session } = setup({ me: makeMe(), bootstrap: false });
+    await session.bootstrap();
+    session.patchMe((me) => ({ ...me, user: { ...me.user, displayName: 'Patched' } }));
+    expect(deriveSession(session.getSnapshot()).user?.displayName).toBe('Patched');
+  });
+});
+
+describe('cross-tab', () => {
+  it('signing out in one tab signs the other tabs out', async () => {
+    const { createWebTokenStorage } = await import('../web');
+    // One backend and one cookie jar shared by both tabs: logging out clears the refresh cookie.
+    let cookie = true;
+    const server = new FakeServer()
+      .on('POST', '/auth/refresh', () =>
+        cookie ? makeTokens({ refreshToken: undefined }) : apiError(401, 'unauthorized'),
+      )
+      .on('GET', '/auth/me', makeMe())
+      .on('POST', '/auth/logout', () => {
+        cookie = false;
+        return { ok: true };
+      });
+    const tab = () =>
+      setup({ server, storage: createWebTokenStorage({ channelName: 'vc-cross-tab' }), bootstrap: false });
+    const a = tab();
+    const b = tab();
+    await Promise.all([a.session.bootstrap(), b.session.bootstrap()]);
+    expect(b.session.getSnapshot().status).toBe('signedIn');
+
+    await a.session.signOut();
+    await waitFor(() =>
+      expect(b.session.getSnapshot()).toEqual({ status: 'signedOut', reason: 'signed_out' }),
+    );
+    expect(await b.api.http.tokens.get()).toEqual({ accessToken: null, refreshToken: null });
+    // A late "updated" from before the sign-out makes a tab re-check the cookie, which is gone now.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(a.session.getSnapshot().status).toBe('signedOut');
+    expect(b.session.getSnapshot().status).toBe('signedOut');
+    a.session.destroy();
+    b.session.destroy();
+  });
+});

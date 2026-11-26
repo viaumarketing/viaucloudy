@@ -1,0 +1,177 @@
+# Builds the two container images NAS users run, for linux/amd64 and linux/arm64:
+#   ghcr.io/viaumarketing/viaucloudy-server   (deploy/docker/server.Dockerfile)
+#   ghcr.io/viaumarketing/viaucloudy-web      (deploy/docker/web.Dockerfile)
+#
+#   pull request  -> build both architectures + smoke test, nothing is pushed
+#   push to main  -> push :latest and :sha-<short sha>
+#   v* tag        -> push :1.2.3, :1.2, :1 and :stable (called from release.yml, which publishes the
+#                    GitHub release only after the images are on GHCR)
+#
+# See docs/CI.md.
+name: Docker images
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Explicit prefix: when called from release.yml this must not share a group with the caller.
+  group: docker-images-${{ github.event.pull_request.number || github.ref }}
+  # Never cancel a release build; superseded PR / main builds are cancelled.
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  image:
+    name: ${{ matrix.image }} image
+    runs-on: ubuntu-24.04
+    # arm64 is emulated with QEMU, which is several times slower than native.
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: server
+            title: ViauCloudy server
+            # Keep in sync with the LABELs in the Dockerfiles (metadata-action labels override them).
+            description: 'ViauCloudy media server and API: library scanning, metadata, HLS streaming with hardware transcoding, accounts and subscriptions'
+          - image: web
+            title: ViauCloudy web
+            description: ViauCloudy website - storefront, web player and admin dashboard (Next.js).
+    env:
+      PUSH: ${{ github.event_name != 'pull_request' }}
+      DOCKERFILE: deploy/docker/${{ matrix.image }}.Dockerfile
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Registry paths must be lowercase. For the main repository this is ghcr.io/viaumarketing/...; a fork
+      # publishes to its own namespace.
+      - name: Compute image name and version
+        id: vars
+        env:
+          OWNER: ${{ github.repository_owner }}
+          IMAGE_SUFFIX: ${{ matrix.image }}
+        run: |
+          image="ghcr.io/${OWNER,,}/viaucloudy-${IMAGE_SUFFIX}"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="$(jq -r .version package.json)-dev.${GITHUB_SHA::7}"
+          fi
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Image: $image  Version: $version"
+
+      - name: Set up QEMU (arm64 emulation)
+        uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm64
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GitHub Container Registry
+        if: env.PUSH == 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          # The job's own token (also when this workflow is called from release.yml); no PAT needed.
+          password: ${{ github.token }}
+
+      - name: Docker metadata (tags, labels, annotations)
+        id: meta
+        uses: docker/metadata-action@v6
+        env:
+          # Put the annotations on the multi-arch index too, so GHCR shows the description.
+          DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
+        with:
+          images: ${{ steps.vars.outputs.image }}
+          flavor: |
+            latest=false
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}},enable=${{ !startsWith(github.ref, 'refs/tags/v0.') }}
+            type=raw,value=stable,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-') }}
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,format=short
+            type=ref,event=pr
+          labels: |
+            org.opencontainers.image.title=${{ matrix.title }}
+            org.opencontainers.image.description=${{ matrix.description }}
+            org.opencontainers.image.version=${{ steps.vars.outputs.version }}
+            org.opencontainers.image.documentation=${{ github.server_url }}/${{ github.repository }}/tree/main/deploy
+          annotations: |
+            org.opencontainers.image.title=${{ matrix.title }}
+            org.opencontainers.image.description=${{ matrix.description }}
+            org.opencontainers.image.version=${{ steps.vars.outputs.version }}
+
+      # 1) Native amd64 build loaded into the local Docker engine and started like a NAS would start it.
+      - name: Build linux/amd64 for the smoke test
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ${{ env.DOCKERFILE }}
+          platforms: linux/amd64
+          load: true
+          tags: viaucloudy-${{ matrix.image }}:smoke
+          build-args: |
+            VERSION=${{ steps.vars.outputs.version }}
+            REVISION=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          provenance: false
+          sbom: false
+
+      - name: Smoke test
+        env:
+          EXPECT_VERSION: ${{ steps.vars.outputs.version }}
+        run: .github/scripts/smoke-test.sh "${{ matrix.image }}" "viaucloudy-${{ matrix.image }}:smoke"
+
+      # 2) Multi-arch build (amd64 layers come from the cache of step 1) with SLSA provenance + SBOM
+      #    attestations. Pushed except on pull requests. The Dockerfiles build their JavaScript on the runner's
+      #    platform (BUILDPLATFORM), so QEMU is only needed for the arm64 native modules / apt steps.
+      #    VERSION becomes APP_VERSION (reported by GET /api/v1/health); labels from metadata-action override
+      #    the Dockerfile LABELs, so no CREATED build arg is needed.
+      - name: Build linux/amd64 + linux/arm64${{ env.PUSH == 'true' && ' and push' || '' }}
+        id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ${{ env.DOCKERFILE }}
+          platforms: linux/amd64,linux/arm64
+          push: ${{ env.PUSH == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+          build-args: |
+            VERSION=${{ steps.vars.outputs.version }}
+            REVISION=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+          provenance: mode=max
+          sbom: true
+
+      - name: Summary
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          IMAGE_NAME: ${{ matrix.image }}
+        run: |
+          {
+            echo "### viaucloudy-${IMAGE_NAME}"
+            if [ "$PUSH" = "true" ]; then echo "Pushed (linux/amd64, linux/arm64), digest \`${DIGEST}\`:"; else echo "Built, not pushed (pull request). Tags it would get:"; fi
+            echo '```'
+            echo "$TAGS"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

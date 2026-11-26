@@ -1,0 +1,369 @@
+#!/usr/bin/env bash
+# ViauCloudy installer for a NAS or Linux server with Docker (run over SSH).
+#
+#   curl -fsSL https://raw.githubusercontent.com/viaumarketing/viaucloudy/main/deploy/scripts/install.sh | sudo bash
+# or, from a copy of the repository:
+#   sudo ./deploy/scripts/install.sh
+#
+# It creates the ViauCloudy folder, writes docker-compose.yml, the add-on files, caddy/Caddyfile, the
+# helper scripts and a .env with a generated database password, asks for your media folder, port and
+# address, then starts everything. Run it again at any time: an existing .env is never overwritten.
+#
+# Non-interactive example:
+#   sudo ./install.sh --yes --dir /volume1/docker/viaucloudy --media /volume1/video \
+#        --port 8080 --public-url http://192.168.1.10:8080 --hw intel
+set -euo pipefail
+
+REPO_RAW_BASE=${VIAUCLOUDY_RAW_BASE:-https://raw.githubusercontent.com/viaumarketing/viaucloudy}
+FILES=(
+  docker-compose.yml docker-compose.vaapi.yml docker-compose.nvidia.yml docker-compose.tmpfs.yml
+  docker-compose.https.yml .env.example caddy/Caddyfile README.md
+  scripts/_common.sh scripts/install.sh scripts/backup.sh scripts/restore.sh scripts/update.sh
+)
+
+log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33mWARNING:\033[0m %s\n' "$*" >&2; }
+die() {
+  printf '\033[1;31mERROR:\033[0m %s\n' "$*" >&2
+  exit 1
+}
+
+usage() {
+  sed -n '2,15p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'
+  cat <<'EOF'
+
+Options:
+  --dir DIR            install folder (default depends on the NAS, e.g. /volume1/docker/viaucloudy)
+  --media DIR          folder with your movies and TV shows (mounted read-only)
+  --port PORT          port for the website (default 8080)
+  --public-url URL     address people use, e.g. http://192.168.1.10:8080 or https://watch.example.com
+  --puid ID --pgid ID  user/group that owns ViauCloudy's files (default: the user who ran sudo)
+  --tz ZONE            time zone, e.g. Europe/Amsterdam (default: the NAS time zone)
+  --hw MODE            hardware transcoding: none | intel | amd | nvidia (default: detected)
+  --tunnel-token TOKEN enable Cloudflare Tunnel with this token
+  --version TAG        image version (default: latest)
+  --ref REF            git branch/tag to download the files from (default: main)
+  --no-start           only write the files, do not start ViauCloudy
+  -y, --yes            do not ask questions, use the options and defaults
+  -h, --help           show this help
+EOF
+}
+
+# ------------------------------------------------------------------------------------------------------
+# Options
+# ------------------------------------------------------------------------------------------------------
+opt_dir="" opt_media="" opt_port="" opt_url="" opt_puid="" opt_pgid="" opt_tz="" opt_hw="" opt_token=""
+opt_version="" opt_ref=main start=1 assume_yes=0
+while (($#)); do
+  case $1 in
+    --dir) opt_dir=${2:?--dir needs a folder}; shift 2 ;;
+    --media) opt_media=${2:?--media needs a folder}; shift 2 ;;
+    --port) opt_port=${2:?--port needs a number}; shift 2 ;;
+    --public-url) opt_url=${2:?--public-url needs a URL}; shift 2 ;;
+    --puid) opt_puid=${2:?--puid needs a number}; shift 2 ;;
+    --pgid) opt_pgid=${2:?--pgid needs a number}; shift 2 ;;
+    --tz) opt_tz=${2:?--tz needs a time zone}; shift 2 ;;
+    --hw) opt_hw=${2:?--hw needs none, intel, amd or nvidia}; shift 2 ;;
+    --tunnel-token) opt_token=${2:?--tunnel-token needs a token}; shift 2 ;;
+    --version) opt_version=${2:?--version needs a tag}; shift 2 ;;
+    --ref) opt_ref=${2:?--ref needs a branch or tag}; shift 2 ;;
+    --no-start) start=0; shift ;;
+    -y | --yes) assume_yes=1; shift ;;
+    -h | --help) usage; exit 0 ;;
+    *) die "unknown option '$1' (see --help)" ;;
+  esac
+done
+
+# Questions are read from the terminal, which also works with "curl ... | sudo bash".
+# Answers (filled in by ask)
+install_dir="" media_path="" http_port="" public_url="" puid="" pgid="" tz="" hw="" tunnel_token=""
+
+interactive=0
+if ((!assume_yes)) && [[ -r /dev/tty ]] && { exec 3</dev/tty; } 2>/dev/null; then interactive=1; fi
+
+# ask VAR "Question" "default" - reads from the terminal, or keeps the default when not interactive.
+ask() {
+  local __var=$1 question=$2 default=${3-} reply=""
+  if ((interactive)); then
+    if [[ -n $default ]]; then
+      printf '%s [%s]: ' "$question" "$default" >&2
+    else
+      printf '%s: ' "$question" >&2
+    fi
+    IFS= read -r reply <&3 || true
+  fi
+  printf -v "$__var" '%s' "${reply:-$default}"
+}
+
+is_uint() { [[ $1 =~ ^[0-9]+$ ]]; }
+
+# ------------------------------------------------------------------------------------------------------
+# Checks
+# ------------------------------------------------------------------------------------------------------
+command -v docker >/dev/null 2>&1 || die "Docker is not installed. Install it first (Synology: Package Center > Container Manager; QNAP: Container Station; Linux: https://docs.docker.com/engine/install/)."
+docker info >/dev/null 2>&1 || die "cannot talk to Docker. Run this installer with sudo (or as root)."
+if docker compose version >/dev/null 2>&1; then
+  compose_cmd=(docker compose)
+elif command -v docker-compose >/dev/null 2>&1 && docker-compose version 2>/dev/null | grep -q 'v2\.'; then
+  compose_cmd=(docker-compose)
+else
+  die "Docker Compose v2 is required (update Docker / Container Manager)."
+fi
+
+# ------------------------------------------------------------------------------------------------------
+# Defaults that depend on the system
+# ------------------------------------------------------------------------------------------------------
+is_truenas() { command -v midclt >/dev/null 2>&1; }
+
+default_dir() {
+  if is_truenas; then
+    return 0 # no safe default: the system disk is replaced on updates, the folder must be on a pool
+  elif [[ -d /volume1 && -f /etc/synoinfo.conf ]]; then
+    echo /volume1/docker/viaucloudy # Synology
+  elif [[ -d /share/Container ]]; then
+    echo /share/Container/viaucloudy # QNAP
+  elif [[ -d /mnt/user/appdata ]]; then
+    echo /mnt/user/appdata/viaucloudy # Unraid
+  elif [[ -w /opt ]]; then
+    echo /opt/viaucloudy
+  else
+    echo "$HOME/viaucloudy"
+  fi
+}
+
+default_media() {
+  local d
+  for d in /volume1/video /volume1/Video /share/Multimedia /share/Video /mnt/user/media /mnt/user/Media /srv/media; do
+    if [[ -d $d ]]; then
+      echo "$d"
+      return 0
+    fi
+  done
+  return 0
+}
+
+default_tz() {
+  local tz=""
+  if command -v timedatectl >/dev/null 2>&1; then tz=$(timedatectl show -p Timezone --value 2>/dev/null || true); fi
+  if [[ -z $tz && -f /etc/timezone ]]; then tz=$(head -n 1 /etc/timezone); fi
+  if [[ -z $tz && -L /etc/localtime ]]; then tz=$(readlink /etc/localtime | sed 's|.*/zoneinfo/||'); fi
+  [[ $tz == */* || $tz == UTC ]] || tz=Etc/UTC
+  echo "$tz"
+}
+
+default_ip() {
+  local ip=""
+  if command -v ip >/dev/null 2>&1; then
+    ip=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit }}')
+  fi
+  if [[ -z $ip ]] && command -v hostname >/dev/null 2>&1; then ip=$(hostname -I 2>/dev/null | awk '{print $1}' || true); fi
+  echo "${ip:-localhost}"
+}
+
+default_hw() {
+  local vendor
+  if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi -L >/dev/null 2>&1; then
+    echo nvidia
+  elif [[ -e /dev/dri/renderD128 ]]; then
+    vendor=$(cat /sys/class/drm/renderD128/device/vendor 2>/dev/null || true)
+    if [[ $vendor == 0x1002 ]]; then echo amd; else echo intel; fi
+  else
+    echo none
+  fi
+}
+
+random_password() {
+  if command -v openssl >/dev/null 2>&1; then
+    openssl rand -hex 24
+  else
+    LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 40
+  fi
+}
+
+# ------------------------------------------------------------------------------------------------------
+# Questions
+# ------------------------------------------------------------------------------------------------------
+echo
+echo "ViauCloudy installer"
+echo "--------------------"
+ask install_dir "Install folder" "${opt_dir:-$(default_dir)}"
+if [[ -z $install_dir ]]; then
+  die "choose a folder on one of your pools with --dir, e.g. --dir /mnt/tank/apps/viaucloudy (TrueNAS: the system disk is replaced on updates)"
+fi
+[[ $install_dir == /* ]] || install_dir=$PWD/$install_dir
+if is_truenas && [[ $install_dir != /mnt/* ]]; then
+  warn "$install_dir is not on a TrueNAS pool (/mnt/...): it may be lost on the next TrueNAS update"
+fi
+env_file=$install_dir/.env
+existing_env=0
+[[ -f $env_file ]] && existing_env=1
+
+if ((existing_env)); then
+  log "Found an existing $env_file - keeping your settings (only the program files are refreshed)"
+  [[ -z $opt_media$opt_port$opt_url$opt_puid$opt_pgid$opt_tz$opt_hw$opt_token ]] ||
+    warn "options such as --media/--port are ignored for an existing install; edit $env_file instead"
+else
+  ask media_path "Folder with your movies and TV shows" "${opt_media:-$(default_media)}"
+  [[ -n $media_path ]] || die "a media folder is required (--media)"
+  [[ -d $media_path ]] || die "the media folder '$media_path' does not exist"
+  media_path=$(cd "$media_path" && pwd)
+
+  ask http_port "Port for the website" "${opt_port:-8080}"
+  if ! is_uint "$http_port" || ((http_port < 1 || http_port > 65535)); then die "invalid port '$http_port'"; fi
+  if command -v ss >/dev/null 2>&1 && [[ -n $(ss -Hltn "sport = :$http_port" 2>/dev/null) ]]; then
+    warn "port $http_port is already in use on this machine - ViauCloudy will not start on it." \
+      "Run the installer again with another port (--port), or change HTTP_PORT in .env afterwards."
+  fi
+
+  ask public_url "Address people will use to open ViauCloudy" "${opt_url:-http://$(default_ip):$http_port}"
+  [[ $public_url =~ ^https?://[^[:space:]]+$ ]] || die "the address must start with http:// or https://"
+  public_url=${public_url%/}
+
+  default_uid=${SUDO_UID:-$(id -u)}
+  default_gid=${SUDO_GID:-$(id -g)}
+  [[ $default_uid == 0 ]] && default_uid=1000 && default_gid=1000
+  ask puid "User id that owns ViauCloudy's files (PUID)" "${opt_puid:-$default_uid}"
+  ask pgid "Group id (PGID)" "${opt_pgid:-$default_gid}"
+  if ! is_uint "$puid" || ! is_uint "$pgid"; then die "PUID and PGID must be numbers"; fi
+
+  ask tz "Time zone" "${opt_tz:-$(default_tz)}"
+
+  detected_hw=$(default_hw)
+  ask hw "Hardware transcoding (none / intel / amd / nvidia)" "${opt_hw:-$detected_hw}"
+  case $hw in none | intel | amd | nvidia) ;; *) die "--hw must be none, intel, amd or nvidia" ;; esac
+
+  tunnel_token=$opt_token
+  if [[ -z $tunnel_token ]] && ((interactive)); then
+    ask tunnel_token "Cloudflare Tunnel token (leave empty to skip)" ""
+  fi
+fi
+
+# ------------------------------------------------------------------------------------------------------
+# Files
+# ------------------------------------------------------------------------------------------------------
+script_dir=""
+if [[ -n ${BASH_SOURCE[0]:-} && -f ${BASH_SOURCE[0]} ]]; then script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); fi
+local_source=""
+if [[ -n $script_dir && -f $script_dir/../docker-compose.yml && -f $script_dir/../caddy/Caddyfile ]]; then
+  local_source=$(cd "$script_dir/.." && pwd)
+fi
+
+fetch() { # fetch <relative path> <destination>
+  if [[ -n $local_source ]]; then
+    cp "$local_source/$1" "$2"
+  elif command -v curl >/dev/null 2>&1; then
+    curl -fsSL "$REPO_RAW_BASE/$opt_ref/deploy/$1" -o "$2"
+  elif command -v wget >/dev/null 2>&1; then
+    wget -qO "$2" "$REPO_RAW_BASE/$opt_ref/deploy/$1"
+  else
+    die "curl or wget is needed to download the files"
+  fi
+}
+
+mkdir -p "$install_dir/caddy" "$install_dir/scripts"
+if [[ -n $local_source && $local_source == "$install_dir" ]]; then
+  log "Using the files in $install_dir"
+else
+  log "Writing files to $install_dir${local_source:+ (from $local_source)}"
+  for f in "${FILES[@]}"; do
+    tmp=$(mktemp "$install_dir/.download.XXXXXX")
+    fetch "$f" "$tmp" || {
+      rm -f "$tmp"
+      die "could not get $f"
+    }
+    if [[ -f $install_dir/$f ]] && ! cmp -s "$tmp" "$install_dir/$f"; then
+      cp -p "$install_dir/$f" "$install_dir/$f.bak"
+      warn "$f was replaced by the new version (your previous copy is $f.bak)"
+    fi
+    mv "$tmp" "$install_dir/$f"
+  done
+  chmod 755 "$install_dir"/scripts/*.sh
+  chmod 644 "$install_dir"/docker-compose*.yml "$install_dir/.env.example" "$install_dir/caddy/Caddyfile"
+fi
+
+# ------------------------------------------------------------------------------------------------------
+# .env
+# ------------------------------------------------------------------------------------------------------
+set_env() { # set_env KEY VALUE - replaces "KEY=" or "#KEY=" (first match) or appends
+  local tmp
+  tmp=$(mktemp "$env_file.XXXXXX")
+  KEY=$1 VALUE=$2 awk '
+    BEGIN { k = ENVIRON["KEY"]; v = ENVIRON["VALUE"] }
+    !done && ($0 ~ "^[[:space:]]*#?[[:space:]]*" k "=") { print k "=" v; done = 1; next }
+    { print }
+    END { if (!done) print k "=" v }' "$env_file" >"$tmp"
+  mv "$tmp" "$env_file"
+}
+
+if ((!existing_env)); then
+  log "Creating .env"
+  umask 077
+  cp "$install_dir/.env.example" "$env_file"
+  umask 022
+  set_env POSTGRES_PASSWORD "$(random_password)"
+  set_env MEDIA_PATH "$media_path"
+  set_env PUBLIC_URL "$public_url"
+  set_env HTTP_PORT "$http_port"
+  set_env PUID "$puid"
+  set_env PGID "$pgid"
+  set_env TZ "$tz"
+  [[ -n $opt_version ]] && set_env VIAUCLOUDY_VERSION "$opt_version"
+  compose_files=docker-compose.yml
+  case $hw in
+    intel | amd) compose_files+=:docker-compose.vaapi.yml ;;
+    nvidia) compose_files+=:docker-compose.nvidia.yml ;;
+  esac
+  [[ $compose_files == docker-compose.yml ]] || set_env COMPOSE_FILE "$compose_files"
+  if [[ -n $tunnel_token ]]; then
+    set_env TUNNEL_TOKEN "$tunnel_token"
+    set_env COMPOSE_PROFILES tunnel
+  fi
+  chmod 600 "$env_file"
+elif [[ -n $opt_version ]]; then
+  set_env VIAUCLOUDY_VERSION "$opt_version"
+fi
+
+# Data folders, owned by the PUID user so the server can write without fixing permissions first.
+data_path=$(awk -F= '/^DATA_PATH=/ { v = $2 } END { print v }' "$env_file")
+data_path=${data_path:-./data}
+[[ $data_path == /* ]] || data_path=$install_dir/${data_path#./}
+mkdir -p "$data_path/config" "$data_path/transcode" "$data_path/caddy"
+if [[ $(id -u) == 0 ]]; then
+  uid=$(awk -F= '/^PUID=/ { v = $2 } END { print v }' "$env_file")
+  gid=$(awk -F= '/^PGID=/ { v = $2 } END { print v }' "$env_file")
+  chown "${uid:-1000}:${gid:-1000}" "$data_path/config" "$data_path/transcode" 2>/dev/null || true
+fi
+
+# ------------------------------------------------------------------------------------------------------
+# Start
+# ------------------------------------------------------------------------------------------------------
+cd "$install_dir"
+"${compose_cmd[@]}" config -q || die "the configuration is not valid - check $env_file"
+
+if ((!start)); then
+  log "Files are ready in $install_dir. Start ViauCloudy with:  cd $install_dir && ${compose_cmd[*]} up -d"
+  exit 0
+fi
+
+log "Downloading images (this can take a few minutes)"
+"${compose_cmd[@]}" pull --ignore-buildable
+log "Starting ViauCloudy"
+"${compose_cmd[@]}" up -d --remove-orphans
+
+log "Waiting for the server to become ready"
+for _ in $(seq 1 60); do
+  id=$("${compose_cmd[@]}" ps -q server 2>/dev/null || true)
+  status=$([[ -n $id ]] && docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$id" 2>/dev/null || true)
+  [[ $status == healthy ]] && break
+  sleep 5
+done
+url=$(awk -F= '/^PUBLIC_URL=/ { v = $2 } END { print v }' "$env_file")
+if [[ $status == healthy ]]; then
+  echo
+  log "ViauCloudy is running. Open $url and create the owner account."
+else
+  warn "the server is not healthy yet. Check the logs with:  cd $install_dir && ${compose_cmd[*]} logs server"
+fi
+echo "    Folder:   $install_dir   (settings in .env, data in ${data_path})"
+echo "    Backup:   sudo $install_dir/scripts/backup.sh"
+echo "    Update:   sudo $install_dir/scripts/update.sh"

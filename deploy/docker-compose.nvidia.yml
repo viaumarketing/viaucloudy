@@ -1,0 +1,21 @@
+# Hardware transcoding with an NVIDIA GPU (NVENC / NVDEC).
+#
+# Needs the NVIDIA driver and the NVIDIA Container Toolkit on the NAS (Unraid: "Nvidia-Driver" plugin;
+# TrueNAS SCALE: Apps > Settings > "Install NVIDIA Drivers"). Check with:   nvidia-smi
+# Enable in .env:   COMPOSE_FILE=docker-compose.yml:docker-compose.nvidia.yml
+#
+# If your system only offers the older "nvidia" runtime, replace the whole `deploy:` block with
+#     runtime: nvidia
+services:
+  server:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu, video, compute, utility]
+    environment:
+      - HW_ACCEL=${HW_ACCEL:-nvenc}
+      - NVIDIA_VISIBLE_DEVICES=${NVIDIA_VISIBLE_DEVICES:-all}
+      - NVIDIA_DRIVER_CAPABILITIES=compute,video,utility

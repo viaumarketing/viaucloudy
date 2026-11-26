@@ -1,0 +1,129 @@
+# Weekly dependency updates, grouped so each ecosystem produces a few reviewable PRs instead of dozens.
+# Every PR runs the full CI + Docker image builds. See docs/CI.md.
+version: 2
+
+updates:
+  # ---- JavaScript / TypeScript ---------------------------------------------------------------------------
+  # One pnpm workspace: the root lockfile covers apps/* and packages/*.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Etc/UTC
+    # Do not propose a version until it has been public for a few days: compromised npm releases are usually
+    # caught and pulled within that window.
+    cooldown:
+      default-days: 3
+      semver-major-days: 7
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: deps
+      prefix-development: deps-dev
+      include: scope
+    ignore:
+      # React is pinned for every app through the pnpm "overrides" in pnpm-workspace.yaml because the Expo SDK
+      # requires an exact version. Upgrade it together with the Expo SDK, never on its own.
+      - dependency-name: react
+      - dependency-name: react-dom
+      - dependency-name: react-test-renderer
+      # Expo and React Native versions are dictated by the Expo SDK (upgrade with `npx expo install --fix`).
+      - dependency-name: expo
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      - dependency-name: expo-*
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      - dependency-name: '@expo/*'
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      - dependency-name: react-native
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      - dependency-name: react-native-*
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      - dependency-name: '@react-native/*'
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      # Type definitions follow the Node.js major we run (.nvmrc).
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
+    groups:
+      # Framework families that must move together (any update type).
+      nextjs:
+        patterns: [next, '@next/*', eslint-config-next]
+      fastify:
+        patterns: [fastify, '@fastify/*', fastify-plugin, fastify-type-provider-zod]
+      drizzle:
+        patterns: [drizzle-orm, drizzle-kit]
+      vitest:
+        patterns: [vitest, '@vitest/*']
+      tailwind:
+        patterns: [tailwindcss, '@tailwindcss/*']
+      # Everything else: one PR for runtime and one for tooling minor/patch updates. Other major updates get
+      # their own PR each so breaking changes are reviewed one at a time.
+      production:
+        dependency-type: production
+        update-types: [minor, patch]
+      development:
+        dependency-type: development
+        update-types: [minor, patch]
+      security:
+        applies-to: security-updates
+        patterns: ['*']
+
+  # ---- GitHub Actions --------------------------------------------------------------------------------------
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Etc/UTC
+    commit-message:
+      prefix: ci
+    groups:
+      github-actions:
+        patterns: ['*']
+
+  # ---- Container base images (Dockerfiles) -----------------------------------------------------------------
+  - package-ecosystem: docker
+    directories:
+      - /deploy/docker
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Etc/UTC
+    commit-message:
+      prefix: docker
+    ignore:
+      # The Node.js major is a deliberate decision (keep in sync with .nvmrc and package.json "engines").
+      - dependency-name: node
+        update-types: [version-update:semver-major]
+    groups:
+      docker-images:
+        patterns: ['*']
+
+  # ---- Images referenced by the Compose stack that NAS users run --------------------------------------------
+  - package-ecosystem: docker-compose
+    directories:
+      - /deploy
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Etc/UTC
+    commit-message:
+      prefix: docker
+    ignore:
+      # A new PostgreSQL major cannot open an existing data directory (it needs a dump/restore), so a bump
+      # here would break every existing install on update. Plan major upgrades by hand.
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
+      - dependency-name: '*/postgres'
+        update-types: [version-update:semver-major]
+      # Our own images are tagged by the release pipeline, not by Dependabot.
+      - dependency-name: viaumarketing/viaucloudy-*
+      - dependency-name: ghcr.io/viaumarketing/viaucloudy-*
+    groups:
+      compose-images:
+        patterns: ['*']
