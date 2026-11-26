@@ -1,0 +1,35 @@
+{
+  "id": "{{EVENT_ID}}",
+  "object": "event",
+  "api_version": "2026-11-18.endive",
+  "created": 1764723720,
+  "data": {
+    "object": {
+      "id": "pi_3SZkQ4LkdIwHu7ix0abcdEFG",
+      "object": "payment_intent",
+      "amount": 1399,
+      "amount_capturable": 0,
+      "amount_received": 1399,
+      "application": null,
+      "automatic_payment_methods": null,
+      "canceled_at": null,
+      "capture_method": "automatic",
+      "client_secret": "pi_3SZkQ4LkdIwHu7ix0abcdEFG_secret_tVxWkVJ0p4fRzQ8nQ2v",
+      "confirmation_method": "automatic",
+      "created": 1764723718,
+      "currency": "usd",
+      "customer": "{{CUSTOMER_ID}}",
+      "description": "Subscription update",
+      "latest_charge": "ch_3SZkQ4LkdIwHu7ix0wXyZaBc",
+      "livemode": false,
+      "metadata": {},
+      "payment_method": "pm_1SXa2aLkdIwHu7ixZ1y2x3w4",
+      "payment_method_types": ["card"],
+      "status": "succeeded"
+    }
+  },
+  "livemode": false,
+  "pending_webhooks": 1,
+  "request": { "id": null, "idempotency_key": null },
+  "type": "payment_intent.succeeded"
+}

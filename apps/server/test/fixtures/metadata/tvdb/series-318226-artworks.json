@@ -1,0 +1,138 @@
+{
+  "status": "success",
+  "data": {
+    "id": 318226,
+    "name": "Fleabag",
+    "slug": "fleabag",
+    "image": "https://artworks.thetvdb.com/banners/posters/318226-1.jpg",
+    "firstAired": "2016-07-21",
+    "lastAired": "2019-04-08",
+    "status": {
+      "id": 2,
+      "name": "Ended",
+      "recordType": "series",
+      "keepUpdated": false
+    },
+    "originalCountry": "gbr",
+    "originalLanguage": "eng",
+    "defaultSeasonType": 1,
+    "averageRuntime": 26,
+    "year": "2016",
+    "artworks": [
+      {
+        "id": 1001,
+        "image": "https://artworks.thetvdb.com/banners/posters/318226-1.jpg",
+        "thumbnail": "https://artworks.thetvdb.com/banners/posters/318226-1_t.jpg",
+        "language": "eng",
+        "type": 2,
+        "score": 100100,
+        "width": 680,
+        "height": 1000,
+        "includesText": true,
+        "thumbnailWidth": 340,
+        "thumbnailHeight": 500,
+        "updatedAt": 1612051200,
+        "status": {
+          "id": 1,
+          "name": null
+        },
+        "tagOptions": null
+      },
+      {
+        "id": 1002,
+        "image": "https://artworks.thetvdb.com/banners/posters/318226-2.jpg",
+        "thumbnail": "https://artworks.thetvdb.com/banners/posters/318226-2_t.jpg",
+        "language": "deu",
+        "type": 2,
+        "score": 100050,
+        "width": 680,
+        "height": 1000,
+        "includesText": true,
+        "thumbnailWidth": 340,
+        "thumbnailHeight": 500,
+        "updatedAt": 1612051200,
+        "status": {
+          "id": 1,
+          "name": null
+        },
+        "tagOptions": null
+      },
+      {
+        "id": 1003,
+        "image": "https://artworks.thetvdb.com/banners/fanart/original/318226-1.jpg",
+        "thumbnail": "https://artworks.thetvdb.com/banners/fanart/original/318226-1_t.jpg",
+        "language": null,
+        "type": 3,
+        "score": 100080,
+        "width": 1920,
+        "height": 1080,
+        "includesText": false,
+        "thumbnailWidth": 640,
+        "thumbnailHeight": 360,
+        "updatedAt": 1612051200,
+        "status": {
+          "id": 1,
+          "name": null
+        },
+        "tagOptions": null
+      },
+      {
+        "id": 1004,
+        "image": "https://artworks.thetvdb.com/banners/fanart/original/318226-2.jpg",
+        "thumbnail": "https://artworks.thetvdb.com/banners/fanart/original/318226-2_t.jpg",
+        "language": "eng",
+        "type": 3,
+        "score": 100040,
+        "width": 1920,
+        "height": 1080,
+        "includesText": true,
+        "thumbnailWidth": 640,
+        "thumbnailHeight": 360,
+        "updatedAt": 1612051200,
+        "status": {
+          "id": 1,
+          "name": null
+        },
+        "tagOptions": null
+      },
+      {
+        "id": 1005,
+        "image": "https://artworks.thetvdb.com/banners/graphical/318226-g.jpg",
+        "thumbnail": "https://artworks.thetvdb.com/banners/graphical/318226-g_t.jpg",
+        "language": "eng",
+        "type": 1,
+        "score": 100000,
+        "width": 758,
+        "height": 140,
+        "includesText": true,
+        "thumbnailWidth": 758,
+        "thumbnailHeight": 140,
+        "updatedAt": 1612051200,
+        "status": {
+          "id": 1,
+          "name": null
+        },
+        "tagOptions": null
+      },
+      {
+        "id": 1006,
+        "image": "https://artworks.thetvdb.com/banners/v4/series/318226/clearart/61f2a1b2c3d4e.png",
+        "thumbnail": "https://artworks.thetvdb.com/banners/v4/series/318226/clearart/61f2a1b2c3d4e_t.png",
+        "language": "eng",
+        "type": 22,
+        "score": 100000,
+        "width": 1000,
+        "height": 562,
+        "includesText": true,
+        "thumbnailWidth": 300,
+        "thumbnailHeight": 169,
+        "updatedAt": 1643290000,
+        "status": {
+          "id": 1,
+          "name": null
+        },
+        "tagOptions": null
+      }
+    ]
+  }
+}

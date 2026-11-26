@@ -1,0 +1,32 @@
+{
+  "status": "success",
+  "data": [
+    {
+      "series": {
+        "id": 318226,
+        "name": "Fleabag",
+        "slug": "fleabag",
+        "image": "https://artworks.thetvdb.com/banners/posters/318226-1.jpg",
+        "firstAired": "2016-07-21",
+        "lastAired": "2019-04-08",
+        "status": {
+          "id": 2,
+          "name": "Ended",
+          "recordType": "series",
+          "keepUpdated": false
+        },
+        "originalCountry": "gbr",
+        "originalLanguage": "eng",
+        "defaultSeasonType": 1,
+        "averageRuntime": 26,
+        "year": "2016",
+        "nameTranslations": [
+          "eng"
+        ],
+        "overviewTranslations": [
+          "eng"
+        ]
+      }
+    }
+  ]
+}

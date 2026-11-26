@@ -105,6 +105,8 @@ export const titles = pgTable(
     index('titles_popularity_idx').on(t.popularity),
     index('titles_search_idx').using('gin', t.searchVector),
     index('titles_title_trgm_idx').using('gin', sql`${t.title} gin_trgm_ops`),
+    // Catalog search also uses the accent/case-folded trigram index `titles_title_folded_trgm_idx`. drizzle-kit
+    // cannot serialise that expression, so it lives in src/db/search-indexes.ts + drizzle/0002_search_fold_indexes.sql.
     uniqueIndex('titles_folder_uq').on(t.libraryId, t.folderPath),
   ],
 );
@@ -143,7 +145,11 @@ export const people = pgTable(
     tvdbId: integer('tvdb_id'),
     profileKey: text('profile_key'),
   },
-  (t) => [uniqueIndex('people_tmdb_uq').on(t.tmdbId), uniqueIndex('people_tvdb_uq').on(t.tvdbId)],
+  (t) => [
+    uniqueIndex('people_tmdb_uq').on(t.tmdbId),
+    uniqueIndex('people_tvdb_uq').on(t.tvdbId),
+    // Name search uses `people_name_folded_trgm_idx` (see src/db/search-indexes.ts — not expressible in drizzle-kit).
+  ],
 );
 
 export const titleCredits = pgTable(
@@ -299,7 +305,11 @@ export const externalSubtitles = pgTable(
     isForced: boolean('is_forced').notNull().default(false),
     isHearingImpaired: boolean('is_hearing_impaired').notNull().default(false),
   },
-  (t) => [uniqueIndex('external_subtitles_path_uq').on(t.path)],
+  (t) => [
+    uniqueIndex('external_subtitles_path_uq').on(t.path),
+    // Lookups by file (playback start/switch, title detail, scanner sync) and the ON DELETE CASCADE from media_files.
+    index('external_subtitles_media_file_idx').on(t.mediaFileId),
+  ],
 );
 
 /** Curated / provider collections. Featured collections become rows on the home page. */

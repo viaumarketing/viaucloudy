@@ -15,6 +15,7 @@ CREATE TABLE "device_codes" (
 	"device_code_hash" text NOT NULL,
 	"device_name" text NOT NULL,
 	"platform" text NOT NULL,
+	"app_version" text,
 	"approved_by_user_id" uuid,
 	"approved_at" timestamp with time zone,
 	"denied_at" timestamp with time zone,
@@ -355,6 +356,7 @@ CREATE TABLE "playback_sessions" (
 	"client_info" jsonb DEFAULT '{}'::jsonb NOT NULL,
 	"state" text DEFAULT 'starting' NOT NULL,
 	"position_ms" integer DEFAULT 0 NOT NULL,
+	"watched_ms" integer DEFAULT 0 NOT NULL,
 	"ip" text,
 	"started_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"last_heartbeat_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -448,10 +450,12 @@ CREATE UNIQUE INDEX "device_codes_user_code_uq" ON "device_codes" USING btree ("
 CREATE UNIQUE INDEX "device_codes_device_hash_uq" ON "device_codes" USING btree ("device_code_hash");--> statement-breakpoint
 CREATE INDEX "devices_user_idx" ON "devices" USING btree ("user_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "password_reset_token_hash_uq" ON "password_reset_tokens" USING btree ("token_hash");--> statement-breakpoint
+CREATE INDEX "password_reset_tokens_user_idx" ON "password_reset_tokens" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "profiles_user_idx" ON "profiles" USING btree ("user_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "sessions_refresh_hash_uq" ON "sessions" USING btree ("refresh_token_hash");--> statement-breakpoint
 CREATE INDEX "sessions_user_idx" ON "sessions" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "sessions_device_idx" ON "sessions" USING btree ("device_id");--> statement-breakpoint
+CREATE INDEX "sessions_prev_hash_idx" ON "sessions" USING btree ("previous_token_hash");--> statement-breakpoint
 CREATE UNIQUE INDEX "users_email_uq" ON "users" USING btree ("email");--> statement-breakpoint
 CREATE UNIQUE INDEX "users_stripe_customer_uq" ON "users" USING btree ("stripe_customer_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "plans_slug_uq" ON "plans" USING btree ("slug");--> statement-breakpoint
@@ -462,6 +466,7 @@ CREATE UNIQUE INDEX "collections_tmdb_uq" ON "collections" USING btree ("tmdb_co
 CREATE UNIQUE INDEX "episodes_title_se_uq" ON "episodes" USING btree ("title_id","season_number","episode_number");--> statement-breakpoint
 CREATE INDEX "episodes_season_idx" ON "episodes" USING btree ("season_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "external_subtitles_path_uq" ON "external_subtitles" USING btree ("path");--> statement-breakpoint
+CREATE INDEX "external_subtitles_media_file_idx" ON "external_subtitles" USING btree ("media_file_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "genres_slug_uq" ON "genres" USING btree ("slug");--> statement-breakpoint
 CREATE UNIQUE INDEX "media_files_path_uq" ON "media_files" USING btree ("path");--> statement-breakpoint
 CREATE INDEX "media_files_title_idx" ON "media_files" USING btree ("title_id");--> statement-breakpoint
@@ -485,6 +490,8 @@ CREATE INDEX "titles_title_trgm_idx" ON "titles" USING gin ("title" gin_trgm_ops
 CREATE UNIQUE INDEX "titles_folder_uq" ON "titles" USING btree ("library_id","folder_path");--> statement-breakpoint
 CREATE INDEX "playback_sessions_user_active_idx" ON "playback_sessions" USING btree ("user_id","ended_at");--> statement-breakpoint
 CREATE INDEX "playback_sessions_heartbeat_idx" ON "playback_sessions" USING btree ("last_heartbeat_at");--> statement-breakpoint
+CREATE INDEX "playback_sessions_open_heartbeat_idx" ON "playback_sessions" USING btree ("last_heartbeat_at") WHERE "playback_sessions"."ended_at" is null;--> statement-breakpoint
 CREATE INDEX "watch_history_profile_idx" ON "watch_history" USING btree ("profile_id","watched_at");--> statement-breakpoint
 CREATE INDEX "watch_history_title_idx" ON "watch_history" USING btree ("title_id","watched_at");--> statement-breakpoint
+CREATE INDEX "watch_history_watched_idx" ON "watch_history" USING btree ("watched_at");--> statement-breakpoint
 CREATE INDEX "watch_progress_profile_updated_idx" ON "watch_progress" USING btree ("profile_id","updated_at");

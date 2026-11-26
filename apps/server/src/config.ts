@@ -53,6 +53,8 @@ const EnvSchema = z.object({
   MAIL_FROM: z.string().optional(),
   HW_ACCEL: z.enum(['none', 'vaapi', 'qsv', 'nvenc', 'videotoolbox']).optional(),
   VAAPI_DEVICE: z.string().default('/dev/dri/renderD128'),
+  /** Per-IP requests per minute for login / device-code (register & forgot-password get half). */
+  AUTH_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).optional(),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
@@ -74,6 +76,8 @@ export interface AppConfig {
   ffprobePath: string;
   jobsEnabled: boolean;
   vaapiDevice: string;
+  /** Per-IP, per-minute limits for the public auth endpoints (very relaxed under NODE_ENV=test). */
+  authRateLimits: AuthRateLimits;
   /** Raw env so the settings service can apply env overrides. */
   envOverrides: Pick<
     Env,
@@ -87,6 +91,20 @@ export interface AppConfig {
     | 'MAIL_FROM'
     | 'HW_ACCEL'
   >;
+}
+
+export interface AuthRateLimits {
+  login: number;
+  register: number;
+  passwordForgot: number;
+  deviceCode: number;
+}
+
+function authRateLimits(env: Env): AuthRateLimits {
+  // Tests hammer these endpoints from one IP; they opt into strict limits via config overrides instead.
+  const perMinute = env.AUTH_RATE_LIMIT_PER_MINUTE ?? (env.NODE_ENV === 'test' ? 10_000 : 10);
+  const half = Math.max(1, Math.ceil(perMinute / 2));
+  return { login: perMinute, register: half, passwordForgot: half, deviceCode: perMinute };
 }
 
 function resolveJwtSecret(env: Env, configDir: string): string {
@@ -120,6 +138,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env, overrides: P
     ffprobePath: env.FFPROBE_PATH,
     jobsEnabled: env.JOBS_ENABLED,
     vaapiDevice: env.VAAPI_DEVICE,
+    authRateLimits: authRateLimits(env),
     envOverrides: {
       TMDB_API_KEY: env.TMDB_API_KEY,
       TVDB_API_KEY: env.TVDB_API_KEY,

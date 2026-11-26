@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { boolean, index, integer, jsonb, pgTable, primaryKey, text, unique, uuid } from 'drizzle-orm/pg-core';
 import { devices, profiles, users } from './auth';
 import { episodes, mediaFiles, titles } from './media';
@@ -47,7 +48,12 @@ export const watchHistory = pgTable(
     watchedMs: integer('watched_ms').notNull().default(0),
     watchedAt: ts('watched_at').notNull().defaultNow(),
   },
-  (t) => [index('watch_history_profile_idx').on(t.profileId, t.watchedAt), index('watch_history_title_idx').on(t.titleId, t.watchedAt)],
+  (t) => [
+    index('watch_history_profile_idx').on(t.profileId, t.watchedAt),
+    index('watch_history_title_idx').on(t.titleId, t.watchedAt),
+    // Catalog Top 10: server-wide plays of the last 7 days (range scan instead of reading all history).
+    index('watch_history_watched_idx').on(t.watchedAt),
+  ],
 );
 
 export const myList = pgTable(
@@ -110,6 +116,8 @@ export const playbackSessions = pgTable(
       .notNull()
       .default('starting'),
     positionMs: integer('position_ms').notNull().default(0),
+    /** Content actually watched in this session (sum of forward position deltas between heartbeats; seeks excluded). */
+    watchedMs: integer('watched_ms').notNull().default(0),
     ip: text('ip'),
     startedAt: ts('started_at').notNull().defaultNow(),
     lastHeartbeatAt: ts('last_heartbeat_at').notNull().defaultNow(),
@@ -120,5 +128,8 @@ export const playbackSessions = pgTable(
   (t) => [
     index('playback_sessions_user_active_idx').on(t.userId, t.endedAt),
     index('playback_sessions_heartbeat_idx').on(t.lastHeartbeatAt),
+    // Open sessions only: the per-minute reaper (stale heartbeats), transcoder-slot counts and "now playing"
+    // stay proportional to live streams instead of scanning every historical session.
+    index('playback_sessions_open_heartbeat_idx').on(t.lastHeartbeatAt).where(sql`${t.endedAt} is null`),
   ],
 );

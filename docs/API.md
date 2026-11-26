@@ -30,20 +30,26 @@ Each domain section names its owning server module (`apps/server/src/modules/<mo
 - **Access token**: HS256 JWT, 15 min TTL. Claims `sub` (user id), `role`, `sid` (session), `did` (device),
   `pid` (selected profile or null).
 - **Refresh token**: opaque, 30-day sliding TTL (90 days for TV platforms), **rotated on every use**. Reuse of
-  an already-rotated token revokes the whole session (theft detection).
+  an already-rotated token revokes the whole session (theft detection). Exception: the token rotated away last is
+  accepted again for 15 s after its rotation (and rotated once more) — two tabs refreshing with the same cookie,
+  or a retry after a lost response, are races, not theft. The window is anchored to the first rotation.
   - Native apps store it in secure storage and send it in the body of `POST /auth/refresh`.
   - The web app sends header `X-Client: web`; the server then sets the refresh token as an httpOnly,
     `SameSite=Lax`, `Secure` (when PUBLIC_URL is https) cookie `vc_refresh` scoped to path `/api/v1/auth`,
     and omits it from JSON bodies. `POST /auth/refresh` reads the cookie when the body has no token.
 - **Profile selection**: `POST /auth/profile` returns a new access token whose `pid` is the selected profile.
   The session remembers the profile so refreshed tokens keep it.
+- **Kids profile sessions** (`pid` is a kids profile) are for watching: they may edit their own profile's
+  name/avatar/languages/autoplay and tighten (never loosen) its restrictions, but answer `403 forbidden` for adding
+  or deleting profiles, editing other profiles, turning kids mode off / raising the maturity level, and looking up
+  or approving TV sign-in codes. Otherwise PIN locks on grown-up profiles could be sidestepped.
 - **TV sign-in**: device authorization flow (like "visit example.com/activate and enter code").
 
 ## system (module: `system`) — owned by the auth/account agent
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| GET | `/health` | public | `{ status: 'ok', version, uptimeSeconds, database: 'ok' \| 'error' }` |
+| GET | `/health` | public | `{ status: 'ok' \| 'degraded', version, uptimeSeconds, database: 'ok' \| 'error' }` — HTTP 200, or 503 with `status: 'degraded'` while the database is unreachable (Docker HEALTHCHECK). |
 | GET | `/system/info` | public | `{ name, version, setupRequired, registrationOpen, billing: { enabled, publishableKey, currency }, metadata: { tmdb: bool, tvdb: bool }, publicUrl, activationUrl }` — `setupRequired` is true while no user exists; the first registered account becomes **owner**. |
 
 ## auth (module: `auth`)
@@ -52,18 +58,18 @@ Each domain section names its owning server module (`apps/server/src/modules/<mo
 |---|---|---|---|
 | POST | `/auth/register` | public (rate-limited) | `{ email, password (min 8), displayName?, device: DeviceInfo }` → `AuthTokens`. 403 `forbidden` when registration closed (except first user). 409 `conflict` on duplicate email. Creates a default profile named after `displayName` (or the email local part). |
 | POST | `/auth/login` | public (rate-limited 10/min/ip) | `{ email, password, device: DeviceInfo }` → `AuthTokens`. 401 `invalid_credentials`, 403 `account_disabled`. |
-| POST | `/auth/refresh` | public | `{ refreshToken? }` (or `vc_refresh` cookie) → `AuthTokens` (rotated). 401 `unauthorized` if invalid/expired/revoked/reused. |
+| POST | `/auth/refresh` | public | `{ refreshToken? }` (or `vc_refresh` cookie — only honoured together with `X-Client: web`) → `AuthTokens` (rotated). 401 `unauthorized` if invalid/expired/revoked/reused; 403 `account_disabled`. |
 | POST | `/auth/logout` | account | `{}` → `{ ok: true }`; revokes current session; clears cookie. |
 | GET | `/auth/me` | account | → `Me` |
 | POST | `/auth/profile` | account | `{ profileId, pin? }` → `AuthTokens` with `pid`. 403 `profile_pin_required` / `invalid_pin`. |
 | POST | `/auth/password/forgot` | public (rate-limited) | `{ email }` → `{ ok: true }` always (no enumeration). Emails a link `${PUBLIC_URL}/reset-password?token=…` (1h TTL). |
-| POST | `/auth/password/reset` | public | `{ token, password }` → `{ ok: true }`; revokes all sessions. |
-| POST | `/auth/password/change` | account | `{ currentPassword, newPassword }` → `{ ok: true }`; revokes other sessions. |
-| PATCH | `/auth/account` | account | `{ displayName?, email?, currentPassword (required when changing email) }` → `Me['user']` |
+| POST | `/auth/password/reset` | public (rate-limited) | `{ token, password }` → `{ ok: true }`; revokes all sessions. 400 `invalid_token` if unknown/expired/used. |
+| POST | `/auth/password/change` | account | `{ currentPassword, newPassword }` → `{ ok: true }`; revokes other sessions. Wrong current password → 403 `invalid_credentials` (never 401, which clients treat as an expired token). |
+| PATCH | `/auth/account` | account | `{ displayName?, email?, currentPassword (required when changing email) }` → `Me['user']`. 403 `invalid_credentials`, 409 `conflict` (email taken). An email change voids pending reset links and notifies the old address. |
 | POST | `/auth/device-code` | public (rate-limited) | `{ device: DeviceInfo }` → `{ deviceCode, userCode: "BCDF-GH23", verificationUrl, verificationUrlComplete, expiresIn: 900, interval: 5 }` |
-| POST | `/auth/device-code/poll` | public | `{ deviceCode }` → `AuthTokens` once approved; otherwise 400 with code `authorization_pending`, `slow_down` (polled faster than `interval`), `expired_token`, or `forbidden` (denied). |
-| GET | `/auth/device-code/{userCode}` | account | → `{ userCode, deviceName, platform, expiresAt }` (for the confirmation screen). 404 if unknown/expired. |
-| POST | `/auth/device-code/approve` | account | `{ userCode, approve: boolean }` → `{ ok: true }` |
+| POST | `/auth/device-code/poll` | public | `{ deviceCode }` → `AuthTokens` once approved; otherwise 400 with code `authorization_pending`, `slow_down` (polled faster than `interval`), `expired_token` (also for unknown codes and codes already redeemed), or `forbidden` (denied). |
+| GET | `/auth/device-code/{userCode}` | account | → `{ userCode, deviceName, platform, expiresAt }` (for the confirmation screen). 404 if unknown/expired. 403 from a kids profile session. |
+| POST | `/auth/device-code/approve` | account | `{ userCode, approve: boolean }` → `{ ok: true }`. 404 if unknown/expired/redeemed or approved by another account; 403 from a kids profile session. |
 
 Shapes:
 - `DeviceInfo = { name: string, platform: Platform, appVersion?: string }`
@@ -77,11 +83,11 @@ Shapes:
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | GET | `/profiles` | account | → `Profile[]` (ordered). |
-| POST | `/profiles` | account | `{ name, avatar?, isKids?, maturityLevel?, language? }` → `Profile`. 403 `profile_limit_reached` when count ≥ entitlement `maxProfiles`. Kids profiles default to maturity 7 and can never exceed 7. |
-| PATCH | `/profiles/{id}` | account | partial `{ name, avatar, isKids, maturityLevel, language, subtitleLanguage, audioLanguage, autoplayNextEpisode, autoplayPreviews }` → `Profile` |
-| PUT | `/profiles/{id}/pin` | account | `{ pin: "1234" \| null, password }` → `{ ok: true }` (account password required to set/remove a lock) |
-| DELETE | `/profiles/{id}` | account | → `{ ok: true }`. Cannot delete the last profile. |
-| GET | `/profiles/avatars` | public | → `{ avatars: { key, url, category }[] }` (built-in avatar set served as static SVG under `/api/v1/profiles/avatars/{key}.svg`). |
+| POST | `/profiles` | account | `{ name, avatar?, isKids?, maturityLevel?, language? }` → `Profile`. 403 `profile_limit_reached` when count ≥ entitlement `maxProfiles`. Kids profiles default to maturity 7 and can never exceed 7. Names are unique per account (409 `conflict`). |
+| PATCH | `/profiles/{id}` | account | partial `{ name, avatar, isKids, maturityLevel, language, subtitleLanguage, audioLanguage, autoplayNextEpisode, autoplayPreviews }` → `Profile`. Kids sessions: own profile only, no loosening (403). |
+| PUT | `/profiles/{id}/pin` | account | `{ pin: "1234" \| null, password }` → `{ ok: true }` (account password required to set/remove a lock; wrong password → 403 `invalid_credentials`). Wrong PINs on `POST /auth/profile` are throttled: 5 per 15 min per profile, then 429 `rate_limited`. |
+| DELETE | `/profiles/{id}` | account | → `{ ok: true }`. Cannot delete the last profile (409 `conflict`); streams playing on it are stopped. |
+| GET | `/profiles/avatars` | public | → `{ avatars: { key, url, category, label }[] }` (built-in avatar set served as static SVG under `/api/v1/profiles/avatars/{key}.svg`; categories `clouds`, `creatures`, `space`, `bots`, `kids`). |
 
 `Profile = { id, name, avatar, avatarUrl, isKids, maturityLevel, hasPin, language, subtitleLanguage, audioLanguage, autoplayNextEpisode, autoplayPreviews }`
 
@@ -89,9 +95,9 @@ Shapes:
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| GET | `/devices` | account | → `{ id, name, platform, appVersion, lastSeenAt, lastIp, current: boolean, createdAt }[]` (non-revoked) |
-| DELETE | `/devices/{id}` | account | sign the device out (revoke its sessions, stop its streams) |
-| POST | `/devices/sign-out-all` | account | revoke every session except the current one |
+| GET | `/devices` | account | → `{ id, name, platform, appVersion, lastSeenAt, lastIp, current: boolean, createdAt }[]` — devices that are not revoked and still have a live (unrevoked, unexpired) session; the current device first, then most recently seen. |
+| DELETE | `/devices/{id}` | account | → `{ ok: true }`; signs the device out (revokes its sessions — its access tokens answer 401 at once — and stops its streams). 404 for unknown, already revoked or another account's device. |
+| POST | `/devices/sign-out-all` | account | → `{ ok: true }`; revokes every session except the current one (and stops streams on those devices). |
 
 ## billing (module: `billing`)
 
@@ -109,6 +115,29 @@ Shapes:
 
 - `Plan = { id, slug, name, description, priceCents, currency, interval, trialDays, maxStreams, maxProfiles, maxQuality, downloadsEnabled, maxDownloadDevices, features: string[], isFeatured, libraryNames: string[] | null }`
 - `SubscriptionSummary = { id, plan: Plan, provider, status, currentPeriodEnd, cancelAtPeriodEnd, trialEnd }`
+
+Billing behaviour (schemas in `packages/contracts/src/billing.ts`, incl. the admin `/admin/plans` and
+`/admin/users/{id}/subscription` routes, which the billing module implements):
+- Current subscription (`/billing/subscription`, `/auth/me`): the newest non-ended subscription, preferring one that
+  grants access; manual/free grants past `currentPeriodEnd` count as ended. `cancelAtPeriodEnd` is also true when a
+  cancellation is scheduled for a date at Stripe (`cancel_at`); `resume` clears either.
+- Checkout `409 conflict` while the account has any Stripe subscription (even unpaid — use portal/change-plan) or a
+  valid manual grant; a free subscription does not block (upgrade path; it ends when the paid one starts). The free
+  trial (`plan.trialDays`) is offered on the first paid subscription only. Stripe failures → `502 payment_provider_error`.
+- `change-plan`: Stripe → paid plans in the currency the subscription is billed in (else `409`); manual/free → free
+  plans only (paid plans go through checkout, `409`). `cancel`: Stripe → at period end; manual/free → ends now.
+  `portal`: `409` when the account has no Stripe customer. `invoices?limit=` 1–100 (default 24), newest first, `[]`
+  for non-Stripe accounts.
+- Webhook → `{ received: true, duplicate?: true, ignored?: true }`; `400 invalid_signature`; `503
+  billing_not_configured` until the Stripe secret key and webhook secret are set (Stripe retries). Subscribe the
+  endpoint to exactly the six events above. Events for subscriptions the configured key cannot see are ignored.
+- Admin: `GET /admin/plans` → `AdminPlan[]` (incl. inactive, `subscriberCount` of entitled subscriptions,
+  `libraryIds`, Stripe ids); `DELETE` → `409` with `details.subscriptionCount` when the plan ever had subscribers. Grant
+  `?force=true` cancels a Stripe subscription at Stripe first (without it `409`, `details.stripeSubscriptionIds`);
+  revoke → `404` when nothing is active.
+- Jobs: `billing.expire-grants` (hourly) ends expired grants; `billing.reconcile` (6-hourly) re-reads live Stripe
+  subscriptions, ends local ones Stripe no longer knows (re-checked for 35 days in case the key was wrong) and prunes
+  `stripe_events` older than 30 days.
 
 ## catalog (module: `catalog`) — all **entitled** unless noted; results are filtered by the profile's maturity level and the plan's libraries
 
@@ -136,6 +165,36 @@ Shapes:
 - `Billboard = TitleCard & { overview, tagline, trailerYoutubeKey, playTarget: PlayTarget }`
 - `PlayTarget = { titleId, episodeId: string\|null, positionMs: number, label: 'Play'\|'Resume'\|'Play S1:E1'\|... }`
 - `TitleDetail = TitleCard & { overview, tagline, originalTitle, releaseDate, endDate, status, countries, studios, voteAverage, trailerYoutubeKey, cast: CreditPerson[] (top 15), crew: CreditPerson[] (directors/creators/writers), seasons: SeasonSummary[] (shows), playTarget: PlayTarget \| null, userState: TitleUserState, availableQualities: Quality[], audioLanguages: string[], subtitleLanguages: string[], collections: { id, name }[] }`
+
+Catalog behaviour (schemas in `packages/contracts/src/catalog.ts`):
+- Every route is **entitled** and filtered by `titleVisibility()`: profile maturity, plan libraries, enabled
+  library, not hidden, at least one present media file. Invisible titles answer 404 (`/titles/*`, `PUT /my-list`,
+  `PUT .../rating`, `/people/{id}` with no visible title).
+- **Row ids** are self-describing and resolvable by `GET /catalog/rows/{rowId}`: `continue`, `top10`, `mylist`,
+  `new`, `new-episodes`, `trending`, `coming`, `genre:<slug>`, `collection:<uuid>`, `because:<titleId>`, optionally
+  suffixed `@movies` / `@shows` (rows of a filtered home page). Each `Row` also carries `nextCursor` (null when
+  `hasMore` is false) to continue it directly; `GET /catalog/rows/{rowId}?cursor&limit` (default 20, max 50) →
+  `{ id, title, kind, items, nextCursor }`.
+- Home row order: Continue Watching, Top 10, My List, New Releases (added ≤ 60 days), New Episodes, Because you
+  watched X, Trending Now, `showOnHome` collections (by `sortOrder`), up to 8 genre rows (most titles first).
+  Kids profiles: Continue Watching, My List, Animation / Family / Kids genre rows, then the rest. ~20 items per row.
+- Billboard: deterministic per profile per UTC day among the most popular + most recently added titles that have
+  a backdrop.
+- Continue Watching uses the profile's latest progress row per title: movies in progress; for shows the
+  in-progress episode, or the next *available* episode after a completed one (specials only advance to later
+  specials). Finished shows, completed movies and titles hidden via `DELETE /continue-watching/{id}` drop out.
+- Top 10: distinct viewers over the last 7 days (then plays), topped up by popularity; items carry `rank`.
+- Badges: `New Episodes` (show got media within 14 days, ≥ 1 day after it was added), else `Recently Added`
+  (added within 14 days); `Coming This Week` items say `New Episode <Weekday>` / `Today` / `Tomorrow`.
+- Cursors are opaque and bound to the listing (row / browse sort + filters) that issued them; a foreign,
+  malformed or tampered cursor (including out-of-range key values) is `400 validation_failed`. Browse sorts:
+  `added` (newest), `title` (A→Z by sort title), `year` (newest, then A→Z), `popularity` — all keyset-paginated
+  (stable when titles are added while paging).
+- Search ranks exact title > title prefix > word prefix (full text, `token:*`) > substring > typo-tolerant trigram
+  match; titles of matching people follow. Title and people matching is case- and accent-insensitive (`pokemon` finds
+  `Pokémon`, `strasse` finds `Straße`, straight/curly apostrophes are equal). Control characters in `q` are
+  ignored. `q` max 200 chars; `limit` default 30 (max 60).
+- History entries are `{ id, titleId, type, episodeId, title, episodeLabel ("S1:E3 · Name"), watchedAt, images, still }`.
 
 ## playback (module: `playback`) — **entitled**
 
@@ -170,16 +229,39 @@ Playback rules:
 | Method | Path | Description |
 |---|---|---|
 | GET | `/admin/libraries` | → `Library[]` with counts (`titleCount`, `fileCount`, `unmatchedCount`, `totalSizeBytes`) and scan status |
-| POST | `/admin/libraries` | `{ name, type, paths: string[], metadataProvider?, language?, country?, scanIntervalMinutes?, watchForChanges? }` → `Library` (paths must exist and be inside `MEDIA_ROOTS`); queues an initial scan |
-| PATCH | `/admin/libraries/{id}` | partial → `Library` |
+| GET | `/admin/libraries/{id}` | → `Library` |
+| POST | `/admin/libraries` | `{ name, type, paths: string[], metadataProvider?, language?, country?, scanIntervalMinutes?, watchForChanges?, isEnabled? }` → `Library` (paths must exist and be inside `MEDIA_ROOTS`); queues an initial scan |
+| PATCH | `/admin/libraries/{id}` | partial (`name, paths, metadataProvider, language, country, scanIntervalMinutes, watchForChanges, isEnabled, sortOrder`; not `type`) → `Library` |
 | DELETE | `/admin/libraries/{id}` | removes library + its titles from the catalog (files untouched) |
-| POST | `/admin/libraries/{id}/scan` | `{ full?: boolean }` → `{ ok: true }` |
-| POST | `/admin/libraries/scan-all` | → `{ ok: true }` |
-| GET | `/admin/libraries/scan-status` | → `ScanStatus[]` |
-| GET | `/admin/fs/browse?path=` | folder picker restricted to `MEDIA_ROOTS` → `{ path, parent: string\|null, roots: string[], entries: { name, path, isDirectory }[] }` (directories only + count of media files) |
-| GET | `/admin/media-files?status=unmatched\|missing\|all&libraryId&cursor` | → page of `{ id, path, libraryId, sizeBytes, durationMs, videoCodec, width, height, matchStatus, titleId, episodeId, parsed }` |
+| POST | `/admin/libraries/{id}/scan` | `{ full?: boolean }` (body optional) → `{ ok: true }` |
+| POST | `/admin/libraries/scan-all` | → `{ ok: true }` (enabled libraries) |
+| GET | `/admin/libraries/scan-status` | → `ScanStatus[]` (one per library) |
+| GET | `/admin/fs/browse?path=` | folder picker restricted to `MEDIA_ROOTS` → `{ path: string\|null, parent: string\|null, roots: string[], entries: { name, path, isDirectory, mediaFileCount }[], mediaFileCount }` (directories only + count of media files) |
+| GET | `/admin/media-files?status=all\|unmatched\|missing\|ignored\|matched\|probe_failed&libraryId&q&cursor&limit` | → page of `{ id, path, libraryId, sizeBytes, durationMs, container, videoCodec, width, height, hdr, edition, matchStatus, isMissing, probeError, titleId, episodeId, title, episode, parsed, addedAt, updatedAt }` |
 | POST | `/admin/media-files/{id}/assign` | `{ titleId, seasonNumber?, episodeNumber? }` → `{ ok: true }` (manual assignment) |
 | POST | `/admin/media-files/{id}/ignore` | → `{ ok: true }` |
+
+Library behaviour (schemas in `packages/contracts/src/library.ts`):
+- `Library = { id, name, type: 'movies'\|'shows', paths, metadataProvider, language, country, isEnabled, watchForChanges,
+  scanIntervalMinutes (0 = never, else 15..10080), sortOrder, lastScanStartedAt, lastScanCompletedAt, createdAt, updatedAt,
+  titleCount, fileCount, unmatchedCount, missingCount, unmatchedTitleCount, totalSizeBytes, scan: ScanStatus }`. Counts and
+  sizes cover present, non-ignored files. Defaults: `metadataProvider` movies → `tmdb`, shows → `tvdb`; `language` /
+  `country` from the `metadata.*` settings; scan every 360 min; watch for changes on.
+- `ScanStatus = { libraryId, state: 'idle'\|'queued'\|'scanning', progress: 0..1\|null, currentPath, startedAt, lastSummary:
+  { filesSeen, filesAdded, filesUpdated, filesMissing, titlesAdded, errors, durationMs }\|null }` (kept in server memory).
+- Paths: absolute, no `..`, realpath inside `MEDIA_ROOTS` (symlink escapes refused) → `400 validation_failed` with
+  `details.reason` (`not_absolute`, `traversal`, `outside_roots`, `not_found`, `not_directory`, `nested`); overlapping
+  another library's folder (also via a symlinked alias) → `409 conflict`. Removing a path from a library flags its files
+  missing at once, so the library that now holds that folder takes them over on its first scan.
+- Folder browser: no `path` lists the roots (`path: null`); outside the roots → `403`, unknown folder → `404`, a file
+  or `..` → `400`. `parent` is null at a root. Hidden, NAS system (`@eaDir`, `#recycle` …) and extras folders are omitted.
+- Media files are sorted by path (keyset cursor). `assign`: the title must be in the file's library; movies take no
+  season/episode, shows require both (season/episode rows are created when missing). Assignments and ignores survive
+  rescans; assigning an ignored file un-ignores it. `parsed.manual` marks admin assignments.
+- Scanner output used by other modules: stream/subtitle languages are ISO 639-1 (`en`, `pt-BR`); multi-episode files
+  link to their first episode (`parsed.episodeNumbers` holds the range); date-based episodes are season = year,
+  episode = MMDD; files that failed to probe (`probeError`) stay linked to their title. Every new title (and every show
+  that gained episodes) gets a `metadata.refresh-title` job.
 
 Scanner expectations (naming conventions documented in `docs/MEDIA_NAMING.md`):
 - Movies: `/Movies/Inception (2010)/Inception (2010).mkv`, `Inception.2010.1080p.BluRay.x264.mkv`,
@@ -194,16 +276,22 @@ Scanner expectations (naming conventions documented in `docs/MEDIA_NAMING.md`):
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| GET | `/images/{key}?w=&format=` | public | Serves cached artwork resized with sharp (disk-cached per width/format; `Cache-Control: public, max-age=31536000, immutable`). |
+| GET | `/images/{key}?w=&format=` | public | Serves cached artwork resized with sharp (disk-cached per width/format; `Cache-Control: public, max-age=31536000, immutable`, `ETag` → 304). `w` is snapped up to the allowed widths and never upscales; without `w`/`format` the original file is returned; `format` defaults to `webp`. Malformed keys → 400, unknown keys → 404. |
 | GET | `/admin/metadata/status` | admin | → `{ tmdb: { configured, ok, error? }, tvdb: { configured, ok, error? } }` (tests credentials) |
-| GET | `/admin/titles/{id}/match-candidates?q=&year=&provider=` | admin | → `MatchCandidate[]` |
-| POST | `/admin/titles/{id}/match` | admin | `{ provider, providerId }` → `{ ok: true }` |
-| POST | `/admin/titles/{id}/refresh` | admin | `{ force?: boolean }` → `{ ok: true }` |
-| POST | `/admin/metadata/refresh-all` | admin | queue refresh of every title → `{ ok: true, queued }` |
+| GET | `/admin/titles/{id}/match-candidates?q=&year=&provider=` | admin | → `MatchCandidate[]` (`{ provider, providerId, type, title, year, overview, posterUrl }`, best first). Defaults: `q`/`year` from the title, `provider` from the library strategy. 503 `metadata_not_configured`, 502 `metadata_provider_error`. |
+| POST | `/admin/titles/{id}/match` | admin | `{ provider, providerId }` → `{ ok: true }`. Pins the identity (sets `isLocked`), clears the previous ids and refreshes from scratch; episodes/seasons of the previous identity that have no file and no watch activity are removed. 404 when the provider has no such id (previous state kept), 400 for TVDB + movie, 503 when the provider is not configured, 502 `metadata_provider_error` on a provider outage. |
+| POST | `/admin/titles/{id}/refresh` | admin | `{ force?: boolean }` (body optional) → `{ ok: true }` — synchronous; locked titles only get empty fields filled unless `force` (an admin edit saved while a refresh runs wins). Provider failures never fail the request: the title is marked `failed`. |
+| POST | `/admin/metadata/refresh-all` | admin | `{ force?: boolean, libraryId?: uuid }` (body optional) → `{ ok: true, queued }` — queues a `metadata.refresh-title` job per title. |
 
 Provider strategy: movies → TMDB. Shows → TVDB when the library prefers TVDB and a TVDB key is configured,
 otherwise TMDB; cross-fill missing fields/artwork from the other provider via external ids (`tvdb_id` ↔
 `tmdb_id` ↔ `imdb_id`). Certifications use the library country (default US) → `maturityFromRating()`.
+Titles whose provider lookup finds no confident match (or with no API keys configured) are marked
+`metadataStatus: 'unmatched'` and keep their file-name title/year (so do locked titles without provider ids, which
+are never searched for); provider outages mark `failed` (retried by the daily `metadata.refresh-continuing` job,
+which also refreshes still-airing shows for new episodes). Admin metadata actions are audit-logged
+(`metadata.match`, `metadata.refresh`, `metadata.refresh_all`). Artwork is downloaded only over HTTPS from the
+providers' hosts (`tmdb.org`, `themoviedb.org`, `thetvdb.com` and their subdomains; redirects included), at most 25 MB per file, into the local cache.
 
 ## admin (module: `admin`) — **admin**
 
@@ -229,3 +317,42 @@ otherwise TMDB; cross-fill missing fields/artwork from the other provider via ex
 | DELETE | `/admin/sessions/{id}` | kill a stream |
 | GET | `/admin/audit?cursor` | audit log page |
 | GET | `/admin/jobs` | queue overview `{ name, queued, active, failed, lastCompletedAt }[]` |
+
+Admin behaviour (schemas in `packages/contracts/src/admin.ts`; plans/grants, libraries and metadata matching are
+documented in their own sections):
+- Every route is **admin** (`authenticate` + `requireAdmin`). Lists `/admin/users`, `/admin/titles`, `/admin/audit` are
+  keyset-paginated (`?cursor&limit`, default 50, max 100; `/admin/users` also returns `total`); cursors are bound to
+  the listing and sort (a foreign/malformed cursor is `400`). Filters: users `q` (email / display name substring),
+  `role`, `disabled=true|false`; titles `q` (title / original title), `type`, `libraryId`,
+  `status=matched|unmatched|pending|failed|locked` (`locked` = `isLocked`), `hidden=true|false`,
+  `sort=title|added|updated` (`q` also matches a TMDB/TVDB id or IMDb `tt…` id); audit `action` (exact or dotted prefix: `admin.user` → `admin.user.*`), `actorId`,
+  `targetType`, `targetId`.
+- Staff rules: only the owner creates admins, grants/revokes admin and modifies or deletes other admins; the owner's
+  role never changes and the owner cannot be disabled or deleted; nobody disables or deletes their own account.
+  Role changes apply immediately — access tokens minted with the old role answer `401` (clients refresh and get the
+  new role). Disabling revokes every session (tokens rejected at once) and stops the user's streams. Deleting ends
+  the user's subscriptions first (Stripe canceled immediately). `POST /admin/users` creates the default profile like
+  registration and, with `planId`, a manual grant.
+- `GET /admin/users/{id}` → user + `entitlements`, `profiles`, `devices` (incl. revoked), `subscriptions` (history
+  with plan names), `recentActivity` (last 20 `watch_history` entries), `activeSessions`. `subscription` (list and
+  detail) is the same row `GET /billing/subscription` shows: newest non-terminal, entitled rows first, manual/free
+  grants past their end date excluded. A `PATCH`/`DELETE` racing a concurrent role change of the target answers `409`.
+- Title edits lock the title (`isLocked: true`) unless the request sends `isLocked: false` (toggling `isHidden` alone
+  does not lock); `contentRating` recomputes `maturityLevel` via `maturityFromRating()` unless `maturityLevel` is
+  given; `genres` replaces the genres by name (matched/created by slug). Episode markers: intro start/end set
+  together with start < end ≤ credits start, all within the longest present file's duration when known; editing an
+  episode's name/overview locks the show.
+- Collections: also `GET /admin/collections/{id}` (titles in order) and `?kind=manual|tmdb` on the list; the slug is
+  derived from the name (`-2`, `-3` … when taken) and regenerated on rename; `titleIds` (ordered, de-duplicated,
+  must exist → else `400`) replaces the items.
+- Settings: `GET` also returns `fields` (`{ key, secret, public, envVar, envOverridden, default }`). `PATCH` validates
+  everything before saving: unknown keys / invalid values `400`, secrets changed by a non-owner `403`, env-overridden
+  keys `409` (re-sending the displayed value is ignored). String values are trimmed (a blank secret clears it),
+  `billing.currency` is stored lower-case (`^[a-z]{3}$`) and `metadata.country` upper-case (`^[A-Z]{2}$`). Changes are
+  audit-logged without secret values.
+- Stats: `subscriptions.*` count entitled subscriptions (expired manual grants excluded); `canceledLast30d` counts
+  accounts canceled in the last 30 days that hold no entitled subscription now; MRR sums paying (active/past_due)
+  Stripe subscriptions at their plan price (yearly / 12, trials and grants excluded) in the `billing.currency`;
+  `library` also has `unmatchedTitles` and `missingFiles`; `topTitles` (max 10, last 7 days) include `viewers`.
+- Jobs: read from pg-boss' `pgboss.queue` / `pgboss.job` tables (internal `__pgboss__*` queues hidden; `queued`
+  includes deferred and retrying jobs, plus `completed` counts); `[]` when jobs run in-process.

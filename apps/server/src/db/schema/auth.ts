@@ -75,6 +75,7 @@ export const sessions = pgTable(
     uniqueIndex('sessions_refresh_hash_uq').on(t.refreshTokenHash),
     index('sessions_user_idx').on(t.userId),
     index('sessions_device_idx').on(t.deviceId),
+    index('sessions_prev_hash_idx').on(t.previousTokenHash),
   ],
 );
 
@@ -90,6 +91,7 @@ export const deviceCodes = pgTable(
     deviceCodeHash: text('device_code_hash').notNull(),
     deviceName: text('device_name').notNull(),
     platform: text('platform').notNull(),
+    appVersion: text('app_version'),
     approvedByUserId: uuid('approved_by_user_id').references(() => users.id, { onDelete: 'cascade' }),
     approvedAt: ts('approved_at'),
     deniedAt: ts('denied_at'),
@@ -116,7 +118,10 @@ export const passwordResetTokens = pgTable(
     usedAt: ts('used_at'),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex('password_reset_token_hash_uq').on(t.tokenHash)],
+  (t) => [
+    uniqueIndex('password_reset_token_hash_uq').on(t.tokenHash),
+    index('password_reset_tokens_user_idx').on(t.userId),
+  ],
 );
 
 /** Viewer profiles inside an account ("Who's watching?"). */

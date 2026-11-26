@@ -1,0 +1,707 @@
+{
+  "status": "success",
+  "data": {
+    "id": 318226,
+    "name": "Fleabag",
+    "slug": "fleabag",
+    "image": "https://artworks.thetvdb.com/banners/posters/318226-1.jpg",
+    "nameTranslations": [
+      "eng",
+      "deu",
+      "fra"
+    ],
+    "overviewTranslations": [
+      "eng",
+      "deu"
+    ],
+    "aliases": [],
+    "firstAired": "2016-07-21",
+    "lastAired": "2019-04-08",
+    "nextAired": "",
+    "score": 48211,
+    "status": {
+      "id": 2,
+      "name": "Ended",
+      "recordType": "series",
+      "keepUpdated": false
+    },
+    "originalCountry": "gbr",
+    "originalLanguage": "eng",
+    "defaultSeasonType": 1,
+    "isOrderRandomized": false,
+    "lastUpdated": "2024-02-11 09:12:44",
+    "averageRuntime": 26,
+    "episodes": null,
+    "overview": "A dry-witted, angry and grief-stricken young woman navigates life and love in London while trying to keep her guinea-pig café afloat — and breaking the fourth wall to tell us all about it.",
+    "year": "2016",
+    "artworks": [
+      {
+        "id": 1001,
+        "image": "https://artworks.thetvdb.com/banners/posters/318226-1.jpg",
+        "thumbnail": "https://artworks.thetvdb.com/banners/posters/318226-1_t.jpg",
+        "language": "eng",
+        "type": 2,
+        "score": 100100,
+        "width": 680,
+        "height": 1000,
+        "includesText": true,
+        "thumbnailWidth": 340,
+        "thumbnailHeight": 500,
+        "updatedAt": 1612051200,
+        "status": {
+          "id": 1,
+          "name": null
+        },
+        "tagOptions": null
+      },
+      {
+        "id": 1002,
+        "image": "https://artworks.thetvdb.com/banners/posters/318226-2.jpg",
+        "thumbnail": "https://artworks.thetvdb.com/banners/posters/318226-2_t.jpg",
+        "language": "deu",
+        "type": 2,
+        "score": 100050,
+        "width": 680,
+        "height": 1000,
+        "includesText": true,
+        "thumbnailWidth": 340,
+        "thumbnailHeight": 500,
+        "updatedAt": 1612051200,
+        "status": {
+          "id": 1,
+          "name": null
+        },
+        "tagOptions": null
+      },
+      {
+        "id": 1003,
+        "image": "https://artworks.thetvdb.com/banners/fanart/original/318226-1.jpg",
+        "thumbnail": "https://artworks.thetvdb.com/banners/fanart/original/318226-1_t.jpg",
+        "language": null,
+        "type": 3,
+        "score": 100080,
+        "width": 1920,
+        "height": 1080,
+        "includesText": false,
+        "thumbnailWidth": 640,
+        "thumbnailHeight": 360,
+        "updatedAt": 1612051200,
+        "status": {
+          "id": 1,
+          "name": null
+        },
+        "tagOptions": null
+      },
+      {
+        "id": 1004,
+        "image": "https://artworks.thetvdb.com/banners/fanart/original/318226-2.jpg",
+        "thumbnail": "https://artworks.thetvdb.com/banners/fanart/original/318226-2_t.jpg",
+        "language": "eng",
+        "type": 3,
+        "score": 100040,
+        "width": 1920,
+        "height": 1080,
+        "includesText": true,
+        "thumbnailWidth": 640,
+        "thumbnailHeight": 360,
+        "updatedAt": 1612051200,
+        "status": {
+          "id": 1,
+          "name": null
+        },
+        "tagOptions": null
+      },
+      {
+        "id": 1005,
+        "image": "https://artworks.thetvdb.com/banners/graphical/318226-g.jpg",
+        "thumbnail": "https://artworks.thetvdb.com/banners/graphical/318226-g_t.jpg",
+        "language": "eng",
+        "type": 1,
+        "score": 100000,
+        "width": 758,
+        "height": 140,
+        "includesText": true,
+        "thumbnailWidth": 758,
+        "thumbnailHeight": 140,
+        "updatedAt": 1612051200,
+        "status": {
+          "id": 1,
+          "name": null
+        },
+        "tagOptions": null
+      },
+      {
+        "id": 1006,
+        "image": "https://artworks.thetvdb.com/banners/v4/series/318226/clearart/61f2a1b2c3d4e.png",
+        "thumbnail": "https://artworks.thetvdb.com/banners/v4/series/318226/clearart/61f2a1b2c3d4e_t.png",
+        "language": "eng",
+        "type": 22,
+        "score": 100000,
+        "width": 1000,
+        "height": 562,
+        "includesText": true,
+        "thumbnailWidth": 300,
+        "thumbnailHeight": 169,
+        "updatedAt": 1643290000,
+        "status": {
+          "id": 1,
+          "name": null
+        },
+        "tagOptions": null
+      }
+    ],
+    "companies": [
+      {
+        "id": 1230,
+        "name": "BBC Three",
+        "slug": "bbc-three",
+        "nameTranslations": [
+          "eng"
+        ],
+        "overviewTranslations": [],
+        "aliases": [],
+        "country": "gbr",
+        "primaryCompanyType": 1,
+        "activeDate": "2003-02-09",
+        "inactiveDate": null,
+        "companyType": {
+          "companyTypeId": 1,
+          "companyTypeName": "Network"
+        },
+        "parentCompany": {
+          "id": null,
+          "name": null,
+          "relation": {
+            "id": null,
+            "typeName": null
+          }
+        },
+        "tagOptions": null
+      },
+      {
+        "id": 1197,
+        "name": "BBC One",
+        "slug": "bbc-one",
+        "nameTranslations": [
+          "eng"
+        ],
+        "overviewTranslations": [],
+        "aliases": [],
+        "country": "gbr",
+        "primaryCompanyType": 1,
+        "activeDate": "1936-11-02",
+        "inactiveDate": null,
+        "companyType": {
+          "companyTypeId": 1,
+          "companyTypeName": "Network"
+        },
+        "parentCompany": {
+          "id": null,
+          "name": null,
+          "relation": {
+            "id": null,
+            "typeName": null
+          }
+        },
+        "tagOptions": null
+      },
+      {
+        "id": 7521,
+        "name": "Two Brothers Pictures",
+        "slug": "two-brothers-pictures",
+        "nameTranslations": [
+          "eng"
+        ],
+        "overviewTranslations": [],
+        "aliases": [],
+        "country": "gbr",
+        "primaryCompanyType": 3,
+        "activeDate": null,
+        "inactiveDate": null,
+        "companyType": {
+          "companyTypeId": 3,
+          "companyTypeName": "Production Company"
+        },
+        "parentCompany": {
+          "id": null,
+          "name": null,
+          "relation": {
+            "id": null,
+            "typeName": null
+          }
+        },
+        "tagOptions": null
+      }
+    ],
+    "originalNetwork": {
+      "id": 1230,
+      "name": "BBC Three",
+      "slug": "bbc-three",
+      "nameTranslations": [
+        "eng"
+      ],
+      "overviewTranslations": [],
+      "aliases": [],
+      "country": "gbr",
+      "primaryCompanyType": 1,
+      "activeDate": "2003-02-09",
+      "inactiveDate": null,
+      "companyType": {
+        "companyTypeId": 1,
+        "companyTypeName": "Network"
+      },
+      "parentCompany": {
+        "id": null,
+        "name": null,
+        "relation": {
+          "id": null,
+          "typeName": null
+        }
+      },
+      "tagOptions": null
+    },
+    "latestNetwork": {
+      "id": 1197,
+      "name": "BBC One",
+      "slug": "bbc-one",
+      "nameTranslations": [
+        "eng"
+      ],
+      "overviewTranslations": [],
+      "aliases": [],
+      "country": "gbr",
+      "primaryCompanyType": 1,
+      "activeDate": "1936-11-02",
+      "inactiveDate": null,
+      "companyType": {
+        "companyTypeId": 1,
+        "companyTypeName": "Network"
+      },
+      "parentCompany": {
+        "id": null,
+        "name": null,
+        "relation": {
+          "id": null,
+          "typeName": null
+        }
+      },
+      "tagOptions": null
+    },
+    "genres": [
+      {
+        "id": 1,
+        "name": "Comedy",
+        "slug": "comedy"
+      },
+      {
+        "id": 2,
+        "name": "Drama",
+        "slug": "drama"
+      }
+    ],
+    "trailers": [
+      {
+        "id": 7311,
+        "name": "Fleabag - Official Trailer",
+        "url": "https://www.youtube.com/watch?v=pmYb1xX1lp8",
+        "language": "eng",
+        "runtime": 0
+      }
+    ],
+    "lists": [],
+    "remoteIds": [
+      {
+        "id": "tt5687612",
+        "type": 2,
+        "sourceName": "IMDB"
+      },
+      {
+        "id": "67070",
+        "type": 12,
+        "sourceName": "TheMovieDB.com"
+      },
+      {
+        "id": "Q24288937",
+        "type": 18,
+        "sourceName": "Wikidata"
+      },
+      {
+        "id": "fleabag",
+        "type": 4,
+        "sourceName": "Official Website"
+      }
+    ],
+    "characters": [
+      {
+        "id": 69580010,
+        "name": "Fleabag",
+        "peopleId": 412339,
+        "seriesId": 318226,
+        "series": null,
+        "movie": null,
+        "movieId": null,
+        "episodeId": null,
+        "type": 3,
+        "image": null,
+        "sort": 0,
+        "isFeatured": true,
+        "url": "https://thetvdb.com/people/412339",
+        "nameTranslations": null,
+        "overviewTranslations": null,
+        "aliases": null,
+        "peopleType": "Actor",
+        "personName": "Phoebe Waller-Bridge",
+        "tagOptions": null,
+        "personImgURL": "https://artworks.thetvdb.com/banners/v4/person/412339/photo/5f1a2b3c.jpg"
+      },
+      {
+        "id": 69580011,
+        "name": "Claire",
+        "peopleId": 8135681,
+        "seriesId": 318226,
+        "series": null,
+        "movie": null,
+        "movieId": null,
+        "episodeId": null,
+        "type": 3,
+        "image": null,
+        "sort": 1,
+        "isFeatured": true,
+        "url": "https://thetvdb.com/people/8135681",
+        "nameTranslations": null,
+        "overviewTranslations": null,
+        "aliases": null,
+        "peopleType": "Actor",
+        "personName": "Sian Clifford",
+        "tagOptions": null,
+        "personImgURL": "https://artworks.thetvdb.com/banners/v4/person/8135681/photo/6a7b8c9d.jpg"
+      },
+      {
+        "id": 69580012,
+        "name": "Godmother",
+        "peopleId": 290335,
+        "seriesId": 318226,
+        "series": null,
+        "movie": null,
+        "movieId": null,
+        "episodeId": null,
+        "type": 3,
+        "image": null,
+        "sort": 2,
+        "isFeatured": true,
+        "url": "https://thetvdb.com/people/290335",
+        "nameTranslations": null,
+        "overviewTranslations": null,
+        "aliases": null,
+        "peopleType": "Actor",
+        "personName": "Olivia Colman",
+        "tagOptions": null,
+        "personImgURL": "https://artworks.thetvdb.com/banners/v4/person/290335/photo/0e1f2a3b.jpg"
+      },
+      {
+        "id": 69580013,
+        "name": "Dad",
+        "peopleId": 314451,
+        "seriesId": 318226,
+        "series": null,
+        "movie": null,
+        "movieId": null,
+        "episodeId": null,
+        "type": 3,
+        "image": null,
+        "sort": 3,
+        "isFeatured": false,
+        "url": "https://thetvdb.com/people/314451",
+        "nameTranslations": null,
+        "overviewTranslations": null,
+        "aliases": null,
+        "peopleType": "Actor",
+        "personName": "Bill Paterson",
+        "tagOptions": null,
+        "personImgURL": null
+      },
+      {
+        "id": 69580014,
+        "name": "Martin",
+        "peopleId": 343211,
+        "seriesId": 318226,
+        "series": null,
+        "movie": null,
+        "movieId": null,
+        "episodeId": null,
+        "type": 3,
+        "image": null,
+        "sort": 4,
+        "isFeatured": false,
+        "url": "https://thetvdb.com/people/343211",
+        "nameTranslations": null,
+        "overviewTranslations": null,
+        "aliases": null,
+        "peopleType": "Actor",
+        "personName": "Brett Gelman",
+        "tagOptions": null,
+        "personImgURL": "https://artworks.thetvdb.com/banners/v4/person/343211/photo/4c5d6e7f.jpg"
+      },
+      {
+        "id": 69580015,
+        "name": "The Priest",
+        "peopleId": 265201,
+        "seriesId": 318226,
+        "series": null,
+        "movie": null,
+        "movieId": null,
+        "episodeId": null,
+        "type": 3,
+        "image": null,
+        "sort": 5,
+        "isFeatured": false,
+        "url": "https://thetvdb.com/people/265201",
+        "nameTranslations": null,
+        "overviewTranslations": null,
+        "aliases": null,
+        "peopleType": "Actor",
+        "personName": "Andrew Scott",
+        "tagOptions": null,
+        "personImgURL": "https://artworks.thetvdb.com/banners/v4/person/265201/photo/8a9b0c1d.jpg"
+      },
+      {
+        "id": 69580016,
+        "name": null,
+        "peopleId": 425176,
+        "seriesId": 318226,
+        "series": null,
+        "movie": null,
+        "movieId": null,
+        "episodeId": null,
+        "type": 1,
+        "image": null,
+        "sort": 0,
+        "isFeatured": false,
+        "url": "https://thetvdb.com/people/425176",
+        "nameTranslations": null,
+        "overviewTranslations": null,
+        "aliases": null,
+        "peopleType": "Director",
+        "personName": "Harry Bradbeer",
+        "tagOptions": null,
+        "personImgURL": null
+      },
+      {
+        "id": 69580017,
+        "name": null,
+        "peopleId": 412339,
+        "seriesId": 318226,
+        "series": null,
+        "movie": null,
+        "movieId": null,
+        "episodeId": null,
+        "type": 2,
+        "image": null,
+        "sort": 0,
+        "isFeatured": false,
+        "url": "https://thetvdb.com/people/412339",
+        "nameTranslations": null,
+        "overviewTranslations": null,
+        "aliases": null,
+        "peopleType": "Writer",
+        "personName": "Phoebe Waller-Bridge",
+        "tagOptions": null,
+        "personImgURL": "https://artworks.thetvdb.com/banners/v4/person/412339/photo/5f1a2b3c.jpg"
+      },
+      {
+        "id": 69580018,
+        "name": null,
+        "peopleId": 412339,
+        "seriesId": 318226,
+        "series": null,
+        "movie": null,
+        "movieId": null,
+        "episodeId": null,
+        "type": 6,
+        "image": null,
+        "sort": 0,
+        "isFeatured": false,
+        "url": "https://thetvdb.com/people/412339",
+        "nameTranslations": null,
+        "overviewTranslations": null,
+        "aliases": null,
+        "peopleType": "Creator",
+        "personName": "Phoebe Waller-Bridge",
+        "tagOptions": null,
+        "personImgURL": "https://artworks.thetvdb.com/banners/v4/person/412339/photo/5f1a2b3c.jpg"
+      },
+      {
+        "id": 69580019,
+        "name": null,
+        "peopleId": 871234,
+        "seriesId": 318226,
+        "series": null,
+        "movie": null,
+        "movieId": null,
+        "episodeId": null,
+        "type": 7,
+        "image": null,
+        "sort": 0,
+        "isFeatured": false,
+        "url": "https://thetvdb.com/people/871234",
+        "nameTranslations": null,
+        "overviewTranslations": null,
+        "aliases": null,
+        "peopleType": "Producer",
+        "personName": "Lydia Hampson",
+        "tagOptions": null,
+        "personImgURL": null
+      }
+    ],
+    "airsDays": {
+      "sunday": false,
+      "monday": true,
+      "tuesday": false,
+      "wednesday": false,
+      "thursday": false,
+      "friday": false,
+      "saturday": false
+    },
+    "airsTime": "22:00",
+    "seasons": [
+      {
+        "id": 674231,
+        "seriesId": 318226,
+        "type": {
+          "id": 1,
+          "name": "Aired Order",
+          "type": "official",
+          "alternateName": null
+        },
+        "number": 0,
+        "nameTranslations": [],
+        "overviewTranslations": [],
+        "image": null,
+        "imageType": null,
+        "companies": {},
+        "lastUpdated": "2021-01-30 10:00:00"
+      },
+      {
+        "id": 674232,
+        "seriesId": 318226,
+        "type": {
+          "id": 1,
+          "name": "Aired Order",
+          "type": "official",
+          "alternateName": null
+        },
+        "number": 1,
+        "nameTranslations": [],
+        "overviewTranslations": [],
+        "image": "https://artworks.thetvdb.com/banners/seasons/318226-1.jpg",
+        "imageType": 7,
+        "companies": {},
+        "lastUpdated": "2021-01-30 10:00:00"
+      },
+      {
+        "id": 760198,
+        "seriesId": 318226,
+        "type": {
+          "id": 1,
+          "name": "Aired Order",
+          "type": "official",
+          "alternateName": null
+        },
+        "number": 2,
+        "nameTranslations": [],
+        "overviewTranslations": [],
+        "image": "https://artworks.thetvdb.com/banners/seasons/318226-2.jpg",
+        "imageType": 7,
+        "companies": {},
+        "lastUpdated": "2021-01-30 10:00:00"
+      },
+      {
+        "id": 1823001,
+        "seriesId": 318226,
+        "type": {
+          "id": 2,
+          "name": "DVD Order",
+          "type": "dvd",
+          "alternateName": null
+        },
+        "number": 1,
+        "nameTranslations": [],
+        "overviewTranslations": [],
+        "image": null,
+        "imageType": null,
+        "companies": {},
+        "lastUpdated": "2021-01-30 10:00:00"
+      }
+    ],
+    "tags": [],
+    "contentRatings": [
+      {
+        "id": 4,
+        "name": "TV-MA",
+        "country": "usa",
+        "description": "Mature Audience Only",
+        "contentType": "",
+        "order": 0,
+        "fullname": null
+      },
+      {
+        "id": 245,
+        "name": "15",
+        "country": "gbr",
+        "description": "Suitable only for 15 years and over",
+        "contentType": "",
+        "order": 0,
+        "fullname": null
+      }
+    ],
+    "seasonTypes": [
+      {
+        "id": 1,
+        "name": "Aired Order",
+        "type": "official",
+        "alternateName": null
+      },
+      {
+        "id": 2,
+        "name": "DVD Order",
+        "type": "dvd",
+        "alternateName": null
+      },
+      {
+        "id": 3,
+        "name": "Absolute Order",
+        "type": "absolute",
+        "alternateName": null
+      }
+    ],
+    "translations": {
+      "nameTranslations": [
+        {
+          "name": "Fleabag",
+          "language": "eng",
+          "isPrimary": true
+        },
+        {
+          "name": "Fleabag",
+          "language": "deu"
+        },
+        {
+          "name": "Fleabag",
+          "language": "fra"
+        }
+      ],
+      "overviewTranslations": [
+        {
+          "overview": "A dry-witted, angry and grief-stricken young woman navigates life and love in London while trying to keep her guinea-pig café afloat — and breaking the fourth wall to tell us all about it.",
+          "language": "eng",
+          "isPrimary": true
+        },
+        {
+          "overview": "Eine junge Frau in London kämpft mit Trauer, Liebe und ihrem Meerschweinchen-Café.",
+          "language": "deu"
+        }
+      ],
+      "alias": []
+    }
+  }
+}

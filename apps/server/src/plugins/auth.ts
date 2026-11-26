@@ -17,20 +17,25 @@ function bearerToken(request: FastifyRequest): string | null {
 
 export default fp(
   async function authPlugin(app: FastifyInstance) {
-    const sessionCache = new Map<string, { ok: boolean; expires: number }>();
+    const sessionCache = new Map<string, { ok: boolean; role: string | null; expires: number }>();
 
-    async function sessionIsValid(sessionId: string, userId: string): Promise<boolean> {
+    /**
+     * A token is only honoured while its session is live, the account is enabled and the account still has the
+     * role the token was minted with — after a role change (admin dashboard) old tokens get 401, so clients
+     * refresh and receive a token with the current role instead of keeping revoked staff rights until expiry.
+     */
+    async function sessionIsValid(sessionId: string, userId: string, role: string): Promise<boolean> {
       const hit = sessionCache.get(sessionId);
-      if (hit && hit.expires > Date.now()) return hit.ok;
+      if (hit && hit.expires > Date.now()) return hit.ok && hit.role === role;
       const [row] = await app.db
-        .select({ id: sessions.id })
+        .select({ id: sessions.id, role: users.role })
         .from(sessions)
         .innerJoin(users, eq(users.id, sessions.userId))
         .where(and(eq(sessions.id, sessionId), eq(sessions.userId, userId), isNull(sessions.revokedAt), isNull(users.disabledAt)));
       const ok = !!row;
-      sessionCache.set(sessionId, { ok, expires: Date.now() + SESSION_CACHE_MS });
+      sessionCache.set(sessionId, { ok, role: row?.role ?? null, expires: Date.now() + SESSION_CACHE_MS });
       if (sessionCache.size > 5000) sessionCache.clear();
-      return ok;
+      return ok && row!.role === role;
     }
 
     async function resolve(request: FastifyRequest): Promise<RequestAuth | null> {
@@ -42,7 +47,7 @@ export default fp(
       } catch {
         return null;
       }
-      if (!(await sessionIsValid(claims.sid, claims.sub))) return null;
+      if (!(await sessionIsValid(claims.sid, claims.sub, claims.role))) return null;
       return {
         userId: claims.sub,
         role: claims.role,

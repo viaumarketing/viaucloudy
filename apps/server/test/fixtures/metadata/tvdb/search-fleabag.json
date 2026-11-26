@@ -1,0 +1,79 @@
+{
+  "status": "success",
+  "data": [
+    {
+      "objectID": "series-318226",
+      "aliases": [],
+      "country": "gbr",
+      "id": "series-318226",
+      "image_url": "https://artworks.thetvdb.com/banners/posters/318226-1.jpg",
+      "name": "Fleabag",
+      "first_air_time": "2016-07-21",
+      "overview": "A dry-witted, angry and grief-stricken young woman navigates life and love in London while trying to keep her guinea-pig café afloat — and breaking the fourth wall to tell us all about it.",
+      "primary_language": "eng",
+      "primary_type": "series",
+      "status": "Ended",
+      "type": "series",
+      "tvdb_id": "318226",
+      "year": "2016",
+      "slug": "fleabag",
+      "overviews": {
+        "eng": "A dry-witted, angry and grief-stricken young woman navigates life and love in London while trying to keep her guinea-pig café afloat — and breaking the fourth wall to tell us all about it.",
+        "deu": "Eine junge Frau in London kämpft mit Trauer, Liebe und ihrem Café."
+      },
+      "translations": {
+        "eng": "Fleabag",
+        "deu": "Fleabag"
+      },
+      "network": "BBC Three",
+      "remote_ids": [
+        {
+          "id": "tt5687612",
+          "type": 2,
+          "sourceName": "IMDB"
+        },
+        {
+          "id": "67070",
+          "type": 12,
+          "sourceName": "TheMovieDB.com"
+        }
+      ],
+      "thumbnail": "https://artworks.thetvdb.com/banners/posters/318226-1_t.jpg"
+    },
+    {
+      "objectID": "series-250452",
+      "aliases": [
+        "Fleabag Monkey Face"
+      ],
+      "country": "gbr",
+      "id": "series-250452",
+      "image_url": "https://artworks.thetvdb.com/banners/posters/250452-1.jpg",
+      "name": "Fleabag Monkeyface",
+      "first_air_time": "2011-02-21",
+      "overview": "An animated boy with a monkey-faced alter ego.",
+      "primary_language": "eng",
+      "primary_type": "series",
+      "status": "Ended",
+      "type": "series",
+      "tvdb_id": "250452",
+      "year": "2011",
+      "slug": "fleabag-monkeyface",
+      "overviews": {
+        "eng": "An animated boy with a monkey-faced alter ego."
+      },
+      "translations": {
+        "eng": "Fleabag Monkeyface"
+      },
+      "network": "ITV",
+      "remote_ids": [],
+      "thumbnail": "https://artworks.thetvdb.com/banners/posters/250452-1_t.jpg"
+    }
+  ],
+  "links": {
+    "prev": null,
+    "self": "https://api4.thetvdb.com/v4/search?query=Fleabag&type=series&page=0",
+    "next": null,
+    "total_items": 2,
+    "page_size": 50
+  }
+}

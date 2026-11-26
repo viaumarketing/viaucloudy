@@ -1,0 +1,183 @@
+{
+  "status": "success",
+  "data": {
+    "series": {
+      "id": 318226,
+      "name": "Fleabag",
+      "slug": "fleabag",
+      "image": "https://artworks.thetvdb.com/banners/posters/318226-1.jpg",
+      "firstAired": "2016-07-21",
+      "lastAired": "2019-04-08",
+      "status": {
+        "id": 2,
+        "name": "Ended",
+        "recordType": "series",
+        "keepUpdated": false
+      },
+      "originalCountry": "gbr",
+      "originalLanguage": "eng",
+      "defaultSeasonType": 1,
+      "averageRuntime": 26,
+      "year": "2016"
+    },
+    "episodes": [
+      {
+        "id": 5602001,
+        "seriesId": 318226,
+        "name": "Episode 1",
+        "aired": "2019-03-04",
+        "runtime": 27,
+        "nameTranslations": [
+          "eng",
+          "deu"
+        ],
+        "overview": "An anniversary dinner — and a priest who notices everything.",
+        "overviewTranslations": [
+          "eng"
+        ],
+        "image": "https://artworks.thetvdb.com/banners/episodes/318226/5602001.jpg",
+        "imageType": 11,
+        "isMovie": 0,
+        "seasons": null,
+        "number": 1,
+        "absoluteNumber": 7,
+        "seasonNumber": 2,
+        "lastUpdated": "2023-05-12 18:20:11",
+        "finaleType": null,
+        "year": "2019"
+      },
+      {
+        "id": 5602002,
+        "seriesId": 318226,
+        "name": "Episode 2",
+        "aired": "2019-03-11",
+        "runtime": 24,
+        "nameTranslations": [
+          "eng",
+          "deu"
+        ],
+        "overview": "Fleabag goes to church; Claire's foot is a problem.",
+        "overviewTranslations": [
+          "eng"
+        ],
+        "image": "https://artworks.thetvdb.com/banners/episodes/318226/5602002.jpg",
+        "imageType": 11,
+        "isMovie": 0,
+        "seasons": null,
+        "number": 2,
+        "absoluteNumber": 8,
+        "seasonNumber": 2,
+        "lastUpdated": "2023-05-12 18:20:11",
+        "finaleType": null,
+        "year": "2019"
+      },
+      {
+        "id": 5602003,
+        "seriesId": 318226,
+        "name": "Episode 3",
+        "aired": "2019-03-18",
+        "runtime": 26,
+        "nameTranslations": [
+          "eng",
+          "deu"
+        ],
+        "overview": "A business trip, a famous feminist and a lot of sweat.",
+        "overviewTranslations": [
+          "eng"
+        ],
+        "image": "https://artworks.thetvdb.com/banners/episodes/318226/5602003.jpg",
+        "imageType": 11,
+        "isMovie": 0,
+        "seasons": null,
+        "number": 3,
+        "absoluteNumber": 9,
+        "seasonNumber": 2,
+        "lastUpdated": "2023-05-12 18:20:11",
+        "finaleType": null,
+        "year": "2019"
+      },
+      {
+        "id": 5602004,
+        "seriesId": 318226,
+        "name": "Episode 4",
+        "aired": "2019-03-25",
+        "runtime": 25,
+        "nameTranslations": [
+          "eng",
+          "deu"
+        ],
+        "overview": "Therapy is a gift from Dad. Nobody asked for it.",
+        "overviewTranslations": [
+          "eng"
+        ],
+        "image": "https://artworks.thetvdb.com/banners/episodes/318226/5602004.jpg",
+        "imageType": 11,
+        "isMovie": 0,
+        "seasons": null,
+        "number": 4,
+        "absoluteNumber": 10,
+        "seasonNumber": 2,
+        "lastUpdated": "2023-05-12 18:20:11",
+        "finaleType": null,
+        "year": "2019"
+      },
+      {
+        "id": 5602005,
+        "seriesId": 318226,
+        "name": "Episode 5",
+        "aired": "2019-04-01",
+        "runtime": 26,
+        "nameTranslations": [
+          "eng",
+          "deu"
+        ],
+        "overview": "Claire's birthday, Martin's behaviour and a confession box.",
+        "overviewTranslations": [
+          "eng"
+        ],
+        "image": "https://artworks.thetvdb.com/banners/episodes/318226/5602005.jpg",
+        "imageType": 11,
+        "isMovie": 0,
+        "seasons": null,
+        "number": 5,
+        "absoluteNumber": 11,
+        "seasonNumber": 2,
+        "lastUpdated": "2023-05-12 18:20:11",
+        "finaleType": null,
+        "year": "2019"
+      },
+      {
+        "id": 5602006,
+        "seriesId": 318226,
+        "name": "Episode 6",
+        "aired": "2019-04-08",
+        "runtime": 26,
+        "nameTranslations": [
+          "eng",
+          "deu"
+        ],
+        "overview": "The wedding. Everyone is there. It is hard to leave.",
+        "overviewTranslations": [
+          "eng"
+        ],
+        "image": "https://artworks.thetvdb.com/banners/episodes/318226/5602006.jpg",
+        "imageType": 11,
+        "isMovie": 0,
+        "seasons": null,
+        "number": 6,
+        "absoluteNumber": 12,
+        "seasonNumber": 2,
+        "lastUpdated": "2023-05-12 18:20:11",
+        "finaleType": "series",
+        "year": "2019"
+      }
+    ]
+  },
+  "links": {
+    "prev": "https://api4.thetvdb.com/v4/series/318226/episodes/default/eng?page=0",
+    "self": "https://api4.thetvdb.com/v4/series/318226/episodes/default/eng?page=1",
+    "next": null,
+    "total_items": 12,
+    "page_size": 6
+  }
+}

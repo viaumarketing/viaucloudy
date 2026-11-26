@@ -1,0 +1,588 @@
+{
+  "adult": false,
+  "backdrop_path": "/cgCJw0ZQ2WgQ5Gk3pBlJYJm0nQP.jpg",
+  "created_by": [
+    {
+      "id": 1023483,
+      "credit_id": "57d3e0b6c3a3684e7c00bd3f",
+      "name": "Phoebe Waller-Bridge",
+      "original_name": "Phoebe Waller-Bridge",
+      "gender": 1,
+      "profile_path": "/rk4wYvXkCq2bDnTQnZ9lVfQnNwu.jpg"
+    }
+  ],
+  "episode_run_time": [
+    27
+  ],
+  "first_air_date": "2016-07-21",
+  "genres": [
+    {
+      "id": 35,
+      "name": "Comedy"
+    },
+    {
+      "id": 18,
+      "name": "Drama"
+    }
+  ],
+  "homepage": "https://www.bbc.co.uk/programmes/p03y2ty5",
+  "id": 67070,
+  "in_production": false,
+  "languages": [
+    "en"
+  ],
+  "last_air_date": "2019-04-08",
+  "last_episode_to_air": {
+    "id": 1723418,
+    "name": "Episode 6",
+    "overview": "Everyone gathers for the wedding, and Fleabag has to decide what she really wants.",
+    "vote_average": 8.9,
+    "vote_count": 37,
+    "air_date": "2019-04-08",
+    "episode_number": 6,
+    "episode_type": "finale",
+    "production_code": "",
+    "runtime": 26,
+    "season_number": 2,
+    "show_id": 67070,
+    "still_path": "/r0n6QzQ5mVQ2XWgY0f9Xq8rRZ6h.jpg"
+  },
+  "name": "Fleabag",
+  "next_episode_to_air": null,
+  "networks": [
+    {
+      "id": 3,
+      "logo_path": "/w0MyZ2ztx3GHb7dIHYbS0tVQWVC.png",
+      "name": "BBC Three",
+      "origin_country": "GB"
+    },
+    {
+      "id": 4,
+      "logo_path": "/mVn7xESaTNmjBUyUtGNvDQd3CT1.png",
+      "name": "BBC One",
+      "origin_country": "GB"
+    },
+    {
+      "id": 1024,
+      "logo_path": "/ifhbNuuVnlwYy5oXA5VIb2YR8AZ.png",
+      "name": "Prime Video",
+      "origin_country": ""
+    }
+  ],
+  "number_of_episodes": 12,
+  "number_of_seasons": 2,
+  "origin_country": [
+    "GB"
+  ],
+  "original_language": "en",
+  "original_name": "Fleabag",
+  "overview": "A dry-witted, angry and grief-stricken young woman navigates life and love in London while trying to keep her guinea-pig café afloat — and breaking the fourth wall to tell us all about it.",
+  "popularity": 41.87,
+  "poster_path": "/27vEYsRKa3eAniwmoccOoluEXQ1.jpg",
+  "production_companies": [
+    {
+      "id": 23443,
+      "logo_path": null,
+      "name": "Two Brothers Pictures",
+      "origin_country": "GB"
+    }
+  ],
+  "production_countries": [
+    {
+      "iso_3166_1": "GB",
+      "name": "United Kingdom"
+    }
+  ],
+  "seasons": [
+    {
+      "air_date": "2016-07-21",
+      "episode_count": 6,
+      "id": 79391,
+      "name": "Series 1",
+      "overview": "",
+      "poster_path": "/9V8bQ1x3NaSRyyvcq9cGbXJmA8y.jpg",
+      "season_number": 1,
+      "vote_average": 8.1
+    },
+    {
+      "air_date": "2019-03-04",
+      "episode_count": 6,
+      "id": 112145,
+      "name": "Series 2",
+      "overview": "Fleabag tries to stay on the right path — and then she meets the priest.",
+      "poster_path": "/lXd8rIHu9GvH1Tq1dUQgK5Wx0pS.jpg",
+      "season_number": 2,
+      "vote_average": 8.6
+    }
+  ],
+  "spoken_languages": [
+    {
+      "english_name": "English",
+      "iso_639_1": "en",
+      "name": "English"
+    }
+  ],
+  "status": "Ended",
+  "tagline": "",
+  "type": "Scripted",
+  "vote_average": 8.2,
+  "vote_count": 1462,
+  "credits": {
+    "cast": [
+      {
+        "adult": false,
+        "gender": 1,
+        "id": 1023483,
+        "known_for_department": "Acting",
+        "name": "Phoebe Waller-Bridge",
+        "original_name": "Phoebe Waller-Bridge",
+        "popularity": 10.0,
+        "profile_path": "/rk4wYvXkCq2bDnTQnZ9lVfQnNwu.jpg",
+        "character": "Fleabag",
+        "credit_id": "57d3e0b6c3a3684e7c003483",
+        "order": 0
+      },
+      {
+        "adult": false,
+        "gender": 1,
+        "id": 1251069,
+        "known_for_department": "Acting",
+        "name": "Sian Clifford",
+        "original_name": "Sian Clifford",
+        "popularity": 10.0,
+        "profile_path": "/9fGfQMSjWZ5f2dTq3W2NBmdh3o1.jpg",
+        "character": "Claire",
+        "credit_id": "57d3e0b6c3a3684e7c001069",
+        "order": 1
+      },
+      {
+        "adult": false,
+        "gender": 1,
+        "id": 1019,
+        "known_for_department": "Acting",
+        "name": "Olivia Colman",
+        "original_name": "Olivia Colman",
+        "popularity": 10.0,
+        "profile_path": "/zUFtoJxp1WlRJGpWj5MsH8pVwB1.jpg",
+        "character": "Godmother",
+        "credit_id": "57d3e0b6c3a3684e7c001019",
+        "order": 2
+      },
+      {
+        "adult": false,
+        "gender": 1,
+        "id": 17289,
+        "known_for_department": "Acting",
+        "name": "Bill Paterson",
+        "original_name": "Bill Paterson",
+        "popularity": 10.0,
+        "profile_path": "/yr3tC9AJxYfW0aD1g1T5zYQmA6B.jpg",
+        "character": "Dad",
+        "credit_id": "57d3e0b6c3a3684e7c007289",
+        "order": 3
+      },
+      {
+        "adult": false,
+        "gender": 1,
+        "id": 1218635,
+        "known_for_department": "Acting",
+        "name": "Brett Gelman",
+        "original_name": "Brett Gelman",
+        "popularity": 10.0,
+        "profile_path": "/kpHCLTnu1WN8fQs8a1Nlj0Gq5wV.jpg",
+        "character": "Martin",
+        "credit_id": "57d3e0b6c3a3684e7c008635",
+        "order": 4
+      },
+      {
+        "adult": false,
+        "gender": 1,
+        "id": 1196101,
+        "known_for_department": "Acting",
+        "name": "Hugh Skinner",
+        "original_name": "Hugh Skinner",
+        "popularity": 10.0,
+        "profile_path": "/1pY6V5gVGEC2ZtsK2s9gP2qG7Yk.jpg",
+        "character": "Harry",
+        "credit_id": "57d3e0b6c3a3684e7c006101",
+        "order": 6
+      },
+      {
+        "adult": false,
+        "gender": 1,
+        "id": 1696186,
+        "known_for_department": "Acting",
+        "name": "Jenny Rainsford",
+        "original_name": "Jenny Rainsford",
+        "popularity": 10.0,
+        "profile_path": null,
+        "character": "Boo",
+        "credit_id": "57d3e0b6c3a3684e7c006186",
+        "order": 7
+      }
+    ],
+    "crew": []
+  },
+  "aggregate_credits": {
+    "cast": [
+      {
+        "adult": false,
+        "gender": 1,
+        "id": 1023483,
+        "known_for_department": "Acting",
+        "name": "Phoebe Waller-Bridge",
+        "original_name": "Phoebe Waller-Bridge",
+        "popularity": 10.0,
+        "profile_path": "/rk4wYvXkCq2bDnTQnZ9lVfQnNwu.jpg",
+        "roles": [
+          {
+            "credit_id": "57d3e0b6c3a3684e7c003483",
+            "character": "Fleabag",
+            "episode_count": 12
+          }
+        ],
+        "total_episode_count": 12,
+        "order": 0
+      },
+      {
+        "adult": false,
+        "gender": 1,
+        "id": 1251069,
+        "known_for_department": "Acting",
+        "name": "Sian Clifford",
+        "original_name": "Sian Clifford",
+        "popularity": 10.0,
+        "profile_path": "/9fGfQMSjWZ5f2dTq3W2NBmdh3o1.jpg",
+        "roles": [
+          {
+            "credit_id": "57d3e0b6c3a3684e7c001069",
+            "character": "Claire",
+            "episode_count": 12
+          }
+        ],
+        "total_episode_count": 12,
+        "order": 1
+      },
+      {
+        "adult": false,
+        "gender": 1,
+        "id": 1019,
+        "known_for_department": "Acting",
+        "name": "Olivia Colman",
+        "original_name": "Olivia Colman",
+        "popularity": 10.0,
+        "profile_path": "/zUFtoJxp1WlRJGpWj5MsH8pVwB1.jpg",
+        "roles": [
+          {
+            "credit_id": "57d3e0b6c3a3684e7c001019",
+            "character": "Godmother",
+            "episode_count": 12
+          }
+        ],
+        "total_episode_count": 12,
+        "order": 2
+      },
+      {
+        "adult": false,
+        "gender": 1,
+        "id": 17289,
+        "known_for_department": "Acting",
+        "name": "Bill Paterson",
+        "original_name": "Bill Paterson",
+        "popularity": 10.0,
+        "profile_path": "/yr3tC9AJxYfW0aD1g1T5zYQmA6B.jpg",
+        "roles": [
+          {
+            "credit_id": "57d3e0b6c3a3684e7c007289",
+            "character": "Dad",
+            "episode_count": 12
+          }
+        ],
+        "total_episode_count": 12,
+        "order": 3
+      },
+      {
+        "adult": false,
+        "gender": 1,
+        "id": 1218635,
+        "known_for_department": "Acting",
+        "name": "Brett Gelman",
+        "original_name": "Brett Gelman",
+        "popularity": 10.0,
+        "profile_path": "/kpHCLTnu1WN8fQs8a1Nlj0Gq5wV.jpg",
+        "roles": [
+          {
+            "credit_id": "57d3e0b6c3a3684e7c008635",
+            "character": "Martin",
+            "episode_count": 9
+          }
+        ],
+        "total_episode_count": 9,
+        "order": 4
+      },
+      {
+        "adult": false,
+        "gender": 1,
+        "id": 17290,
+        "known_for_department": "Acting",
+        "name": "Andrew Scott",
+        "original_name": "Andrew Scott",
+        "popularity": 10.0,
+        "profile_path": "/z6F4Yc9Bu5gO0ebtOcIx3k8Eh6S.jpg",
+        "roles": [
+          {
+            "credit_id": "57d3e0b6c3a3684e7c007290",
+            "character": "The Priest",
+            "episode_count": 6
+          }
+        ],
+        "total_episode_count": 6,
+        "order": 5
+      },
+      {
+        "adult": false,
+        "gender": 1,
+        "id": 1196101,
+        "known_for_department": "Acting",
+        "name": "Hugh Skinner",
+        "original_name": "Hugh Skinner",
+        "popularity": 10.0,
+        "profile_path": "/1pY6V5gVGEC2ZtsK2s9gP2qG7Yk.jpg",
+        "roles": [
+          {
+            "credit_id": "57d3e0b6c3a3684e7c006101",
+            "character": "Harry",
+            "episode_count": 4
+          }
+        ],
+        "total_episode_count": 4,
+        "order": 6
+      },
+      {
+        "adult": false,
+        "gender": 1,
+        "id": 1696186,
+        "known_for_department": "Acting",
+        "name": "Jenny Rainsford",
+        "original_name": "Jenny Rainsford",
+        "popularity": 10.0,
+        "profile_path": null,
+        "roles": [
+          {
+            "credit_id": "57d3e0b6c3a3684e7c006186",
+            "character": "Boo",
+            "episode_count": 5
+          }
+        ],
+        "total_episode_count": 5,
+        "order": 7
+      }
+    ],
+    "crew": [
+      {
+        "adult": false,
+        "gender": 2,
+        "id": 1180042,
+        "known_for_department": "Directing",
+        "name": "Harry Bradbeer",
+        "original_name": "Harry Bradbeer",
+        "popularity": 2.1,
+        "profile_path": "/c1vQd5FpC5mUeV0vA2l4UzL0GZq.jpg",
+        "jobs": [
+          {
+            "credit_id": "5c7c0e0b0e0a2652c7bfa2f1",
+            "job": "Director",
+            "episode_count": 10
+          }
+        ],
+        "department": "Directing",
+        "total_episode_count": 10
+      },
+      {
+        "adult": false,
+        "gender": 2,
+        "id": 1212007,
+        "known_for_department": "Directing",
+        "name": "Tim Kirkby",
+        "original_name": "Tim Kirkby",
+        "popularity": 1.3,
+        "profile_path": null,
+        "jobs": [
+          {
+            "credit_id": "57d3e0b6c3a3684e7c00be01",
+            "job": "Director",
+            "episode_count": 2
+          }
+        ],
+        "department": "Directing",
+        "total_episode_count": 2
+      },
+      {
+        "adult": false,
+        "gender": 1,
+        "id": 1023483,
+        "known_for_department": "Acting",
+        "name": "Phoebe Waller-Bridge",
+        "original_name": "Phoebe Waller-Bridge",
+        "popularity": 20.4,
+        "profile_path": "/rk4wYvXkCq2bDnTQnZ9lVfQnNwu.jpg",
+        "jobs": [
+          {
+            "credit_id": "57d3e0b6c3a3684e7c00be02",
+            "job": "Writer",
+            "episode_count": 12
+          }
+        ],
+        "department": "Writing",
+        "total_episode_count": 12
+      },
+      {
+        "adult": false,
+        "gender": 1,
+        "id": 1435761,
+        "known_for_department": "Production",
+        "name": "Lydia Hampson",
+        "original_name": "Lydia Hampson",
+        "popularity": 0.6,
+        "profile_path": null,
+        "jobs": [
+          {
+            "credit_id": "57d3e0b6c3a3684e7c00be03",
+            "job": "Producer",
+            "episode_count": 6
+          }
+        ],
+        "department": "Production",
+        "total_episode_count": 6
+      }
+    ]
+  },
+  "videos": {
+    "results": [
+      {
+        "iso_639_1": "en",
+        "iso_3166_1": "US",
+        "name": "Fleabag Season 2 - Official Trailer | Prime Video",
+        "key": "aX2ViXkW-7Q",
+        "site": "YouTube",
+        "size": 1080,
+        "type": "Trailer",
+        "official": true,
+        "published_at": "2019-04-26T15:00:12.000Z",
+        "id": "5cc33c2c0e0a2667a3d2f3e1"
+      },
+      {
+        "iso_639_1": "en",
+        "iso_3166_1": "GB",
+        "name": "Fleabag - Official Trailer",
+        "key": "pmYb1xX1lp8",
+        "site": "YouTube",
+        "size": 1080,
+        "type": "Trailer",
+        "official": true,
+        "published_at": "2016-07-05T09:00:00.000Z",
+        "id": "57d3e0b6c3a3684e7c00bf01"
+      },
+      {
+        "iso_639_1": "en",
+        "iso_3166_1": "US",
+        "name": "The cast of Fleabag answer fan questions",
+        "key": "nMq6cTYn0Pk",
+        "site": "YouTube",
+        "size": 1080,
+        "type": "Featurette",
+        "official": true,
+        "published_at": "2019-05-10T15:00:00.000Z",
+        "id": "5cd5a6a40e0a2610b1f1e2c4"
+      }
+    ]
+  },
+  "content_ratings": {
+    "results": [
+      {
+        "descriptors": [],
+        "iso_3166_1": "US",
+        "rating": "TV-MA"
+      },
+      {
+        "descriptors": [],
+        "iso_3166_1": "GB",
+        "rating": "15"
+      },
+      {
+        "descriptors": [],
+        "iso_3166_1": "DE",
+        "rating": "16"
+      },
+      {
+        "descriptors": [],
+        "iso_3166_1": "BR",
+        "rating": "16"
+      }
+    ]
+  },
+  "images": {
+    "backdrops": [
+      {
+        "aspect_ratio": 1.778,
+        "height": 1080,
+        "iso_639_1": null,
+        "file_path": "/cgCJw0ZQ2WgQ5Gk3pBlJYJm0nQP.jpg",
+        "vote_average": 5.5,
+        "vote_count": 4,
+        "width": 1920
+      },
+      {
+        "aspect_ratio": 1.778,
+        "height": 1080,
+        "iso_639_1": "en",
+        "file_path": "/3ZJ8x1o8qKj0vR8ZQ7cBDGhJ0bL.jpg",
+        "vote_average": 5.38,
+        "vote_count": 3,
+        "width": 1920
+      }
+    ],
+    "logos": [
+      {
+        "aspect_ratio": 3.876,
+        "height": 258,
+        "iso_639_1": "en",
+        "file_path": "/qMmAq6Vt2uFsbFtd3YUzS3hW5aH.png",
+        "vote_average": 5.39,
+        "vote_count": 2,
+        "width": 1000
+      }
+    ],
+    "posters": [
+      {
+        "aspect_ratio": 0.667,
+        "height": 1500,
+        "iso_639_1": "en",
+        "file_path": "/27vEYsRKa3eAniwmoccOoluEXQ1.jpg",
+        "vote_average": 5.7,
+        "vote_count": 8,
+        "width": 1000
+      },
+      {
+        "aspect_ratio": 0.667,
+        "height": 1500,
+        "iso_639_1": "en",
+        "file_path": "/vG0bS4dYQmYB6wD3a0E9UoZ2y8H.jpg",
+        "vote_average": 5.3,
+        "vote_count": 2,
+        "width": 1000
+      }
+    ]
+  },
+  "external_ids": {
+    "imdb_id": "tt5687612",
+    "freebase_mid": null,
+    "freebase_id": null,
+    "tvdb_id": 318226,
+    "tvrage_id": null,
+    "wikidata_id": "Q24288937",
+    "facebook_id": "FleabagTV",
+    "instagram_id": null,
+    "twitter_id": null
+  }
+}

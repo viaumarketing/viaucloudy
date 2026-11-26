@@ -1,0 +1,30 @@
+{
+  "movie_results": [],
+  "person_results": [],
+  "tv_results": [
+    {
+      "adult": false,
+      "backdrop_path": "/cgCJw0ZQ2WgQ5Gk3pBlJYJm0nQP.jpg",
+      "genre_ids": [
+        35,
+        18
+      ],
+      "id": 67070,
+      "origin_country": [
+        "GB"
+      ],
+      "original_language": "en",
+      "original_name": "Fleabag",
+      "overview": "A dry-witted, angry and grief-stricken young woman navigates life and love in London while trying to keep her guinea-pig café afloat — and breaking the fourth wall to tell us all about it.",
+      "popularity": 41.87,
+      "poster_path": "/27vEYsRKa3eAniwmoccOoluEXQ1.jpg",
+      "first_air_date": "2016-07-21",
+      "name": "Fleabag",
+      "vote_average": 8.2,
+      "vote_count": 1462,
+      "media_type": "tv"
+    }
+  ],
+  "tv_episode_results": [],
+  "tv_season_results": []
+}

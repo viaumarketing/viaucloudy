@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import pg from 'pg';
 import type { TestProject } from 'vitest/node';
+import { searchIndexStatements } from '../../src/db/search-indexes';
 
 /**
  * Creates a throw-away database for this test run (so parallel runs never collide), enables extensions and
@@ -37,6 +38,12 @@ export default async function setup(project: TestProject) {
     env: { ...process.env, DATABASE_URL: databaseUrl },
     stdio: 'pipe',
   });
+
+  // Expression indexes drizzle-kit can't express (production creates them in drizzle/0002_search_fold_indexes.sql).
+  const indexClient = new pg.Client({ connectionString: databaseUrl });
+  await indexClient.connect();
+  for (const statement of searchIndexStatements()) await indexClient.query(statement);
+  await indexClient.end();
 
   project.provide('databaseUrl', databaseUrl);
 

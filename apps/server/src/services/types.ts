@@ -1,4 +1,4 @@
-import type { MetadataProvider, TitleType } from '@viaucloudy/contracts';
+import type { MetadataProvider, SubscriptionSummary, TitleType } from '@viaucloudy/contracts';
 
 /**
  * Cross-module service interfaces. Modules depend on these interfaces (via `app.services`), never on each
@@ -99,4 +99,29 @@ export interface ActiveSessionInfo {
   startedAt: string;
   lastHeartbeatAt: string;
   transcode: { videoCodec: string | null; audioCodec: string | null; hwAccel: string | null; speed: number | null } | null;
+}
+
+/** Implemented by modules/billing (cross-module surface; customer/admin billing routes live in the module). */
+export interface BillingService {
+  /** True when a Stripe secret key is configured (paid plans can be sold). */
+  isStripeConfigured(): Promise<boolean>;
+  /**
+   * Grant (or replace) a manual, complimentary subscription — e.g. admin "create user with plan".
+   * Cancels the user's other manual/free subscriptions. Refuses (409) when the user has a live Stripe
+   * subscription unless `force`, which cancels it immediately at Stripe. Audit-logged when `actorUserId` is set.
+   */
+  grantManualSubscription(input: {
+    userId: string;
+    planId: string;
+    currentPeriodEnd?: Date | null;
+    note?: string | null;
+    actorUserId?: string | null;
+    force?: boolean;
+    ip?: string;
+  }): Promise<SubscriptionSummary>;
+  /**
+   * End every current subscription of a user now (manual/free revoked, Stripe canceled immediately) — e.g.
+   * before deleting an account so Stripe stops billing. Returns how many subscriptions were ended.
+   */
+  revokeSubscriptions(userId: string, opts?: { actorUserId?: string | null; ip?: string }): Promise<number>;
 }
