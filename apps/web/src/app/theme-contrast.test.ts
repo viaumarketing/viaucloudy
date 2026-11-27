@@ -20,8 +20,18 @@ function hexVars(css: string, prefix: string): Record<string, string> {
   return out;
 }
 
-const color = hexVars(globals, 'color-');
 const vc = hexVars(tokens, 'vc-');
+
+/** `--color-*` of globals.css: hex literals plus `var(--vc-*)` references resolved through the design tokens. */
+function colorVars(css: string): Record<string, string> {
+  const out = hexVars(css, 'color-');
+  for (const [, name, ref] of css.matchAll(/--color-([a-z-]+):\s*var\(--vc-([a-z-]+)\)\s*;/g)) {
+    if (vc[ref!]) out[name!] = vc[ref!]!;
+  }
+  return out;
+}
+
+const color = colorVars(globals);
 
 function luminance(hex: string): number {
   const channels = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);

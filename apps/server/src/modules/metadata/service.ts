@@ -46,6 +46,14 @@ export interface RefreshTitleJob {
   force?: boolean;
 }
 
+/**
+ * Queue key (pg-boss `singletonKey`) of a metadata.refresh-title job. A plain refresh uses the title id — the key
+ * the library scanner and the file-assignment route use too, so a title is queued at most once. A forced refresh
+ * gets a key of its own: on the deduplicating (`stately`) queue, a plain refresh of the same title already
+ * waiting (e.g. queued by a scan) would otherwise swallow it and locked fields would never be overwritten.
+ */
+export const refreshJobKey = (titleId: string, force = false): string => (force ? `${titleId}:force` : titleId);
+
 /** Provider statuses for shows that still air new episodes (TMDB + TVDB wording). */
 export const AIRING_STATUSES = ['Returning Series', 'Continuing', 'In Production', 'Planned', 'Upcoming', 'Pilot'];
 
@@ -607,9 +615,13 @@ export class MetadataModuleService implements MetadataService {
   // ---- bulk / scheduled ------------------------------------------------------------------------------------
 
   private async enqueueRefreshes(ids: string[], force: boolean): Promise<number> {
-    // Same singleton key as the library scanner uses for this queue, so a title is never queued twice.
+    // Deduplicated per title and per kind (see refreshJobKey): a waiting plain refresh never absorbs a forced one.
     await mapLimit(ids, 10, (titleId) =>
-      this.deps.jobs.enqueue<RefreshTitleJob>(METADATA_JOBS.refreshTitle, { titleId, force }, { singletonKey: titleId }),
+      this.deps.jobs.enqueue<RefreshTitleJob>(
+        METADATA_JOBS.refreshTitle,
+        { titleId, force },
+        { singletonKey: refreshJobKey(titleId, force) },
+      ),
     );
     return ids.length;
   }

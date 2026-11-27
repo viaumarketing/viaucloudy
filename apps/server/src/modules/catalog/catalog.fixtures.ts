@@ -80,9 +80,11 @@ export interface FileSpec {
   /** Sidecar subtitle languages. */
   externalSubs?: string[];
   missing?: boolean;
+  /** ffprobe failure message: the file is present but unreadable (never playable). */
+  probeError?: string;
 }
 
-async function seedFile(
+export async function seedFile(
   t: TestContext,
   libraryId: string,
   link: { titleId: string; episodeId?: string | null },
@@ -127,6 +129,7 @@ async function seedFile(
       subtitleStreams,
       matchStatus: 'matched',
       isMissing: spec.missing ?? false,
+      probeError: spec.probeError ?? null,
     })
     .returning();
   for (const language of spec.externalSubs ?? []) {
@@ -208,6 +211,8 @@ export interface SeasonSpec {
   episodes: number;
   /** Episode numbers that have no media file (metadata only). */
   withoutFiles?: number[];
+  /** Episode numbers whose only file failed to probe (present but unreadable). */
+  unreadableFiles?: number[];
   /** Episode number → air date (YYYY-MM-DD). */
   airDates?: Record<number, string>;
   name?: string;
@@ -251,7 +256,10 @@ export async function seedShow(t: TestContext, lib: LibraryRow, spec: ShowSpec):
         })
         .returning();
       all.push(episode!);
-      if (!s.withoutFiles?.includes(e)) await seedFile(t, lib.id, { titleId: show.id, episodeId: episode!.id }, spec.file);
+      if (!s.withoutFiles?.includes(e)) {
+        const file = s.unreadableFiles?.includes(e) ? { ...spec.file, probeError: 'ffprobe: invalid data' } : spec.file;
+        await seedFile(t, lib.id, { titleId: show.id, episodeId: episode!.id }, file);
+      }
     }
   }
   for (const n of spec.emptySeasons ?? []) {

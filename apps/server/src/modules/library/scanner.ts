@@ -328,6 +328,8 @@ export async function runLibraryScan(
   // ---- 3. Probe (new + changed), persisted in batches ----------------------------------------------------
   for (const f of newFiles) toProbe.push({ file: f, row: null });
   const insertedIds = new Set<string>();
+  /** Known files that failed to probe before and probed fine now: newly playable, like a new file. */
+  const recoveredIds = new Set<string>();
   const pendingInserts: Array<typeof mediaFiles.$inferInsert> = [];
   const pendingUpdates: Array<{ id: string; values: Partial<typeof mediaFiles.$inferInsert> }> = [];
   const flush = async () => {
@@ -345,14 +347,19 @@ export async function runLibraryScan(
           set: TAKEOVER_SET,
           setWhere: sql`${mediaFiles.isMissing} = true and ${mediaFiles.libraryId} <> excluded.library_id`,
         })
-        .returning({ id: mediaFiles.id, path: mediaFiles.path, sizeBytes: mediaFiles.sizeBytes, mtimeMs: mediaFiles.mtimeMs });
+        .returning({
+          id: mediaFiles.id,
+          path: mediaFiles.path,
+          sizeBytes: mediaFiles.sizeBytes,
+          mtimeMs: mediaFiles.mtimeMs,
+          probeError: mediaFiles.probeError,
+        });
       summary.filesAdded += rows.length;
       for (const r of rows) {
         byPath.set(r.path, {
           ...r,
           isMissing: false,
           matchStatus: 'pending',
-          probeError: null,
           titleId: null,
           episodeId: null,
           parsedInfo: {},
@@ -398,6 +405,9 @@ export async function runLibraryScan(
         row.sizeBytes = file.sizeBytes;
         row.mtimeMs = file.mtimeMs;
         row.isMissing = false;
+        const probeError = columns.probeError ?? null;
+        if (row.probeError !== null && probeError === null) recoveredIds.add(row.id);
+        row.probeError = probeError;
       } else {
         pendingInserts.push({
           libraryId: lib.id,
@@ -654,6 +664,8 @@ export async function runLibraryScan(
   }
   const linkUpdates: LinkUpdate[] = [];
   const titlesWithNewFiles = new Set<string>();
+  /** Titles that gained a file viewers can play (new or recovered, probed without error): "recently added". */
+  const titlesWithNewPlayableFiles = new Set<string>();
   for (const filePath of presentPaths) {
     const row = byPath.get(filePath)!;
     const p = plan.get(filePath)!;
@@ -689,6 +701,14 @@ export async function runLibraryScan(
         if (insertedIds.has(row.id)) titlesWithNewFiles.add(t.id);
       }
     }
+    if (
+      next.titleId &&
+      next.matchStatus === 'matched' &&
+      row.probeError === null &&
+      (insertedIds.has(row.id) || recoveredIds.has(row.id))
+    ) {
+      titlesWithNewPlayableFiles.add(next.titleId);
+    }
     const changed =
       next.titleId !== row.titleId ||
       next.episodeId !== row.episodeId ||
@@ -719,6 +739,8 @@ export async function runLibraryScan(
   await syncSidecarSubtitles(db, lib.id, reachable, videosByDir, subtitlesByDir, byPath);
 
   // ---- 8. Visibility + "recently added" ------------------------------------------------------------------
+  // `isHidden` tracks presence only. A title whose present files all failed to probe stays unhidden (admins see
+  // and fix it) but the catalog leaves it out until a re-probe succeeds (services/visibility mediaFilePlayable).
   await db
     .update(titles)
     .set({ isHidden: true })
@@ -727,7 +749,7 @@ export async function runLibraryScan(
   for (const ids of chunks(unhide)) {
     await db.update(titles).set({ isHidden: false }).where(and(inArray(titles.id, ids), titleHasPresentFile()));
   }
-  const touched = [...titlesWithNewFiles].filter((id) => !createdTitleIds.has(id));
+  const touched = [...titlesWithNewPlayableFiles].filter((id) => !createdTitleIds.has(id));
   for (const ids of chunks(touched)) {
     await db.update(titles).set({ lastMediaAddedAt: now }).where(inArray(titles.id, ids));
   }

@@ -57,4 +57,4 @@ const metadataModule: FastifyPluginAsyncZod = async (app) => {
 };
 
 export default metadataModule;
-export { MetadataModuleService, METADATA_JOBS } from './service';
+export { MetadataModuleService, METADATA_JOBS, refreshJobKey } from './service';

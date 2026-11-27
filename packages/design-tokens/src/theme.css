@@ -1,4 +1,8 @@
-/* ViauCloudy CSS variables — import once at the app root (web, tv-web). Mirrors src/index.ts. */
+/*
+ * ViauCloudy CSS variables — import once at the app root (web, tv-web). Mirrors src/index.ts (colors map
+ * camelCase → kebab-case, e.g. textSubtle → --vc-text-subtle; background → --vc-bg, focusRing → --vc-focus).
+ * test/contrast.test.ts checks that both stay in sync and that every intended text / fill pair meets WCAG AA.
+ */
 :root {
   --vc-bg: #07090f;
   --vc-bg-alt: #0b0e17;
@@ -10,19 +14,33 @@
   --vc-border-strong: rgba(255, 255, 255, 0.18);
   --vc-text: #f4f6fb;
   --vc-text-muted: #a7b0c4;
-  --vc-text-subtle: #6e7892;
+  --vc-text-subtle: #8891aa;
   --vc-primary: #4c8dff;
   --vc-primary-hover: #6aa1ff;
   --vc-primary-pressed: #3a75e0;
+  /* Fills behind white labels (white on --vc-primary / --vc-danger is only 3.2:1 / 3.1:1). */
+  --vc-primary-fill: #2f6be0;
+  --vc-primary-fill-hover: #2a63d4;
+  --vc-primary-fill-pressed: #2459c2;
+  --vc-on-primary: #ffffff;
   --vc-secondary: #9b6bff;
   --vc-highlight: #ffd166;
+  --vc-on-highlight: #07090f;
   --vc-success: #2bd99f;
   --vc-warning: #ffb547;
   --vc-danger: #ff5470;
+  --vc-danger-fill: #d6344f;
+  --vc-danger-fill-hover: #cf2f4c;
+  --vc-danger-fill-pressed: #c92c48;
+  --vc-on-danger: #ffffff;
   --vc-focus: #8fb8ff;
+  --vc-progress-track: rgba(255, 255, 255, 0.2);
   --vc-gradient-brand: linear-gradient(135deg, #4c8dff 0%, #9b6bff 100%);
+  /* Behind white labels: --vc-gradient-brand is only 3.2:1 with white at its blue end. */
+  --vc-gradient-brand-fill: linear-gradient(135deg, #2f6be0 0%, #7a4be6 100%);
   --vc-gradient-hero-fade: linear-gradient(180deg, rgba(7, 9, 15, 0) 0%, rgba(7, 9, 15, 0.55) 55%, #07090f 100%);
   --vc-gradient-hero-side: linear-gradient(90deg, rgba(7, 9, 15, 0.92) 0%, rgba(7, 9, 15, 0.4) 45%, rgba(7, 9, 15, 0) 75%);
+  --vc-gradient-card-shade: linear-gradient(180deg, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, 0.85) 100%);
   --vc-font-display: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
   --vc-font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --vc-radius-sm: 4px;

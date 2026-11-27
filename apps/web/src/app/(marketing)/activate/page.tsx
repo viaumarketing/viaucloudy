@@ -1,29 +1,24 @@
 import type { Metadata } from 'next';
+import { ActivateFlow, ActivateHeading } from '@/components/account/activate-flow';
+import { codeFromParam } from '@/components/account/activate-code';
 import { Guard } from '@/components/guards/guard';
-import { PlaceholderPage } from '@/components/layout/placeholder-page';
 import { firstParam, type PageSearchParams } from '@/lib/routes';
 
-export const metadata: Metadata = { title: 'Activate a TV' };
+export const metadata: Metadata = {
+  title: 'Sign in on your TV',
+  description: 'Enter the code shown on your TV to sign it in to your account.',
+};
 
 export default async function ActivatePage({ searchParams }: PageSearchParams) {
   const params = await searchParams;
-  const code = firstParam(params.code);
+  const code = codeFromParam(firstParam(params.code));
   return (
-    <Guard require="account" embedded>
-      <PlaceholderPage
-        title="Activate a TV"
-        description="Enter the code shown on your TV (or scan its QR code), check which device it is, then approve or deny the sign-in."
-        apis={[
-          'GET /auth/device-code/{userCode} → useDeviceCodeInfo()',
-          'POST /auth/device-code/approve → useApproveDeviceCode()',
-        ]}
-      >
-        {code && (
-          <p className="text-sm text-subtle">
-            Code from the link: <code className="font-mono text-muted">{code}</code>
-          </p>
-        )}
-      </PlaceholderPage>
-    </Guard>
+    <div className="mx-auto w-full max-w-lg px-4 py-12 sm:py-20">
+      <ActivateHeading />
+      <Guard require="account" embedded>
+        {/* Remount when the link's code changes (another QR code scanned in the same tab). */}
+        <ActivateFlow key={code ?? 'manual'} initialCode={code} />
+      </Guard>
+    </div>
   );
 }

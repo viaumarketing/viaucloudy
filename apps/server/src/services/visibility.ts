@@ -27,14 +27,21 @@ export function viewerFromRequest(request: {
   };
 }
 
-/** A movie/episode is playable when it has at least one present (non-missing) media file. */
+/**
+ * A media file (row of `media_files`, unaliased) playback can serve: present on disk and probed without error.
+ * The same rule as playback's file selection, so the catalog never offers Play for a file /playback/start rejects
+ * (a file ffprobe could not read has unknown codecs / duration). A later successful re-probe makes it playable.
+ */
+export const mediaFilePlayable = (): SQL => sql`(${mediaFiles.isMissing} = false and ${mediaFiles.probeError} is null)`;
+
+/** A movie/episode is playable when it has at least one playable media file (see `mediaFilePlayable`). */
 export const titleHasPlayableMedia = (): SQL =>
   or(
     exists(
-      sql`(select 1 from ${mediaFiles} where ${mediaFiles.titleId} = ${titles.id} and ${mediaFiles.isMissing} = false and ${mediaFiles.episodeId} is null)`,
+      sql`(select 1 from ${mediaFiles} where ${mediaFiles.titleId} = ${titles.id} and ${mediaFilePlayable()} and ${mediaFiles.episodeId} is null)`,
     ),
     exists(
-      sql`(select 1 from ${mediaFiles} inner join ${episodes} on ${episodes.id} = ${mediaFiles.episodeId} where ${episodes.titleId} = ${titles.id} and ${mediaFiles.isMissing} = false)`,
+      sql`(select 1 from ${mediaFiles} inner join ${episodes} on ${episodes.id} = ${mediaFiles.episodeId} where ${episodes.titleId} = ${titles.id} and ${mediaFilePlayable()})`,
     ),
   )!;
 

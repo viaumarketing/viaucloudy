@@ -462,6 +462,18 @@ describe('library admin routes', () => {
       expect((await t.db.select().from(mediaFiles).where(eq(mediaFiles.id, aliens.id)))[0]!.titleId).toBe(alien.id);
     });
 
+    it('linking an unreadable file does not make the title "recently added"', async () => {
+      const { byName, fileOf } = await scannedFixture();
+      const aliens = fileOf('Aliens (1986).mkv');
+      const alien = byName('Alien');
+      const old = new Date('2020-01-01T00:00:00Z');
+      await t.db.update(titles).set({ lastMediaAddedAt: old }).where(eq(titles.id, alien.id));
+      await t.db.update(mediaFiles).set({ probeError: 'ffprobe: invalid data' }).where(eq(mediaFiles.id, aliens.id));
+      expect((await req('POST', `/admin/media-files/${aliens.id}/assign`, { titleId: alien.id })).statusCode).toBe(200);
+      expect((await t.db.query.titles.findFirst({ where: eq(titles.id, alien.id) }))!.lastMediaAddedAt).toEqual(old);
+      expect((await t.db.select().from(mediaFiles).where(eq(mediaFiles.id, aliens.id)))[0]!.titleId).toBe(alien.id);
+    });
+
     it('validates assignments', async () => {
       const { byName, fileOf } = await scannedFixture();
       const movieFile = fileOf('Alien (1979).mkv');

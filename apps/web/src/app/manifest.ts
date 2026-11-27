@@ -1,8 +1,12 @@
 import type { MetadataRoute } from 'next';
 import { brand, colors } from '@viaucloudy/design-tokens';
+import { getServerBrandName } from '@/lib/brand-server';
 
-export default function manifest(): MetadataRoute.Manifest {
-  const name = process.env.NEXT_PUBLIC_BRAND_NAME ?? brand.name;
+/** Re-generated with the server's name (admin setting `server.name`) every few minutes. */
+export const revalidate = 300;
+
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  const name = await getServerBrandName();
   return {
     name,
     short_name: name,

@@ -314,6 +314,10 @@ Library behaviour (schemas in `packages/contracts/src/library.ts`):
   link to their first episode (`parsed.episodeNumbers` holds the range); date-based episodes are season = year,
   episode = MMDD; files that failed to probe (`probeError`) stay linked to their title. Every new title (and every show
   that gained episodes) gets a `metadata.refresh-title` job.
+- Playable = present and probed without error (the playback file-selection rule). The catalog applies it everywhere
+  (title visibility, episode `available`, play targets, qualities / languages, durations): a title whose only files
+  failed to probe stays out of the catalog (but visible to admins) until a re-probe succeeds, and only playable files
+  (new, or a successful re-probe of a failed one) bump "recently added".
 
 Scanner expectations (naming conventions documented in `docs/MEDIA_NAMING.md`):
 - Movies: `/Movies/Inception (2010)/Inception (2010).mkv`, `Inception.2010.1080p.BluRay.x264.mkv`,
@@ -333,7 +337,7 @@ Scanner expectations (naming conventions documented in `docs/MEDIA_NAMING.md`):
 | GET | `/admin/titles/{id}/match-candidates?q=&year=&provider=` | admin | → `MatchCandidate[]` (`{ provider, providerId, type, title, year, overview, posterUrl }`, best first). Defaults: `q`/`year` from the title, `provider` from the library strategy. 503 `metadata_not_configured`, 502 `metadata_provider_error`. |
 | POST | `/admin/titles/{id}/match` | admin | `{ provider, providerId }` → `{ ok: true }`. Pins the identity (sets `isLocked`), clears the previous ids and refreshes from scratch; episodes/seasons of the previous identity that have no file and no watch activity are removed. 404 when the provider has no such id (previous state kept), 400 for TVDB + movie, 503 when the provider is not configured, 502 `metadata_provider_error` on a provider outage. |
 | POST | `/admin/titles/{id}/refresh` | admin | `{ force?: boolean }` (body optional) → `{ ok: true }` — synchronous; locked titles only get empty fields filled unless `force` (an admin edit saved while a refresh runs wins). Provider failures never fail the request: the title is marked `failed`. |
-| POST | `/admin/metadata/refresh-all` | admin | `{ force?: boolean, libraryId?: uuid }` (body optional) → `{ ok: true, queued }` — queues a `metadata.refresh-title` job per title. |
+| POST | `/admin/metadata/refresh-all` | admin | `{ force?: boolean, libraryId?: uuid }` (body optional) → `{ ok: true, queued }` — queues a `metadata.refresh-title` job per title. Jobs are deduplicated per title, forced and plain ones separately, so a plain refresh already waiting (e.g. from a scan) never swallows a forced one. |
 
 Provider strategy: movies → TMDB. Shows → TVDB when the library prefers TVDB and a TVDB key is configured,
 otherwise TMDB; cross-fill missing fields/artwork from the other provider via external ids (`tvdb_id` ↔

@@ -360,6 +360,42 @@ describe('library scanner', () => {
     expect((await filesOf(lib.id))[0]).toMatchObject({ probeError: null, videoCodec: 'h264' });
   });
 
+  it('counts only playable files as "recently added": an unreadable new file does not, its successful re-probe does', async () => {
+    const dir = fresh('probe-recently-added');
+    const show = `${dir}/Severance (2022)`;
+    await placeVideo(`${show}/Season 01/Severance - S01E01.mkv`);
+    const lib = await insertLibrary(t, { type: 'shows', paths: [dir] });
+    let failE02 = true;
+    const real = new FfprobeProber(t.config.ffprobePath);
+    const prober: Prober = {
+      probe: async (f): Promise<ProbeResult> => {
+        if (failE02 && f.includes('S01E02')) throw new Error('ffprobe: invalid data');
+        return real.probe(f);
+      },
+    };
+    const deps: ScannerDeps = { db: t.db, config: t.config, jobs: t.jobs, log: t.app.log, prober };
+    await runLibraryScan(deps, lib.id);
+    const [title] = await titlesOf(lib.id);
+    const old = new Date('2020-01-01T00:00:00Z');
+    await t.db.update(titles).set({ lastMediaAddedAt: old }).where(eq(titles.id, title!.id));
+    const addedAt = async () => (await t.db.query.titles.findFirst({ where: eq(titles.id, title!.id) }))!.lastMediaAddedAt!;
+
+    await placeVideo(`${show}/Season 01/Severance - S01E02.mkv`);
+    expect(await runLibraryScan(deps, lib.id)).toMatchObject({ filesAdded: 1, errors: 1 });
+    expect(await fileAt(`${show}/Season 01/Severance - S01E02.mkv`)).toMatchObject({ probeError: 'ffprobe: invalid data', matchStatus: 'matched' });
+    expect(await addedAt()).toEqual(old);
+
+    failE02 = false;
+    await runLibraryScan(deps, lib.id, { full: true });
+    expect((await fileAt(`${show}/Season 01/Severance - S01E02.mkv`))!.probeError).toBeNull();
+    expect((await addedAt()).getTime()).toBeGreaterThan(old.getTime());
+
+    // Re-probing files that were already fine is not "new".
+    await t.db.update(titles).set({ lastMediaAddedAt: old }).where(eq(titles.id, title!.id));
+    await runLibraryScan(deps, lib.id, { full: true });
+    expect(await addedAt()).toEqual(old);
+  });
+
   it('skips zero-byte placeholder files and picks them up once written', async () => {
     const dir = fresh('placeholder');
     const file = `${dir}/Copying (2020)/Copying (2020).mkv`;

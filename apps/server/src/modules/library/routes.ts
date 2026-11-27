@@ -542,9 +542,10 @@ const libraryRoutes: FastifyPluginAsyncZod<LibraryRoutesOptions> = async (app, o
             },
           })
           .where(eq(mediaFiles.id, file.id));
-        // A present file newly linked to this title makes it "recently added"; a missing one changes nothing.
+        // A playable file (present, probed without error) newly linked to this title makes it "recently added";
+        // a missing or unreadable one changes nothing — the catalog does not offer it (see mediaFilePlayable).
         const titlePatch: Partial<typeof titles.$inferInsert> = {};
-        if (!file.isMissing && file.titleId !== title.id) titlePatch.lastMediaAddedAt = new Date();
+        if (!file.isMissing && file.probeError === null && file.titleId !== title.id) titlePatch.lastMediaAddedAt = new Date();
         if (title.isHidden && Number(hadFiles?.n ?? 0) === 0 && !file.isMissing) titlePatch.isHidden = false;
         if (Object.keys(titlePatch).length) await tx.update(titles).set(titlePatch).where(eq(titles.id, title.id));
         if (file.titleId && file.titleId !== title.id) await hideTitlesWithoutFiles(tx, [file.titleId]);

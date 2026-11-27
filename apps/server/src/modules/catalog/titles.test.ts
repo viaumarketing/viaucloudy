@@ -1,12 +1,15 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { PersonDetail, SeasonEpisodes, TitleCard, TitleDetail } from '@viaucloudy/contracts';
+import type { PersonDetail, SearchResponse, SeasonEpisodes, TitleCard, TitleDetail } from '@viaucloudy/contracts';
 import { createTestContext, type TestContext } from '../../../test/helpers';
+import { mediaFiles } from '../../db/schema';
 import {
   daysAgo,
   requester,
   restrictPlanLibraries,
   seedCollection,
   seedCredit,
+  seedFile,
   seedLibrary,
   seedMovie,
   seedPerson,
@@ -210,6 +213,77 @@ describe('catalog titles', () => {
       expect((await detail(u.token, completed.show.id)).userState.progress).toBe(0);
       expect((await detail(u.token, finished.show.id)).userState.progress).toBe(1);
       expect((await detail(u.token, neverWatched.show.id)).userState.progress).toBeNull();
+    });
+  });
+
+  describe('unreadable media files (ffprobe failed)', () => {
+    const UNREADABLE = 'ffprobe: invalid data found when processing input';
+
+    it('keeps a title out of the catalog while its only files are unreadable, back once a re-probe succeeds', async () => {
+      const u = await t.createUser();
+      const movies = await seedLibrary(t, { type: 'movies' });
+      const shows = await seedLibrary(t, { type: 'shows' });
+      const movie = await seedMovie(t, movies, { title: 'Broken Reel', file: { probeError: UNREADABLE } });
+      const { show } = await seedShow(t, shows, {
+        title: 'Broken Tapes',
+        seasons: [{ number: 1, episodes: 2, unreadableFiles: [1, 2] }],
+      });
+      await seedMovie(t, movies, { title: 'Working Reel' });
+
+      for (const id of [movie.id, show.id]) {
+        expect((await req('GET', `/titles/${id}`, u.token)).statusCode).toBe(404);
+      }
+      expect((await req('GET', `/titles/${show.id}/seasons/1`, u.token)).statusCode).toBe(404);
+      const browse = (await req('GET', '/catalog/browse', u.token)).json<{ items: TitleCard[] }>();
+      expect(browse.items.map((i) => i.title)).toEqual(['Working Reel']);
+      const search = (await req('GET', '/search?q=broken', u.token)).json<SearchResponse>();
+      expect(search.results).toEqual([]);
+
+      // A later scan that probes the file successfully makes it playable again.
+      await t.db.update(mediaFiles).set({ probeError: null }).where(eq(mediaFiles.titleId, movie.id));
+      expect((await detail(u.token, movie.id)).playTarget).toEqual({ titleId: movie.id, episodeId: null, positionMs: 0, label: 'Play' });
+    });
+
+    it('ignores unreadable files for play targets, episode availability, qualities, languages and durations', async () => {
+      const u = await t.createUser();
+      const movies = await seedLibrary(t, { type: 'movies' });
+      const shows = await seedLibrary(t, { type: 'shows' });
+      // A working 720p cut plus an unreadable file whose stale facts (2160p, French, longer) must not leak.
+      const movie = await seedMovie(t, movies, { title: 'Two Cuts', file: { width: 1280, height: 720, durationMs: 3_000_000, audio: ['en'] } });
+      await seedFile(t, movies.id, { titleId: movie.id }, { width: 3840, height: 2160, durationMs: 9_000_000, audio: ['fr'], subs: ['fr'], probeError: UNREADABLE });
+      await seedProgress(t, { profileId: u.profileId, titleId: movie.id, positionMs: 1_500_000, durationMs: 0 });
+      const firstBroken = await seedShow(t, shows, { title: 'First Broken', seasons: [{ number: 1, episodes: 3, unreadableFiles: [1] }] });
+      const middleBroken = await seedShow(t, shows, { title: 'Middle Broken', seasons: [{ number: 1, episodes: 3, unreadableFiles: [2] }] });
+      await seedProgress(t, {
+        profileId: u.profileId,
+        titleId: middleBroken.show.id,
+        episodeId: middleBroken.ep(1, 1).id,
+        positionMs: 2_700_000,
+        durationMs: 2_700_000,
+        completed: true,
+      });
+
+      const m = await detail(u.token, movie.id);
+      expect(m.availableQualities).toEqual(['480p', '720p']);
+      expect(m.audioLanguages).toEqual(['en']);
+      expect(m.subtitleLanguages).toEqual([]);
+      expect(m.userState.progress).toBeCloseTo(0.5); // measured against the working file's duration
+
+      expect((await detail(u.token, firstBroken.show.id)).playTarget).toMatchObject({
+        episodeId: firstBroken.ep(1, 2).id,
+        label: 'Play S1:E2',
+      });
+      const season = (await req('GET', `/titles/${firstBroken.show.id}/seasons/1`, u.token)).json<SeasonEpisodes>();
+      expect(season.episodes.map((e) => [e.episodeNumber, e.available])).toEqual([
+        [1, false],
+        [2, true],
+        [3, true],
+      ]);
+      // "Next up" after S1:E1 skips the unreadable S1:E2.
+      expect((await detail(u.token, middleBroken.show.id)).playTarget).toMatchObject({
+        episodeId: middleBroken.ep(1, 3).id,
+        label: 'Play S1:E3',
+      });
     });
   });
 

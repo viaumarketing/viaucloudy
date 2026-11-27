@@ -2,7 +2,7 @@ import { eq, sql, type AnyColumn, type SQL } from 'drizzle-orm';
 import type { CatalogType, Quality } from '@viaucloudy/contracts';
 import type { Db } from '../../db/client';
 import { episodes, mediaFiles, titles } from '../../db/schema';
-import type { Viewer } from '../../services/visibility';
+import { mediaFilePlayable, type Viewer } from '../../services/visibility';
 
 /** Everything a catalog query needs to know about the caller. Built once per request. */
 export interface CatalogContext {
@@ -38,9 +38,9 @@ export function typeCondition(type: CatalogType): SQL | undefined {
 /** `episodes` or an alias of it (`alias(episodes, 'next_ep')`). */
 type EpisodeTable = { id: AnyColumn; seasonNumber: AnyColumn; episodeNumber: AnyColumn };
 
-/** The episode (of table/alias `ep`) has at least one present media file. */
+/** The episode (of table/alias `ep`) has at least one playable media file (present and probed without error). */
 export const episodeAvailable = (ep: EpisodeTable = episodes): SQL =>
-  sql`exists (select 1 from ${mediaFiles} where ${mediaFiles.episodeId} = ${ep.id} and ${mediaFiles.isMissing} = false)`;
+  sql`exists (select 1 from ${mediaFiles} where ${mediaFiles.episodeId} = ${ep.id} and ${mediaFilePlayable()})`;
 
 /**
  * `next` comes after episode (`season`, `episode`) in viewing order. Regular seasons advance into later
@@ -60,7 +60,7 @@ export const episodeOrder = (ep: EpisodeTable = episodes): SQL[] => [
 ];
 
 /**
- * Duration a progress row is measured against: the stored duration, else the longest present file of the
+ * Duration a progress row is measured against: the stored duration, else the longest playable file of the
  * movie / episode, else the metadata runtime, else 0. Playback stores 0 when ffprobe reported no duration —
  * this keeps card progress, episode lists and Continue Watching consistent for such files.
  */
@@ -72,9 +72,9 @@ export const progressDurationMs = (
     nullif(${p.durationMs}, 0),
     case when ${p.episodeId} is null
       then (select nullif(max(${mediaFiles.durationMs}), 0) from ${mediaFiles}
-        where ${mediaFiles.titleId} = ${p.titleId} and ${mediaFiles.episodeId} is null and ${mediaFiles.isMissing} = false)
+        where ${mediaFiles.titleId} = ${p.titleId} and ${mediaFiles.episodeId} is null and ${mediaFilePlayable()})
       else (select nullif(max(${mediaFiles.durationMs}), 0) from ${mediaFiles}
-        where ${mediaFiles.episodeId} = ${p.episodeId} and ${mediaFiles.isMissing} = false)
+        where ${mediaFiles.episodeId} = ${p.episodeId} and ${mediaFilePlayable()})
     end,
     ${runtimeMinutes} * 60000,
     0)::int`;

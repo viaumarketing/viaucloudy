@@ -1,6 +1,7 @@
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { PlayTarget } from '@viaucloudy/contracts';
 import { episodes, mediaFiles, watchProgress } from '../../db/schema';
+import { mediaFilePlayable } from '../../services/visibility';
 import { episodeAvailable, episodeCode, episodeIsAfter, episodeOrder, type CatalogContext } from './context';
 
 export interface EpisodeRef {
@@ -8,13 +9,13 @@ export interface EpisodeRef {
   seasonNumber: number;
   episodeNumber: number;
   name: string;
-  /** Best known duration: longest present file, else metadata runtime, else 0. */
+  /** Best known duration: longest playable file, else metadata runtime, else 0. */
   durationMs: number;
 }
 
-/** Duration of an episode's longest present file (null when unknown). */
+/** Duration of an episode's longest playable file (null when unknown). */
 const episodeFileDuration = sql<number | null>`(select max(${mediaFiles.durationMs}) from ${mediaFiles}
-  where ${mediaFiles.episodeId} = ${episodes.id} and ${mediaFiles.isMissing} = false)`;
+  where ${mediaFiles.episodeId} = ${episodes.id} and ${mediaFilePlayable()})`;
 
 /**
  * For each (title, season, episode) the next *available* episode in viewing order, in one query

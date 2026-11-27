@@ -1,7 +1,8 @@
 /**
  * ViauCloudy design language — "night sky above the clouds".
  * A dark, cinematic UI: near-black blue canvas, glassy elevated surfaces, and a signature
- * sky-blue → violet gradient used sparingly (primary buttons, focus rings, progress, brand mark).
+ * sky-blue → violet gradient used sparingly (brand mark, focus rings, progress; filled buttons and other surfaces
+ * behind white labels use the deeper `primaryFill` / `brandFill` shades so labels keep WCAG AA contrast).
  * The look is original; do not imitate other streaming brands' logos or signature colors.
  */
 export const colors = {
@@ -13,25 +14,56 @@ export const colors = {
   overlay: 'rgba(7, 9, 15, 0.72)',
   border: 'rgba(255, 255, 255, 0.08)',
   borderStrong: 'rgba(255, 255, 255, 0.18)',
+  /*
+   * Text. Every text colour reaches WCAG AA (4.5:1) on every opaque surface from `background` to `surfaceHover`
+   * (checked by test/contrast.test.ts).
+   */
   text: '#F4F6FB',
   textMuted: '#A7B0C4',
-  textSubtle: '#6E7892',
+  /** Tertiary text: captions, table headers, attributions (≥ 4.6:1 even on surfaceHover). */
+  textSubtle: '#8891AA',
+
+  /** Brand blue for text, links, icons, borders and rings on dark surfaces. Too light behind white labels. */
   primary: '#4C8DFF',
   primaryHover: '#6AA1FF',
+  /** Pressed state of primary icons / borders (non-text; use `primary` for text). */
   primaryPressed: '#3A75E0',
-  secondary: '#9B6BFF',
+  /**
+   * Fills behind `onPrimary` labels (filled buttons, skip link, selected chips). White on `primary` is only
+   * 3.2:1, so label-bearing fills use these deeper shades of the same hue (≥ 4.8:1).
+   */
+  primaryFill: '#2F6BE0',
+  primaryFillHover: '#2A63D4',
+  primaryFillPressed: '#2459C2',
   onPrimary: '#FFFFFF',
+  /** Brand violet: gradient stop and accents (non-text). */
+  secondary: '#9B6BFF',
+
   highlight: '#FFD166', // Top-10 numerals, "New" badges
+  /** Labels on a `highlight` fill. */
+  onHighlight: '#07090F',
   success: '#2BD99F',
   warning: '#FFB547',
+  /** Error text, icons and borders on dark surfaces. Too light behind white labels. */
   danger: '#FF5470',
+  /** Fills behind `onDanger` labels (destructive buttons): white on `danger` is only 3.1:1. */
+  dangerFill: '#D6344F',
+  dangerFillHover: '#CF2F4C',
+  dangerFillPressed: '#C92C48',
+  onDanger: '#FFFFFF',
+
   focusRing: '#8FB8FF', // TV focus outline must be very visible
-  progressTrack: 'rgba(255, 255, 255, 0.25)',
+  /** Unfilled part of progress bars; the `primary` fill stays ≥ 3:1 against it on the page background. */
+  progressTrack: 'rgba(255, 255, 255, 0.2)',
 } as const;
 
 export const gradients = {
+  /** Signature gradient for marks, rings and progress. White labels on it fall below AA: use `brandFill` for those. */
   brand: 'linear-gradient(135deg, #4C8DFF 0%, #9B6BFF 100%)',
   brandStops: ['#4C8DFF', '#9B6BFF'] as const,
+  /** Deeper brand gradient behind `onPrimary` labels (badges, avatars, filled CTAs): ≥ 4.8:1 at every point. */
+  brandFill: 'linear-gradient(135deg, #2F6BE0 0%, #7A4BE6 100%)',
+  brandFillStops: ['#2F6BE0', '#7A4BE6'] as const,
   /** Bottom fade on hero / billboard art into the page background. */
   heroFade: 'linear-gradient(180deg, rgba(7,9,15,0) 0%, rgba(7,9,15,0.55) 55%, #07090F 100%)',
   heroFadeStops: ['rgba(7,9,15,0)', 'rgba(7,9,15,0.55)', '#07090F'] as const,

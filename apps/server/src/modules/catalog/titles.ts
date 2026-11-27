@@ -25,7 +25,7 @@ import {
   watchProgress,
 } from '../../db/schema';
 import { errors } from '../../lib/errors';
-import { titleVisibility } from '../../services/visibility';
+import { mediaFilePlayable, titleVisibility } from '../../services/visibility';
 import { cardsInOrder, EMPTY_USER_STATE, loadCards } from './cards';
 import { episodeAvailable, episodeOrder, progressDurationMs, progressRatio, type CatalogContext } from './context';
 import { playTargetFor } from './episodes';
@@ -59,8 +59,9 @@ const qualityRank = sql`case
     else 0 end`;
 
 /**
- * Best resolution + distinct audio/subtitle languages across the present files of a movie (its own files) or
- * a show (every episode's files), in one statement. Subtitles include sidecar files.
+ * Best resolution + distinct audio/subtitle languages across the playable files of a movie (its own files) or
+ * a show (every episode's files), in one statement. Subtitles include sidecar files. Files that failed to probe
+ * are left out: playback never picks them, and a failed re-probe leaves their old stream facts in place.
  */
 async function mediaFacts(ctx: CatalogContext, title: { id: string; type: 'movie' | 'show' }) {
   const fileFilter =
@@ -72,7 +73,7 @@ async function mediaFacts(ctx: CatalogContext, title: { id: string; type: 'movie
       select ${mediaFiles.id} as id, ${mediaFiles.width} as width, ${mediaFiles.height} as height,
         ${mediaFiles.audioStreams} as audio_streams, ${mediaFiles.subtitleStreams} as subtitle_streams
       from ${mediaFiles}
-      where ${fileFilter} and ${mediaFiles.isMissing} = false
+      where ${fileFilter} and ${mediaFilePlayable()}
     )
     select
       (select max(${qualityRank}) from f) as best,

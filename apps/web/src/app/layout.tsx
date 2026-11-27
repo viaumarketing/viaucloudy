@@ -4,9 +4,9 @@ import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { brand, colors } from '@viaucloudy/design-tokens';
+import { getServerBrandName } from '@/lib/brand-server';
 import { Providers } from './providers';
 
-const siteName = process.env.NEXT_PUBLIC_BRAND_NAME ?? brand.name;
 const description = `${brand.tagline} Pick a plan, then watch on the web, your phone, tablet and TV.`;
 
 /** Absolute base for Open Graph URLs: the deployment's public URL (same variable as the media server). */
@@ -19,21 +19,28 @@ function siteUrl(): URL {
   }
 }
 
-export const metadata: Metadata = {
-  metadataBase: siteUrl(),
-  title: { default: `${siteName} — Movies & TV, streamed from your own cloud`, template: `%s · ${siteName}` },
-  description,
-  applicationName: siteName,
-  openGraph: {
-    type: 'website',
-    siteName,
-    title: `${siteName} — Movies & TV, streamed from your own cloud`,
+/** The server's name (admin setting `server.name`) at runtime, so a published image can carry the owner's brand. */
+export async function generateMetadata(): Promise<Metadata> {
+  const siteName = await getServerBrandName();
+  return {
+    metadataBase: siteUrl(),
+    title: {
+      default: `${siteName} — Movies & TV, streamed from your own cloud`,
+      template: `%s · ${siteName}`,
+    },
     description,
-  },
-  twitter: { card: 'summary_large_image' },
-  appleWebApp: { capable: true, title: siteName, statusBarStyle: 'black-translucent' },
-  formatDetection: { telephone: false },
-};
+    applicationName: siteName,
+    openGraph: {
+      type: 'website',
+      siteName,
+      title: `${siteName} — Movies & TV, streamed from your own cloud`,
+      description,
+    },
+    twitter: { card: 'summary_large_image' },
+    appleWebApp: { capable: true, title: siteName, statusBarStyle: 'black-translucent' },
+    formatDetection: { telephone: false },
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: colors.background,
