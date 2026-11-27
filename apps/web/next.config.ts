@@ -21,6 +21,8 @@ function appVersion(): string {
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  // Several local dev stacks can run `next dev` side by side, each with its own build dir (scripts/dev-stack.sh).
+  distDir: process.env.NEXT_DIST_DIR || '.next',
   reactStrictMode: true,
   poweredByHeader: false,
   transpilePackages: [

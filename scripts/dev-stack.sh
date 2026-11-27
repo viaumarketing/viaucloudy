@@ -230,12 +230,16 @@ start_web() {
   pid_of web >/dev/null && return 0
   local web_dir="$ROOT/apps/web"
   [ -x "$NEXT" ] || die "next not found; run pnpm install first"
+  # The default stack uses apps/web/.next; every other stack gets its own build dir, so several `next dev` servers
+  # can run side by side (Next allows one dev server per build dir).
+  local dist_dir=".next"
+  [ "$STACK_NAME" = dev ] || dist_dir=".next-stack-$STACK_NAME"
   if [ "$WEB_MODE" = dev ]; then
     local holder
-    holder="$(node "$HELPERS" next-dev-lock "$web_dir" || true)"
+    holder="$(node "$HELPERS" next-dev-lock "$web_dir" "$dist_dir" || true)"
     if [ -n "$holder" ]; then
-      info "WARNING: apps/web already has a 'next dev' server (pid/url: $holder); Next allows one per project."
-      info "         This stack runs without its own web app. Use WEB_MODE=prod for parallel web stacks."
+      info "WARNING: stack '$STACK_NAME' already has a 'next dev' server in apps/web/$dist_dir (pid/url: $holder)."
+      info "         This stack runs without its own web app."
       WEB_SKIPPED=1
       return 0
     fi
@@ -243,7 +247,7 @@ start_web() {
   port_in_use "$WEB_PORT" && die "port $WEB_PORT is already in use (set WEB_PORT, or WEB=0 for a server-only stack)"
   if [ "$WEB_MODE" = dev ]; then
     info "starting web (next dev) on $WEB_URL (log: $LOG_DIR/web.log)"
-    start_group web "$web_dir" "$LOG_DIR/web.log" env "API_INTERNAL_URL=http://127.0.0.1:$SERVER_PORT" NEXT_TELEMETRY_DISABLED=1 \
+    start_group web "$web_dir" "$LOG_DIR/web.log" env "API_INTERNAL_URL=http://127.0.0.1:$SERVER_PORT" "NEXT_DIST_DIR=$dist_dir" NEXT_TELEMETRY_DISABLED=1 \
       "$NEXT" dev --port "$WEB_PORT" --hostname "$HOST"
   else
     if [ "${WEB_BUILD:-0}" = 1 ] || [ ! -f "$web_dir/.next/BUILD_ID" ]; then

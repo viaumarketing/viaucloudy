@@ -11,7 +11,7 @@
  *                                            demo data whose seed never completed (no `demo.seed` audit entry) or
  *                                            whose artwork (config-dir/images) or sample media files are missing;
  *                                            exit 1 when no seed is needed, 2 on errors
- *   helpers.mjs next-dev-lock <web-dir>      prints "<pid> <url>" when a live `next dev` holds the project's lock
+ *   helpers.mjs next-dev-lock <web-dir> [dist-dir]  prints "<pid> <url>" when a live `next dev` holds the project's lock
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -62,10 +62,10 @@ const commands = {
     if (reason) console.log(reason);
     else process.exitCode = 1;
   },
-  async 'next-dev-lock'(webDir) {
+  async 'next-dev-lock'(webDir, distDir = '.next') {
     let info;
     try {
-      info = JSON.parse(readFileSync(path.join(webDir, '.next/dev/lock'), 'utf8'));
+      info = JSON.parse(readFileSync(path.join(webDir, distDir, 'dev/lock'), 'utf8'));
     } catch {
       return;
     }
