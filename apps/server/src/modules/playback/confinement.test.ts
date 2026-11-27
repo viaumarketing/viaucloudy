@@ -7,11 +7,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { PlaybackInfo } from '@viaucloudy/contracts';
 import { createSrt } from '../../../test/media';
 import { createTestContext, type TestContext } from '../../../test/helpers';
-import { devices, mediaFiles } from '../../db/schema';
+import { devices, mediaFiles, profiles } from '../../db/schema';
 import { resolveInMediaRoots } from './media-paths';
-import { playbackRaceError } from './race-errors';
+import { playbackGoneError, playbackRaceError } from './race-errors';
 import type { PlaybackModuleService } from './service';
-import { BROWSER_CAPS, sampleVideo, seedExternalSubtitle, seedLibrary, seedMovie } from './test-support';
+import { BROWSER_CAPS, sampleVideo, seedExternalSubtitle, seedLibrary, seedMovie, seedShow } from './test-support';
 
 describe('resolveInMediaRoots', () => {
   let dir: string;
@@ -74,6 +74,15 @@ describe('playbackRaceError', () => {
     expect(playbackRaceError(new Error('boom'))).toBeNull();
     expect(playbackRaceError(null)).toBeNull();
   });
+
+  it('playbackGoneError: any foreign-key violation of a session write → 404 playback session, else null', () => {
+    expect(playbackGoneError(fk('watch_progress_profile_id_profiles_id_fk'))).toMatchObject({ statusCode: 404, code: 'not_found' });
+    expect(playbackGoneError(Object.assign(new Error('Failed query'), { cause: fk('watch_progress_title_id_titles_id_fk') }))).toMatchObject({
+      statusCode: 404,
+    });
+    expect(playbackGoneError(Object.assign(new Error('duplicate'), { code: '23505' }))).toBeNull();
+    expect(playbackGoneError(new Error('boom'))).toBeNull();
+  });
 });
 
 describe('playback file selection and confinement', () => {
@@ -132,6 +141,46 @@ describe('playback file selection and confinement', () => {
 
     await t.db.update(mediaFiles).set({ probeError: 'Invalid data found when processing input' }).where(eq(mediaFiles.id, files[1]!.id));
     expect((await start(u.token, { titleId: title.id })).statusCode).toBe(404);
+  });
+
+  it('next up / autoplay skip an episode whose only file failed to probe', async () => {
+    const u = await t.createUser();
+    const lib = await seedLibrary(t, 'shows');
+    const { title, episodes, files } = await seedShow(t, {
+      libraryId: lib.id,
+      episodes: [
+        { season: 1, episode: 1, file: mp4 },
+        { season: 1, episode: 2, file: mp4 },
+        { season: 1, episode: 3, file: mp4 },
+      ],
+    });
+    const [e1, e2, e3] = episodes;
+    await t.db.update(mediaFiles).set({ probeError: 'moov atom not found' }).where(eq(mediaFiles.id, files[1]!.id));
+
+    const info = (await start(u.token, { titleId: title.id, episodeId: e1!.id })).json<PlaybackInfo>();
+    expect(info.nextEpisode).toMatchObject({ episodeId: e3!.id, label: 'S1:E3' });
+    const next = await t.app.inject({ method: 'GET', url: `/api/v1/playback/next/${title.id}?episodeId=${e1!.id}`, headers: t.bearer(u.token) });
+    expect(next.json()).toMatchObject({ episodeId: e3!.id });
+    // "Next up" after finishing E1 lands on E3, not on the broken E2.
+    await t.app.inject({ method: 'POST', url: `/api/v1/playback/${info.sessionId}/stop`, headers: t.bearer(u.token), payload: { positionMs: info.durationMs } });
+    expect((await start(u.token, { titleId: title.id })).json<PlaybackInfo>().episode?.id).toBe(e3!.id);
+    expect((await start(u.token, { titleId: title.id, episodeId: e2!.id })).statusCode).toBe(404);
+  });
+
+  it('switch refuses a file a rescan found broken since the start', async () => {
+    const u = await t.createUser();
+    const lib = await seedLibrary(t, 'movies');
+    const { title, files } = await seedMovie(t, { libraryId: lib.id, files: [{ path: mp4 }] });
+    const info = (await start(u.token, { titleId: title.id })).json<PlaybackInfo>();
+    await t.db.update(mediaFiles).set({ probeError: 'Invalid data found when processing input' }).where(eq(mediaFiles.id, files[0]!.id));
+    const res = await t.app.inject({
+      method: 'POST',
+      url: `/api/v1/playback/${info.sessionId}/switch`,
+      headers: t.bearer(u.token),
+      payload: { positionMs: 0, maxQuality: '480p' },
+    });
+    expect(res.statusCode).toBe(404);
+    expect(res.json().error.code).toBe('not_found');
   });
 
   it('skips missing files', async () => {
@@ -239,6 +288,38 @@ describe('playback file selection and confinement', () => {
       expect(res.json().error.code).toBe('unauthorized');
     } finally {
       spy.mockRestore();
+    }
+  });
+
+  it('answers 404, not 500, when a heartbeat or stop races the deletion of the session’s profile', async () => {
+    const u = await t.createUser();
+    const lib = await seedLibrary(t, 'movies');
+    const { title } = await seedMovie(t, { libraryId: lib.id, files: [{ path: mp4 }] });
+    const internals = service as unknown as { ownedSession: (userId: string, sessionId: string) => Promise<unknown> };
+    const original = internals.ownedSession.bind(service);
+
+    for (const action of ['progress', 'stop'] as const) {
+      const [guest] = await t.db.insert(profiles).values({ userId: u.user.id, name: `Guest ${action}` }).returning();
+      const token = await t.app.services.tokens.signAccess({ sub: u.user.id, role: u.user.role, sid: u.sessionId, did: u.deviceId, pid: guest!.id });
+      const info = (await start(token, { titleId: title.id })).json<PlaybackInfo>();
+      // The profile (and with it the playback row) is deleted after the session was read, before the resume point is saved.
+      const spy = vi.spyOn(internals, 'ownedSession').mockImplementationOnce(async (userId, sessionId) => {
+        const row = await original(userId, sessionId);
+        await t.db.delete(profiles).where(eq(profiles.id, guest!.id));
+        return row;
+      });
+      try {
+        const res = await t.app.inject({
+          method: 'POST',
+          url: `/api/v1/playback/${info.sessionId}/${action}`,
+          headers: t.bearer(u.accountToken),
+          payload: action === 'progress' ? { positionMs: 5_000, state: 'playing' } : { positionMs: 5_000 },
+        });
+        expect(res.statusCode, `${action}: ${res.body}`).toBe(404);
+        expect(res.json().error.code).toBe('not_found');
+      } finally {
+        spy.mockRestore();
+      }
     }
   });
 });

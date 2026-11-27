@@ -27,20 +27,71 @@ function openChannel(name: string | false): ChannelLike | null {
   }
 }
 
+type MarkerStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+export interface WebTokenStorageOptions {
+  /** BroadcastChannel that keeps the tabs in sync (default `viaucloudy-session`); `false` = none. */
+  channelName?: string | false;
+  /**
+   * Where the "signed in from this browser" marker lives (default `localStorage`; `false` = no marker, every
+   * bootstrap asks the server).
+   */
+  markerStorage?: MarkerStorage | false;
+  /** Default `viaucloudy.web-session`. */
+  markerKey?: string;
+}
+
+function defaultMarkerStorage(): MarkerStorage | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage ?? null; // the getter throws where site data is blocked
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Web app in cookie mode (`cookieRefresh: true`): the refresh token lives in the httpOnly `vc_refresh` cookie
- * and the access token only in memory, so nothing is persisted. Sign-in / sign-out are broadcast to the other
+ * and the access token only in memory, so no token is persisted. Sign-in / sign-out are broadcast to the other
  * tabs (BroadcastChannel), which follow along.
+ *
+ * JavaScript cannot see the httpOnly cookie, so a marker in localStorage (no token, just "1") records that
+ * this browser signed in: it is set whenever tokens are issued and removed on sign-out or a rejected refresh.
+ * Without it the bootstrap skips `POST /auth/refresh`, which would only answer 401 to every visitor of the
+ * storefront (one failed request and a console error per page load). Where localStorage is unavailable the
+ * bootstrap always asks the server.
  */
-export function createWebTokenStorage(options: { channelName?: string | false } = {}): TokenStorage {
+export function createWebTokenStorage(options: WebTokenStorageOptions = {}): TokenStorage {
   const channel = openChannel(options.channelName ?? 'viaucloudy-session');
+  const markerKey = options.markerKey ?? 'viaucloudy.web-session';
+  const markers = () =>
+    options.markerStorage === false ? null : (options.markerStorage ?? defaultMarkerStorage());
+  const writeMarker = (present: boolean) => {
+    try {
+      const storage = markers();
+      if (present) storage?.setItem(markerKey, '1');
+      else storage?.removeItem(markerKey);
+    } catch {
+      // Storage full or blocked: mayHaveSession() then answers from what is there (or "maybe").
+    }
+  };
   return {
     load: async () => null,
     save: async () => {
+      writeMarker(true); // before the broadcast: the other tabs bootstrap when they receive it
       channel?.postMessage('updated');
     },
     clear: async () => {
+      writeMarker(false);
       channel?.postMessage('cleared');
+    },
+    mayHaveSession() {
+      try {
+        const storage = markers();
+        return !storage || storage.getItem(markerKey) !== null;
+      } catch {
+        return true;
+      }
     },
     subscribe(listener: Listener) {
       if (!channel) return () => undefined;

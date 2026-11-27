@@ -5,6 +5,7 @@ import {
   isApiError,
   useCreateProfile,
   useDeleteProfile,
+  useProfiles,
   useSetProfilePin,
   useUpdateProfile,
 } from '@viaucloudy/app-core';
@@ -108,7 +109,11 @@ export function ProfileEditorDialog({ target, onOpenChange, canDelete }: Profile
     // Only when another profile (or "add") is opened: the mutation objects change on every render.
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const editing = shown?.mode === 'edit' ? shown.profile : null;
+  const profiles = useProfiles();
+  const snapshot = shown?.mode === 'edit' ? shown.profile : null;
+  // The cached list is the live copy once loaded (e.g. `hasPin` right after the lock below was changed); the
+  // snapshot covers the moment the list does not have it (not loaded yet, or just deleted while closing).
+  const editing = snapshot ? (profiles.data?.find((p) => p.id === snapshot.id) ?? snapshot) : null;
   const saving = create.isPending || update.isPending;
   const failure = create.error ?? update.error;
 
@@ -239,7 +244,7 @@ export function ProfileEditorDialog({ target, onOpenChange, canDelete }: Profile
                 options={maturityOptions(draft.isKids)}
               />
             </FormField>
-            {editing && !editing.isKids && <PinSection profile={editing} />}
+            {editing && !editing.isKids && <PinSection key={editing.id} profile={editing} />}
             <DialogFooter className="items-center sm:justify-between">
               {editing && canDelete ? (
                 <Button

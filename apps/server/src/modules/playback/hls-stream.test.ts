@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -7,7 +7,7 @@ import type { PlaybackInfo } from '@viaucloudy/contracts';
 import { createTestContext, type TestContext } from '../../../test/helpers';
 import { playbackSessions } from '../../db/schema';
 import type { PlaybackModuleService } from './service';
-import { BROWSER_CAPS, HLS_ONLY_CAPS, probeSegment, sampleVideo, seedLibrary, seedMovie } from './test-support';
+import { BROWSER_CAPS, fakeVaapiFfmpeg, HLS_ONLY_CAPS, joinFmp4, probeSegment, sampleVideo, seedLibrary, seedMovie, type FakeVaapiFfmpeg } from './test-support';
 
 /** Real ffmpeg: transcode + remux HLS, seek restarts, timestamp continuity, hardware fallback. */
 
@@ -225,3 +225,143 @@ describe('HLS hardware acceleration fallback (real ffmpeg)', () => {
     expect((await t.app.inject({ method: 'GET', url: `/api/v1/stream/${info.sessionId}/v0/2.ts?token=${info.streamToken}` })).statusCode).toBe(200);
   });
 });
+
+describe('HEVC output with a hardware encoder (real ffmpeg; the GPU is simulated with libx265)', () => {
+  let t: TestContext;
+  let gpu: FakeVaapiFfmpeg;
+  let outDir: string;
+  let mp4: string;
+  /** A browser that decodes HEVC (in MP4) but not H.264: the H.264 source must be transcoded. */
+  const HEVC_BROWSER = { ...BROWSER_CAPS, videoCodecs: ['hevc'] };
+  const HEVC_TV = { ...BROWSER_CAPS, platform: 'android_tv', containers: ['mp4', 'ts'], videoCodecs: ['hevc'] };
+
+  beforeAll(async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'vc-fake-gpu-'));
+    gpu = await fakeVaapiFfmpeg(dir, { realtime: true });
+    t = await createTestContext({ config: { ffmpegPath: gpu.path } });
+    mp4 = await sampleVideo(t, 'hevc-src.mp4');
+    outDir = await mkdtemp(path.join(tmpdir(), 'vc-hevc-out-'));
+  });
+  afterAll(() => t.close());
+  beforeEach(async () => {
+    await t.reset();
+    await rm(gpu.failMarker, { force: true });
+    await t.app.services.settings.setMany({
+      'transcoding.segmentSeconds': SEG,
+      'transcoding.hwAccel': 'vaapi',
+      'transcoding.allowHevcOutput': true,
+      'transcoding.maxConcurrent': 16,
+    });
+  });
+
+  async function start(capabilities: Record<string, unknown>, file = mp4) {
+    const u = await t.createUser();
+    const lib = await seedLibrary(t, 'movies');
+    const { title } = await seedMovie(t, { libraryId: lib.id, files: [{ path: file }] });
+    const res = await t.app.inject({ method: 'POST', url: '/api/v1/playback/start', headers: t.bearer(u.token), payload: { titleId: title.id, capabilities } });
+    expect(res.statusCode, res.body).toBe(200);
+    return { u, title, info: res.json<PlaybackInfo>() };
+  }
+  const get = (info: PlaybackInfo, file: string) => t.app.inject({ method: 'GET', url: `/api/v1/stream/${info.sessionId}/v0/${file}?token=${info.streamToken}` });
+
+  it('fMP4 for a browser: hvc1 CODECS, EXT-X-MAP, init.mp4 + .m4s on one timeline across encoder restarts', async () => {
+    const { info } = await start(HEVC_BROWSER);
+    expect(info).toMatchObject({ method: 'transcode', streamType: 'hls' });
+    const master = await t.app.inject({ method: 'GET', url: info.streamUrl });
+    expect(master.body).toMatch(/CODECS="hvc1\.1\.6\.L\d+\.B0,mp4a\.40\.2"/);
+    const index = await get(info, 'index.m3u8');
+    expect(index.body).toContain('#EXT-X-VERSION:7');
+    expect(index.body).toContain(`#EXT-X-MAP:URI="init.mp4?token=${info.streamToken}"`);
+    expect([...index.body.matchAll(/^(\d+)\.m4s\?token=/gm)].map((m) => Number(m[1]))).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(index.body).not.toMatch(/\.ts\?/);
+
+    const init = await get(info, 'init.mp4');
+    expect(init.statusCode, init.body.slice(0, 200)).toBe(200);
+    expect(init.headers['content-type']).toBe('video/mp4');
+    expect(init.headers['access-control-allow-origin']).toBe('*');
+    const first = await get(info, '0.m4s');
+    expect(first.statusCode).toBe(200);
+    expect(first.headers['content-type']).toBe('video/mp4');
+    const probe0 = await probeSegment(await joinFmp4(path.join(outDir, `${info.sessionId}-0.mp4`), init.rawPayload, first.rawPayload));
+    expect(probe0.codecs).toEqual(['hevc', 'aac']);
+    expect(probe0.videoStart).toBeCloseTo(10, 2);
+
+    // Seek far ahead: the encoder restarts at segment 5; its segment lines up with the first init.
+    const far = await get(info, '5.m4s');
+    expect(far.statusCode).toBe(200);
+    const probe5 = await probeSegment(await joinFmp4(path.join(outDir, `${info.sessionId}-5.mp4`), init.rawPayload, far.rawPayload));
+    expect(probe5.codecs).toEqual(['hevc', 'aac']);
+    expect(probe5.videoStart).toBeCloseTo(10 + 5 * SEG, 2);
+    const jobs = (await readdir(path.join(t.config.transcodeDir, info.sessionId, 'v0'))).sort();
+    expect(jobs).toEqual(['j1', 'j2']);
+    const j2init = await readFile(path.join(t.config.transcodeDir, info.sessionId, 'v0', 'j2', 'init.mp4'));
+    expect(j2init.equals(init.rawPayload)).toBe(true);
+
+    // The GPU encoder was asked for HEVC; the playlist only knows .m4s / init.mp4.
+    expect(await readFile(gpu.log, 'utf8')).toMatch(/-c:v hevc_vaapi -profile:v main .*-tag:v hvc1 .*-hls_segment_type fmp4/);
+    expect((await get(info, '0.ts')).statusCode).toBe(404);
+    const [active] = await (t.app.services.playback as PlaybackModuleService).activeSessions();
+    expect(active!.transcode).toMatchObject({ videoCodec: 'hevc', hwAccel: 'vaapi' });
+  });
+
+  it('MPEG-TS for an Android TV; no init segment', async () => {
+    const { info } = await start(HEVC_TV);
+    const index = await get(info, 'index.m3u8');
+    expect(index.body).toContain('#EXT-X-VERSION:3');
+    expect(index.body).not.toContain('EXT-X-MAP');
+    const seg = await get(info, '0.ts');
+    expect(seg.statusCode).toBe(200);
+    expect(seg.headers['content-type']).toBe('video/mp2t');
+    const file = path.join(outDir, `${info.sessionId}-0.ts`);
+    await writeFile(file, seg.rawPayload);
+    expect((await probeSegment(file)).codecs).toEqual(['hevc', 'aac']);
+    expect((await get(info, 'init.mp4')).statusCode).toBe(404);
+    expect((await get(info, '0.m4s')).statusCode).toBe(404);
+  });
+
+  it('H.264 as before with the setting off, without a hardware accelerator, or for clients without HEVC', async () => {
+    const codecsOf = async (info: PlaybackInfo) => /CODECS="([^"]+)"/.exec((await t.app.inject({ method: 'GET', url: info.streamUrl })).body)?.[1];
+    await t.app.services.settings.set('transcoding.allowHevcOutput', false);
+    const off = (await start(HEVC_TV)).info;
+    expect(off.method).toBe('transcode');
+    expect(await codecsOf(off)).toMatch(/^avc1\./);
+
+    await t.app.services.settings.setMany({ 'transcoding.allowHevcOutput': true, 'transcoding.hwAccel': 'none' });
+    expect(await codecsOf((await start(HEVC_TV)).info)).toMatch(/^avc1\./);
+
+    await t.app.services.settings.set('transcoding.hwAccel', 'vaapi');
+    expect(await codecsOf((await start({ ...HLS_ONLY_CAPS, videoCodecs: ['vp9'] })).info)).toMatch(/^avc1\./);
+    expect(await codecsOf((await start(HEVC_TV)).info)).toMatch(/^hvc1\./);
+  });
+
+  it('a GPU that cannot encode HEVC: the stream falls back to H.264 before anything was delivered, later sessions start with H.264', async () => {
+    await writeFile(gpu.failMarker, '');
+    const { info, u, title } = await start(HEVC_BROWSER);
+    const init = await get(info, 'init.mp4');
+    expect(init.statusCode, init.body.slice(0, 200)).toBe(200);
+    const seg = await get(info, '0.m4s');
+    const probe = await probeSegment(await joinFmp4(path.join(outDir, `${info.sessionId}-fallback.mp4`), init.rawPayload, seg.rawPayload));
+    expect(probe.codecs).toEqual(['h264', 'aac']);
+    const [active] = await (t.app.services.playback as PlaybackModuleService).activeSessions();
+    expect(active!.transcode).toMatchObject({ videoCodec: 'h264', hwAccel: 'none' });
+
+    // A new session no longer asks the GPU for HEVC.
+    await t.app.inject({ method: 'POST', url: `/api/v1/playback/${info.sessionId}/stop`, headers: t.bearer(u.token), payload: { positionMs: 0 } });
+    const again = await t.app.inject({ method: 'POST', url: '/api/v1/playback/start', headers: t.bearer(u.token), payload: { titleId: title.id, capabilities: HEVC_TV } });
+    const next = again.json<PlaybackInfo>();
+    expect((await t.app.inject({ method: 'GET', url: next.streamUrl })).body).toMatch(/CODECS="avc1\./);
+  });
+
+  it('the GPU failing after the player already got HEVC → 500 transcode_failed (never H.264 mid-stream)', async () => {
+    // Another source codec than the test above: a separate (accelerator, codec, source) combination, not yet broken.
+    const mpeg4 = await sampleVideo(t, 'hevc-src-mpeg4.mkv', { videoCodec: 'mpeg4' });
+    const { info } = await start(HEVC_BROWSER, mpeg4);
+    expect((await get(info, 'init.mp4')).statusCode).toBe(200);
+    expect((await get(info, '0.m4s')).statusCode).toBe(200);
+    await writeFile(gpu.failMarker, '');
+    const far = await get(info, '5.m4s');
+    expect(far.statusCode).toBe(500);
+    expect(far.json()).toMatchObject({ error: { code: 'transcode_failed' } });
+  });
+});
+

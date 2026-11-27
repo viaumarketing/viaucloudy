@@ -42,9 +42,11 @@ import type { ActiveSessionInfo, PlaybackService } from '../../services/types';
 import { isTitleVisible, titleVisibility, type Viewer } from '../../services/visibility';
 import type { RequestProfile } from '../../types/fastify';
 import {
+  canEncodeHevc,
   decidePlayback,
   PlaybackNotSupportedError,
   qualityBox,
+  type DecisionInput,
   type MediaFacts,
   type PlaybackDecision,
 } from './decision';
@@ -54,7 +56,7 @@ import { mimeForContainer } from './file-stream';
 import { keyframeSegments, uniformSegments, type Segment } from './hls';
 import type { KeyframeIndexer } from './keyframes';
 import { resolveInMediaRoots } from './media-paths';
-import { playbackRaceError } from './race-errors';
+import { playbackGoneError, playbackRaceError } from './race-errors';
 import type { StreamPlan, TranscodeManager } from './transcoder';
 import {
   audioTracks,
@@ -182,11 +184,13 @@ export class PlaybackModuleService implements PlaybackService {
       audioStreamIndex: body.audioStreamIndex,
       subtitle: body.subtitle,
       prefs,
+      hwAccel: cfg.hwAccel,
+      hevcOutput: cfg.hevcOutput,
     });
     const { file, tracks } = choice;
     let { decision } = choice;
     decision = await this.confirmDirectStream(file, decision, cfg.segmentSeconds, () =>
-      decidePlayback({ ...choice.input, disableDirectStream: true }),
+      this.decide({ ...choice.input, disableDirectStream: true }, cfg.hwAccel),
     );
     if (decision.method !== 'direct_play' && !file.durationMs) {
       throw new AppError(415, ErrorCodes.unsupportedMedia, 'The duration of this file is unknown, it can only be played directly');
@@ -388,7 +392,8 @@ export class PlaybackModuleService implements PlaybackService {
     };
     const title = await this.loadTitleForViewer(session.titleId, viewer);
     const [row] = await this.db.select().from(mediaFiles).where(eq(mediaFiles.id, session.mediaFileId));
-    if (!row || row.isMissing) throw errors.notFound('Media file');
+    // Same rule as file selection at start: a rescan may have found the file gone or unreadable since.
+    if (!row || row.isMissing || row.probeError !== null) throw errors.notFound('Media file');
     const realPath = await this.confinedPath(row.path, { mediaFileId: row.id, sessionId });
     if (!realPath) throw errors.notFound('Media file');
     const file: MediaFileRow = { ...row, path: realPath };
@@ -404,10 +409,12 @@ export class PlaybackModuleService implements PlaybackService {
       audioStreamIndex: body.audioStreamIndex ?? stored.audioStreamIndex ?? undefined,
       subtitle: body.subtitle === undefined ? stored.subtitle : body.subtitle,
       prefs: { audioLanguage: profileRow.audioLanguage, subtitleLanguage: profileRow.subtitleLanguage, uiLanguage: profileRow.language },
+      hwAccel: cfg.hwAccel,
+      hevcOutput: cfg.hevcOutput,
     });
     let decision = evaluated.decision;
     decision = await this.confirmDirectStream(file, decision, stored.segmentSeconds, () =>
-      decidePlayback({ ...evaluated.input, disableDirectStream: true }),
+      this.decide({ ...evaluated.input, disableDirectStream: true }, cfg.hwAccel),
     );
     const startPositionMs = clampPosition(body.positionMs, file.durationMs ?? 0);
     const next: StoredDecision = {
@@ -644,7 +651,14 @@ export class PlaybackModuleService implements PlaybackService {
         lastHeartbeatAt: r.s.lastHeartbeatAt.toISOString(),
         transcode: hls
           ? {
-              videoCodec: d.video ? (d.video.action === 'copy' ? `copy (${d.video.codec})` : d.video.codec) : null,
+              videoCodec: d.video
+                ? d.video.action === 'copy'
+                  ? `copy (${d.video.codec})`
+                  : // What the encoder really produces (an HEVC stream may have fallen back to H.264).
+                    live && live.videoCodec !== 'copy'
+                    ? live.videoCodec
+                    : d.video.codec
+                : null,
               audioCodec: d.audio ? (d.audio.action === 'copy' ? `copy (${d.audio.codec})` : d.audio.codec) : null,
               hwAccel: r.s.method === 'transcode' ? (live?.hwAccel ?? d.hwAccel ?? null) : null,
               speed: live?.speed ?? null,
@@ -778,6 +792,9 @@ export class PlaybackModuleService implements PlaybackService {
       audio: d.audio,
       hwAccel: d.hwAccel,
       preset: d.preset,
+      // Sessions stored before fMP4 support have no format: MPEG-TS.
+      segmentFormat: mode === 'transcode' ? (d.hlsSegmentFormat ?? 'mpegts') : 'mpegts',
+      initialSegment: Math.min(Math.max(0, segments.length - 1), Math.floor((d.startPositionMs ?? 0) / 1000 / d.segmentSeconds)),
     };
     this.plans.set(key, plan);
     return plan;
@@ -809,13 +826,16 @@ export class PlaybackModuleService implements PlaybackService {
       'transcoding.maxConcurrent',
       'transcoding.hwAccel',
       'transcoding.preset',
+      'transcoding.allowHevcOutput',
       'playback.heartbeatTimeoutSeconds',
       'playback.completedThreshold',
     ] as const);
+    const hwAccel = s['transcoding.hwAccel'] as HwAccel;
     return {
       segmentSeconds: s['transcoding.segmentSeconds'],
       maxConcurrent: s['transcoding.maxConcurrent'],
-      hwAccel: s['transcoding.hwAccel'] as HwAccel,
+      hwAccel,
+      hevcOutput: canEncodeHevc(s['transcoding.allowHevcOutput'], hwAccel),
       preset: s['transcoding.preset'],
       heartbeatTimeoutSeconds: s['playback.heartbeatTimeoutSeconds'],
       completedThreshold: s['playback.completedThreshold'],
@@ -896,6 +916,18 @@ export class PlaybackModuleService implements PlaybackService {
     };
   }
 
+  /**
+   * `decidePlayback`, but without HEVC output once this server's hardware HEVC encoder has failed for such a
+   * stream (the transcoder remembers broken combinations; HEVC is never encoded in software).
+   */
+  private decide(input: DecisionInput, hwAccel: HwAccel): PlaybackDecision {
+    const decision = decidePlayback(input);
+    if (decision.video.action === 'transcode' && decision.video.codec === 'hevc' && this.deps.manager.isHwBroken({ hwAccel, video: decision.video })) {
+      return decidePlayback({ ...input, hevcOutput: false });
+    }
+    return decision;
+  }
+
   /** Track selection + decision for one file. */
   private evaluate(
     file: MediaFileRow,
@@ -907,23 +939,27 @@ export class PlaybackModuleService implements PlaybackService {
       audioStreamIndex: number | undefined;
       subtitle: SubtitleSelection | null | undefined;
       prefs: { audioLanguage: string | null; subtitleLanguage: string | null; uiLanguage: string };
+      hwAccel: HwAccel;
+      /** Transcodes may be encoded to HEVC (see `canEncodeHevc`). */
+      hevcOutput: boolean;
     },
   ) {
     const media = this.mediaFacts(file);
     const tracks = subtitleTracks(media.subtitleStreams, externals, o.prefs.uiLanguage);
     const audio = selectAudio(media.audioStreams, o.audioStreamIndex, o.prefs.audioLanguage);
     const subtitle = selectSubtitle(tracks, o.subtitle, o.prefs.subtitleLanguage, audio?.language ?? null);
-    const input = {
+    const input: DecisionInput = {
       media,
       caps: o.caps,
       planMaxQuality: o.planMaxQuality,
       requestedMaxQuality: o.requestedMaxQuality,
       audioStreamIndex: audio?.index ?? null,
       subtitle: toSubtitleChoice(subtitle),
+      hevcOutput: o.hevcOutput,
     };
     let decision: PlaybackDecision;
     try {
-      decision = decidePlayback(input);
+      decision = this.decide(input, o.hwAccel);
     } catch (err) {
       if (err instanceof PlaybackNotSupportedError) throw new AppError(415, ErrorCodes.unsupportedMedia, err.message, { reasons: err.reasons });
       throw err;
@@ -1065,7 +1101,12 @@ export class PlaybackModuleService implements PlaybackService {
         set: { positionMs: pos, durationMs, completed, hiddenFromContinue: false, updatedAt: now },
         ...(untouchedSince ? { setWhere: lte(watchProgress.updatedAt, untouchedSince) } : {}),
       })
-      .returning({ id: watchProgress.id });
+      .returning({ id: watchProgress.id })
+      .catch((err: unknown) => {
+        // The profile / title / episode was deleted after the session was read: its playback row cascaded away
+        // with it, so answer what the next heartbeat would (404), not a 500.
+        throw playbackGoneError(err) ?? err;
+      });
     if (written.length === 0) return;
     await this.db
       .update(watchProgress)

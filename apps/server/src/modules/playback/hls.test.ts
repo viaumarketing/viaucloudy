@@ -82,6 +82,30 @@ describe('HLS helpers', () => {
     expect(mediaPlaylist({ segments: [{ index: 0, start: 0, duration: 6.02 }], query: '' })).toContain('#EXT-X-TARGETDURATION:6');
   });
 
+  it('fMP4 media playlist: version 7, the init segment map and .m4s segments, all with the token', () => {
+    const text = mediaPlaylist({ segments: uniformSegments(13, 6), query: '?token=abc', segmentFormat: 'fmp4' });
+    expect(text).toBe(
+      [
+        '#EXTM3U',
+        '#EXT-X-VERSION:7',
+        '#EXT-X-TARGETDURATION:6',
+        '#EXT-X-MEDIA-SEQUENCE:0',
+        '#EXT-X-PLAYLIST-TYPE:VOD',
+        '#EXT-X-INDEPENDENT-SEGMENTS',
+        '#EXT-X-MAP:URI="init.mp4?token=abc"',
+        '#EXTINF:6.000000,',
+        '0.m4s?token=abc',
+        '#EXTINF:6.000000,',
+        '1.m4s?token=abc',
+        '#EXTINF:1.000000,',
+        '2.m4s?token=abc',
+        '#EXT-X-ENDLIST',
+        '',
+      ].join('\n'),
+    );
+    expect(mediaPlaylist({ segments: uniformSegments(6, 6), query: '', segmentFormat: 'mpegts' })).toContain('#EXT-X-VERSION:3');
+  });
+
   it('master playlist with BANDWIDTH, RESOLUTION, FRAME-RATE and CODECS', () => {
     const text = masterPlaylist({ variantUri: 'v0/index.m3u8?token=t', bandwidthBps: 6_792_000, width: 1920, height: 1080, frameRate: 23.976, codecs: 'avc1.640028,mp4a.40.2' });
     expect(text).toBe(
@@ -97,6 +121,9 @@ describe('HLS helpers', () => {
     expect(videoCodecString(video({ action: 'copy', sourceProfile: 'Main', width: 1280, height: 720 }))).toBe('avc1.4d0028');
     expect(videoCodecString(video({ action: 'copy', codec: 'hevc', sourceProfile: 'Main 10', sourceBitDepth: 10, width: 3840, height: 2160 }))).toBe('hvc1.2.4.L150.B0');
     expect(videoCodecString(video({ action: 'copy', codec: 'hevc', sourceProfile: 'Main', sourceBitDepth: 8 }))).toBe('hvc1.1.6.L120.B0');
+    // HEVC transcodes are 8-bit Main whatever the source was.
+    expect(videoCodecString(video({ action: 'transcode', codec: 'hevc', sourceProfile: 'Main 10', sourceBitDepth: 10 }))).toBe('hvc1.1.6.L120.B0');
+    expect(videoCodecString(video({ action: 'transcode', codec: 'hevc', width: 3840, height: 2160, frameRate: 24 }))).toBe('hvc1.1.6.L150.B0');
     expect(audioCodecString({ streamIndex: 1, action: 'copy', codec: 'ac3', channels: 6, bitrateKbps: 640 })).toBe('ac-3');
     expect(audioCodecString({ streamIndex: 1, action: 'copy', codec: 'eac3', channels: 6, bitrateKbps: 640 })).toBe('ec-3');
     expect(audioCodecString(null)).toBeNull();

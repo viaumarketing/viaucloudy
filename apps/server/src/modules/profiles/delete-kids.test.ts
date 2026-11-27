@@ -106,6 +106,29 @@ describe('profiles: delete a profile that other devices have selected', () => {
     expect((await req('POST', '/auth/refresh', undefined, { refreshToken: tv.refreshToken })).statusCode).toBe(401);
   });
 
+  it('selecting a profile that another device deletes meanwhile answers 404, not 500', async () => {
+    const owner = await t.createUser();
+    const guest = (await req('POST', '/profiles', owner.token, { name: 'Guest' })).json<Profile>();
+
+    // The delete is still uncommitted when POST /auth/profile looks the profile up (and finds it).
+    const other = new pg.Client({ connectionString: t.config.databaseUrl });
+    await other.connect();
+    try {
+      await other.query('begin');
+      await other.query('delete from profiles where id = $1', [guest.id]);
+      const selecting = req('POST', '/auth/profile', owner.accountToken, { profileId: guest.id });
+      // Its session update waits on the deleted row (FK check) until the delete commits.
+      await waitForLockWaiter(other);
+      await other.query('commit');
+      const res = await selecting;
+      expect(res.statusCode, res.body).toBe(404);
+      expect(res.json().error.code).toBe('not_found');
+    } finally {
+      await other.end();
+    }
+    expect((await sessionRow(owner.sessionId)).profileId).toBe(owner.profileId);
+  });
+
   it('keeps today’s behaviour for adult profiles: the selection is cleared, the device stays signed in', async () => {
     const owner = await t.createUser();
     const guest = (await req('POST', '/profiles', owner.token, { name: 'Guest' })).json<Profile>();

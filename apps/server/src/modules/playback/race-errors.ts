@@ -33,3 +33,12 @@ export function playbackRaceError(err: unknown): AppError | null {
   if (CONTENT_FK.test(constraint)) return errors.notFound('Title');
   return errors.unauthorized('This device was signed out. Sign in again.');
 }
+
+/**
+ * For writes on behalf of an existing playback session (heartbeat / stop saving the resume point): a foreign-key
+ * violation means what the session refers to (profile, title, episode) was deleted meanwhile, and the session row
+ * cascaded away with it → 404 `Playback session`, as the client's next call would get. Else null.
+ */
+export function playbackGoneError(err: unknown): AppError | null {
+  return driverError(err)?.code === FOREIGN_KEY_VIOLATION ? errors.notFound('Playback session') : null;
+}

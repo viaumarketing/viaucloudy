@@ -11,6 +11,7 @@ export {
   createLocalStorageTokenStorage,
   createWebTokenStorage,
   type LocalStorageTokenStorageOptions,
+  type WebTokenStorageOptions,
 } from './tokenStorage';
 export { createVideoElementAdapter, type HlsAttacher, type VideoElementAdapterOptions } from './videoAdapter';
 export { useVideoElementAdapter, type VideoElementAdapterBinding } from './useVideoElementAdapter';

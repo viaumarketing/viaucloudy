@@ -6,6 +6,7 @@ import { FakeApi, Reply } from '../../../test/fake-api';
 import { makeMe, makeTokens } from '../../../test/fixtures';
 import { navigation } from '../../../test/navigation';
 import { renderApp } from '../../../test/render';
+import { ForgotPasswordForm } from './forgot-password-form';
 import { LoginForm } from './login-form';
 import { ResetPasswordForm } from './reset-password-form';
 import { SetupWizard } from './setup-wizard';
@@ -158,11 +159,22 @@ describe('SetupWizard', () => {
 
   it('registers the owner and shows the next steps', async () => {
     await createOwner('owner');
-    expect(await screen.findByRole('heading', { name: /you’re the owner/i })).toBeInTheDocument();
+    const title = await screen.findByRole('heading', { name: /you’re the owner/i });
+    // The submit button is gone: focus lands on the new step, not on <body>.
+    expect(title).toHaveFocus();
     expect(screen.getByRole('link', { name: /add your media libraries/i })).toHaveAttribute(
       'href',
       '/admin/libraries',
     );
+  });
+
+  it('keeps keyboard focus in the wizard when moving between steps', async () => {
+    const api = new FakeApi().on('GET', '/system/info', () => systemInfo({ setupRequired: true }));
+    renderApp(<SetupWizard />, { api });
+    await userEvent.click(await screen.findByRole('button', { name: 'Create the owner account' }));
+    expect(screen.getByLabelText(/your name/i)).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('heading', { name: /let’s set up your streaming service/i })).toHaveFocus();
   });
 
   it('does not claim ownership when someone else finished the setup first', async () => {
@@ -172,6 +184,37 @@ describe('SetupWizard', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /you’re the owner/i })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/profiles');
+  });
+});
+
+describe('ForgotPasswordForm', () => {
+  it('checks the email first, then confirms without revealing whether an account exists', async () => {
+    const api = new FakeApi().on('POST', '/auth/password/forgot', () => ({ ok: true }));
+    renderApp(<ForgotPasswordForm />, { api });
+    const email = screen.getByLabelText('Email');
+    await userEvent.type(email, 'robin@');
+    await userEvent.click(screen.getByRole('button', { name: 'Send reset link' }));
+    expect(email).toHaveFocus();
+    expect(email).toHaveAccessibleDescription(/valid email address/i);
+    expect(api.calls.some((c) => c.path === '/auth/password/forgot')).toBe(false);
+
+    await userEvent.type(email, 'example.test ');
+    await userEvent.click(screen.getByRole('button', { name: 'Send reset link' }));
+    expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(/if an account exists for robin@example\.test/i);
+    expect(api.calls.find((c) => c.path === '/auth/password/forgot')?.body).toEqual({
+      email: 'robin@example.test',
+    });
+  });
+
+  it('explains the rate limit', async () => {
+    const api = new FakeApi().on('POST', '/auth/password/forgot', () => {
+      throw Reply.error(429, 'rate_limited');
+    });
+    renderApp(<ForgotPasswordForm />, { api });
+    await userEvent.type(screen.getByLabelText('Email'), 'robin@example.test');
+    await userEvent.click(screen.getByRole('button', { name: 'Send reset link' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/too many requests/i);
   });
 });
 

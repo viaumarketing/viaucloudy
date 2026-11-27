@@ -84,6 +84,8 @@ if (needsProfile) return <WhoIsWatching />;
 if (!isEntitled) return <ChoosePlan />;
 ```
 
+`useSessionState()` returns the raw state without the derived flags (`deriveSession(state)` adds them).
+
 Actions on `useSessionStore()` (or the mutation hooks `useSignIn`, `useSignUp`, `useSignOut`, `useSelectProfile`):
 `bootstrap()`, `signIn({ email, password })`, `signUp({ email, password, displayName })`, `signOut()`,
 `selectProfile(id, { pin })` → `{ ok: true, me } | { ok: false, reason: 'pin_required' | 'invalid_pin' | 'rate_limited' }`,
@@ -113,9 +115,16 @@ state.status === 'pending' && (
 state.status === 'expired' && <Button onPress={start}>Get a new code</Button>; // also 'denied', 'error'
 ```
 
-Token storage adapters implement `TokenStorage { load, save, clear, subscribe? }`: `createMemoryTokenStorage()`,
-`createSecureStoreTokenStorage(secureStoreModule, { key, options })`, and from `/web` `createWebTokenStorage()` and
-`createLocalStorageTokenStorage()`.
+Token storage adapters implement `TokenStorage { load, save, clear, subscribe?, mayHaveSession? }`:
+`createMemoryTokenStorage()`, `createSecureStoreTokenStorage(secureStoreModule, { key, options })`, and from `/web`
+`createWebTokenStorage({ channelName, markerStorage, markerKey })` and `createLocalStorageTokenStorage()`.
+
+`createWebTokenStorage()` persists no token. It keeps a marker (`viaucloudy.web-session` = `1` in localStorage)
+while this browser holds a session: set whenever tokens are issued, removed on sign-out or a rejected refresh.
+`mayHaveSession()` reads it, and the bootstrap skips `POST /auth/refresh` without it — so visitors who never
+signed in do not cause a 401 (and a console error) on every page load. A browser whose localStorage was cleared
+while the cookie survived appears signed out until the next sign-in; without localStorage the bootstrap always
+asks the server.
 
 ## Queries
 
@@ -126,7 +135,7 @@ part of every key) or **admin** (owner/admin). Infinite hooks page with the serv
 
 | Domain             | Queries                                                                                                                                                                                                                                    | Mutations                                                                                                                                                                                                                                       |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| system             | `useSystemInfo`, `useHealth`                                                                                                                                                                                                               |                                                                                                                                                                                                                                                 |
+| system             | `useSystemInfo`, `useLegalInfo`, `useHealth`                                                                                                                                                                                               |                                                                                                                                                                                                                                                 |
 | account            | `useProfiles`, `useAvatars`, `useDevices`, `useDeviceCodeInfo(userCode)`                                                                                                                                                                   | `useForgotPassword`, `useResetPassword`, `useChangePassword`, `useUpdateAccount`, `useApproveDeviceCode`, `useCreateProfile`, `useUpdateProfile`, `useSetProfilePin`, `useDeleteProfile`, `useRevokeDevice`, `useSignOutAllDevices`             |
 | billing            | `usePlans`, `useSubscription`, `useInvoices`, `useAdminPlans`                                                                                                                                                                              | `useCheckout` (→ `{ url }`), `useBillingPortal`, `useChangePlan`, `useCancelSubscription`, `useResumeSubscription`, `useAdminCreatePlan`, `useAdminUpdatePlan`, `useAdminDeletePlan`, `useAdminGrantSubscription`, `useAdminRevokeSubscription` |
 | catalog            | `useHome(type)`, `useRow(rowId, { seed })`∞, `useNewAndPopular`, `useBrowse(filters)`∞, `useGenres`, `useTitle`, `useSeason`, `useSimilar`, `useSearch(q, { debounceMs })`, `usePerson`, `useMyList`∞, `useHistory`∞, `usePrefetchTitle()` | `useSetInMyList` / `useAddToMyList` / `useRemoveFromMyList`, `useRateTitle`, `useHideFromContinueWatching` (all optimistic with rollback)                                                                                                       |
@@ -214,7 +223,9 @@ devicePixelRatio (`{ platform: 'tizen' | 'webos' }` merges with the TV profile a
 `formatMaturityLevel(7)` "Older kids (7+)" · `formatPrice(plan)` "$9.99/mo" · `formatMoney(1250, 'eur', { locale })` ·
 `formatMonthlyEquivalent` · `formatRelativeTime(date)` "3 minutes ago" · `formatDate` · `formatQuality('2160p')` "4K" ·
 `formatFileSize(bytes)` "1.4 GB" · `formatPlaybackTime(ms)` "1:02:09" · `formatRemainingTime` · `formatSubscriptionStatus`
-· `formatPlatform`.
+· `formatPlatform` · `formatDurationMs(ms)` "1h 52m".
+
+`useDebouncedValue(value, delayMs)` is the debounce `useSearch` uses, for your own search-as-you-type fields.
 
 ## Development
 

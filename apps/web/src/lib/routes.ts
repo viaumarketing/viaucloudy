@@ -92,8 +92,9 @@ export const isWatchPath = (path: string): boolean => {
   return WATCH_PREFIXES.some((prefix) => p === prefix || p.startsWith(`${prefix}/`));
 };
 
+/** Own keys only: `?notice=toString` / `__proto__` must not pass as a notice (`in` walks the prototype chain). */
 export const isNotice = (value: unknown): value is Notice =>
-  typeof value === 'string' && value in NOTICE_MESSAGES;
+  typeof value === 'string' && Object.hasOwn(NOTICE_MESSAGES, value);
 
 const SAFE_NEXT_BASE = 'http://next.invalid';
 
@@ -108,17 +109,20 @@ function normalizedPath(value: string): string | null {
   }
 }
 
+/** Same-origin paths that are not pages of this app (the media server's API behind the same origin). */
+const isApiPath = (path: string) => path === '/api' || path.startsWith('/api/');
+
 /**
  * Validates a `?next=` value: same-origin absolute paths only (no `//host`, no `/\host`, no schemes, no control
- * characters), and never an auth page — also not one reached through `.`/`..` segments or a trailing slash —
- * which would loop. Returns null when unusable.
+ * characters), never an auth page — also not one reached through `.`/`..` segments or a trailing slash — which
+ * would loop, and never an `/api/…` endpoint (not a page). Returns null when unusable.
  */
 export function safeNext(value: string | null | undefined): string | null {
   if (!value || typeof value !== 'string') return null;
   if (!value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return null;
   if (/[\u0000-\u001f\u007f]/.test(value)) return null;
   const path = normalizedPath(value);
-  if (!path || path.startsWith('//') || AUTH_PAGES.includes(path)) return null;
+  if (!path || path.startsWith('//') || AUTH_PAGES.includes(path) || isApiPath(path)) return null;
   return value;
 }
 

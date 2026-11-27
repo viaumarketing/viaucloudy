@@ -59,8 +59,8 @@ Everything ViauCloudy stores lives in **one folder** on the NAS (the "ViauCloudy
 >   [remote-access.md](guides/remote-access.md). Cloudflare's terms limit video through its network (see there).
 > - **Keep `.env` and your backups private** (database password, API keys), and keep a copy of the backups off
 >   the NAS ([section 6](#6-backups-and-restore)).
-> - Paying customers also need your terms of use and privacy policy, and subscriptions can create tax
->   obligations ([payments.md](guides/payments.md#before-you-sell)).
+> - Paying customers also need your terms of use and privacy policy (your own texts, entered in **Admin →
+>   Settings**), and subscriptions can create tax obligations ([payments.md](guides/payments.md#before-you-sell)).
 
 ## 1. What you need
 
@@ -312,14 +312,15 @@ Your NAS app shows the same in each container's **Log** tab. More detail: `LOG_L
 | The page does not load | `docker compose ps`: all `Up`? Port taken (QNAP uses 8080)? Change `HTTP_PORT`. NAS firewall on? Allow the port. Use `http://`, not `https://`. |
 | `server` keeps restarting | `docker compose logs server`. `password authentication failed` means `POSTGRES_PASSWORD` was changed after the first start: put the old one back (it is in your backups' `settings.tar.gz`). |
 | `... is not writable by 1026:100` | `PUID`/`PGID` cannot write the data folder: `sudo chown -R <PUID>:<PGID> data/config data/transcode`. |
-| `/config is mounted read-only` | Only the media folder may end in `:ro` in `docker-compose.yml` / your override file. |
+| `/config is mounted read-only` | The data folder was mounted read-only. Only the media folder (`/media`) may end in `:ro`: remove `:ro` from the `/config` and `/transcode` lines of your project file, `docker-compose.override.yml` or NAS app settings, then `sudo docker compose up -d`. |
 | Library is empty / folder not found | Paths inside ViauCloudy start with `/media`. Check what the server can read: `sudo docker compose exec -u <PUID>:<PGID> server ls /media` (your numbers). `Permission denied`: give that user read access to the shared folder in the NAS's permission settings. |
 | New files do not appear | Libraries are scanned every 6 hours, about 30 seconds after a change (when **Watch for changes** is on), and when you click **Scan**. Network shares often send no change notices: click **Scan** or shorten the scan interval. Files still being copied (0 bytes), hidden files and `Extras`/`Sample` folders are skipped. See [media-naming.md](guides/media-naming.md). |
 | No posters or wrong title | Enter the TMDB key, then **Refresh all metadata**. Wrong match: **Fix match** on the title, or put the id in the folder name (`{tmdb-27205}`). See [metadata.md](guides/metadata.md). |
 | Video buffers or starts slowly | **Admin → Now playing** shows direct play or transcode, the GPU used and the conversion speed. Below **1x** the NAS cannot keep up: see [hardware-transcoding.md](guides/hardware-transcoding.md#when-transcoding-is-slow). |
 | `GPU /dev/dri/renderD128 ... not accessible` | See [hardware-transcoding.md → Troubleshooting](guides/hardware-transcoding.md#troubleshooting). |
-| Everyone gets "too many attempts" when signing in | All visitors seem to come from one address: Cloudflare Tunnel must point at `caddy:8090`; another reverse proxy needs `TRUSTED_PROXIES` ([remote-access.md](guides/remote-access.md#another-reverse-proxy-in-front)). |
-| HTTPS certificate fails | Ports 80/443 must reach the NAS from the internet and DNS must point at your IP: `docker compose logs caddy`. `permission denied`: `sudo chown -R root:root data/caddy`. |
+| Everyone gets "too many sign-in attempts" | All visitors seem to come from one address. Cloudflare Tunnel must point at `caddy:8090`, not 8080. Another reverse proxy in front needs its address in `TRUSTED_PROXIES` ([remote-access.md](guides/remote-access.md#another-reverse-proxy-in-front)). Neither? `sudo docker compose logs server \| grep remoteAddress`: if every request comes from a `172.x.0.1` address, Docker's userland proxy hides the visitors' addresses (common for IPv6 visitors): set `"userland-proxy": false` in Docker's `daemon.json` and restart Docker, or let visitors connect over IPv4. |
+| HTTPS certificate fails | Ports 80/443 must reach the NAS from the internet and DNS must point at your IP: `docker compose logs caddy`. |
+| Caddy log says `permission denied` (`data/caddy`) | Caddy runs as root and keeps its certificates in `data/caddy`; another owner (e.g. after copying the folder) blocks it: `sudo chown -R root:root data/caddy`, then `sudo docker compose up -d`. |
 | Wrong address in e-mails, TV sign-in or after paying | `PUBLIC_URL` in `.env` must be the address people really use. Change it, then `sudo docker compose up -d`. |
 | Subscriptions are not activated after paying | Stripe cannot reach the webhook: [payments.md → Troubleshooting](guides/payments.md#troubleshooting). |
 | Owner password forgotten and no e-mail set up | Click **Forgot password** on the sign-in page, then find the reset e-mail (with its link) in `sudo docker compose logs server`. |
@@ -367,8 +368,6 @@ your NAS app):
 | `TMDB_API_KEY`, `TVDB_API_KEY`, `TVDB_PIN`, `STRIPE_*`, `SMTP_URL`, `MAIL_FROM` | not set | Normally entered in **Admin → Settings**; set here, they win and are read-only there |
 | `BACKUP_PATH` | `./backups` | Default destination of `backup.sh` |
 | `LOG_LEVEL` | `info` | `debug` for troubleshooting |
-
-`BACKUP_PATH` and `COMPOSE_PROJECT_NAME` are not in `.env.example`: add the line yourself when you need one.
 
 API documentation: `PUBLIC_URL/api/docs`. Building the images yourself or developing: see
 [docker/README-dev.md](https://github.com/viaumarketing/viaucloudy/blob/main/deploy/docker/README-dev.md) in the

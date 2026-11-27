@@ -128,10 +128,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
             </Badge>
           </div>
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
-            <Button asChild variant="secondary" size="sm" className="hidden sm:inline-flex">
+            <Button asChild variant="secondary" size="sm">
               <Link href={routes.browse}>
                 <ArrowLeft aria-hidden="true" />
-                Back to app
+                {/* Icon only on phones (the label stays for screen readers). */}
+                <span className="sr-only sm:not-sr-only">Back to app</span>
               </Link>
             </Button>
             <AccountMenu />

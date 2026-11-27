@@ -87,6 +87,29 @@ describe('billing: StripeApiGateway (mocked Stripe API)', () => {
 
     await gateway.createCheckoutSession(input);
     expect(calls[1]!.params).not.toHaveProperty('subscription_data[trial_period_days]');
+    for (const key of ['automatic_tax[enabled]', 'billing_address_collection', 'customer_update[address]']) {
+      expect(calls[1]!.params).not.toHaveProperty(key);
+    }
+  });
+
+  it('switches on Stripe Tax for Checkout when asked (automatic tax + required, saved billing address)', async () => {
+    on('POST', '/v1/checkout/sessions', () => ({ body: { id: 'cs_tax', object: 'checkout.session', url: 'https://checkout.stripe.com/c/pay/cs_tax' } }));
+    await gateway.createCheckoutSession({
+      customerId: 'cus_1',
+      priceId: 'price_1',
+      clientReferenceId: vars.USER_ID,
+      metadata: { userId: vars.USER_ID, planId: vars.PLAN_ID },
+      successUrl: 'https://watch.example.com/account',
+      cancelUrl: 'https://watch.example.com/plans',
+      automaticTax: true,
+    });
+    expect(calls[0]!.params).toMatchObject({
+      mode: 'subscription',
+      customer: 'cus_1',
+      'automatic_tax[enabled]': 'true',
+      billing_address_collection: 'required',
+      'customer_update[address]': 'auto',
+    });
   });
 
   it('creates customers, portal sessions, products and recurring prices', async () => {

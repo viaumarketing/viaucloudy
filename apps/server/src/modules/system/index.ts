@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import { HealthStatus, SystemInfo } from '@viaucloudy/contracts';
+import { HealthStatus, LegalInfo, SystemInfo } from '@viaucloudy/contracts';
 import { APP_VERSION } from '../../app';
 import { users } from '../../db/schema';
 
@@ -14,9 +14,11 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
+const orNull = (value: string): string | null => (value.trim() === '' ? null : value);
+
 /**
- * `system` module — liveness (`GET /health`, used by the Docker HEALTHCHECK) and the public bootstrap info
- * every client loads at start-up (`GET /system/info`).
+ * `system` module — liveness (`GET /health`, used by the Docker HEALTHCHECK), the public bootstrap info
+ * every client loads at start-up (`GET /system/info`) and the operator's legal texts (`GET /system/legal`).
  */
 const systemModule: FastifyPluginAsyncZod = async (app) => {
   app.get('/health', { schema: { response: { 200: HealthStatus, 503: HealthStatus } } }, async (request, reply) => {
@@ -75,6 +77,23 @@ const systemModule: FastifyPluginAsyncZod = async (app) => {
       metadata: { tmdb: metadata.tmdb, tvdb: metadata.tvdb },
       publicUrl,
       activationUrl: `${publicUrl}/activate`,
+    };
+  });
+
+  app.get('/system/legal', { schema: { response: { 200: LegalInfo } } }, async () => {
+    const s = await app.services.settings.getMany([
+      'legal.operatorName',
+      'legal.contactEmail',
+      'legal.termsMarkdown',
+      'legal.termsUrl',
+      'legal.privacyMarkdown',
+      'legal.privacyUrl',
+    ] as const);
+    return {
+      operatorName: orNull(s['legal.operatorName']),
+      contactEmail: orNull(s['legal.contactEmail']),
+      terms: { markdown: orNull(s['legal.termsMarkdown']), url: orNull(s['legal.termsUrl']) },
+      privacy: { markdown: orNull(s['legal.privacyMarkdown']), url: orNull(s['legal.privacyUrl']) },
     };
   });
 };

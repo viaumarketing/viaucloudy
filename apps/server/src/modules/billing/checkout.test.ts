@@ -100,6 +100,36 @@ describe('billing: checkout & current subscription', () => {
     expect(fake.callsOf('createPrice')).toHaveLength(1);
   });
 
+  it('Stripe Tax is off by default and switched on by the billing.automaticTax setting', async () => {
+    const fake = await useFakeStripe(t);
+    const plan = await createPaidPlan(t);
+    const first = await t.createUser({ plan: null });
+    expect((await checkout(first.accountToken, plan.id)).statusCode).toBe(200);
+    expect(fake.callsOf('createCheckoutSession')[0]![0]).toMatchObject({ automaticTax: false });
+
+    const owner = await t.createUser({ role: 'owner' });
+    const patch = await t.app.inject({ method: 'PATCH', url: '/api/v1/admin/settings', headers: t.bearer(owner.token), payload: { 'billing.automaticTax': true } });
+    expect(patch.statusCode, patch.body).toBe(200);
+    expect(patch.json().values['billing.automaticTax']).toBe(true);
+
+    const second = await t.createUser({ plan: null });
+    expect((await checkout(second.accountToken, plan.id)).statusCode).toBe(200);
+    expect(fake.callsOf('createCheckoutSession')[1]![0]).toMatchObject({ automaticTax: true, customerId: expect.stringMatching(/^cus_/) });
+    // Not a public setting: clients never see it.
+    expect((await t.app.inject({ method: 'GET', url: '/api/v1/system/info' })).body).not.toContain('automaticTax');
+  });
+
+  it('a Stripe Tax refusal (not set up in the Stripe account) is a 502 payment_provider_error', async () => {
+    const fake = await useFakeStripe(t);
+    await t.app.services.settings.set('billing.automaticTax', true);
+    const plan = await createPaidPlan(t);
+    const { accountToken } = await t.createUser({ plan: null });
+    fake.failNext('createCheckoutSession', Object.assign(new Error('Stripe Tax has not been activated on your account.'), { type: 'StripeInvalidRequestError', statusCode: 400 }));
+    const res = await checkout(accountToken, plan.id);
+    expect(res.statusCode).toBe(502);
+    expect(res.json().error.code).toBe('payment_provider_error');
+  });
+
   it('only offers the trial on the first paid subscription', async () => {
     const fake = await useFakeStripe(t);
     const plan = await createPaidPlan(t, { trialDays: 14 });

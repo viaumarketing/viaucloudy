@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { ClientCapabilities, type ClientCapabilitiesInput } from '@viaucloudy/contracts';
 import type { AudioStreamInfo, SubtitleStreamInfo } from '../../db/schema';
 import {
+  canEncodeHevc,
   containerSupported,
   decidePlayback,
+  HEVC_BITRATE_FACTOR,
+  hevcSegmentFormat,
   fitDimensions,
   ladderBitrateKbps,
   normalizeContainer,
@@ -66,6 +69,7 @@ const decide = (media: MediaFacts, o: Partial<DecisionInput> & { c?: Partial<Cli
     audioStreamIndex: o.audioStreamIndex === undefined ? (media.audioStreams[0]?.index ?? null) : o.audioStreamIndex,
     subtitle: o.subtitle ?? null,
     disableDirectStream: o.disableDirectStream,
+    hevcOutput: o.hevcOutput,
   });
 
 const pgs: SubtitleStreamInfo = {
@@ -206,5 +210,86 @@ describe('decision engine', () => {
     expect(fitDimensions(1918, 1078, { width: 3840, height: 2160 })).toEqual({ width: 1918, height: 1078 });
     expect(fitDimensions(1440, 1080, { width: 854, height: 480 })).toEqual({ width: 640, height: 480 });
     expect([480, 720, 1080, 1440, 2160].map(ladderBitrateKbps)).toEqual([1500, 3000, 6000, 10000, 16000]);
+  });
+
+  describe('HEVC output (transcoding.allowHevcOutput with a hardware encoder)', () => {
+    const UHD_MKV: MediaFacts = { ...MKV, videoCodec: 'hevc', width: 3840, height: 2160, bitrate: 40_000_000 };
+    const ANDROID_TV = { platform: 'android_tv' as const, containers: ['mp4', 'mkv', 'ts'], videoCodecs: ['h264', 'hevc'] };
+    const HEVC_BROWSER = { platform: 'web' as const, containers: ['mp4', 'webm'], videoCodecs: ['h264', 'hevc', 'vp9'] };
+
+    it('is only possible with the setting on and a hardware accelerator that has an HEVC encoder', () => {
+      for (const hw of ['vaapi', 'qsv', 'nvenc', 'videotoolbox']) {
+        expect(canEncodeHevc(true, hw), hw).toBe(true);
+        expect(canEncodeHevc(false, hw), hw).toBe(false);
+      }
+      expect(canEncodeHevc(true, 'none')).toBe(false);
+    });
+
+    it('picks the segment container the client can decode HEVC in', () => {
+      expect(hevcSegmentFormat({ platform: 'android_tv', containers: ['mp4', 'ts'], videoCodecs: ['hevc'] })).toBe('mpegts');
+      expect(hevcSegmentFormat({ platform: 'tizen', containers: ['mp4', 'mkv', 'ts'], videoCodecs: ['h265'] })).toBe('mpegts');
+      // Apple players and browsers refuse HEVC in MPEG-TS: fragmented MP4.
+      expect(hevcSegmentFormat({ platform: 'ios', containers: ['mp4', 'mov', 'ts'], videoCodecs: ['h264', 'hevc'] })).toBe('fmp4');
+      expect(hevcSegmentFormat({ platform: 'apple_tv', containers: ['mov'], videoCodecs: ['hevc'] })).toBe('fmp4');
+      expect(hevcSegmentFormat({ platform: 'web', containers: ['mp4', 'ts'], videoCodecs: ['hevc'] })).toBe('fmp4');
+      // An Android device that reports no TS falls back to fMP4.
+      expect(hevcSegmentFormat({ platform: 'android', containers: ['mp4'], videoCodecs: ['hevc'] })).toBe('fmp4');
+      // No HEVC decoder, or neither container → none.
+      expect(hevcSegmentFormat({ platform: 'android_tv', containers: ['mp4', 'ts'], videoCodecs: ['h264'] })).toBeNull();
+      expect(hevcSegmentFormat({ platform: 'web', containers: ['webm'], videoCodecs: ['hevc'] })).toBeNull();
+      expect(hevcSegmentFormat({ platform: 'ios', containers: ['ts'], videoCodecs: ['hevc'] })).toBeNull();
+    });
+
+    it('transcodes to HEVC in MPEG-TS for a TV, with a smaller bitrate than H.264', () => {
+      const h264 = decide(UHD_MKV, { planMaxQuality: '1080p', c: ANDROID_TV });
+      const hevc = decide(UHD_MKV, { planMaxQuality: '1080p', c: ANDROID_TV, hevcOutput: true });
+      expect(h264).toMatchObject({ method: 'transcode', hlsSegmentFormat: 'mpegts', video: { codec: 'h264', bitrateKbps: 6000 } });
+      expect(hevc).toMatchObject({
+        method: 'transcode',
+        quality: '1080p',
+        hlsSegmentFormat: 'mpegts',
+        video: { action: 'transcode', codec: 'hevc', width: 1920, height: 1080, bitrateKbps: Math.round(6000 * HEVC_BITRATE_FACTOR) },
+      });
+      expect(hevc.bandwidthBps).toBeLessThan(h264.bandwidthBps);
+    });
+
+    it('uses fMP4 segments for browsers and Apple devices', () => {
+      expect(decide(UHD_MKV, { planMaxQuality: '1080p', c: HEVC_BROWSER, hevcOutput: true })).toMatchObject({
+        method: 'transcode',
+        hlsSegmentFormat: 'fmp4',
+        video: { codec: 'hevc' },
+      });
+      const iphone = { platform: 'ios' as const, containers: ['mp4', 'mov', 'ts'], videoCodecs: ['h264', 'hevc'] };
+      // HEVC in mkv cannot be remuxed for the iPhone (no HEVC in TS): transcoded, to HEVC in fMP4.
+      expect(decide({ ...MKV, videoCodec: 'hevc' }, { c: iphone, hevcOutput: true })).toMatchObject({
+        method: 'transcode',
+        hlsSegmentFormat: 'fmp4',
+        video: { codec: 'hevc' },
+      });
+    });
+
+    it('stays H.264 when the client cannot decode HEVC in a usable container, or the setting is off', () => {
+      expect(decide(UHD_MKV, { planMaxQuality: '1080p', hevcOutput: true })).toMatchObject({ hlsSegmentFormat: 'mpegts', video: { codec: 'h264' } });
+      expect(decide(UHD_MKV, { planMaxQuality: '1080p', c: { ...HEVC_BROWSER, containers: [] }, hevcOutput: true })).toMatchObject({
+        hlsSegmentFormat: 'mpegts',
+        video: { codec: 'h264' },
+      });
+      expect(decide(UHD_MKV, { planMaxQuality: '1080p', c: ANDROID_TV })).toMatchObject({ video: { codec: 'h264' } });
+    });
+
+    it('never changes direct play or direct stream (the video is not re-encoded)', () => {
+      expect(decide({ ...MP4, videoCodec: 'hevc' }, { c: HEVC_BROWSER, hevcOutput: true })).toMatchObject({ method: 'direct_play', hlsSegmentFormat: 'mpegts' });
+      expect(decide({ ...MKV, videoCodec: 'hevc' }, { c: ANDROID_TV, hevcOutput: true })).toMatchObject({ method: 'direct_play' });
+      expect(decide({ ...MKV, videoCodec: 'hevc' }, { c: { ...ANDROID_TV, containers: ['mp4', 'ts'] }, hevcOutput: true })).toMatchObject({
+        method: 'direct_stream',
+        hlsSegmentFormat: 'mpegts',
+        video: { action: 'copy', codec: 'hevc' },
+      });
+    });
+
+    it('HDR sources are tone-mapped to 8-bit SDR HEVC like H.264', () => {
+      const hdr = decide({ ...UHD_MKV, hdr: 'hdr10' }, { planMaxQuality: '1080p', c: ANDROID_TV, hevcOutput: true });
+      expect(hdr.video).toMatchObject({ codec: 'hevc', toneMap: true });
+    });
   });
 });

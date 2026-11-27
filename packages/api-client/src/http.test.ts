@@ -30,6 +30,16 @@ describe('ApiError', () => {
     const text = await caught(clientAnswering(502, 'Bad Gateway').request('GET', '/x', { auth: false }));
     expect(text).toMatchObject({ status: 502, code: 'http_error', message: 'HTTP 502', body: 'Bad Gateway' });
   });
+
+  it('never takes a code or message that is not a string from a foreign error body', async () => {
+    // e.g. a proxy or another service in front of the API: `{ "error": "Bad Gateway" }`, `{ "error": { "code": 502 } }`.
+    const flat = await caught(clientAnswering(502, { error: 'Bad Gateway' }).request('GET', '/x', { auth: false }));
+    expect(flat).toMatchObject({ status: 502, code: 'http_error', message: 'HTTP 502', details: undefined, body: { error: 'Bad Gateway' } });
+    const numeric = await caught(clientAnswering(502, { error: { code: 502, message: { text: 'x' } } }).request('GET', '/x', { auth: false }));
+    expect(numeric).toMatchObject({ code: 'http_error', message: 'HTTP 502' });
+    const nul = await caught(clientAnswering(500, null).request('GET', '/x', { auth: false }));
+    expect(nul).toMatchObject({ status: 500, code: 'http_error', body: null });
+  });
 });
 
 describe('SystemApi.health', () => {

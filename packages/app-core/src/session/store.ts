@@ -202,6 +202,9 @@ export class SessionStore extends ExternalStore<SessionState> {
       const tokens = await this.api.http.tokens.get();
       if (!tokens.accessToken) {
         if (this.api.http.usesCookieRefresh) {
+          // Nobody signed in from this browser: no cookie to refresh with, so do not ask (it would answer 401).
+          if (!this.mayHaveCookieSession())
+            return this.apply(epoch, { status: 'signedOut', reason: 'initial' });
           // Rejects with an ApiError when the cookie is missing, expired or revoked; network errors are TypeErrors.
           await this.api.auth.refresh();
         } else if (!tokens.refreshToken || !(await this.api.http.refresh())) {
@@ -251,6 +254,17 @@ export class SessionStore extends ExternalStore<SessionState> {
     if (epoch !== this.epoch) return this.getSnapshot();
     this.setState(state);
     return state;
+  }
+
+  /** `TokenStorage.mayHaveSession`; "maybe" when the storage cannot tell. */
+  private mayHaveCookieSession(): boolean {
+    const tokens = this.api.http.tokens;
+    if (!(tokens instanceof PersistentTokenStore) || !tokens.storage.mayHaveSession) return true;
+    try {
+      return tokens.storage.mayHaveSession();
+    } catch {
+      return true;
+    }
   }
 
   private async tokensCleared(): Promise<boolean> {

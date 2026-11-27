@@ -34,6 +34,115 @@ describe('bootstrap — web cookie mode', () => {
     expect(server.callsTo('GET', '/auth/me')).toHaveLength(0);
   });
 
+  it('does not ask the server when the storage knows this browser holds no session cookie', async () => {
+    const server = new FakeServer();
+    const storage = { ...createMemoryTokenStorage(), mayHaveSession: () => false };
+    const { session } = setup({ server, storage, bootstrap: false });
+    await expect(session.bootstrap()).resolves.toEqual({ status: 'signedOut', reason: 'initial' });
+    expect(server.callsTo('POST', '/auth/refresh')).toHaveLength(0);
+  });
+
+  it('asks the server when the storage cannot tell (mayHaveSession throws)', async () => {
+    const me = makeMe();
+    const storage = {
+      ...createMemoryTokenStorage(),
+      mayHaveSession: () => {
+        throw new Error('SecurityError');
+      },
+    };
+    const { session } = setup({ me, storage, bootstrap: false });
+    await expect(session.bootstrap()).resolves.toEqual({ status: 'signedIn', me });
+  });
+
+  describe('with the web storage marker', () => {
+    const markerStore = () => {
+      const markers = new Map<string, string>();
+      return {
+        markers,
+        markerStorage: {
+          getItem: (key: string) => markers.get(key) ?? null,
+          setItem: (key: string, value: string) => void markers.set(key, value),
+          removeItem: (key: string) => void markers.delete(key),
+        },
+      };
+    };
+
+    it('refreshes on the visits after a sign-in, and no longer after signing out', async () => {
+      const { createWebTokenStorage } = await import('../web');
+      const { markers, markerStorage } = markerStore();
+      const me = makeMe();
+      let cookie = false;
+      const server = new FakeServer()
+        .on('POST', '/auth/login', () => {
+          cookie = true;
+          return makeTokens({ refreshToken: undefined, profileId: null });
+        })
+        .on('POST', '/auth/refresh', () =>
+          cookie ? makeTokens({ refreshToken: undefined }) : apiError(401, 'unauthorized'),
+        )
+        .on('GET', '/auth/me', me)
+        .on('POST', '/auth/logout', () => {
+          cookie = false;
+          return { ok: true };
+        });
+      const visit = () =>
+        setup({
+          server,
+          storage: createWebTokenStorage({ channelName: false, markerStorage }),
+          bootstrap: false,
+        });
+      const refreshes = () => server.callsTo('POST', '/auth/refresh').length;
+
+      const first = visit();
+      await expect(first.session.bootstrap()).resolves.toEqual({ status: 'signedOut', reason: 'initial' });
+      expect(refreshes()).toBe(0);
+      await first.session.signIn({ email: 'member@example.test', password: 'secret-password' });
+      expect(markers.get('viaucloudy.web-session')).toBe('1');
+
+      const second = visit();
+      await expect(second.session.bootstrap()).resolves.toEqual({ status: 'signedIn', me });
+      expect(refreshes()).toBe(1);
+      await second.session.signOut();
+      expect(markers.size).toBe(0);
+
+      const third = visit();
+      await expect(third.session.bootstrap()).resolves.toEqual({ status: 'signedOut', reason: 'initial' });
+      expect(refreshes()).toBe(1);
+    });
+
+    it('drops the marker when the server rejects the cookie (expired, or revoked on another device)', async () => {
+      const { createWebTokenStorage } = await import('../web');
+      const { markers, markerStorage } = markerStore();
+      markers.set('viaucloudy.web-session', '1');
+      const server = new FakeServer().on('POST', '/auth/refresh', apiError(401, 'unauthorized'));
+      const visit = () =>
+        setup({
+          server,
+          storage: createWebTokenStorage({ channelName: false, markerStorage }),
+          bootstrap: false,
+        });
+
+      await expect(visit().session.bootstrap()).resolves.toEqual({ status: 'signedOut', reason: 'initial' });
+      expect(markers.size).toBe(0);
+      await expect(visit().session.bootstrap()).resolves.toEqual({ status: 'signedOut', reason: 'initial' });
+      expect(server.callsTo('POST', '/auth/refresh')).toHaveLength(1);
+    });
+
+    it('keeps the marker when the server is unreachable', async () => {
+      const { createWebTokenStorage } = await import('../web');
+      const { markers, markerStorage } = markerStore();
+      markers.set('viaucloudy.web-session', '1');
+      const server = new FakeServer().on('POST', '/auth/refresh', networkFailure);
+      const { session } = setup({
+        server,
+        storage: createWebTokenStorage({ channelName: false, markerStorage }),
+        bootstrap: false,
+      });
+      expect((await session.bootstrap()).status).toBe('error');
+      expect(markers.get('viaucloudy.web-session')).toBe('1');
+    });
+  });
+
   it('reports an unreachable server as `error` and recovers on retry', async () => {
     const server = new FakeServer().once('POST', '/auth/refresh', networkFailure);
     const { session } = setup({ server, bootstrap: false });
@@ -575,14 +684,26 @@ describe('cross-tab', () => {
         cookie = false;
         return { ok: true };
       });
+    // This browser signed in earlier (the marker lives next to the cookie, shared by the tabs).
+    const markers = new Map<string, string>([['viaucloudy.web-session', '1']]);
+    const markerStorage = {
+      getItem: (key: string) => markers.get(key) ?? null,
+      setItem: (key: string, value: string) => void markers.set(key, value),
+      removeItem: (key: string) => void markers.delete(key),
+    };
     const tab = () =>
-      setup({ server, storage: createWebTokenStorage({ channelName: 'vc-cross-tab' }), bootstrap: false });
+      setup({
+        server,
+        storage: createWebTokenStorage({ channelName: 'vc-cross-tab', markerStorage }),
+        bootstrap: false,
+      });
     const a = tab();
     const b = tab();
     await Promise.all([a.session.bootstrap(), b.session.bootstrap()]);
     expect(b.session.getSnapshot().status).toBe('signedIn');
 
     await a.session.signOut();
+    expect(markers.size).toBe(0);
     await waitFor(() =>
       expect(b.session.getSnapshot()).toEqual({ status: 'signedOut', reason: 'signed_out' }),
     );

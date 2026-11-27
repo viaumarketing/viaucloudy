@@ -1,4 +1,5 @@
-import type { AudioPlan, VideoPlan } from './decision';
+import type { AudioPlan, HlsSegmentFormat, VideoPlan } from './decision';
+import { INIT_SEGMENT_FILE } from './ffmpeg-args';
 
 /**
  * Pure HLS helpers: segment layouts (uniform for transcodes, keyframe-aligned for remuxes), VOD playlists and
@@ -60,22 +61,28 @@ export interface MediaPlaylistOptions {
   segments: readonly Segment[];
   /** Appended to every segment URI (e.g. "?token=..."). */
   query: string;
+  /** Default MPEG-TS (`<n>.ts`); fMP4 adds the `init.mp4` map and lists `<n>.m4s`. */
+  segmentFormat?: HlsSegmentFormat;
 }
 
 /** Full VOD media playlist (every segment listed up front → players can seek anywhere). */
 export function mediaPlaylist(opts: MediaPlaylistOptions): string {
   // RFC 8216 §4.3.3.1: every EXTINF rounded to the nearest integer must be ≤ TARGETDURATION.
   const target = Math.max(1, Math.round(Math.max(0, ...opts.segments.map((s) => s.duration))));
+  const fmp4 = opts.segmentFormat === 'fmp4';
   const lines = [
     '#EXTM3U',
-    '#EXT-X-VERSION:3',
+    // fMP4 segments (EXT-X-MAP without I-frames-only) need protocol version 7 (RFC 8216 §7, Apple HLS spec).
+    `#EXT-X-VERSION:${fmp4 ? 7 : 3}`,
     `#EXT-X-TARGETDURATION:${target}`,
     '#EXT-X-MEDIA-SEQUENCE:0',
     '#EXT-X-PLAYLIST-TYPE:VOD',
     '#EXT-X-INDEPENDENT-SEGMENTS',
   ];
+  if (fmp4) lines.push(`#EXT-X-MAP:URI="${INIT_SEGMENT_FILE}${opts.query}"`);
+  const ext = fmp4 ? 'm4s' : 'ts';
   for (const s of opts.segments) {
-    lines.push(`#EXTINF:${s.duration.toFixed(6)},`, `${s.index}.ts${opts.query}`);
+    lines.push(`#EXTINF:${s.duration.toFixed(6)},`, `${s.index}.${ext}${opts.query}`);
   }
   lines.push('#EXT-X-ENDLIST', '');
   return lines.join('\n');
@@ -153,7 +160,8 @@ function hevcLevel(width: number | null, height: number | null, fps: number | nu
 
 export function videoCodecString(video: VideoPlan): string {
   if (video.codec === 'hevc') {
-    const main10 = (video.sourceBitDepth ?? 8) > 8 || /main ?10/i.test(video.sourceProfile ?? '');
+    // Our HEVC transcodes are 8-bit Main; copies keep the source profile.
+    const main10 = video.action === 'copy' && ((video.sourceBitDepth ?? 8) > 8 || /main ?10/i.test(video.sourceProfile ?? ''));
     return `${main10 ? 'hvc1.2.4' : 'hvc1.1.6'}.L${hevcLevel(video.width, video.height, video.frameRate)}.B0`;
   }
   const level = h264Level(video.width, video.height, video.frameRate).toString(16).padStart(2, '0');

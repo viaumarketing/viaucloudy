@@ -1,8 +1,8 @@
 # Naming and organising your media
 
 The full guide is **[docs/MEDIA_NAMING.md](https://github.com/viaumarketing/viaucloudy/blob/main/docs/MEDIA_NAMING.md)**
-(in a copy of the repository: [`../../docs/MEDIA_NAMING.md`](../../docs/MEDIA_NAMING.md)). ViauCloudy uses the
-same conventions as Plex and Jellyfin, so a library that works there works here without renaming anything.
+on GitHub. ViauCloudy uses the same conventions as Plex and Jellyfin, so a library that works there works here
+without renaming anything.
 
 **The short version:**
 

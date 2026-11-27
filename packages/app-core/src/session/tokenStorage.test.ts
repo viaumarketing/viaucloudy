@@ -70,6 +70,39 @@ describe('token storages', () => {
     expect(localStorage.getItem('test.session')).toBeNull();
   });
 
+  it('web (cookie mode) storage marks that this browser signed in, without persisting a token', async () => {
+    localStorage.clear();
+    const storage = createWebTokenStorage({ channelName: false });
+    expect(storage.mayHaveSession!()).toBe(false);
+    await storage.save({ accessToken: 'secret-access', refreshToken: null });
+    expect(storage.mayHaveSession!()).toBe(true);
+    expect(localStorage.getItem('viaucloudy.web-session')).toBe('1');
+    expect(JSON.stringify({ ...localStorage })).not.toContain('secret-access');
+    await expect(storage.load()).resolves.toBeNull();
+    await storage.clear();
+    expect(storage.mayHaveSession!()).toBe(false);
+    expect(localStorage.getItem('viaucloudy.web-session')).toBeNull();
+  });
+
+  it('web storage answers "maybe" when it has no marker storage or the storage is blocked', async () => {
+    expect(createWebTokenStorage({ channelName: false, markerStorage: false }).mayHaveSession!()).toBe(true);
+    const blocked = {
+      getItem: () => {
+        throw new Error('SecurityError');
+      },
+      setItem: () => {
+        throw new Error('SecurityError');
+      },
+      removeItem: () => {
+        throw new Error('SecurityError');
+      },
+    };
+    const storage = createWebTokenStorage({ channelName: false, markerStorage: blocked });
+    await expect(storage.save({ accessToken: 'a', refreshToken: null })).resolves.toBeUndefined();
+    await expect(storage.clear()).resolves.toBeUndefined();
+    expect(storage.mayHaveSession!()).toBe(true);
+  });
+
   it('web (cookie mode) storage persists nothing and broadcasts sign-in/out to other tabs', async () => {
     const tabA = createWebTokenStorage({ channelName: 'vc-test' });
     const tabB = createWebTokenStorage({ channelName: 'vc-test' });

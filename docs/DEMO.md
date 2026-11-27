@@ -46,6 +46,23 @@ Every account uses the password **`viaucloudy-demo`**.
 Subscriptions are manual grants (no Stripe needed). The plans are the server's default plans: Basic, Standard
 and Premium.
 
+## In the web app
+
+The web app is at its foundation stage. At http://localhost:3000 you can:
+
+- sign in (`/login`), create an account, reset a password (the reset link is logged by the server when no SMTP
+  server is configured);
+- pick a profile on "Who's watching?" (`/profiles`): on `family@`, Elena asks for PIN **1234** and Kids opens the
+  Kids home (`/kids`); "Manage profiles" adds, edits and deletes profiles within the plan's limit;
+- see the route guards at work: `lapsed@` lands on `/plans` with a "choose a plan" notice; signed out, `/browse`,
+  `/watch/…` and `/admin` ask you to sign in and continue there afterwards; a Kids profile is kept on `/kids`;
+- open the admin dashboard shell at `/admin` as `owner@` (also from the profile menu);
+- sign out from the profile menu (streaming app) or the account menu (storefront).
+
+The catalog pages (home rows, title details, search, My List), the player, the plan picker and checkout, the
+account pages and the admin pages are still placeholders that name the API they will use. Explore the catalog
+through the API meanwhile ([Trying it out](#trying-it-out), or the OpenAPI docs at http://localhost:4000/api/docs).
+
 ## What the demo catalog contains
 
 **16 movies** and **5 shows** (2 seasons × 3 episodes each, plus one announced episode), in two libraries:
@@ -220,7 +237,9 @@ curl -s "$API/catalog/home" -H "authorization: Bearer $TOKEN" | jq '.rows[] | {t
 - **`apps/web already has a 'next dev' server`**: another stack (or a manual `pnpm dev:web`) owns the dev server.
   Use `WEB_MODE=prod` or stop the other one.
 - **`next dev` changes files in `apps/web`**: Next.js 16 writes `apps/web/AGENTS.md` and rewrites
-  `apps/web/next-env.d.ts` when the dev server starts. That is standard `next dev` behaviour, not the stack.
+  `apps/web/next-env.d.ts` when the dev server starts (it imports `.next/dev/types/…`; `next build`, also the
+  `WEB_MODE=prod` build, switches it to `.next/types/…`). That is standard Next.js behaviour, not the stack; the
+  committed file is the `next dev` variant.
 - **Seed says the database is not a demo database**: it holds accounts but no `owner@viaucloudy.test`. Use
   another `STACK_NAME`, or wipe it with `pnpm seed:demo --reset --force` (pointed at that database).
 - **`"next start" does not work with "output: standalone"`** in `web.log` (WEB_MODE=prod): harmless. The stack

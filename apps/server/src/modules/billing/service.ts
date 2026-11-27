@@ -35,7 +35,7 @@ type UserRow = typeof users.$inferSelect;
 /** Builds the gateway for a Stripe secret key. Tests swap this for one returning a FakeStripeGateway. */
 export type GatewayFactory = (secretKey: string) => StripeGateway;
 
-const defaultGatewayFactory: GatewayFactory = (key) => new StripeApiGateway(key, { appVersion: process.env.APP_VERSION });
+const defaultGatewayFactory: GatewayFactory = (key) => new StripeApiGateway(key, { appVersion: process.env.APP_VERSION?.trim() || undefined });
 
 /** Background jobs owned by the billing module. */
 export const BILLING_JOBS = {
@@ -52,6 +52,9 @@ export const BILLING_JOBS = {
  */
 export const MISSING_AT_STRIPE_NOTE = 'Ended by ViauCloudy: subscription not found at Stripe with the configured keys';
 const MISSING_RECHECK_MS = 35 * 86_400_000;
+
+/** syncCustomerEmail(): Stripe updates per call while the stored address keeps changing underneath it. */
+const EMAIL_SYNC_MAX_ROUNDS = 3;
 
 const isUuid = (v: unknown): v is string => typeof v === 'string' && Id.safeParse(v).success;
 
@@ -202,6 +205,7 @@ export class BillingModuleService implements BillingService {
       .where(and(eq(subscriptions.userId, userId), eq(subscriptions.provider, 'stripe'), ne(subscriptions.status, 'incomplete_expired')))
       .limit(1);
     const trialPeriodDays = plan.trialDays > 0 && !previous ? plan.trialDays : undefined;
+    const automaticTax = await this.services.settings.get('billing.automaticTax');
 
     const createSession = async () => {
       const priceId = await this.plans.ensureStripePrice(plan, gateway);
@@ -214,6 +218,7 @@ export class BillingModuleService implements BillingService {
         successUrl: `${this.publicUrl}/account?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
         cancelUrl: `${this.publicUrl}/plans?checkout=canceled`,
         trialPeriodDays,
+        automaticTax,
       });
     };
 
@@ -698,33 +703,40 @@ export class BillingModuleService implements BillingService {
     try {
       const gateway = await this.gateway();
       if (!gateway) return;
-      const [user] = await this.db
-        .select({ customerId: users.stripeCustomerId, email: users.email })
-        .from(users)
-        .where(eq(users.id, userId));
-      if (!user?.customerId) return;
-      customerId = user.customerId;
-      // A newer change already replaced this address (two quick edits): its own sync sends the current one, and
-      // this late call must not overwrite it at Stripe with a stale address.
-      if (user.email !== email) {
-        this.log.debug({ userId, customerId }, 'skipping a stale Stripe customer email sync');
-        return;
+      // Sends the address stored now, then re-reads it: a second change that committed while this call was in
+      // flight may have reached Stripe first, and must not end up overwritten by this older address.
+      let sent: string | null = null;
+      for (let round = 0; round < EMAIL_SYNC_MAX_ROUNDS; round++) {
+        const [user] = await this.db
+          .select({ customerId: users.stripeCustomerId, email: users.email })
+          .from(users)
+          .where(eq(users.id, userId));
+        if (!user?.customerId) return;
+        customerId = user.customerId;
+        if (user.email === sent) return;
+        // A newer change already replaced this address before anything was sent: its own sync sends it.
+        if (round === 0 && user.email !== email) {
+          this.log.debug({ userId, customerId }, 'skipping a stale Stripe customer email sync');
+          return;
+        }
+        await gateway.updateCustomer(customerId, { email: user.email });
+        sent = user.email;
+        this.log.info({ userId, customerId }, 'updated the Stripe customer email');
       }
-      await gateway.updateCustomer(customerId, { email });
-      this.log.info({ userId, customerId }, 'updated the Stripe customer email');
     } catch (err) {
       this.log.error({ err, userId, customerId }, 'could not update the Stripe customer email');
-      await this.services.audit.record({
-        actorUserId: userId,
-        action: 'billing.customer_email_sync_failed',
-        targetType: 'user',
-        targetId: userId,
-        meta: {
-          customerId,
-          reason: isStripeNotFound(err) ? 'customer_not_found' : 'provider_error',
-          message: String((err as Error)?.message ?? err).slice(0, 300),
-        },
-      });
+      const reason = customerId === null ? 'internal_error' : isStripeNotFound(err) ? 'customer_not_found' : 'provider_error';
+      const message = (err instanceof Error ? err.message : String(err)).slice(0, 300);
+      // The contract is "never throws": an audit failure (database down) is only logged.
+      await this.services.audit
+        .record({
+          actorUserId: userId,
+          action: 'billing.customer_email_sync_failed',
+          targetType: 'user',
+          targetId: userId,
+          meta: { customerId, reason, message },
+        })
+        .catch((auditErr: unknown) => this.log.error({ err: auditErr, userId }, 'could not audit-log a failed Stripe email sync'));
     }
   }
 

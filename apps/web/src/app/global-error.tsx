@@ -14,7 +14,7 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
           <button
             type="button"
             onClick={() => retry()}
-            className="focus-ring mt-2 rounded-lg bg-primary px-6 py-3 font-semibold text-white hover:bg-primary-hover"
+            className="focus-ring mt-2 rounded-lg bg-primary-fill px-6 py-3 font-semibold text-white hover:bg-primary-fill-hover"
           >
             Try again
           </button>

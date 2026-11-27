@@ -47,6 +47,12 @@ describe('api-client SystemApi ↔ server', () => {
     }
   });
 
+  it('legal() returns the operator texts', async () => {
+    expect(await api.legal()).toEqual({ operatorName: null, contactEmail: null, terms: { markdown: null, url: null }, privacy: { markdown: null, url: null } });
+    await t.app.services.settings.setMany({ 'legal.termsUrl': 'https://nas.example/terms', 'legal.privacyMarkdown': '# Privacy' });
+    expect(await api.legal()).toMatchObject({ terms: { url: 'https://nas.example/terms', markdown: null }, privacy: { markdown: '# Privacy', url: null } });
+  });
+
   it('info() and error bodies on ApiError', async () => {
     expect(await api.info()).toMatchObject({ name: 'ViauCloudy', setupRequired: true });
     const err = await http.request('GET', '/auth/me').catch((e: unknown) => e);

@@ -36,3 +36,29 @@ export const SystemInfo = z.object({
   activationUrl: z.string(),
 });
 export type SystemInfo = z.infer<typeof SystemInfo>;
+
+/** One legal document as the operator provides it: their own text, a link to where it is published, or both. */
+export const LegalDocument = z.object({
+  /**
+   * The text in Markdown, written by the operator (admin setting `legal.termsMarkdown` / `legal.privacyMarkdown`).
+   * Render it as Markdown without raw HTML. Null when not provided.
+   */
+  markdown: z.string().nullable(),
+  /** An http(s) link to the document published elsewhere (`legal.termsUrl` / `legal.privacyUrl`). Null when not provided. */
+  url: z.string().nullable(),
+});
+export type LegalDocument = z.infer<typeof LegalDocument>;
+
+/**
+ * GET /system/legal — the operator's Terms of Use and Privacy Policy (public). Clients render `markdown` when it
+ * is set, otherwise link to `url`; with neither, the document has not been provided yet.
+ */
+export const LegalInfo = z.object({
+  /** Who runs this service (`legal.operatorName`); null → clients fall back to `SystemInfo.name`. */
+  operatorName: z.string().nullable(),
+  /** Contact address for legal / privacy requests (`legal.contactEmail`). */
+  contactEmail: z.string().nullable(),
+  terms: LegalDocument,
+  privacy: LegalDocument,
+});
+export type LegalInfo = z.infer<typeof LegalInfo>;

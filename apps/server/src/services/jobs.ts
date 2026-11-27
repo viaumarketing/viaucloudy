@@ -9,6 +9,7 @@ export interface JobOptions {
    * Deduplicate: per key, at most one job waiting and one running at a time. Enqueuing while a job with the
    * same key is already waiting is a no-op (resolves `null`); enqueuing while one is running queues exactly one
    * follow-up, which starts after the running job finished (so a change that arrived mid-run is not lost).
+   * Not enforced on a queue that also has a schedule() (cron queues keep pg-boss's `standard` policy).
    */
   singletonKey?: string;
   retryLimit?: number;
@@ -41,6 +42,9 @@ export interface JobQueue {
 export const KEYED_QUEUE_POLICY: QueuePolicy = 'stately';
 export const CRON_QUEUE_POLICY: QueuePolicy = 'standard';
 
+/** Key of a job sent without one to a keyed-policy queue: unique, so it never collapses onto another job. */
+const uniqueJobKey = (): string => `job:${randomUUID()}`;
+
 /** Queued jobs carried over when a queue has to be recreated with another policy (a policy cannot be changed). */
 const MIGRATE_MAX_JOBS = 10_000;
 
@@ -57,8 +61,8 @@ export class PgBossJobQueue implements JobQueue {
   private pending: Array<() => Promise<void>> = [];
   /** Queues that receive cron jobs. Filled synchronously by schedule() so policies are known before start(). */
   private readonly cronQueues = new Set<string>();
-  /** Queues created / verified with their policy by this instance. */
-  private readonly ready = new Map<string, Promise<void>>();
+  /** Queues created / verified by this instance, with the policy they were made with. */
+  private readonly ready = new Map<string, { policy: QueuePolicy; done: Promise<void> }>();
 
   constructor(
     databaseUrl: string,
@@ -79,15 +83,22 @@ export class PgBossJobQueue implements JobQueue {
     return this.cronQueues.has(name) ? CRON_QUEUE_POLICY : KEYED_QUEUE_POLICY;
   }
 
-  /** Creates the queue with its policy (once per instance), recreating one an older release made with another. */
+  /**
+   * Creates the queue with its policy (once per instance), recreating one an older release made with another.
+   * Also re-checks when the wanted policy changed since: register() after start() creates the queue right away,
+   * before a following schedule() marks it as a cron queue.
+   */
   private ensureQueue(name: string): Promise<void> {
-    let ready = this.ready.get(name);
-    if (!ready) {
-      ready = this.createOrMigrate(name, this.policyOf(name));
-      ready.catch(() => this.ready.delete(name));
-      this.ready.set(name, ready);
-    }
-    return ready;
+    const policy = this.policyOf(name);
+    const known = this.ready.get(name);
+    if (known?.policy === policy) return known.done;
+    const previous = known ? known.done.catch(() => undefined) : Promise.resolve();
+    const entry = { policy, done: previous.then(() => this.createOrMigrate(name, policy)) };
+    entry.done.catch(() => {
+      if (this.ready.get(name) === entry) this.ready.delete(name);
+    });
+    this.ready.set(name, entry);
+    return entry.done;
   }
 
   private async createOrMigrate(name: string, policy: QueuePolicy): Promise<void> {
@@ -102,7 +113,7 @@ export class PgBossJobQueue implements JobQueue {
     let requeued = 0;
     for (const job of waiting) {
       const id = await this.boss.send(name, job.data, {
-        singletonKey: job.singletonKey ?? randomUUID(),
+        singletonKey: job.singletonKey ?? (policy === CRON_QUEUE_POLICY ? undefined : uniqueJobKey()),
         retryLimit: job.retryLimit,
         startAfter: job.startAfter,
       });
@@ -134,7 +145,7 @@ export class PgBossJobQueue implements JobQueue {
     const keyed = this.policyOf(name) !== CRON_QUEUE_POLICY;
     return this.boss.send(name, data as object, {
       // A keyless job on a keyed-policy queue gets a key of its own, so it is never deduplicated.
-      singletonKey: opts.singletonKey ?? (keyed ? `job:${randomUUID()}` : undefined),
+      singletonKey: opts.singletonKey ?? (keyed ? uniqueJobKey() : undefined),
       retryLimit: opts.retryLimit ?? 2,
       startAfter: opts.startAfterSeconds,
     });

@@ -24,7 +24,8 @@ const list = z
  *  - a hop count `N`: the N nearest hops, whatever their address. docker-compose uses `1` (Caddy is the only
  *    hop and the server port is not published). Only safe when clients cannot reach the server directly.
  *  - a comma-separated list of IPs / CIDRs (and proxy-addr's `loopback`, `linklocal`, `uniquelocal`): only
- *    proxies at those addresses, e.g. `TRUST_PROXY=172.18.0.0/16,loopback`.
+ *    proxies at those addresses, e.g. `TRUST_PROXY=172.18.0.0/16,loopback`. Prefixes are 1..32 / 1..128
+ *    (proxy-addr refuses `/0`; trusting everyone is `true`).
  */
 export type TrustProxy = boolean | number | string[];
 
@@ -37,7 +38,8 @@ function isAddressOrCidr(entry: string): boolean {
   if (!family || rest.length) return false;
   if (prefix === undefined) return true;
   if (!/^\d{1,3}$/.test(prefix)) return false;
-  return Number(prefix) <= (family === 4 ? 32 : 128);
+  const bits = Number(prefix);
+  return bits >= 1 && bits <= (family === 4 ? 32 : 128);
 }
 
 /** Parses TRUST_PROXY (see `TrustProxy`). Null when the value is none of the accepted forms. */
@@ -176,8 +178,20 @@ function resolveJwtSecret(env: Env, configDir: string): string {
   return secret;
 }
 
+/**
+ * The environment without blank values: a `KEY=` (or whitespace-only) line in `.env` means "not set", so the
+ * default applies instead of failing validation (`HW_ACCEL=`, `PUBLIC_URL=`, `JWT_SECRET=` ...).
+ */
+export function withoutBlankValues(source: NodeJS.ProcessEnv): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(source)) {
+    if (value !== undefined && value.trim() !== '') out[key] = value;
+  }
+  return out;
+}
+
 export function loadConfig(source: NodeJS.ProcessEnv = process.env, overrides: Partial<AppConfig> = {}): AppConfig {
-  const env = EnvSchema.parse(source);
+  const env = EnvSchema.parse(withoutBlankValues(source));
   const configDir = path.resolve(env.CONFIG_DIR);
   const transcodeDir = path.resolve(env.TRANSCODE_DIR);
   const config: AppConfig = {

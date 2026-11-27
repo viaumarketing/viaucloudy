@@ -5,6 +5,9 @@ import {
   buildSubtitleExtractArgs,
   buildTranscodeArgs,
   buildVideoPipeline,
+  INIT_SEGMENT_FILE,
+  outputCodec,
+  segmentFileName,
   toneMapChain,
   TS_BASE_OFFSET_SEC,
   type TranscodeJobSpec,
@@ -194,6 +197,82 @@ describe('ffmpeg argument builders', () => {
       expect(p.filterComplex).toBe(
         '[0:V:0]scale=1280:720:flags=bicubic[base];[0:3]scale=1280:720,format=yuva420p[sub];[base][sub]overlay=eof_action=pass:repeatlast=0,format=yuv420p,format=nv12,hwupload[vout]',
       );
+    });
+  });
+
+  describe('HEVC output (hardware encoders only)', () => {
+    const hevc: VideoPlan = { ...video, codec: 'hevc', bitrateKbps: 2000 };
+
+    it('picks the HEVC encoder of each accelerator with the 8-bit Main profile', () => {
+      const cases = [
+        ['vaapi', ['-c:v', 'hevc_vaapi', '-profile:v', 'main', '-b:v', '2000k', '-maxrate', '2000k', '-bufsize', '4000k']],
+        ['qsv', ['-c:v', 'hevc_qsv', '-preset', 'veryfast', '-profile:v', 'main', '-forced_idr', '1', '-b:v', '2000k', '-maxrate', '2000k', '-bufsize', '4000k']],
+        ['nvenc', ['-c:v', 'hevc_nvenc', '-preset', 'p3', '-profile:v', 'main', '-rc', 'vbr', '-forced-idr', '1', '-b:v', '2000k', '-maxrate', '2000k', '-bufsize', '4000k']],
+        // VideoToolbox must not fall back to Apple's software HEVC encoder.
+        ['videotoolbox', ['-c:v', 'hevc_videotoolbox', '-profile:v', 'main', '-allow_sw', '0', '-b:v', '2000k']],
+      ] as const;
+      for (const [hwAccel, encoderArgs] of cases) {
+        const p = buildVideoPipeline(spec({ hwAccel, video: hevc }));
+        expect(p.codec, hwAccel).toBe('hevc');
+        expect(p.hwAccel, hwAccel).toBe(hwAccel);
+        expect(p.encoderArgs, hwAccel).toEqual(encoderArgs);
+      }
+    });
+
+    it('keeps the GPU pipelines (8-bit nv12 frames) and the software-filter upload path', () => {
+      const gpu = buildVideoPipeline(spec({ hwAccel: 'vaapi', video: hevc }));
+      expect(gpu.inputArgs).toEqual(['-hwaccel', 'vaapi', '-hwaccel_device', '/dev/dri/renderD128', '-hwaccel_output_format', 'vaapi']);
+      expect(gpu.vf).toBe('scale_vaapi=w=1280:h=720:format=nv12');
+      const toneMapped = buildVideoPipeline(spec({ hwAccel: 'vaapi', video: { ...hevc, toneMap: true } }));
+      expect(toneMapped.vf).toMatch(/tonemap=tonemap=hable.*,format=nv12,hwupload$/);
+      expect(toneMapped.encoderArgs.slice(0, 2)).toEqual(['-c:v', 'hevc_vaapi']);
+      expect(buildVideoPipeline(spec({ hwAccel: 'nvenc', video: hevc })).vf).toBe('scale_cuda=1280:720:format=yuv420p');
+      expect(buildVideoPipeline(spec({ hwAccel: 'qsv', video: hevc })).vf).toBe('scale_qsv=w=1280:h=720:format=nv12');
+    });
+
+    it('never encodes HEVC in software: the CPU pipeline makes H.264', () => {
+      expect(outputCodec(hevc, 'none')).toBe('h264');
+      expect(outputCodec(hevc, 'vaapi')).toBe('hevc');
+      expect(outputCodec(video, 'vaapi')).toBe('h264');
+      const sw = buildTranscodeArgs(spec({ video: hevc }));
+      expect(sw.codec).toBe('h264');
+      expect(sw.hwAccel).toBe('none');
+      expect(arg(sw.args, '-c:v')).toBe('libx264');
+      expect(sw.args.join(' ')).not.toMatch(/hevc|x265/);
+    });
+
+    it('HEVC in MPEG-TS: the usual .ts segments, no codec tag', () => {
+      const { args, codec } = buildTranscodeArgs(spec({ hwAccel: 'vaapi', video: hevc }));
+      expect(codec).toBe('hevc');
+      expect(arg(args, '-hls_segment_type')).toBe('mpegts');
+      expect(arg(args, '-hls_segment_filename')).toBe('/transcode/sid/v0/j1/%05d.ts');
+      expect(args).not.toContain('-tag:v');
+    });
+
+    it('HEVC in fMP4: init.mp4 + .m4s, absolute fragment times (frag_discont), hvc1 tag', () => {
+      const { args } = buildTranscodeArgs(spec({ hwAccel: 'vaapi', video: hevc, segmentFormat: 'fmp4', startSegment: 3 }));
+      expect(arg(args, '-c:v')).toBe('hevc_vaapi');
+      expect(arg(args, '-tag:v')).toBe('hvc1');
+      expect(arg(args, '-f')).toBe('hls');
+      expect(arg(args, '-hls_segment_type')).toBe('fmp4');
+      expect(arg(args, '-hls_fmp4_init_filename')).toBe(INIT_SEGMENT_FILE);
+      expect(arg(args, '-hls_segment_options')).toBe('movflags=+frag_discont');
+      expect(arg(args, '-hls_segment_filename')).toBe('/transcode/sid/v0/j1/%05d.m4s');
+      expect(arg(args, '-start_number')).toBe('3');
+      expect(arg(args, '-output_ts_offset')).toBe(String(18 + TS_BASE_OFFSET_SEC));
+      expect(arg(args, '-hls_flags')).toBe('temp_file');
+      // The tag is an output option of the video stream, after the encoder.
+      expect(args.indexOf('-tag:v')).toBeGreaterThan(args.indexOf('-c:v'));
+      // H.264 in fMP4 (fallback of an HEVC stream) is not tagged hvc1.
+      const h264 = buildTranscodeArgs(spec({ video, segmentFormat: 'fmp4' })).args;
+      expect(h264).not.toContain('-tag:v');
+      expect(arg(h264, '-hls_segment_type')).toBe('fmp4');
+    });
+
+    it('segment file names', () => {
+      expect(segmentFileName(7)).toBe('00007.ts');
+      expect(segmentFileName(7, 'mpegts')).toBe('00007.ts');
+      expect(segmentFileName(123, 'fmp4')).toBe('00123.m4s');
     });
   });
 

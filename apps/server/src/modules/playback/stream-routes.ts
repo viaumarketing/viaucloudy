@@ -11,7 +11,8 @@ import type { SubtitleConverter } from './subtitles';
 
 const SessionParams = z.object({ sessionId: z.string().uuid() });
 const VariantParams = SessionParams.extend({ variant: z.string().regex(/^v\d{1,6}$/) });
-const SegmentParams = VariantParams.extend({ segment: z.string().regex(/^\d{1,6}\.ts$/) });
+/** `<n>.ts` (MPEG-TS), `<n>.m4s` (fMP4) or the fMP4 init segment `init.mp4`. */
+const SegmentParams = VariantParams.extend({ segment: z.string().regex(/^(\d{1,6}\.(ts|m4s)|init\.mp4)$/) });
 const SubtitleParams = SessionParams.extend({ file: z.string().regex(/^[A-Za-z0-9-]{1,64}\.vtt$/) });
 
 const HLS_MIME = 'application/vnd.apple.mpegurl';
@@ -61,7 +62,7 @@ const streamRoutes: FastifyPluginAsyncZod<{ service: PlaybackModuleService; subt
       const s = await service.authorizeStream(request.params.sessionId, request.query.token);
       const plan = await service.streamPlan(s);
       if (request.params.variant !== plan.variant) throw errors.notFound('Variant');
-      const body = mediaPlaylist({ segments: plan.segments, query: tokenQuery(request.query.token) });
+      const body = mediaPlaylist({ segments: plan.segments, query: tokenQuery(request.query.token), segmentFormat: plan.segmentFormat });
       return reply.header('cache-control', 'no-cache').type(HLS_MIME).send(body);
     },
   );
@@ -75,11 +76,18 @@ const streamRoutes: FastifyPluginAsyncZod<{ service: PlaybackModuleService; subt
       const s = await service.authorizeStream(request.params.sessionId, request.query.token);
       const plan = await service.streamPlan(s);
       if (request.params.variant !== plan.variant) throw errors.notFound('Variant');
-      const index = Number.parseInt(request.params.segment, 10);
-      const file = await service.manager.getSegment(plan, index);
+      const name = request.params.segment;
+      const fmp4 = plan.segmentFormat === 'fmp4';
+      // Only the segment type the playlist lists exists.
+      if (name === 'init.mp4' ? !fmp4 : name.endsWith('.m4s') !== fmp4) throw errors.notFound('Segment');
+      const file =
+        name === 'init.mp4' ? await service.manager.getInitSegment(plan) : await service.manager.getSegment(plan, Number.parseInt(name, 10));
       const st = await stat(file).catch(() => null);
       if (!st) throw errors.notFound('Segment');
-      reply.header('content-length', String(st.size)).header('cache-control', 'private, max-age=3600').type('video/mp2t');
+      reply
+        .header('content-length', String(st.size))
+        .header('cache-control', 'private, max-age=3600')
+        .type(fmp4 ? 'video/mp4' : 'video/mp2t');
       if (request.method === 'HEAD') return reply.send();
       return reply.send(createReadStream(file));
     },

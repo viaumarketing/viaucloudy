@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { HealthStatus, SystemInfo } from '@viaucloudy/contracts';
+import type { HealthStatus, LegalInfo, SystemInfo } from '@viaucloudy/contracts';
 import { useApi } from '../client/context';
 import { queryKeys } from './keys';
 import type { QueryOptions } from './options';
@@ -12,6 +12,21 @@ export function useSystemInfo(options?: QueryOptions<SystemInfo>) {
     ...options,
     queryKey: queryKeys.public.systemInfo(),
     queryFn: () => api.system.info(),
+    enabled: options?.enabled ?? true,
+  });
+}
+
+/**
+ * GET /system/legal — the operator's Terms of Use and Privacy Policy for the legal pages and the sign-up / checkout
+ * consent links. Render `markdown` when set, otherwise link to `url`. Public.
+ */
+export function useLegalInfo(options?: QueryOptions<LegalInfo>) {
+  const api = useApi();
+  return useQuery({
+    staleTime: 5 * 60_000,
+    ...options,
+    queryKey: queryKeys.public.legal(),
+    queryFn: () => api.system.legal(),
     enabled: options?.enabled ?? true,
   });
 }

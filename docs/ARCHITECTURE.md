@@ -26,9 +26,9 @@ TVs. Metadata and artwork come from TMDB and TheTVDB.
 |---|---|---|
 | `apps/server` | Media server + API | Node 22, Fastify 5, Drizzle ORM, PostgreSQL 16, pg-boss, ffmpeg, sharp, Stripe |
 | `apps/web` | Storefront (marketing, pricing, checkout, account), web player app, admin dashboard | Next.js (App Router), React 19, Tailwind CSS 4, TanStack Query, hls.js |
-| `apps/mobile` | iOS / iPadOS / Android phone & tablet app | Expo (React Native), Expo Router, expo-video |
-| `apps/tv` | Android TV, Fire TV, Apple TV app | Expo + react-native-tvos (D-pad focus engine) |
-| `apps/tv-web` | Samsung Tizen & LG webOS app | Vite + React, spatial navigation, hls.js / native HLS |
+| `apps/mobile` | iOS / iPadOS / Android phone & tablet app (planned) | Expo (React Native), Expo Router, expo-video |
+| `apps/tv` | Android TV, Fire TV, Apple TV app (planned) | Expo + react-native-tvos (D-pad focus engine) |
+| `apps/tv-web` | Samsung Tizen & LG webOS app (planned) | Vite + React, spatial navigation, hls.js / native HLS |
 | `packages/contracts` | zod schemas + TS types for every API payload | zod 4 |
 | `packages/api-client` | Typed fetch client used by every app | fetch, works in browser / RN / TV |
 | `packages/app-core` | Shared React hooks (TanStack Query) + auth/session state for all React apps | React, TanStack Query |
@@ -63,7 +63,8 @@ Workspace packages ship TypeScript source (`exports` → `src/index.ts`); consum
 2. Server picks the best media file and decides: **direct play** (container + codecs + resolution supported,
    within plan quality cap) → raw file with HTTP Range; **direct stream** (codecs fine, container not) → HLS
    remux; otherwise **transcode** → HLS with H.264/AAC (hardware accelerated via VAAPI / QSV / NVENC when
-   configured), scaled down to the plan's `maxQuality`.
+   configured; optionally HEVC on the hardware encoder for clients that decode it, in fMP4 segments for Apple
+   players and browsers), scaled down to the plan's `maxQuality`.
 3. HLS playlists list every segment up front (VOD style) so players can seek anywhere; when a requested segment
    is not ready the transcoder restarts at that segment (`-ss` + `-start_number`).
 4. Client sends heartbeats every 10s → resume position, stream-slot accounting, admin "now playing".
@@ -78,7 +79,9 @@ original ViauCloudy visual identity (`packages/design-tokens`).
 
 - **Web**: one Next.js app with three areas: `(marketing)` storefront/pricing/checkout/account,
   `(watch)` the streaming app, `admin` the dashboard. API calls go same-origin to `/api/v1` (Caddy routes
-  them to the server; in dev Next rewrites proxy them).
+  them to the server; in dev Next rewrites proxy them). Pages render on the client behind `<Guard>` (signed in,
+  plan + profile, or staff) in the route-group layouts; there is no `proxy.ts`, because the session (access
+  token in memory, refresh token in an httpOnly cookie scoped to `/api/v1/auth`) only exists in the browser.
 - **Mobile/tablet**: reader-app model — sign in and watch; subscriptions are purchased on the website (avoids
   in-app purchase requirements). Adaptive layouts for tablets.
 - **TV**: sign-in by code (`/activate`), D-pad focus navigation, 10-foot UI.

@@ -31,6 +31,7 @@ export function Input({
     <input
       {...props}
       {...aria}
+      required={required}
       className={cn(
         controlClassName(isInvalid),
         SIZES[size],
@@ -66,6 +67,7 @@ export function Textarea({ invalid, className, rows = 4, required, ...props }: T
       rows={rows}
       {...props}
       {...aria}
+      required={required}
       className={cn(controlClassName(isInvalid), 'min-h-20 resize-y py-2.5', className)}
     />
   );

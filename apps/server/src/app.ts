@@ -7,6 +7,7 @@ import Fastify, { type FastifyServerOptions } from 'fastify';
 import { jsonSchemaTransform, serializerCompiler, validatorCompiler, type ZodTypeProvider } from 'fastify-type-provider-zod';
 import { fastifyTrustProxy, loadConfig, type AppConfig } from './config';
 import { createDb, type DbHandle } from './db/client';
+import { AppLogController, serializeRequest } from './lib/request-log';
 import adminModule from './modules/admin';
 import authModule from './modules/auth';
 import billingModule from './modules/billing';
@@ -19,11 +20,12 @@ import profilesModule from './modules/profiles';
 import systemModule from './modules/system';
 import authPlugin from './plugins/auth';
 import errorsPlugin from './plugins/errors';
+import securityHeaders from './plugins/security-headers';
 import { createCoreServices, type Services } from './services';
 import { InlineJobQueue, PgBossJobQueue, type JobQueue } from './services/jobs';
 
 export const API_PREFIX = '/api/v1';
-export const APP_VERSION = process.env.APP_VERSION ?? '0.1.0';
+export const APP_VERSION = process.env.APP_VERSION?.trim() || '0.1.0';
 
 export interface BuildAppOptions {
   config?: AppConfig;
@@ -36,14 +38,20 @@ export interface BuildAppOptions {
 
 export async function buildApp(opts: BuildAppOptions = {}) {
   const config = opts.config ?? loadConfig();
-  const logger =
+  const baseLogger: FastifyServerOptions['logger'] =
     opts.logger ??
     (config.env === 'development'
       ? { level: config.logLevel, transport: { target: 'pino-pretty', options: { translateTime: 'HH:MM:ss', ignore: 'pid,hostname' } } }
       : { level: config.logLevel });
+  // Logged URLs never contain stream tokens or other credentials (see lib/request-log.ts).
+  const logger =
+    typeof baseLogger === 'object' && baseLogger !== null
+      ? { ...baseLogger, serializers: { req: serializeRequest, ...baseLogger.serializers } }
+      : baseLogger;
 
   const app = Fastify({
     logger,
+    logController: new AppLogController(API_PREFIX),
     trustProxy: fastifyTrustProxy(config.trustProxy),
     bodyLimit: 5 * 1024 * 1024,
     routerOptions: { ignoreTrailingSlash: true },
@@ -64,6 +72,7 @@ export async function buildApp(opts: BuildAppOptions = {}) {
   app.decorate('services', core as Services);
 
   await app.register(errorsPlugin);
+  await app.register(securityHeaders);
   await app.register(cookie);
   await app.register(cors, {
     origin: config.corsOrigins.length ? config.corsOrigins : false,

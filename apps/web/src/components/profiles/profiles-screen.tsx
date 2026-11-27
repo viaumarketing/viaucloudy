@@ -68,22 +68,26 @@ export function ProfilesScreen({ next, manage: initialManage = false, selectId }
     }
   };
 
+  const open = (profile: Profile) => {
+    if (selecting.current) return; // a selection is already on its way
+    // Already this session's profile (unlocked when it was picked): continue without selecting it again — the
+    // server asks a locked profile for its PIN on every selection.
+    if (profile.id === session.profileId) return router.replace(postAuthDestination(session, next));
+    if (profile.hasPin) return setPinFor(profile);
+    void choose(profile);
+  };
+
   useEffect(() => {
     if (autoSelected.current || !selectId || !profiles.data) return;
     const target = profiles.data.find((p) => p.id === selectId);
     autoSelected.current = true;
-    if (target) {
-      if (target.hasPin) setPinFor(target);
-      else void choose(target);
-    }
-    // `choose` is recreated every render; this runs once per requested profile.
+    if (target) open(target);
+    // `open` is recreated every render; this runs once per requested profile.
   }, [selectId, profiles.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onTile = (profile: Profile) => {
     if (manage) return setEditor({ mode: 'edit', profile });
-    if (selecting.current) return; // a selection is already on its way
-    if (profile.hasPin && profile.id !== session.profileId) return setPinFor(profile);
-    void choose(profile);
+    open(profile);
   };
 
   return (
@@ -142,11 +146,7 @@ export function ProfilesScreen({ next, manage: initialManage = false, selectId }
 
         <div className="mt-12 flex flex-wrap items-center justify-center gap-3">
           {!kidsSession && list.length > 0 && (
-            <Button
-              variant={manage ? 'primary' : 'outline'}
-              size="lg"
-              onClick={() => setManage((m) => !m)}
-            >
+            <Button variant={manage ? 'primary' : 'outline'} size="lg" onClick={() => setManage((m) => !m)}>
               {manage ? 'Done' : 'Manage profiles'}
             </Button>
           )}

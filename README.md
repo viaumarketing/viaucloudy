@@ -28,13 +28,27 @@ that you host yourself:
 ```
 apps/server        Media server + REST API (Node 22, Fastify, PostgreSQL, ffmpeg)
 apps/web           Storefront + web player + admin dashboard (Next.js)
-apps/mobile        iOS / Android phone & tablet app (Expo / React Native)
-apps/tv            Android TV / Fire TV / Apple TV app (Expo + react-native-tvos)
-apps/tv-web        Samsung Tizen / LG webOS app (Vite + React)
-packages/*         Shared contracts, API client, React hooks, design tokens
+apps/mobile        iOS / Android phone & tablet app (Expo / React Native)          — planned
+apps/tv            Android TV / Fire TV / Apple TV app (Expo + react-native-tvos)  — planned
+apps/tv-web        Samsung Tizen / LG webOS app (Vite + React)                     — planned
+packages/*         Shared contracts, API client, React hooks (app-core), design tokens
 deploy/            Docker Compose stack, Caddy, NAS installation guides
-docs/              Architecture, API contract, development & media naming guides
+docs/              Architecture, API contract, development, demo & media naming guides
 ```
+
+## Project status
+
+- **Media server and API**: complete (every endpoint in [docs/API.md](docs/API.md), with tests).
+- **Shared client layer** (`packages/contracts`, `api-client`, `app-core`, `design-tokens`): complete — session,
+  query hooks for every endpoint, playback controller, device capabilities.
+- **Web app**: the foundation is in place — brand, UI kit, sign-in / sign-up / password reset / first-run setup,
+  "Who's watching?" with PIN-locked and Kids profiles, route guards and the storefront, streaming-app and admin
+  shells. The catalog pages, the player, the plan picker / checkout, the account pages and the admin dashboard
+  pages are placeholders that name the API they will use.
+- **Phone, tablet and TV apps**: not started.
+
+Until the admin dashboard is built, the server is configured through its API (`/api/docs`) or environment
+variables; the NAS guides in `deploy/` already describe the finished dashboard.
 
 ## Quick start (NAS / Docker)
 
@@ -45,6 +59,9 @@ generic Docker), remote access with Cloudflare Tunnel, and hardware transcoding.
 
 See **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** and **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
 The full API contract is in **[docs/API.md](docs/API.md)**.
+
+To try it locally with a fictional demo catalog and ready-made accounts, run `pnpm install && pnpm stack up`
+(PostgreSQL and ffmpeg required) — see **[docs/DEMO.md](docs/DEMO.md)**.
 
 ## Before you sell subscriptions
 

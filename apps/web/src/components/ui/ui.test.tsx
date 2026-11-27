@@ -120,6 +120,21 @@ describe('FormField + inputs', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Enter a valid email address.');
   });
 
+  it('keeps a native `required` on inputs and textareas (constraint validation still works)', () => {
+    renderUi(
+      <form>
+        <Input aria-label="Name" required />
+        <Textarea aria-label="Message" required />
+        <Input aria-label="Nickname" />
+      </form>,
+    );
+    const name = screen.getByLabelText('Name') as HTMLInputElement;
+    expect(name).toHaveAttribute('required');
+    expect(name.validity.valueMissing).toBe(true);
+    expect(screen.getByLabelText('Message')).toHaveAttribute('required');
+    expect(screen.getByLabelText('Nickname')).not.toHaveAttribute('required');
+  });
+
   it('describes the control with its help text when valid', () => {
     renderUi(
       <FormField label="Bio" description="Optional.">
@@ -521,7 +536,9 @@ describe('Pagination and LoadMore', () => {
     try {
       const onLoadMore = vi.fn();
       // An infinite query starts without a next page: the button (and its observer) only appear later.
-      const { rerender } = renderUi(<LoadMore auto hasMore={false} loading={false} onLoadMore={onLoadMore} />);
+      const { rerender } = renderUi(
+        <LoadMore auto hasMore={false} loading={false} onLoadMore={onLoadMore} />,
+      );
       expect(inView()).toBe(0);
       rerender(<LoadMore auto hasMore loading={false} onLoadMore={onLoadMore} />);
       expect(inView()).toBe(1);

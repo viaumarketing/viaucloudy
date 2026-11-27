@@ -129,12 +129,35 @@ matching Product and Price in Stripe the first time a plan is sold. Do not edit 
 - **Metadata licences.** A paid service needs commercial licences from TMDB and TheTVDB ([metadata.md](metadata.md)).
 - **Terms and privacy.** Your storefront links to **Terms of use** (`PUBLIC_URL/legal/terms`) and **Privacy**
   (`PUBLIC_URL/legal/privacy`). Their content must be yours: subscription and cancellation terms, refunds, who
-  runs the service, and what personal data you keep (accounts, watch history, payments via Stripe).
-- **Taxes.** ViauCloudy charges exactly the plan price and does not switch on Stripe Tax or collect tax IDs at
-  checkout. If you must charge VAT or sales tax, include it in your prices and handle your filings with your
-  accountant, or check Stripe's tax features in your Stripe account. Selling subscriptions to consumers can
-  create tax obligations in the customer's country (for example EU VAT on digital services). Get advice for
-  your situation.
+  runs the service, and what personal data you keep (accounts, watch history, payments via Stripe). Enter them in
+  **Admin → Settings → Legal**: your name or company (`legal.operatorName`), a contact e-mail address, and each
+  text either written there (Markdown, e.g. `# Heading`, `**bold**`, lists) or as a link to where you already
+  publish it (`https://...`). The apps read them from `PUBLIC_URL/api/v1/system/legal`.
+- **Taxes.** By default ViauCloudy charges exactly the plan price: include any VAT or sales tax in your prices.
+  Selling subscriptions to consumers can create tax obligations in the customer's country (for example EU VAT on
+  digital services). Get advice for your situation. To let Stripe work out the tax instead, use
+  [Stripe Tax](#automatic-tax-with-stripe-tax).
+
+### Automatic tax with Stripe Tax
+
+With **Admin → Settings → Payments → Automatic tax** (`billing.automaticTax`) switched on, every new Checkout
+uses [Stripe Tax](https://stripe.com/tax): Stripe calculates sales tax / VAT from the customer's billing
+address, which Checkout then asks for (and saves on the Stripe customer). Stripe charges a fee for each
+transaction it calculates tax for.
+
+1. In Stripe, open **Tax** ([dashboard.stripe.com/tax](https://dashboard.stripe.com/tax)) and set it up: your
+   business address (head office), and the **registrations** for the countries / states where you collect tax.
+   Stripe only adds tax where you have a registration.
+2. In the Tax settings, set the **default tax behavior**: whether your plan prices **include** tax (the customer
+   pays the plan price, tax is part of it) or tax is **added** on top. ViauCloudy's prices do not say this
+   themselves, so Stripe needs the default, otherwise Checkout is refused.
+3. Also in the Tax settings, choose a **default product tax code** that fits streamed video subscriptions; Stripe
+   uses it for the products ViauCloudy creates.
+4. Switch on **Automatic tax** in ViauCloudy (test mode first, [step 6](#6-test-a-purchase)): Checkout now asks
+   for the billing address and shows a tax line.
+
+It applies to new Checkouts only. Subscriptions that already exist keep being billed as before; change them in
+the Stripe dashboard if they should be taxed too. Switching it off again stops tax on new Checkouts.
 
 ## Testing without internet access
 
@@ -166,3 +189,4 @@ answer. The server log (`sudo docker compose logs server | grep -i stripe`) show
 | Checkout says the plan is not available / Stripe error in the log | Wrong or test/live-mixed keys. Check that publishable and secret key are from the same mode. |
 | Customer paid but is not active | Webhook deliveries failed (see above). Stripe retries failed deliveries for several days; once fixed, use **Resend** on the failed event. |
 | "Manage billing" fails | Save the customer portal settings in Stripe ([step 4](#4-customer-portal)) for this mode. |
+| Checkout fails after switching on **Automatic tax** (log: `Stripe Tax has not been activated`, `tax_behavior`, `origin address`) | Finish the Stripe Tax setup ([Automatic tax](#automatic-tax-with-stripe-tax)): head office address and a default tax behavior, in the same mode (test / live) as your keys. Or switch **Automatic tax** off again. |

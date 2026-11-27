@@ -12,6 +12,16 @@ export function isUniqueViolation(err: unknown): boolean {
   return false;
 }
 
+/** True for a Postgres foreign-key violation: the row a write references was deleted meanwhile. */
+export function isForeignKeyViolation(err: unknown): boolean {
+  let e: unknown = err;
+  for (let depth = 0; e && depth < 3; depth++) {
+    if ((e as { code?: unknown }).code === '23503') return true;
+    e = (e as { cause?: unknown }).cause;
+  }
+  return false;
+}
+
 export const invalidCredentials = (message = 'Incorrect email or password') =>
   new AppError(401, ErrorCodes.invalidCredentials, message);
 

@@ -6,7 +6,11 @@ import { episodeLabel } from './tracks';
 
 export type EpisodeRow = typeof episodes.$inferSelect;
 
-/** Episodes of a show that have a present media file, in watch order (regular seasons first, specials last). */
+/**
+ * Episodes of a show that have a file playback would pick (present and probed without error — the same rule as
+ * the service's file selection), in watch order (regular seasons first, specials last). So "next up" / autoplay
+ * skip an episode whose only file is broken instead of offering one that answers 404.
+ */
 export async function playableEpisodes(db: DbOrTx, titleId: string): Promise<EpisodeRow[]> {
   return db
     .select()
@@ -14,7 +18,7 @@ export async function playableEpisodes(db: DbOrTx, titleId: string): Promise<Epi
     .where(
       and(
         eq(episodes.titleId, titleId),
-        sql`exists (select 1 from ${mediaFiles} where ${mediaFiles.episodeId} = ${episodes.id} and ${mediaFiles.isMissing} = false)`,
+        sql`exists (select 1 from ${mediaFiles} where ${mediaFiles.episodeId} = ${episodes.id} and ${mediaFiles.isMissing} = false and ${mediaFiles.probeError} is null)`,
       ),
     )
     .orderBy(sql`(${episodes.seasonNumber} = 0)`, asc(episodes.seasonNumber), asc(episodes.episodeNumber));

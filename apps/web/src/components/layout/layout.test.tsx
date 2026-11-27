@@ -5,6 +5,8 @@ import { FakeApi } from '../../../test/fake-api';
 import { IDS, kidsProfile, lockedProfile, makeMe, makeProfile, makeTokens } from '../../../test/fixtures';
 import { navigation, setLocation } from '../../../test/navigation';
 import { renderApp } from '../../../test/render';
+import { AdminShell } from './admin-shell';
+import { MarketingFooter } from './marketing-footer';
 import { MarketingHeader } from './marketing-header';
 import { WatchHeader } from './watch-header';
 
@@ -47,13 +49,11 @@ describe('<WatchHeader>', () => {
     setLocation('/browse/movies');
     renderApp(<WatchHeader />, { me: makeMe(), api: api() });
     const nav = await screen.findByRole('navigation', { name: 'Main' });
-    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual([
-      'Home',
-      'Shows',
-      'Movies',
-      'New & Popular',
-      'My List',
-    ]);
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Home', 'Shows', 'Movies', 'New & Popular', 'My List']);
     expect(within(nav).getByRole('link', { name: 'Movies' })).toHaveAttribute('aria-current', 'page');
     expect(within(nav).getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current');
     expect(screen.getByRole('link', { name: 'Search' })).toHaveAttribute('href', '/search');
@@ -63,7 +63,11 @@ describe('<WatchHeader>', () => {
     setLocation('/kids');
     renderApp(<WatchHeader />, { me: makeMe({ profile: kidsProfile() }), api: api() });
     const nav = await screen.findByRole('navigation', { name: 'Main' });
-    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'My List']);
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Home', 'My List']);
     expect(screen.getByRole('link', { name: /exit kids/i })).toHaveAttribute('href', '/profiles');
     await userEvent.click(screen.getByRole('button', { name: /profile menu/i }));
     expect(screen.queryByRole('menuitem', { name: /admin dashboard/i })).not.toBeInTheDocument();
@@ -99,5 +103,59 @@ describe('<WatchHeader>', () => {
       'href',
       '/admin',
     );
+  });
+});
+
+describe('<AdminShell>', () => {
+  it('shows the server name, marks the current section and links back to the app at every width', async () => {
+    setLocation('/admin/users/abc');
+    const api = new FakeApi().on('GET', '/system/info', () => ({
+      name: 'Hilltop Cinema',
+      version: '0.1.0',
+      setupRequired: false,
+      registrationOpen: true,
+      billing: { enabled: false, publishableKey: null, currency: 'usd' },
+      metadata: { tmdb: false, tvdb: false },
+      publicUrl: 'http://localhost:3000',
+      activationUrl: 'http://localhost:3000/activate',
+    }));
+    renderApp(
+      <AdminShell>
+        <p>Members</p>
+      </AdminShell>,
+      { me: makeMe({ role: 'owner' }), api },
+    );
+    expect(await screen.findByText('Hilltop Cinema')).toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: 'Admin' });
+    expect(within(nav).getByRole('link', { name: 'Users' })).toHaveAttribute('aria-current', 'page');
+    expect(within(nav).getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute('aria-current');
+    // The topbar link is the only way back on phones (the sidebar is a sheet there): never display-hidden.
+    const back = within(screen.getByRole('banner')).getByRole('link', { name: 'Back to app' });
+    expect(back).toHaveAttribute('href', '/browse');
+    expect(back).not.toHaveClass('hidden');
+    expect(screen.getByRole('main')).toHaveTextContent('Members');
+  });
+});
+
+describe('<MarketingFooter>', () => {
+  it('carries the metadata providers’ required attribution with links, plus legal and help links', () => {
+    renderApp(<MarketingFooter />);
+    const footer = screen.getByRole('contentinfo');
+    expect(footer).toHaveTextContent(
+      'This product uses the TMDB API but is not endorsed or certified by TMDB.',
+    );
+    expect(within(footer).getByRole('link', { name: 'TMDB' })).toHaveAttribute(
+      'href',
+      'https://www.themoviedb.org/',
+    );
+    const tvdb = within(footer).getByRole('link', { name: 'TheTVDB' });
+    expect(tvdb).toHaveAttribute('href', 'https://thetvdb.com/');
+    expect(tvdb).toHaveAttribute('rel', expect.stringContaining('noopener'));
+    expect(within(footer).getByRole('link', { name: 'Terms of use' })).toHaveAttribute(
+      'href',
+      '/legal/terms',
+    );
+    expect(within(footer).getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/legal/privacy');
+    expect(within(footer).getByRole('link', { name: 'Help centre' })).toHaveAttribute('href', '/help');
   });
 });

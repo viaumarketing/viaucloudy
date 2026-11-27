@@ -32,6 +32,7 @@ type Filters<T> = Omit<T, 'cursor' | 'signal'>;
 const publicKeys = {
   all: [ROOT, 'public'] as const,
   systemInfo: () => [ROOT, 'public', 'system-info'] as const,
+  legal: () => [ROOT, 'public', 'legal'] as const,
   health: () => [ROOT, 'public', 'health'] as const,
   plans: () => [ROOT, 'public', 'plans'] as const,
   avatars: () => [ROOT, 'public', 'avatars'] as const,

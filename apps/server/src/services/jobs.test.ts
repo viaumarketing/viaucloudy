@@ -125,6 +125,25 @@ describe('PgBossJobQueue (pg-boss)', () => {
     expect(row).toMatchObject({ cron: '41 3 * * *' });
   });
 
+  it('keeps cron queues standard when register() runs after start() (and the worker still gets jobs)', async () => {
+    const { queue } = newQueue();
+    await queue.start();
+    const seen: unknown[] = [];
+    // Once started, register() creates the queue at once — before schedule() says it is a cron queue.
+    await queue.register('test.late-cron', async (data) => {
+      seen.push(data);
+    });
+    await queue.schedule('test.late-cron', '17 4 * * *');
+    expect(await policyOf('test.late-cron')).toBe('standard');
+    expect(queue.policyOf('test.late-cron')).toBe('standard');
+
+    expect(await queue.enqueue('test.late-cron', { manual: true })).toEqual(expect.any(String));
+    await waitFor(() => seen.length === 1);
+    expect(seen).toEqual([{ manual: true }]);
+    const [row] = (await sqlClient.query(`select cron from ${schema}.schedule where name = $1`, ['test.late-cron'])).rows;
+    expect(row).toMatchObject({ cron: '17 4 * * *' });
+  });
+
   it('recreates a keyed queue an older release created as standard, keeping its waiting jobs', async () => {
     // What earlier releases did: createQueue() without a policy — duplicate keys are all accepted.
     const legacy = new PgBoss({ connectionString: databaseUrl, schema });

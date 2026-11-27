@@ -259,3 +259,60 @@ export async function probeSegment(file: string): Promise<{ codecs: string[]; vi
     duration: Number(j.format.duration),
   };
 }
+
+export interface FakeVaapiFfmpeg {
+  /** Use as `ffmpegPath`. */
+  path: string;
+  /** Every invocation's original arguments, one line each. */
+  log: string;
+  /** While this file exists, jobs using the "GPU" fail at once (like a VAAPI device that cannot be opened). */
+  failMarker: string;
+}
+
+/**
+ * A stand-in for an ffmpeg with a working VAAPI GPU, for tests on machines without one: hardware decode options
+ * are dropped, `scale_vaapi` becomes `scale`, and `hevc_vaapi` / `h264_vaapi` become libx265 / libx264. The
+ * wrapper `exec`s ffmpeg, so killing it kills the encoder. `realtime` adds `-re` (one segment per segment length).
+ */
+export async function fakeVaapiFfmpeg(dir: string, opts: { realtime?: boolean } = {}): Promise<FakeVaapiFfmpeg> {
+  const { writeFile, chmod } = await import('node:fs/promises');
+  await mkdir(dir, { recursive: true });
+  const file = path.join(dir, 'ffmpeg-fake-vaapi.sh');
+  const log = path.join(dir, 'ffmpeg-fake-vaapi.log');
+  const failMarker = path.join(dir, 'gpu-broken');
+  const q = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
+  const script = `#!/usr/bin/env bash
+printf '%s\\n' "$*" >> ${q(log)}
+hw=0
+for a in "$@"; do case $a in *_vaapi|scale_vaapi=*) hw=1 ;; esac; done
+if [[ $hw == 1 && -e ${q(failMarker)} ]]; then echo 'Failed to initialise VAAPI connection: -1 (unknown libva error).' >&2; exit 1; fi
+out=()
+while (($#)); do
+  case $1 in
+    -hwaccel|-hwaccel_device|-hwaccel_output_format|-init_hw_device|-filter_hw_device) shift 2; continue ;;
+    -vf)
+      if [[ $2 == scale_vaapi=* ]]; then
+        v=\${2#scale_vaapi=w=}; w=\${v%%:*}; v=\${v#*:h=}; h=\${v%%:*}
+        out+=(-vf "scale=$w:$h,format=yuv420p"); shift 2; continue
+      fi ;;
+    -c:v)
+      case $2 in
+        hevc_vaapi) out+=(-c:v libx265 -preset ultrafast -x265-params log-level=error); shift 2; continue ;;
+        h264_vaapi) out+=(-c:v libx264 -preset ultrafast); shift 2; continue ;;
+      esac ;;
+  esac
+  out+=("$1"); shift
+done
+${opts.realtime ? `if [[ $hw == 1 ]]; then out=(-re "\${out[@]}"); fi\n` : ''}exec ${q(process.env.FFMPEG_PATH ?? 'ffmpeg')} "\${out[@]}"
+`;
+  await writeFile(file, script);
+  await chmod(file, 0o755);
+  return { path: file, log, failMarker };
+}
+
+/** Writes the fMP4 init segment followed by media segments into one file (what a player feeds its decoder). */
+export async function joinFmp4(out: string, init: Buffer, ...segments: Buffer[]): Promise<string> {
+  const { writeFile } = await import('node:fs/promises');
+  await writeFile(out, Buffer.concat([init, ...segments]));
+  return out;
+}

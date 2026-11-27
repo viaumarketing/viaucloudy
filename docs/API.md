@@ -22,6 +22,10 @@ Each domain section names its owning server module (`apps/server/src/modules/<mo
   - **profile** — account + a selected profile (`pid` claim). Fails with `403 profile_required`.
   - **entitled** — profile + active subscription (staff are always entitled). Fails with `403 subscription_required`.
   - **admin** — role `admin` or `owner`. **owner** — role `owner`.
+- Response headers: every API response carries `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`;
+  JSON responses also `X-Frame-Options: DENY` and `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`
+  (routes that set their own, such as the avatar SVGs, keep theirs). Request logs never contain credential query
+  parameters (`?token=` and the like are written as `REDACTED`); `GET /health` requests are not logged.
 - Images: every artwork field is an opaque key. URL = `GET /api/v1/images/{key}?w={width}&format=webp|jpeg`
   (public, long-cache). Allowed widths are snapped to: 92, 154, 185, 342, 500, 780, 1280, 1920, 3840.
 
@@ -54,6 +58,7 @@ Each domain section names its owning server module (`apps/server/src/modules/<mo
 |---|---|---|---|
 | GET | `/health` | public | `{ status: 'ok' \| 'degraded', version, uptimeSeconds, database: 'ok' \| 'error' }` — HTTP 200, or 503 with `status: 'degraded'` while the database is unreachable (Docker HEALTHCHECK). |
 | GET | `/system/info` | public | `{ name, version, setupRequired, registrationOpen, billing: { enabled, publishableKey, currency }, metadata: { tmdb: bool, tvdb: bool }, publicUrl, activationUrl }` — `setupRequired` is true while no user exists; the first registered account becomes **owner**. |
+| GET | `/system/legal` | public | `LegalInfo = { operatorName, contactEmail, terms: LegalDocument, privacy: LegalDocument }`, `LegalDocument = { markdown, url }` — the operator's Terms of Use and Privacy Policy from the admin settings `legal.*` (every field `null` until set). Clients render `markdown` (Markdown without raw HTML) when set, otherwise link to `url` (always `http(s)`); with neither the document has not been provided. `operatorName: null` → use `SystemInfo.name`. |
 
 ## auth (module: `auth`)
 
@@ -64,7 +69,7 @@ Each domain section names its owning server module (`apps/server/src/modules/<mo
 | POST | `/auth/refresh` | public | `{ refreshToken? }` (or `vc_refresh` cookie — only honoured together with `X-Client: web`) → `AuthTokens` (rotated). 401 `unauthorized` if invalid/expired/revoked/reused; 403 `account_disabled`. |
 | POST | `/auth/logout` | account | `{}` → `{ ok: true }`; revokes current session; clears cookie. |
 | GET | `/auth/me` | account | → `Me` |
-| POST | `/auth/profile` | account | `{ profileId, pin? }` → `AuthTokens` with `pid`. 403 `profile_pin_required` / `invalid_pin`. |
+| POST | `/auth/profile` | account | `{ profileId, pin? }` → `AuthTokens` with `pid`. 403 `profile_pin_required` / `invalid_pin`. 404 for another account's profile, or one deleted (e.g. from another device) while the request ran. |
 | POST | `/auth/password/forgot` | public (rate-limited) | `{ email }` → `{ ok: true }` always (no enumeration). Emails a link `${PUBLIC_URL}/reset-password?token=…` (1h TTL). |
 | POST | `/auth/password/reset` | public (rate-limited) | `{ token, password }` → `{ ok: true }`; revokes all sessions. 400 `invalid_token` if unknown/expired/used. |
 | POST | `/auth/password/change` | account | `{ currentPassword, newPassword }` → `{ ok: true }`; revokes other sessions. Wrong current password → 403 `invalid_credentials` (never 401, which clients treat as an expired token). |
@@ -108,7 +113,7 @@ Shapes:
 |---|---|---|---|
 | GET | `/plans` | public | → `Plan[]` active plans ordered by `sortOrder` (what the pricing page renders). |
 | GET | `/billing/subscription` | account | → `SubscriptionSummary \| null` |
-| POST | `/billing/checkout` | account | `{ planId }` → `{ url }` Stripe Checkout URL (mode=subscription, trial if plan.trialDays). Free plans (price 0) activate immediately and return `{ url: "${PUBLIC_URL}/account?subscribed=1" }`. 409 if already subscribed (use portal / change-plan). 503 `billing_not_configured` when Stripe keys missing and plan is paid. |
+| POST | `/billing/checkout` | account | `{ planId }` → `{ url }` Stripe Checkout URL (mode=subscription, trial if plan.trialDays; with the admin setting `billing.automaticTax` Stripe Tax adds sales tax / VAT and Checkout requires the billing address). Free plans (price 0) activate immediately and return `{ url: "${PUBLIC_URL}/account?subscribed=1" }`. 409 if already subscribed (use portal / change-plan). 503 `billing_not_configured` when Stripe keys missing and plan is paid. |
 | POST | `/billing/change-plan` | account | `{ planId }` → `SubscriptionSummary` (Stripe proration / swap price; manual→plan swap for free/manual). |
 | POST | `/billing/cancel` | account | `{}` → `SubscriptionSummary` (cancel at period end). |
 | POST | `/billing/resume` | account | `{}` → `SubscriptionSummary` (undo cancel at period end). |
@@ -208,8 +213,8 @@ Catalog behaviour (schemas in `packages/contracts/src/catalog.ts`):
 | Method | Path | Description |
 |---|---|---|
 | POST | `/playback/start` | `{ titleId, episodeId?, mediaFileId?, startPositionMs?, audioStreamIndex?, subtitle?: { kind: 'embedded'\|'external', id: string } \| null, maxQuality?, capabilities: ClientCapabilities }` → `PlaybackInfo`. Enforces subscription, maturity, plan libraries, plan `maxQuality`, and `maxStreams` (409 `stream_limit_reached` with `details.activeSessions`). 503 `transcode_limit_reached` (`details.maxConcurrent`) when a transcode is needed and every transcoder slot is busy; 415 `unsupported_media` when the file cannot be played directly and the client does not support HLS (`details.reasons`), or an HLS stream would be needed for a file of unknown duration; 404 when no playable file is left (or the title / file was deleted while the start ran); 401 when the device, profile or account was deleted while the start ran (the client refreshes and finds out which). |
-| POST | `/playback/{sessionId}/progress` | **account** (no profile / subscription check) + the session must belong to the account (404 otherwise). `{ positionMs, state: 'playing'\|'paused'\|'buffering', bandwidthKbps? }` → `{ ok: true, stop?: { reason } }` — heartbeat every 10s; persists resume point; `stop` instructs the client to halt (see stop reasons below). A heartbeat for an ended session answers `stop` with the reason it ended. |
-| POST | `/playback/{sessionId}/stop` | **account** + session ownership only (so a lapsed subscription or a killed stream still saves its final position). `{ positionMs }` → `{ ok: true, nextEpisode: NextEpisode \| null }`; saves the final resume point (also when the session had already ended — unless it was `replaced` by a newer stream on the device, whose resume point wins) and ends the session (history). |
+| POST | `/playback/{sessionId}/progress` | **account** (no profile / subscription check) + the session must belong to the account (404 otherwise; also when its profile / title was deleted while the request ran — the session goes with it). `{ positionMs, state: 'playing'\|'paused'\|'buffering', bandwidthKbps? }` → `{ ok: true, stop?: { reason } }` — heartbeat every 10s; persists resume point; `stop` instructs the client to halt (see stop reasons below). A heartbeat for an ended session answers `stop` with the reason it ended. |
+| POST | `/playback/{sessionId}/stop` | **account** + session ownership only (so a lapsed subscription or a killed stream still saves its final position; 404 as for `progress`). `{ positionMs }` → `{ ok: true, nextEpisode: NextEpisode \| null }`; saves the final resume point (also when the session had already ended — unless it was `replaced` by a newer stream on the device, whose resume point wins) and ends the session (history). |
 | POST | `/playback/{sessionId}/switch` | **entitled**; visibility is judged by the session's own profile. `{ audioStreamIndex?, subtitle?, maxQuality?, positionMs }` → `PlaybackInfo` (new stream URL; reuses the session slot). 410 `stream_ended` for an ended session; when the session cannot keep its slot (409 `stream_limit_reached`) or a switch into transcoding finds no free transcoder (503 `transcode_limit_reached`) the session is stopped. |
 | GET | `/playback/next/{titleId}?episodeId=` | → `NextEpisode \| null` |
 | PUT | `/playback/progress` | offline sync: `{ items: { titleId, episodeId?, positionMs, durationMs, watchedAt }[] }` → `{ ok: true }` |
@@ -220,6 +225,15 @@ Catalog behaviour (schemas in `packages/contracts/src/catalog.ts`):
 | GET | `/stream/{sessionId}/subtitles/{trackId}.vtt?token=` | WebVTT (converted from SRT/ASS/embedded text subs) |
 | GET | `/stream/{sessionId}/trickplay.vtt?token=` (optional) | thumbnail sprite track for scrubbing previews |
 
+- Transcodes are H.264 (High, 8-bit) + AAC. With the admin setting `transcoding.allowHevcOutput` and a hardware
+  accelerator (`transcoding.hwAccel` vaapi / qsv / nvenc / videotoolbox; HEVC is never encoded in software), clients
+  whose capabilities list `hevc` get HEVC (Main, 8-bit, about two thirds of the H.264 bitrate; master playlist
+  `CODECS="hvc1.1.6…"`): in MPEG-TS segments when they also list `ts` and are not `web` / `ios` / `ipados` /
+  `apple_tv`, otherwise in fragmented MP4 when they list `mp4` (or `mov`). fMP4 media playlists are
+  `#EXT-X-VERSION:7` with `#EXT-X-MAP:URI="init.mp4?token=…"` and list `<n>.m4s` segments (`video/mp4`); MPEG-TS
+  playlists list `<n>.ts` (`video/mp2t`). Requesting the other kind answers 404. Should the hardware HEVC encoder
+  fail before the stream delivered anything, it continues as H.264; after that, segment requests answer
+  `500 transcode_failed` and the client starts a new session (which gets H.264).
 - `ClientCapabilities = { platform, containers: string[] ('mp4','mkv','webm','ts'), videoCodecs: string[] ('h264','hevc','av1','vp9'), audioCodecs: string[] ('aac','ac3','eac3','opus','mp3','flac'), maxResolution: { width, height }, hdr: HdrFormat[], supportsHls: boolean, supportsDirectPlay: boolean, maxBitrateKbps?: number }`
 - `PlaybackInfo = { sessionId, method: 'direct_play'\|'direct_stream'\|'transcode', streamType: 'hls'\|'file', streamUrl (absolute path incl. token), mimeType ('application/vnd.apple.mpegurl' for HLS, else the original container's, e.g. 'video/mp4', 'video/x-matroska'), streamToken, mediaFileId (the file chosen), durationMs, startPositionMs, quality, title: { id, title, type, logo, backdrop }, episode: (Episode & { label }) \| null, audioTracks: { index, language, label, codec, channels, isDefault }[], subtitleTracks: { id, kind, language, label, isForced, isHearingImpaired, url (vtt) \| null, requiresBurnIn }[], selectedAudioIndex, selectedSubtitleId, markers: { introStartMs, introEndMs, creditsStartMs }, nextEpisode: NextEpisode \| null, heartbeatIntervalMs }`
 - Subtitle track ids (`subtitleTracks[].id`, `selectedSubtitleId`, the `subtitle.id` sent back to start/switch and the
@@ -236,7 +250,7 @@ Playback errors (besides the auth / entitlement ones):
 |---|---|---|
 | 410 | `stream_ended` | any `/stream/...` URL or `switch` of a session that has ended (stopped, replaced, timed out, killed ...) — start a new one |
 | 503 | `transcode_limit_reached` | every transcoder slot (`transcoding.maxConcurrent`) is busy: `start` (retry later) or a `switch` into transcoding (the session is stopped) |
-| 500 | `transcode_failed` | ffmpeg could not produce an HLS segment (after one retry, and after falling back to software when a hardware encoder failed), or subtitles could not be converted to WebVTT |
+| 500 | `transcode_failed` | ffmpeg could not produce an HLS segment (after one retry, and after falling back to software when a hardware encoder failed), the hardware HEVC encoder failed after the stream had delivered HEVC (start a new session), or subtitles could not be converted to WebVTT |
 | 503 | `segment_not_ready` | an HLS segment was not produced in time, the encoder was repositioned by a newer request (seek / switch), or the server is shutting down — players retry the segment |
 | 415 | `unsupported_media` | `start` / `switch`: no direct play and the client has no HLS (`details.reasons`); `start`: HLS needed for a file of unknown duration; subtitles: a sidecar file too large to convert |
 | 416 | `range_not_satisfiable` | direct play: the `Range` is outside the file (`Content-Range: bytes */<size>`) |
@@ -253,9 +267,11 @@ device's heartbeat then answers 401 because its token is no longer valid.
 Playback rules:
 - Stream slots: a session counts against `maxStreams` while not ended and heartbeat younger than
   `playback.heartbeatTimeoutSeconds`. A background job ends stale sessions and kills their transcoders.
-- File selection skips media files that are missing (`isMissing`) or that ffprobe could not read (`probeError`). Every
-  file (media and sidecar subtitles) is opened by its real path, which must lie inside `MEDIA_ROOTS`: a symlink
-  escaping the roots answers 404 `not_found` (logged as a warning), at start and on every `/stream` request.
+- File selection skips media files that are missing (`isMissing`) or that ffprobe could not read (`probeError`);
+  "next up" / `nextEpisode` skip episodes left without such a file, and `switch` answers 404 once a rescan marked the
+  session's file that way. Every file (media and sidecar subtitles) is opened by its real path, which must lie inside
+  `MEDIA_ROOTS`: a symlink escaping the roots answers 404 `not_found` (logged as a warning), at start and on every
+  `/stream` request.
 - Progress: `completed` once position ≥ 90% (`playback.completedThreshold`) or past `creditsStartMs`; completed
   episodes advance Continue Watching to the next episode. A `watch_history` row is written when ≥ 5 min or
   ≥ 50% was watched.
@@ -381,7 +397,11 @@ documented in their own sections):
 - Collections: also `GET /admin/collections/{id}` (titles in order) and `?kind=manual|tmdb` on the list; the slug is
   derived from the name (`-2`, `-3` … when taken) and regenerated on rename; `titleIds` (ordered, de-duplicated,
   must exist → else `400`) replaces the items.
-- Settings: `GET` also returns `fields` (`{ key, secret, public, envVar, envOverridden, default }`). `PATCH` validates
+- Settings: `GET` also returns `fields` (`{ key, secret, public, envVar, envOverridden, default }`). Besides the
+  server, metadata, mail and transcoding keys: `billing.automaticTax` (boolean, default `false`: Stripe Tax on
+  Checkout), `transcoding.allowHevcOutput` (see playback) and the public legal texts `legal.operatorName`,
+  `legal.contactEmail` (an e-mail address or `''`), `legal.termsMarkdown`, `legal.privacyMarkdown` (≤ 100 000
+  characters each), `legal.termsUrl`, `legal.privacyUrl` (`http(s)` URL or `''`), served by `GET /system/legal`. `PATCH` validates
   everything before saving: unknown keys / invalid values `400`, secrets changed by a non-owner `403`, env-overridden
   keys `409` (re-sending the displayed value is ignored). String values are trimmed (a blank secret clears it),
   `billing.currency` is stored lower-case (`^[a-z]{3}$`) and `metadata.country` upper-case (`^[A-Z]{2}$`). Changes are

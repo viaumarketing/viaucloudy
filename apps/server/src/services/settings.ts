@@ -4,6 +4,11 @@ import type { AppConfig } from '../config';
 import type { Db } from '../db/client';
 import { settings as settingsTable } from '../db/schema';
 
+/** Longest Terms / Privacy text (characters of Markdown). */
+export const LEGAL_TEXT_MAX = 100_000;
+/** An http(s) URL (never javascript: / data: — clients render it as a link), or '' for none. */
+const publicUrlOrEmpty = z.union([z.literal(''), z.url({ protocol: /^https?$/ }).max(2_000)]);
+
 /**
  * Registry of runtime settings. Add new keys here (never read the settings table directly).
  *  - `secret: true`  → masked by the admin API and never sent to clients.
@@ -22,6 +27,15 @@ export const SETTINGS = {
   'billing.stripeWebhookSecret': { schema: z.string(), default: '', secret: true, env: 'STRIPE_WEBHOOK_SECRET' },
   'billing.stripePublishableKey': { schema: z.string(), default: '', public: true, env: 'STRIPE_PUBLISHABLE_KEY' },
   'billing.currency': { schema: z.string().length(3), default: 'usd', public: true },
+  /** Stripe Tax on Checkout (automatic_tax + required billing address). Needs Stripe Tax set up in the Stripe account. */
+  'billing.automaticTax': { schema: z.boolean(), default: false },
+  // Legal pages (GET /system/legal): the operator's own texts, or links to where they are published.
+  'legal.operatorName': { schema: z.string().max(200), default: '', public: true },
+  'legal.contactEmail': { schema: z.union([z.literal(''), z.email().max(254)]), default: '', public: true },
+  'legal.termsMarkdown': { schema: z.string().max(LEGAL_TEXT_MAX), default: '', public: true },
+  'legal.termsUrl': { schema: publicUrlOrEmpty, default: '', public: true },
+  'legal.privacyMarkdown': { schema: z.string().max(LEGAL_TEXT_MAX), default: '', public: true },
+  'legal.privacyUrl': { schema: publicUrlOrEmpty, default: '', public: true },
   'mail.smtpUrl': { schema: z.string(), default: '', secret: true, env: 'SMTP_URL' },
   'mail.from': { schema: z.string(), default: 'ViauCloudy <no-reply@localhost>', env: 'MAIL_FROM' },
   'transcoding.hwAccel': {

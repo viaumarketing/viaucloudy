@@ -208,9 +208,22 @@ export class HttpClient {
       }
     }
     if (!res.ok) {
-      const err = (data as { error?: { code?: string; message?: string; details?: unknown } } | undefined)?.error;
-      throw new ApiError(res.status, err?.code ?? 'http_error', err?.message ?? `HTTP ${res.status}`, err?.details, data);
+      const err = errorEnvelope(data);
+      throw new ApiError(res.status, err.code ?? 'http_error', err.message ?? `HTTP ${res.status}`, err.details, data);
     }
     return data as T;
   }
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** The `{ error: { code, message, details } }` envelope of an error body, keeping only well-typed fields. */
+function errorEnvelope(data: unknown): { code?: string; message?: string; details?: unknown } {
+  const error = isRecord(data) ? data.error : undefined;
+  if (!isRecord(error)) return {};
+  return {
+    code: typeof error.code === 'string' && error.code ? error.code : undefined,
+    message: typeof error.message === 'string' && error.message ? error.message : undefined,
+    details: error.details,
+  };
 }

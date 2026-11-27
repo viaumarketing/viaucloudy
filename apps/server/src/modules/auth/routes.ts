@@ -33,6 +33,7 @@ import { FailureThrottle } from './throttle';
 import {
   accountDisabled,
   invalidCredentials,
+  isForeignKeyViolation,
   isUniqueViolation,
   summarizeEntitlements,
   wrongCurrentPassword,
@@ -293,10 +294,16 @@ const accountRoutes: FastifyPluginAsyncZod = async (app) => {
       }
 
       const user = await loadUser(auth.userId);
-      await app.db
-        .update(sessions)
-        .set({ profileId: profile.id })
-        .where(and(eq(sessions.id, auth.sessionId), eq(sessions.userId, auth.userId)));
+      try {
+        await app.db
+          .update(sessions)
+          .set({ profileId: profile.id })
+          .where(and(eq(sessions.id, auth.sessionId), eq(sessions.userId, auth.userId)));
+      } catch (err) {
+        // The profile was deleted after the lookup above (another device): same answer as an unknown profile.
+        if (isForeignKeyViolation(err)) throw errors.notFound('Profile');
+        throw err;
+      }
       return buildAuthTokens(app, reply, clientContext(request), {
         user,
         sessionId: auth.sessionId,

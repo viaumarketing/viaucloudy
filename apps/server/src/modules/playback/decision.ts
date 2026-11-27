@@ -14,7 +14,9 @@ import type { AudioStreamInfo, SubtitleStreamInfo } from '../../db/schema';
  * plan allows, choose
  *  - direct_play   — serve the original file (HTTP Range),
  *  - direct_stream — HLS remux: video copied, audio copied or transcoded to AAC,
- *  - transcode     — HLS with H.264 (8-bit yuv420p) + AAC, scaled to the quality cap, HDR tone-mapped when needed.
+ *  - transcode     — HLS with H.264 (8-bit yuv420p) + AAC, scaled to the quality cap, HDR tone-mapped when needed;
+ *                    HEVC (8-bit Main) instead of H.264 when `hevcOutput` allows it and the client decodes HEVC in
+ *                    the segment container it gets (`hevcSegmentFormat`).
  */
 
 /** Facts about a media file (subset of `media_files`). */
@@ -51,7 +53,15 @@ export interface DecisionInput {
   subtitle: SubtitleChoice;
   /** Disallow direct_stream (e.g. no usable keyframe index for the file) — falls through to transcode. */
   disableDirectStream?: boolean;
+  /**
+   * A hardware HEVC encoder may be used for transcodes (`transcoding.allowHevcOutput` with a hardware
+   * accelerator configured — see `canEncodeHevc`). HEVC is never encoded in software.
+   */
+  hevcOutput?: boolean;
 }
+
+/** HLS segment container: MPEG-TS, or fragmented MP4 (`init.mp4` + `.m4s`), which HEVC needs on some players. */
+export type HlsSegmentFormat = 'mpegts' | 'fmp4';
 
 export interface VideoPlan {
   action: 'copy' | 'transcode';
@@ -95,6 +105,8 @@ export interface PlaybackDecision {
   reasons: DecisionReason[];
   /** Peak bandwidth estimate (bits/s) for the HLS master playlist. */
   bandwidthBps: number;
+  /** HLS sessions: the segment container (`mpegts` unless an HEVC transcode needs fMP4 for this client). */
+  hlsSegmentFormat: HlsSegmentFormat;
 }
 
 export type DecisionReason =
@@ -141,6 +153,28 @@ const INTERLACED_CODECS = new Set(['mpeg2video', 'mpeg1video', 'vc1']);
 const BROADCAST_CONTAINERS = new Set(['ts', 'mpeg']);
 /** Audio codecs that can be copied into MPEG-TS HLS segments. */
 const HLS_AUDIO_COPY = new Set(['aac', 'ac3', 'eac3', 'mp3']);
+/** Accelerators whose ffmpeg encoders include HEVC (hevc_vaapi, hevc_qsv, hevc_nvenc, hevc_videotoolbox). */
+const HEVC_HW_ENCODERS: ReadonlySet<string> = new Set(['vaapi', 'qsv', 'nvenc', 'videotoolbox']);
+/** HEVC reaches the same quality as H.264 with roughly two thirds of the bits. */
+export const HEVC_BITRATE_FACTOR = 0.67;
+
+/** True when transcodes may be encoded to HEVC: the setting is on and a hardware accelerator with an HEVC encoder is configured. */
+export function canEncodeHevc(allowHevcOutput: boolean, hwAccel: string): boolean {
+  return allowHevcOutput && HEVC_HW_ENCODERS.has(hwAccel);
+}
+
+/**
+ * The segment container in which this client can decode HEVC, or null when it cannot: MPEG-TS where the player
+ * accepts HEVC in TS, otherwise fragmented MP4 (Apple players, browsers). The client must report HEVC and the
+ * container (`ts`, or `mp4` / `mov`) in its capabilities.
+ */
+export function hevcSegmentFormat(caps: Pick<ClientCapabilities, 'platform' | 'videoCodecs' | 'containers'>): HlsSegmentFormat | null {
+  if (!caps.videoCodecs.some((c) => normalizeVideoCodec(c) === 'hevc')) return null;
+  if (!NO_HEVC_TS.has(caps.platform) && containerSupported('ts', caps.containers)) return 'mpegts';
+  // fMP4 is ISO-BMFF: what plays MP4 / QuickTime files plays its fragments.
+  if (containerSupported('mp4', caps.containers) || containerSupported('mov', caps.containers)) return 'fmp4';
+  return null;
+}
 
 export const AAC_STEREO_KBPS = 192;
 
@@ -314,6 +348,7 @@ export function decidePlayback(input: DecisionInput): PlaybackDecision {
       audio: audio ? { streamIndex: audio.index, action: 'copy', codec: acodec!, channels: audio.channels, bitrateKbps: audioKbps(audio) } : null,
       reasons: [],
       bandwidthBps: media.bitrate ?? (sourceVideoKbps + (audio ? audioKbps(audio) : 0)) * 1000,
+      hlsSegmentFormat: 'mpegts',
     };
   }
 
@@ -350,6 +385,7 @@ export function decidePlayback(input: DecisionInput): PlaybackDecision {
       audio: a,
       reasons,
       bandwidthBps: Math.round((sourceVideoKbps * 1.2 + (a?.bitrateKbps ?? 0)) * 1000),
+      hlsSegmentFormat: 'mpegts',
     };
   }
   if (input.disableDirectStream && videoCopyOk && remuxable) reasons.push('direct_stream_disabled');
@@ -357,7 +393,10 @@ export function decidePlayback(input: DecisionInput): PlaybackDecision {
   // --- Transcode -----------------------------------------------------------------------------------------
   const dims = srcW && srcH ? fitDimensions(srcW, srcH, cap) : fitDimensions(cap.width, cap.height, cap);
   const a = audioPlan();
+  const hevcFormat = input.hevcOutput ? hevcSegmentFormat(caps) : null;
+  const outCodec = hevcFormat ? 'hevc' : 'h264';
   let videoKbps = ladderBitrateKbps(dims.height);
+  if (outCodec === 'hevc') videoKbps = Math.round(videoKbps * HEVC_BITRATE_FACTOR);
   // No point spending far more bits than the source has (H.264 needs ~1.5x HEVC for the same quality).
   if (sourceVideoKbps > 0) videoKbps = Math.min(videoKbps, Math.max(800, Math.round(sourceVideoKbps * 1.5)));
   if (caps.maxBitrateKbps) videoKbps = Math.min(videoKbps, Math.max(300, caps.maxBitrateKbps - (a?.bitrateKbps ?? 0)));
@@ -367,12 +406,12 @@ export function decidePlayback(input: DecisionInput): PlaybackDecision {
     quality: qualityForDimensions(dims.width, dims.height),
     video: {
       action: 'transcode',
-      codec: 'h264',
+      codec: outCodec,
       width: dims.width,
       height: dims.height,
       frameRate: media.frameRate,
       bitrateKbps: videoKbps,
-      // The output is 8-bit SDR H.264, so HDR sources are always tone-mapped once we re-encode.
+      // The output is 8-bit SDR (H.264 High / HEVC Main), so HDR sources are always tone-mapped once we re-encode.
       toneMap: media.hdr !== 'sdr',
       burnInSubtitleIndex: burnIn,
       deinterlace: INTERLACED_CODECS.has(vcodec) || (vcodec === 'h264' && BROADCAST_CONTAINERS.has(sourceContainer)),
@@ -382,6 +421,7 @@ export function decidePlayback(input: DecisionInput): PlaybackDecision {
     reasons,
     // maxrate = bitrate; add container overhead.
     bandwidthBps: Math.round((videoKbps * 1.1 + (a?.bitrateKbps ?? 0)) * 1000),
+    hlsSegmentFormat: hevcFormat ?? 'mpegts',
   };
 }
 

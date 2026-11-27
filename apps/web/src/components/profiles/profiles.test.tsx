@@ -230,6 +230,55 @@ describe('ProfilesScreen', () => {
     expect(within(dialog).getByLabelText('Name')).toHaveValue('Robin');
   });
 
+  it('shows the new lock state in the editor right after saving or removing a PIN', async () => {
+    const { api, profiles } = setup();
+    api.on('PUT', `/profiles/${IDS.adult}/pin`, () => ({ ok: true }));
+    api.on('PUT', `/profiles/${IDS.locked}/pin`, () => ({ ok: true }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Manage profiles' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Robin' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Edit profile' });
+    expect(within(dialog).getByText('Anyone on this account can open this profile.')).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add PIN' }));
+    await userEvent.type(within(dialog).getByLabelText('New 4-digit PIN'), '1357');
+    await userEvent.type(within(dialog).getByLabelText('Account password'), 'correct horse');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save PIN' }));
+    expect(
+      await within(dialog).findByText('A 4-digit PIN is needed to open this profile.'),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Change' })).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    // Removing a lock shows up the same way.
+    expect(profiles[1]!.hasPin).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Quinn' }));
+    dialog = await screen.findByRole('dialog', { name: 'Edit profile' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Change' }));
+    await userEvent.type(within(dialog).getByLabelText('Account password'), 'correct horse');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove lock' }));
+    expect(
+      await within(dialog).findByText('Anyone on this account can open this profile.'),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Add PIN' })).toBeInTheDocument();
+  });
+
+  it('continues with the profile already in use without selecting it (or asking its PIN) again', async () => {
+    const locked = lockedProfile();
+    const { api } = setup({ me: makeMe({ profile: locked }) });
+    await userEvent.click(await screen.findByRole('button', { name: 'Quinn, locked' }));
+    await waitFor(() => expect(navigation.router.replace).toHaveBeenCalledWith('/browse'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(api.calls.some((c) => c.path === '/auth/profile')).toBe(false);
+  });
+
+  it('keeps next when continuing with the profile already in use', async () => {
+    const api = new FakeApi().on('GET', '/profiles', () => [makeProfile(), kidsProfile()]);
+    renderApp(<ProfilesScreen next="/title/abc?tab=episodes" />, { me: makeMe(), api });
+    await userEvent.click(await screen.findByRole('button', { name: 'Robin' }));
+    await waitFor(() => expect(navigation.router.replace).toHaveBeenCalledWith('/title/abc?tab=episodes'));
+    expect(api.calls.some((c) => c.path === '/auth/profile')).toBe(false);
+  });
+
   it('saves a PIN with Enter without submitting the profile form', async () => {
     const { api } = setup();
     const pins: unknown[] = [];

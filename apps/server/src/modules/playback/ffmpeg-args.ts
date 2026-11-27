@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { AudioPlan, VideoPlan } from './decision';
+import type { AudioPlan, HlsSegmentFormat, VideoPlan } from './decision';
 
 /**
  * Pure ffmpeg argument builders for the HLS pipelines. Everything here is deterministic and unit-tested;
@@ -37,6 +37,8 @@ export interface TranscodeJobSpec {
   /** transcoding.preset (x264 naming). */
   preset: string;
   features: FfmpegFeatures;
+  /** HLS segment container (default MPEG-TS). fMP4 writes `init.mp4` + `%05d.m4s`. */
+  segmentFormat?: HlsSegmentFormat;
 }
 
 export interface RemuxJobSpec {
@@ -88,6 +90,8 @@ export interface VideoPipeline {
   encoderArgs: string[];
   /** The accelerator actually used (software when hw cannot apply). */
   hwAccel: HwAccel;
+  /** The codec actually encoded: HEVC only with a hardware encoder, H.264 otherwise. */
+  codec: 'h264' | 'hevc';
 }
 
 /** Decoders QSV can use directly (others are decoded in software and uploaded). */
@@ -139,13 +143,29 @@ function rateControl(kbps: number): string[] {
   return ['-b:v', `${kbps}k`, '-maxrate', `${kbps}k`, '-bufsize', `${kbps * 2}k`];
 }
 
+/** Hardware encoder per accelerator and output codec. */
+const HW_ENCODERS: Record<Exclude<HwAccel, 'none'>, Record<'h264' | 'hevc', string>> = {
+  vaapi: { h264: 'h264_vaapi', hevc: 'hevc_vaapi' },
+  qsv: { h264: 'h264_qsv', hevc: 'hevc_qsv' },
+  nvenc: { h264: 'h264_nvenc', hevc: 'hevc_nvenc' },
+  videotoolbox: { h264: 'h264_videotoolbox', hevc: 'hevc_videotoolbox' },
+};
+
+/** The codec a job encodes: the plan's HEVC only on a hardware encoder (HEVC is never encoded in software). */
+export const outputCodec = (video: Pick<VideoPlan, 'codec'>, hwAccel: HwAccel): 'h264' | 'hevc' =>
+  video.codec === 'hevc' && hwAccel !== 'none' ? 'hevc' : 'h264';
+
 /**
- * Builds the decode → filter → encode part for H.264 output. With hardware acceleration the frames stay on the
- * GPU end to end unless software filters are needed (tone mapping, subtitle burn-in): then the frames are
- * decoded to system memory, filtered in software and uploaded for the hardware encoder.
+ * Builds the decode → filter → encode part for H.264 output, or HEVC (8-bit Main) when the plan asks for it and
+ * a hardware encoder is used. With hardware acceleration the frames stay on the GPU end to end unless software
+ * filters are needed (tone mapping, subtitle burn-in): then the frames are decoded to system memory, filtered
+ * in software and uploaded for the hardware encoder.
  */
 export function buildVideoPipeline(spec: Pick<TranscodeJobSpec, 'video' | 'hwAccel' | 'vaapiDevice' | 'preset' | 'features'>): VideoPipeline {
   const { video, features } = spec;
+  const codec = outputCodec(video, spec.hwAccel);
+  // H.264 High; HEVC Main (8-bit: every pipeline below ends in nv12 / yuv420p).
+  const profile = codec === 'hevc' ? 'main' : 'high';
   const w = video.width ?? -2;
   const h = video.height ?? 720;
   const needsSoftwareFilters = video.toneMap || video.burnInSubtitleIndex !== null || video.deinterlace;
@@ -167,7 +187,7 @@ export function buildVideoPipeline(spec: Pick<TranscodeJobSpec, 'video' | 'hwAcc
 
   switch (spec.hwAccel) {
     case 'vaapi': {
-      const encoderArgs = ['-c:v', 'h264_vaapi', '-profile:v', 'high', ...rateControl(video.bitrateKbps)];
+      const encoderArgs = ['-c:v', HW_ENCODERS.vaapi[codec], '-profile:v', profile, ...rateControl(video.bitrateKbps)];
       if (!needsSoftwareFilters) {
         return {
           inputArgs: ['-hwaccel', 'vaapi', '-hwaccel_device', spec.vaapiDevice, '-hwaccel_output_format', 'vaapi'],
@@ -175,6 +195,7 @@ export function buildVideoPipeline(spec: Pick<TranscodeJobSpec, 'video' | 'hwAcc
           filterComplex: null,
           encoderArgs,
           hwAccel: 'vaapi',
+          codec,
         };
       }
       return {
@@ -182,13 +203,14 @@ export function buildVideoPipeline(spec: Pick<TranscodeJobSpec, 'video' | 'hwAcc
         ...graph(sw.filter((f) => f !== 'format=yuv420p'), ['format=nv12', 'hwupload']),
         encoderArgs,
         hwAccel: 'vaapi',
+        codec,
       };
     }
     case 'qsv': {
       const encoderArgs = [
-        '-c:v', 'h264_qsv',
+        '-c:v', HW_ENCODERS.qsv[codec],
         '-preset', QSV_PRESETS[spec.preset] ?? 'veryfast',
-        '-profile:v', 'high',
+        '-profile:v', profile,
         '-forced_idr', '1',
         ...rateControl(video.bitrateKbps),
       ];
@@ -201,6 +223,7 @@ export function buildVideoPipeline(spec: Pick<TranscodeJobSpec, 'video' | 'hwAcc
           filterComplex: null,
           encoderArgs,
           hwAccel: 'qsv',
+          codec,
         };
       }
       return {
@@ -208,13 +231,14 @@ export function buildVideoPipeline(spec: Pick<TranscodeJobSpec, 'video' | 'hwAcc
         ...graph(sw.filter((f) => f !== 'format=yuv420p'), ['format=nv12', 'hwupload=extra_hw_frames=64', 'format=qsv']),
         encoderArgs,
         hwAccel: 'qsv',
+        codec,
       };
     }
     case 'nvenc': {
       const encoderArgs = [
-        '-c:v', 'h264_nvenc',
+        '-c:v', HW_ENCODERS.nvenc[codec],
         '-preset', NVENC_PRESETS[spec.preset] ?? 'p4',
-        '-profile:v', 'high',
+        '-profile:v', profile,
         '-rc', 'vbr',
         '-forced-idr', '1',
         ...rateControl(video.bitrateKbps),
@@ -226,17 +250,25 @@ export function buildVideoPipeline(spec: Pick<TranscodeJobSpec, 'video' | 'hwAcc
           filterComplex: null,
           encoderArgs,
           hwAccel: 'nvenc',
+          codec,
         };
       }
       // NVENC accepts system-memory frames: decode on the GPU, filter in software.
-      return { inputArgs: ['-hwaccel', 'cuda'], ...graph(sw, []), encoderArgs, hwAccel: 'nvenc' };
+      return { inputArgs: ['-hwaccel', 'cuda'], ...graph(sw, []), encoderArgs, hwAccel: 'nvenc', codec };
     }
     case 'videotoolbox': {
       return {
         inputArgs: ['-hwaccel', 'videotoolbox'],
         ...graph(sw, []),
-        encoderArgs: ['-c:v', 'h264_videotoolbox', '-profile:v', 'high', '-allow_sw', '1', '-b:v', `${video.bitrateKbps}k`],
+        encoderArgs: [
+          '-c:v', HW_ENCODERS.videotoolbox[codec],
+          '-profile:v', profile,
+          // VideoToolbox may fall back to Apple's software encoder for H.264, never for HEVC.
+          '-allow_sw', codec === 'hevc' ? '0' : '1',
+          '-b:v', `${video.bitrateKbps}k`,
+        ],
         hwAccel: 'videotoolbox',
+        codec,
       };
     }
     default:
@@ -254,16 +286,28 @@ export function buildVideoPipeline(spec: Pick<TranscodeJobSpec, 'video' | 'hwAcc
           '-sc_threshold', '0',
         ],
         hwAccel: 'none',
+        codec: 'h264',
       };
   }
 }
 
+/** File name of segment `index` for a segment container. */
+export const segmentFileName = (index: number, format: HlsSegmentFormat = 'mpegts'): string =>
+  `${String(index).padStart(5, '0')}.${format === 'fmp4' ? 'm4s' : 'ts'}`;
+/** fMP4 initialization segment (ftyp + moov) written next to the segments. */
+export const INIT_SEGMENT_FILE = 'init.mp4';
+
 /**
- * HLS transcode: H.264 + AAC MPEG-TS segments written by ffmpeg's hls muxer into `outputDir/%05d.ts`
+ * HLS transcode: H.264 (or hardware HEVC) + AAC segments written by ffmpeg's hls muxer into `outputDir`
  * (temp_file: a segment only appears once complete). Keyframes are forced on every segment boundary so a
  * restart at segment k (`-ss k*segSec -start_number k`) yields the same boundaries as a continuous run.
+ *  - MPEG-TS: `%05d.ts`.
+ *  - fMP4: `init.mp4` + `%05d.m4s`. `frag_discont` makes every fragment carry its absolute decode time (tfdt)
+ *    instead of one relative to the process start, so restarted output lines up with the playlist exactly like
+ *    TS does, and every restart writes the same init segment (no edit list offset). HEVC is tagged `hvc1`
+ *    (parameter sets in the init segment), which Apple players require.
  */
-export function buildTranscodeArgs(spec: TranscodeJobSpec): { args: string[]; hwAccel: HwAccel } {
+export function buildTranscodeArgs(spec: TranscodeJobSpec): { args: string[]; hwAccel: HwAccel; codec: 'h264' | 'hevc' } {
   const start = spec.startSegment * spec.segmentSeconds;
   const pipeline = buildVideoPipeline(spec);
   const audio = audioArgs(spec.audio);
@@ -276,20 +320,25 @@ export function buildTranscodeArgs(spec: TranscodeJobSpec): { args: string[]; hw
   }
   args.push(...audio.map, '-sn', '-dn', '-map_metadata', '-1', '-map_chapters', '-1');
   args.push(...pipeline.encoderArgs);
+  const fmp4 = spec.segmentFormat === 'fmp4';
+  if (fmp4 && pipeline.codec === 'hevc') args.push('-tag:v', 'hvc1');
   args.push('-force_key_frames', `expr:gte(t,n_forced*${spec.segmentSeconds})`);
   args.push(...audio.codec);
   args.push('-max_muxing_queue_size', '2048', '-output_ts_offset', fmt(start + TS_BASE_OFFSET_SEC));
+  args.push('-f', 'hls', '-hls_time', String(spec.segmentSeconds));
+  if (fmp4) {
+    args.push('-hls_segment_type', 'fmp4', '-hls_fmp4_init_filename', INIT_SEGMENT_FILE, '-hls_segment_options', 'movflags=+frag_discont');
+  } else {
+    args.push('-hls_segment_type', 'mpegts');
+  }
   args.push(
-    '-f', 'hls',
-    '-hls_time', String(spec.segmentSeconds),
-    '-hls_segment_type', 'mpegts',
     '-hls_list_size', '0',
     '-hls_flags', 'temp_file',
     '-start_number', String(spec.startSegment),
-    '-hls_segment_filename', path.join(spec.outputDir, '%05d.ts'),
+    '-hls_segment_filename', path.join(spec.outputDir, fmp4 ? '%05d.m4s' : '%05d.ts'),
     path.join(spec.outputDir, 'ffmpeg.m3u8'),
   );
-  return { args, hwAccel: pipeline.hwAccel };
+  return { args, hwAccel: pipeline.hwAccel, codec: pipeline.codec };
 }
 
 /** How far before a boundary keyframe the segment muxer cut times / restart origin are placed (seconds). */

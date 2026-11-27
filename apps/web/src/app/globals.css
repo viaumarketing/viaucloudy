@@ -16,7 +16,11 @@
   --color-border-strong: var(--vc-border-strong);
   --color-fg: var(--vc-text);
   --color-muted: var(--vc-text-muted);
-  --color-subtle: var(--vc-text-subtle);
+  /*
+   * Lighter than the token (#6E7892, 3.7:1 on surface-elevated, 4.4:1 on bg-alt): small text, e.g. the footer's
+   * TMDB attribution and table headers, needs 4.5:1 (WCAG AA) on every surface up to surface-hover.
+   */
+  --color-subtle: #8891aa;
   --color-primary: var(--vc-primary);
   --color-primary-hover: var(--vc-primary-hover);
   --color-primary-pressed: var(--vc-primary-pressed);
@@ -27,6 +31,17 @@
   --color-danger: var(--vc-danger);
   --color-focus: var(--vc-focus);
   --color-on-primary: #ffffff;
+  /*
+   * Fills behind white labels (filled buttons, the skip link) need 4.5:1: white is only 3.2:1 on the brand primary
+   * #4C8DFF and 3.1:1 on danger #FF5470, so fills use deeper shades of the same hues. Text, icons, borders and
+   * rings keep the brand colours (≥ 5:1 on every background).
+   */
+  --color-primary-fill: #2f6be0;
+  --color-primary-fill-hover: #2a63d4;
+  --color-primary-fill-pressed: #2459c2;
+  --color-danger-fill: #d6344f;
+  --color-danger-fill-hover: #cf2f4c;
+  --color-danger-fill-pressed: #c92c48;
 
   --radius-sm: var(--vc-radius-sm);
   --radius-md: var(--vc-radius-md);

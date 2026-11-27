@@ -181,4 +181,9 @@ sign-in attempt limit. Set `PUBLIC_URL` to the proxy's public address.
   Tunnel (through `caddy:8090`) and Tailscale need nothing here.
 
 **Sign-in says "too many attempts" for everyone?** All visitors arrive from one address: the tunnel points to
-`caddy:8080` instead of `caddy:8090`, or another proxy is missing from `TRUSTED_PROXIES`.
+`caddy:8080` instead of `caddy:8090`, or another proxy is missing from `TRUSTED_PROXIES`. With neither, run
+`sudo docker compose logs server | grep remoteAddress`: when every request shows a `172.x.0.1` address, Docker's
+userland proxy hands Caddy the connections instead of the visitors' own addresses (typical for visitors on IPv6).
+Set `"userland-proxy": false` in Docker's `daemon.json` (usually `/etc/docker/daemon.json`) and restart Docker,
+or let visitors connect over IPv4. Do not add `172.16.0.0/12` to `TRUSTED_PROXIES` for this: these connections
+carry no visitor address to trust.

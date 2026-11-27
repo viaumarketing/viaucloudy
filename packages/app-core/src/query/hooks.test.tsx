@@ -41,6 +41,7 @@ type QueryCase = [
 
 const queryCases: QueryCase[] = [
   ['useSystemInfo', () => hooks.useSystemInfo(), 'GET', '/system/info'],
+  ['useLegalInfo', () => hooks.useLegalInfo(), 'GET', '/system/legal'],
   ['useHealth', () => hooks.useHealth(), 'GET', '/health'],
   ['usePlans', () => hooks.usePlans(), 'GET', '/plans'],
   ['useSubscription', () => hooks.useSubscription(), 'GET', '/billing/subscription'],

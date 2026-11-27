@@ -10,11 +10,12 @@ const base =
   'focus-ring relative inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap font-semibold transition-[background-color,color,box-shadow,transform,opacity] duration-150 ease-brand disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 active:scale-[0.98]';
 
 export const buttonVariants: Record<ButtonVariant, string> = {
+  // Filled variants use the `*-fill` shades: white labels at ≥ 4.5:1 (see globals.css).
   primary:
-    'bg-primary text-on-primary shadow-[0_8px_24px_-10px_rgb(76_141_255_/_0.8)] hover:bg-primary-hover active:bg-primary-pressed',
+    'bg-primary-fill text-on-primary shadow-[0_8px_24px_-10px_rgb(76_141_255_/_0.8)] hover:bg-primary-fill-hover active:bg-primary-fill-pressed',
   secondary: 'bg-white/10 text-fg backdrop-blur hover:bg-white/16 active:bg-white/20',
   ghost: 'bg-transparent text-fg hover:bg-white/8 active:bg-white/12',
-  danger: 'bg-danger text-white hover:bg-danger/90 active:bg-danger/80',
+  danger: 'bg-danger-fill text-white hover:bg-danger-fill-hover active:bg-danger-fill-pressed',
   outline: 'border border-border-strong bg-transparent text-fg hover:border-white/40 hover:bg-white/5',
   link: 'h-auto! bg-transparent p-0! text-primary underline-offset-4 hover:underline active:scale-100',
 };

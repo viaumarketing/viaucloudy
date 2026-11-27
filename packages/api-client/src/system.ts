@@ -1,4 +1,4 @@
-import { HealthStatus, type SystemInfo } from '@viaucloudy/contracts';
+import { HealthStatus, type LegalInfo, type SystemInfo } from '@viaucloudy/contracts';
 import { ApiError, type HttpClient } from './http';
 
 /** Client for the `system` domain (see docs/API.md). Owned by the server `system` module. */
@@ -26,5 +26,10 @@ export class SystemApi {
   /** GET /system/info — public bootstrap info (server name, setup state, billing/metadata availability). */
   info(): Promise<SystemInfo> {
     return this.http.request<SystemInfo>('GET', '/system/info', { auth: false });
+  }
+
+  /** GET /system/legal — the operator's Terms of Use / Privacy Policy (Markdown and/or links) and contact details. */
+  legal(): Promise<LegalInfo> {
+    return this.http.request<LegalInfo>('GET', '/system/legal', { auth: false });
   }
 }

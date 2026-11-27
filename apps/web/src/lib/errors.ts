@@ -27,6 +27,11 @@ const MESSAGES: Record<string, string> = {
   internal_error: 'Something went wrong on the server.',
 };
 
+const ownString = (table: Partial<Record<string, string>>, key: string): string | undefined => {
+  const value = Object.hasOwn(table, key) ? table[key] : undefined;
+  return typeof value === 'string' ? value : undefined;
+};
+
 export interface DescribedError {
   code: string | null;
   status: number | null;
@@ -41,9 +46,10 @@ export function describeError(
   overrides: Partial<Record<string, string>> = {},
 ): DescribedError {
   if (error instanceof ApiError) {
+    // Own keys only: a code such as `constructor` must not pick up an Object.prototype member.
     const message =
-      overrides[error.code] ??
-      MESSAGES[error.code] ??
+      ownString(overrides, error.code) ??
+      ownString(MESSAGES, error.code) ??
       (error.status >= 500
         ? 'The server ran into a problem. Try again in a moment.'
         : 'That did not work. Try again.');

@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { chmod, mkdir, mkdtemp, readdir, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createSampleVideo } from '../../../test/media';
 import { AppError } from '../../lib/errors';
 import { uniformSegments } from './hls';
+import { probeSegment } from './test-support';
 import { TranscodeManager, type StreamPlan } from './transcoder';
 
 /**
@@ -216,6 +217,70 @@ describe('TranscodeManager', () => {
     expect(await fresh.cleanupLeftovers()).toBe(1);
     expect((await readdir(root)).sort()).toEqual(['keyframes', 'subs']);
   }, 20_000);
+
+  it('a broken hardware HEVC encoder is remembered apart from H.264 on the same accelerator', async () => {
+    const broken = path.join(dir, 'broken-hw-ffmpeg.sh');
+    await writeFile(broken, '#!/bin/sh\nfor a in "$@"; do case $a in *_vaapi) echo "No VA display found" >&2; exit 1 ;; esac; done\nexec ffmpeg "$@"\n');
+    await chmod(broken, 0o755);
+    const m = manager({ ffmpegPath: broken });
+    const hevc = plan({ hwAccel: 'vaapi', video: { ...plan().video, codec: 'hevc' } });
+    // Nothing delivered yet: the stream falls back to H.264 in software (HEVC is never encoded in software).
+    const file = await m.getSegment(hevc, 0);
+    expect(m.isHwBroken(hevc)).toBe(true);
+    expect(m.isHwBroken(plan({ hwAccel: 'vaapi' }))).toBe(false);
+    expect(m.info(hevc.sessionId)).toMatchObject({ hwAccel: 'none', videoCodec: 'h264' });
+    expect((await probeSegment(file)).codecs).toEqual(['h264', 'aac']);
+    await m.stopSession(hevc.sessionId);
+  });
+
+  describe('fMP4 segments (init.mp4 + .m4s)', () => {
+    const fmp4 = (o: Partial<StreamPlan> = {}) => plan({ segmentFormat: 'fmp4', ...o });
+    /** init + segment as one file, probed like a player would decode it. */
+    const probeFragment = async (init: string, segment: string) => {
+      const out = path.join(dir, `frag-${randomUUID()}.mp4`);
+      await writeFile(out, Buffer.concat([await readFile(init), await readFile(segment)]));
+      return probeSegment(out);
+    };
+
+    it('the init segment is produced at the stream start position and is the same after every restart', async () => {
+      const m = manager();
+      const p = fmp4({ initialSegment: 3 });
+      const init = await m.getInitSegment(p);
+      expect(init).toBe(path.join(dir, 'transcode', p.sessionId, 'v0', 'j1', 'init.mp4'));
+      // The encoder started where playback starts, not at 0.
+      const third = await m.getSegment(p, 3);
+      expect(third).toBe(path.join(dir, 'transcode', p.sessionId, 'v0', 'j1', '00003.m4s'));
+      expect(await readdir(path.join(dir, 'transcode', p.sessionId, 'v0'))).toEqual(['j1']);
+      // Seek back to the start: a new encoder, the stream keeps its first init (identical bytes anyway).
+      const first = await m.getSegment(p, 0);
+      expect(first).toContain(`${path.sep}j2${path.sep}00000.m4s`);
+      expect(await m.getInitSegment(p)).toBe(init);
+      const j2init = path.join(dir, 'transcode', p.sessionId, 'v0', 'j2', 'init.mp4');
+      expect((await readFile(j2init)).equals(await readFile(init))).toBe(true);
+      // Absolute fragment times (10s base offset, no MPEG-TS mux delay), whichever encoder made the segment.
+      expect((await probeFragment(init, third)).videoStart).toBeCloseTo(10 + 3 * 2, 2);
+      expect((await probeFragment(init, first)).videoStart).toBeCloseTo(10, 2);
+      const second = await m.getSegment(p, 1);
+      const probe = await probeFragment(init, second);
+      expect(probe).toMatchObject({ codecs: ['h264', 'aac'] });
+      expect(probe.videoStart).toBeCloseTo(12, 2);
+      await m.stopSession(p.sessionId);
+    }, 30_000);
+
+    it('an init request while an encoder runs waits for that encoder; MPEG-TS streams have no init segment', async () => {
+      const m = manager();
+      const p = fmp4();
+      const segment = m.getSegment(p, 2);
+      await new Promise((r) => setTimeout(r, 200));
+      const init = await m.getInitSegment(p);
+      expect(init).toContain(`${path.sep}j1${path.sep}init.mp4`);
+      expect(await segment).toContain(`${path.sep}j1${path.sep}00002.m4s`);
+      expect(await readdir(path.join(dir, 'transcode', p.sessionId, 'v0'))).toEqual(['j1']);
+      await m.stopSession(p.sessionId);
+      await expect(m.getInitSegment(plan())).rejects.toMatchObject({ statusCode: 404 });
+      await expect(m.getInitSegment(fmp4({ mode: 'remux' }))).rejects.toMatchObject({ statusCode: 404 });
+    }, 30_000);
+  });
 
   it('detects zscale support of the ffmpeg build', async () => {
     const m = manager({ ffmpegPath: process.env.FFMPEG_PATH ?? 'ffmpeg' });

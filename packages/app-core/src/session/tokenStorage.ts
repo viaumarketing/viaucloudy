@@ -13,6 +13,12 @@ export interface TokenStorage {
    * Returns an unsubscribe function.
    */
   subscribe?(listener: (event: TokenStorageEvent) => void): () => void;
+  /**
+   * Optional, web cookie mode: `false` when this browser cannot hold a refresh cookie (nobody signed in here
+   * since the last sign-out or rejected refresh), so the bootstrap skips a refresh that could only answer 401.
+   * Omitted (or `true`) means "maybe": the bootstrap asks the server.
+   */
+  mayHaveSession?(): boolean;
 }
 
 export type TokenStorageEvent = 'cleared' | 'updated';

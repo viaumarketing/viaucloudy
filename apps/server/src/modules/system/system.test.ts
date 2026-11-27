@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { HealthStatus, SystemInfo } from '@viaucloudy/contracts';
+import { LegalInfo, type AdminSettings, type HealthStatus, type SystemInfo } from '@viaucloudy/contracts';
 import { createTestContext, type TestContext } from '../../../test/helpers';
 
 describe('system module', () => {
@@ -79,5 +79,83 @@ describe('system module', () => {
     } finally {
       t.app.services.metadata.status = original;
     }
+  });
+
+  describe('GET /system/legal', () => {
+    const legal = async () => {
+      const res = await t.app.inject({ method: 'GET', url: '/api/v1/system/legal' });
+      expect(res.statusCode).toBe(200);
+      return LegalInfo.parse(res.json());
+    };
+
+    it('is public and reports nothing until the operator provides texts', async () => {
+      expect(await legal()).toEqual({
+        operatorName: null,
+        contactEmail: null,
+        terms: { markdown: null, url: null },
+        privacy: { markdown: null, url: null },
+      });
+    });
+
+    it('returns what the admin saved in Admin → Settings (Markdown and / or links)', async () => {
+      const owner = await t.createUser({ role: 'owner' });
+      const terms = '# Terms of Use\n\nCumulus Cinema Ltd. offers **subscriptions** to its streaming service.';
+      const res = await t.app.inject({
+        method: 'PATCH',
+        url: '/api/v1/admin/settings',
+        headers: t.bearer(owner.token),
+        payload: {
+          'legal.operatorName': '  Cumulus Cinema Ltd.  ',
+          'legal.contactEmail': 'legal@cumulus.example',
+          'legal.termsMarkdown': terms,
+          'legal.privacyUrl': 'https://cumulus.example/privacy',
+        },
+      });
+      expect(res.statusCode, res.body).toBe(200);
+      const fields = res.json<AdminSettings>().fields.filter((f) => f.key.startsWith('legal.'));
+      expect(fields.map((f) => f.key).sort()).toEqual([
+        'legal.contactEmail',
+        'legal.operatorName',
+        'legal.privacyMarkdown',
+        'legal.privacyUrl',
+        'legal.termsMarkdown',
+        'legal.termsUrl',
+      ]);
+      expect(fields.every((f) => f.public && !f.secret && f.default === '')).toBe(true);
+
+      expect(await legal()).toEqual({
+        operatorName: 'Cumulus Cinema Ltd.',
+        contactEmail: 'legal@cumulus.example',
+        terms: { markdown: terms, url: null },
+        privacy: { markdown: null, url: 'https://cumulus.example/privacy' },
+      });
+
+      // Clearing a field (empty string) makes it null again.
+      await t.app.inject({ method: 'PATCH', url: '/api/v1/admin/settings', headers: t.bearer(owner.token), payload: { 'legal.privacyUrl': '' } });
+      expect((await legal()).privacy).toEqual({ markdown: null, url: null });
+    });
+
+    it('rejects links other than http(s), invalid e-mail addresses and oversized texts', async () => {
+      const owner = await t.createUser({ role: 'owner' });
+      for (const payload of [
+        { 'legal.termsUrl': 'javascript:alert(1)' },
+        { 'legal.privacyUrl': 'data:text/html,<script>alert(1)</script>' },
+        { 'legal.termsUrl': 'not a url' },
+        { 'legal.contactEmail': 'nobody' },
+        { 'legal.termsMarkdown': 'x'.repeat(100_001) },
+        { 'legal.operatorName': 42 },
+      ]) {
+        const res = await t.app.inject({ method: 'PATCH', url: '/api/v1/admin/settings', headers: t.bearer(owner.token), payload });
+        expect(res.statusCode, JSON.stringify(payload).slice(0, 60)).toBe(400);
+      }
+      expect(await legal()).toMatchObject({ terms: { url: null, markdown: null }, contactEmail: null });
+    });
+
+    it('settings are admin-only to change', async () => {
+      const viewer = await t.createUser();
+      const res = await t.app.inject({ method: 'PATCH', url: '/api/v1/admin/settings', headers: t.bearer(viewer.token), payload: { 'legal.operatorName': 'Me' } });
+      expect(res.statusCode).toBe(403);
+      expect((await legal()).operatorName).toBeNull();
+    });
   });
 });

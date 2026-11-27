@@ -134,7 +134,15 @@ In **Admin → Settings → Transcoding**:
   picture. Direct play is not limited by it. Lower it on a weak NAS, raise it with a strong GPU.
 - **Preset** (default `veryfast`): faster presets use less CPU and give slightly lower quality per bit.
   Mostly relevant without a GPU.
-- **HEVC output** (off by default): leave it off unless you know all your viewers' devices play HEVC.
+- **HEVC output** (off by default, `transcoding.allowHevcOutput`): conversions on the GPU are made in HEVC
+  (H.265) instead of H.264 for devices that report they can play it, at about two thirds of the bitrate: less
+  upload bandwidth for the same picture. Devices that cannot play HEVC still get H.264, so it is safe to switch
+  on. It needs hardware transcoding (`vaapi`, `qsv` or `nvenc`) and a GPU that can *encode* HEVC: Intel from 6th
+  generation (Skylake) / Apollo Lake Celerons on, AMD Radeon with VCN, NVIDIA from the GTX 950/960 (Maxwell 2nd
+  generation) on. `vainfo` must list `VAProfileHEVCMain` with `VAEntrypointEncSlice` (or `EncSliceLP`). HEVC is
+  never encoded on the CPU. If the GPU cannot encode HEVC, the server logs
+  `hardware transcode failed; falling back to software`, that stream continues in H.264 and later streams use
+  H.264 on the GPU. Apple devices and browsers get it in fMP4 segments, TVs and Android in MPEG-TS.
 
 Elsewhere:
 

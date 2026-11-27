@@ -123,7 +123,8 @@ export function WatchHeader() {
             <Button asChild variant="secondary" size="sm">
               <Link href={routes.profiles}>
                 <LogOut aria-hidden="true" />
-                Exit Kids
+                {/* Icon only on phones (the label stays for screen readers): the row must fit 360 px. */}
+                <span className="sr-only sm:not-sr-only">Exit Kids</span>
               </Link>
             </Button>
           )}

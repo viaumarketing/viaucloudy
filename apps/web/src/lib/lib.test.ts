@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { describeBrowser, loadDevice } from './device-identity';
 import { describeError, fieldErrors } from './errors';
 import { shouldRetryQuery } from './query-client';
-import { isWatchPath, loginHref, safeNext, withParams } from './routes';
+import { isNotice, isWatchPath, loginHref, safeNext, withParams } from './routes';
 import { validateEmail, validateNewPassword, validatePasswordConfirmation } from './validation';
 
 describe('safeNext', () => {
@@ -39,6 +39,29 @@ describe('safeNext', () => {
     expect(safeNext('/.//evil.test/x')).toBeNull();
     expect(safeNext('/%2F%2Fevil.test')).toBe('/%2F%2Fevil.test'); // encoded: stays a path on this site
   });
+
+  it.each(['/api/v1/auth/me', '/api', '/api/', '/browse/../api/v1/system/info', '/./api/v1/x?y=1'])(
+    'never continues to an API endpoint (not a page): %j',
+    (value) => expect(safeNext(value)).toBeNull(),
+  );
+
+  it('still accepts pages whose name merely starts with "api"', () => {
+    expect(safeNext('/apis')).toBe('/apis');
+  });
+});
+
+describe('isNotice', () => {
+  it('accepts the known notices only', () => {
+    expect(isNotice('session_expired')).toBe(true);
+    expect(isNotice('welcome')).toBe(true);
+    expect(isNotice('nope')).toBe(false);
+    expect(isNotice(undefined)).toBe(false);
+  });
+
+  it.each(['toString', 'constructor', '__proto__', 'hasOwnProperty'])(
+    'is not fooled by Object.prototype members: %j',
+    (value) => expect(isNotice(value)).toBe(false),
+  );
 });
 
 describe('url helpers', () => {
@@ -121,6 +144,13 @@ describe('describeError', () => {
       'Name taken.',
     );
     expect(describeError(new ApiError(500, 'weird', 'x'))).toMatchObject({ retryable: true, status: 500 });
+  });
+
+  it('never answers with an Object.prototype member for an odd error code', () => {
+    for (const code of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+      expect(describeError(new ApiError(400, code, 'x')).message).toBe('That did not work. Try again.');
+      expect(describeError(new ApiError(503, code, 'x')).message).toMatch(/server ran into a problem/);
+    }
   });
 
   it('treats fetch TypeErrors as network problems', () => {

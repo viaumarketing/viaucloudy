@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys, useSession, useSignUp, useSystemInfo } from '@viaucloudy/app-core';
 import { ArrowRight, Check, CreditCard, FolderOpen, KeyRound, Users } from 'lucide-react';
 import Link from 'next/link';
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Logo } from '@/components/brand/logo';
 import { postAuthDestination } from '@/components/guards/rules';
 import {
@@ -90,6 +90,17 @@ export function SetupWizard() {
     password: useRef<HTMLInputElement>(null),
     confirm: useRef<HTMLInputElement>(null),
   };
+  // Changing steps unmounts the button that was pressed: focus moves to the new step's title (the account step
+  // focuses its first field instead), not back to the top of the page.
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const stepChanged = useRef(false);
+  const goTo = (next: Step) => {
+    stepChanged.current = true;
+    setStep(next);
+  };
+  useEffect(() => {
+    if (stepChanged.current && step !== 'account') titleRef.current?.focus();
+  }, [step]);
 
   if (system.isPending) return <FullPageSpinner />;
   if (system.isError)
@@ -146,7 +157,7 @@ export function SetupWizard() {
       {
         onSuccess: (me) => {
           // Someone else may have finished the setup a moment earlier: then this is an ordinary member account.
-          setStep(me.user.role === 'owner' ? 'done' : 'member');
+          goTo(me.user.role === 'owner' ? 'done' : 'member');
           void queryClient.invalidateQueries({ queryKey: queryKeys.public.systemInfo() });
         },
         onError: (err) => setErrors(fieldErrors(err)),
@@ -163,7 +174,12 @@ export function SetupWizard() {
           <section aria-labelledby="setup-title" className="flex flex-col gap-6">
             <Logo className="h-10 self-start" />
             <div className="grid gap-3">
-              <h1 id="setup-title" className="font-display text-3xl font-extrabold tracking-tight">
+              <h1
+                id="setup-title"
+                ref={titleRef}
+                tabIndex={-1}
+                className="outline-none font-display text-3xl font-extrabold tracking-tight"
+              >
                 Let’s set up your streaming service
               </h1>
               <p className="text-muted">
@@ -175,7 +191,7 @@ export function SetupWizard() {
             <Button
               size="lg"
               rightIcon={<ArrowRight aria-hidden="true" />}
-              onClick={() => setStep('account')}
+              onClick={() => goTo('account')}
               className="self-start"
             >
               Create the owner account
@@ -186,7 +202,12 @@ export function SetupWizard() {
         {step === 'account' && (
           <section aria-labelledby="setup-account-title" className="flex flex-col gap-6">
             <div className="grid gap-2">
-              <h1 id="setup-account-title" className="font-display text-2xl font-extrabold tracking-tight">
+              <h1
+                id="setup-account-title"
+                ref={titleRef}
+                tabIndex={-1}
+                className="outline-none font-display text-2xl font-extrabold tracking-tight"
+              >
                 Owner account
               </h1>
               <p className="text-sm text-muted">
@@ -237,7 +258,7 @@ export function SetupWizard() {
                 />
               </FormField>
               <div className="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-                <Button variant="ghost" onClick={() => setStep('welcome')}>
+                <Button variant="ghost" onClick={() => goTo('welcome')}>
                   Back
                 </Button>
                 <Button type="submit" size="lg" loading={signUp.isPending}>
@@ -251,7 +272,12 @@ export function SetupWizard() {
         {step === 'member' && (
           <section aria-labelledby="setup-member-title" className="flex flex-col gap-6" role="status">
             <div className="grid gap-2">
-              <h1 id="setup-member-title" className="font-display text-2xl font-extrabold tracking-tight">
+              <h1
+                id="setup-member-title"
+                ref={titleRef}
+                tabIndex={-1}
+                className="outline-none font-display text-2xl font-extrabold tracking-tight"
+              >
                 This server was just set up by someone else
               </h1>
               <p className="text-sm text-muted">
@@ -268,7 +294,12 @@ export function SetupWizard() {
         {step === 'done' && (
           <section aria-labelledby="setup-done-title" className="flex flex-col gap-6" role="status">
             <div className="grid gap-2">
-              <h1 id="setup-done-title" className="font-display text-2xl font-extrabold tracking-tight">
+              <h1
+                id="setup-done-title"
+                ref={titleRef}
+                tabIndex={-1}
+                className="outline-none font-display text-2xl font-extrabold tracking-tight"
+              >
                 You’re the owner. Welcome aboard!
               </h1>
               <p className="text-sm text-muted">

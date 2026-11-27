@@ -46,7 +46,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="min-h-dvh bg-bg text-fg antialiased">
         <a
           href="#main"
-          className="focus-ring fixed top-3 left-3 z-[100] -translate-y-20 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white transition-transform focus-visible:translate-y-0"
+          className="focus-ring fixed top-3 left-3 z-[100] -translate-y-20 rounded-md bg-primary-fill px-4 py-2 text-sm font-semibold text-white transition-transform focus-visible:translate-y-0"
         >
           Skip to content
         </a>

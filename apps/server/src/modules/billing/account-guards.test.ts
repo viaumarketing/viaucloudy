@@ -145,6 +145,40 @@ describe('billing: account integration', () => {
       expect(await t.db.select().from(auditLog).where(eq(auditLog.action, 'billing.customer_email_sync_failed'))).toEqual([]);
     });
 
+    it('ends on the newest address when a second change commits while the first update is in flight', async () => {
+      const user = await t.createUser({ plan: null });
+      const plan = await createPaidPlan(t);
+      const { customerId } = await subscribeThroughStripe(t, fake, user, plan.id);
+      const original = fake.updateCustomer.bind(fake);
+      const spy = vi.spyOn(fake, 'updateCustomer').mockImplementationOnce(async (id, input) => {
+        // The other request saved "third@" (and synced it) before this Stripe call for "second@" landed.
+        await t.db.update(users).set({ email: 'third@example.com' }).where(eq(users.id, user.user.id));
+        await original(id, { email: 'third@example.com' });
+        await original(id, input);
+      });
+      try {
+        expect((await patchAccount(user, { email: 'second@example.com', currentPassword: user.password })).statusCode).toBe(200);
+      } finally {
+        spy.mockRestore();
+      }
+      expect(fake.customers.get(customerId)!.email).toBe('third@example.com');
+      expect(fake.callsOf('updateCustomer').at(-1)).toEqual([customerId, { email: 'third@example.com' }]);
+    });
+
+    it('never throws, even when the failure cannot be audit-logged', async () => {
+      const user = await t.createUser({ plan: null });
+      const plan = await createPaidPlan(t);
+      await subscribeThroughStripe(t, fake, user, plan.id);
+      fake.failNext('updateCustomer');
+      const audit = vi.spyOn(t.app.services.audit, 'record').mockRejectedValueOnce(new Error('database is down'));
+      try {
+        await expect(billingOf(t).syncCustomerEmail(user.user.id, user.user.email)).resolves.toBeUndefined();
+        expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: 'billing.customer_email_sync_failed' }));
+      } finally {
+        audit.mockRestore();
+      }
+    });
+
     it('records a customer Stripe no longer knows (keys switched) as a failed sync', async () => {
       const user = await t.createUser({ plan: null });
       await t.db.update(users).set({ stripeCustomerId: 'cus_from_other_account' }).where(eq(users.id, user.user.id));

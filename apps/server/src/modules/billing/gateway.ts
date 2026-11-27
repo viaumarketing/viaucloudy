@@ -49,6 +49,11 @@ export interface CheckoutSessionInput {
   /** Set on the session and copied to the subscription (subscription_data.metadata). */
   metadata: Record<string, string>;
   trialPeriodDays?: number;
+  /**
+   * Stripe Tax (setting `billing.automaticTax`): Stripe calculates sales tax / VAT from the customer's address,
+   * which Checkout then requires and saves on the customer. Needs Stripe Tax set up in the Stripe account.
+   */
+  automaticTax?: boolean;
 }
 
 export interface StripeGateway {

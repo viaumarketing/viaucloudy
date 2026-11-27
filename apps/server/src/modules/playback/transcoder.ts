@@ -4,8 +4,8 @@ import path from 'node:path';
 import type { FastifyBaseLogger } from 'fastify';
 import { ErrorCodes } from '@viaucloudy/contracts';
 import { AppError, errors } from '../../lib/errors';
-import type { AudioPlan, VideoPlan } from './decision';
-import { buildRemuxArgs, buildTranscodeArgs, type FfmpegFeatures, type HwAccel } from './ffmpeg-args';
+import type { AudioPlan, HlsSegmentFormat, VideoPlan } from './decision';
+import { buildRemuxArgs, buildTranscodeArgs, INIT_SEGMENT_FILE, outputCodec, segmentFileName, type FfmpegFeatures, type HwAccel } from './ffmpeg-args';
 import { parseProgressSpeed, parseSegmentList, type Segment } from './hls';
 import { runTool } from './process';
 
@@ -20,7 +20,12 @@ import { runTool } from './process';
  *  - Encoders running far ahead of the player are paused (SIGSTOP) and resumed when the player catches up;
  *    idle encoders (paused playback, closed player) are killed; old segments behind the playhead are pruned.
  *  - A hardware-accelerated job that dies before producing anything is retried in software, and that
- *    (accelerator, codec, pipeline) combination is remembered as broken for the lifetime of the process.
+ *    (accelerator, output codec, source codec, pipeline) combination is remembered as broken for the lifetime of
+ *    the process. HEVC is never encoded in software: an HEVC stream falls back to H.264, which is only possible
+ *    before it delivered anything (a player cannot switch codecs mid-stream) — afterwards the request fails with
+ *    `transcode_failed` and the client starts a new session (which then gets H.264).
+ *  - fMP4 streams (`segmentFormat: 'fmp4'`, HEVC for Apple players / browsers) also serve `init.mp4`: every job
+ *    writes an identical one (same encoder settings), the first one produced is kept for the whole stream.
  */
 
 export interface StreamPlan {
@@ -38,6 +43,10 @@ export interface StreamPlan {
   /** Configured accelerator (transcode only). */
   hwAccel: HwAccel;
   preset: string;
+  /** Segment container (transcode only; remuxes are always MPEG-TS). Default `mpegts`. */
+  segmentFormat?: HlsSegmentFormat;
+  /** Where a stream starts when its init segment is asked for before any segment (the session's start position). */
+  initialSegment?: number;
 }
 
 interface Job {
@@ -47,6 +56,8 @@ interface Job {
   dir: string;
   listFile: string;
   hwAccel: HwAccel;
+  /** Video codec this job encodes (`copy` for remuxes). */
+  codec: 'h264' | 'hevc' | 'copy';
   /** Highest segment index this job has completed (startSegment - 1 before the first). */
   highest: number;
   exited: boolean;
@@ -78,6 +89,10 @@ interface StreamState {
    * flight checks it right before spawning, so no ffmpeg is ever started for a stream nobody tracks any more.
    */
   closed: boolean;
+  /** fMP4: the init segment kept for this stream (null until a job produced one). */
+  init: string | null;
+  /** A segment or the init segment was handed to the player: the output codec may no longer change. */
+  delivered: boolean;
 }
 
 export interface TranscodeManagerOptions {
@@ -102,7 +117,8 @@ const UUID_DIR = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** The encoder this request waited for was replaced (seek, switch, session end): players simply retry. */
 const superseded = () => new AppError(503, ErrorCodes.segmentNotReady, 'The stream was repositioned, retry the segment');
-const segName = (n: number) => `${String(n).padStart(5, '0')}.ts`;
+const formatOf = (plan: Pick<StreamPlan, 'mode' | 'segmentFormat'>): HlsSegmentFormat =>
+  plan.mode === 'transcode' && plan.segmentFormat === 'fmp4' ? 'fmp4' : 'mpegts';
 
 export class TranscodeManager {
   private streams = new Map<string, StreamState>();
@@ -145,10 +161,10 @@ export class TranscodeManager {
   }
 
   /** Live info for the admin "now playing" view. */
-  info(sessionId: string): { hwAccel: HwAccel; speed: number | null; running: boolean; paused: boolean } | null {
+  info(sessionId: string): { hwAccel: HwAccel; videoCodec: Job['codec']; speed: number | null; running: boolean; paused: boolean } | null {
     const s = this.streams.get(sessionId);
     if (!s?.job) return null;
-    return { hwAccel: s.job.hwAccel, speed: s.job.speed, running: !s.job.exited, paused: s.job.paused };
+    return { hwAccel: s.job.hwAccel, videoCodec: s.job.codec, speed: s.job.speed, running: !s.job.exited, paused: s.job.paused };
   }
 
   /** True when this (accelerator, codec, pipeline) combination failed before and software is used instead. */
@@ -163,7 +179,7 @@ export class TranscodeManager {
 
   private hwKey(plan: Pick<StreamPlan, 'hwAccel' | 'video'>): string {
     const sw = plan.video.toneMap || plan.video.burnInSubtitleIndex !== null || plan.video.deinterlace;
-    return `${plan.hwAccel}|${plan.video.sourceCodec ?? '?'}|${sw ? 'sw-filters' : 'gpu'}`;
+    return `${plan.hwAccel}|${outputCodec(plan.video, plan.hwAccel)}|${plan.video.sourceCodec ?? '?'}|${sw ? 'sw-filters' : 'gpu'}`;
   }
 
   /** Path of segment `index`, producing it if needed. Throws AppError (404 / 500 / 503). */
@@ -188,7 +204,7 @@ export class TranscodeManager {
         }
         return this.restart(stream, index);
       });
-      if (job === null) return this.readyPath(stream, index);
+      if (job === null) return this.deliver(stream, index);
 
       stream.waiters++;
       let outcome: Awaited<ReturnType<TranscodeManager['waitFor']>>;
@@ -198,7 +214,7 @@ export class TranscodeManager {
         stream.waiters--;
         stream.lastRequestAt = Date.now();
       }
-      if (outcome === 'ready') return this.readyPath(stream, index);
+      if (outcome === 'ready') return this.deliver(stream, index);
       if (outcome === 'timeout') {
         throw new AppError(503, ErrorCodes.segmentNotReady, `Segment ${index} is not ready yet, retry shortly`);
       }
@@ -221,6 +237,27 @@ export class TranscodeManager {
         throw new AppError(500, ErrorCodes.transcodeFailed, 'The stream could not be produced');
       }
     }
+  }
+
+  /**
+   * Path of the fMP4 init segment (`init.mp4`). When no encoder has produced one yet, an encoder is started at
+   * the segment the player is about to need (the running encoder's first segment, else the stream's start).
+   */
+  async getInitSegment(plan: StreamPlan): Promise<string> {
+    if (this.closed) throw new AppError(503, ErrorCodes.segmentNotReady, 'Server is shutting down');
+    if (formatOf(plan) !== 'fmp4') throw errors.notFound('Init segment');
+    const stream = await this.ensureStream(plan);
+    stream.lastRequestAt = Date.now();
+    if (!stream.init) {
+      const running = stream.job && !stream.job.exited ? stream.job : null;
+      const last = Math.max(0, plan.segments.length - 1);
+      const first = running ? running.startSegment : stream.jobSeq === 0 ? (plan.initialSegment ?? 0) : stream.lastRequested;
+      await this.getSegment(plan, Math.min(Math.max(0, first), last));
+      await this.refresh(stream);
+    }
+    if (!stream.init) throw new AppError(503, ErrorCodes.segmentNotReady, 'The stream is starting, retry shortly');
+    stream.delivered = true;
+    return stream.init;
   }
 
   /** Kill the encoder of a session and delete its files. */
@@ -285,6 +322,8 @@ export class TranscodeManager {
       lock: Promise.resolve(),
       refreshing: null,
       closed: false,
+      init: null,
+      delivered: false,
     };
     // Another request may have created it while we were killing the previous variant.
     const raced = this.streams.get(plan.sessionId);
@@ -306,9 +345,11 @@ export class TranscodeManager {
     return run;
   }
 
-  private readyPath(stream: StreamState, index: number): string {
+  /** The ready segment's path, handed to the player. */
+  private deliver(stream: StreamState, index: number): string {
     const p = stream.ready.get(index);
     if (!p) throw new AppError(503, ErrorCodes.segmentNotReady, `Segment ${index} is not ready yet, retry shortly`);
+    stream.delivered = true;
     return p;
   }
 
@@ -327,7 +368,14 @@ export class TranscodeManager {
     const listFile = 'segments.csv';
     let args: string[];
     let hwAccel: HwAccel = 'none';
+    let codec: Job['codec'] = 'copy';
     if (plan.mode === 'transcode') {
+      const resolvedHw = this.resolveHw(plan);
+      if (outputCodec(plan.video, resolvedHw) !== plan.video.codec && stream.delivered) {
+        // The hardware HEVC encoder failed after the player already got HEVC: H.264 cannot follow mid-stream.
+        this.o.log.error({ sessionId: plan.sessionId, hwAccel: plan.hwAccel }, 'hardware HEVC encoder failed mid-stream; the client must restart playback');
+        throw new AppError(500, ErrorCodes.transcodeFailed, 'The stream could not be produced, start playback again');
+      }
       const built = buildTranscodeArgs({
         input: plan.input,
         sourceContainer: plan.sourceContainer,
@@ -336,13 +384,15 @@ export class TranscodeManager {
         segmentSeconds: plan.segmentSeconds,
         video: plan.video,
         audio: plan.audio,
-        hwAccel: this.resolveHw(plan),
+        hwAccel: resolvedHw,
         vaapiDevice: this.o.vaapiDevice,
         preset: plan.preset,
         features: await this.features(),
+        segmentFormat: formatOf(plan),
       });
       args = built.args;
       hwAccel = built.hwAccel;
+      codec = built.codec;
     } else {
       args = buildRemuxArgs({
         input: plan.input,
@@ -372,6 +422,7 @@ export class TranscodeManager {
       dir,
       listFile,
       hwAccel,
+      codec,
       highest: index - 1,
       exited: false,
       exitCode: null,
@@ -404,7 +455,7 @@ export class TranscodeManager {
     });
     proc.on('close', (code) => finish(code));
     stream.job = job;
-    this.o.log.debug({ sessionId: plan.sessionId, segment: index, mode: plan.mode, hwAccel }, 'ffmpeg started');
+    this.o.log.debug({ sessionId: plan.sessionId, segment: index, mode: plan.mode, hwAccel, codec }, 'ffmpeg started');
     return job;
   }
 
@@ -460,23 +511,29 @@ export class TranscodeManager {
       }
       for (const n of parseSegmentList(csv)) {
         // The first completed copy of a segment stays authoritative (stable answers for concurrent requests).
-        if (!stream.ready.has(n)) stream.ready.set(n, path.join(job.dir, segName(n)));
+        if (!stream.ready.has(n)) stream.ready.set(n, path.join(job.dir, segmentFileName(n)));
         if (n > job.highest) job.highest = n;
       }
       return;
     }
     // hls muxer + temp_file: a segment file only appears (rename) once complete, in order.
+    const format = formatOf(stream.plan);
     for (;;) {
       const n = job.highest + 1;
-      if (n >= stream.plan.segments.length + 1) return;
-      const file = path.join(job.dir, segName(n));
+      if (n >= stream.plan.segments.length + 1) break;
+      const file = path.join(job.dir, segmentFileName(n, format));
       try {
         await stat(file);
       } catch {
-        return;
+        break;
       }
       if (!stream.ready.has(n)) stream.ready.set(n, file);
       job.highest = n;
+    }
+    // The muxer writes init.mp4 before it completes the first segment.
+    if (format === 'fmp4' && !stream.init && job.highest >= job.startSegment) {
+      const init = path.join(job.dir, INIT_SEGMENT_FILE);
+      if (await stat(init).then(() => true, () => false)) stream.init = init;
     }
   }
 

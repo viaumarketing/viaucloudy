@@ -1,8 +1,11 @@
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { testConfig } from '../test/helpers';
 import { buildApp } from './app';
-import { fastifyTrustProxy, loadConfig, parseTrustProxy, type TrustProxy } from './config';
+import { fastifyTrustProxy, loadConfig, parseTrustProxy, withoutBlankValues, type TrustProxy } from './config';
 import { createDb } from './db/client';
 
 const env = (TRUST_PROXY?: string) => ({ NODE_ENV: 'test', JWT_SECRET: 'x'.repeat(40), ...(TRUST_PROXY === undefined ? {} : { TRUST_PROXY }) });
@@ -20,10 +23,19 @@ describe('TRUST_PROXY', () => {
   });
 
   it('rejects anything else', () => {
-    for (const bad of ['maybe', '10.0.0.0/33', '::/129', '300.1.1.1', '10.0.0.1/8/8', 'caddy', '1.5', '-1', ',', '10.0.0.0/abc']) {
+    for (const bad of ['maybe', '10.0.0.0/33', '::/129', '300.1.1.1', '10.0.0.1/8/8', 'caddy', '1.5', '-1', ',', '10.0.0.0/abc', '0.0.0.0/0', '::/0', '']) {
       expect(parseTrustProxy(bad), bad).toBeNull();
     }
     expect(() => loadConfig(env('somewhere'))).toThrow(/TRUST_PROXY|hop count/);
+    expect(() => loadConfig(env('0.0.0.0/0'))).toThrow(/TRUST_PROXY|hop count/);
+  });
+
+  it('only accepts lists Fastify can compile (a bad entry fails as a config error, not at start-up)', () => {
+    for (const raw of ['127.0.0.1', '10.0.0.0/8,172.18.0.0/16', '::1', 'fd00::/8', '::ffff:10.0.0.0/104', '1.2.3.4/1', '2001:db8::/32', 'loopback,linklocal,uniquelocal']) {
+      const parsed = parseTrustProxy(raw);
+      expect(parsed, raw).not.toBeNull();
+      expect(() => Fastify({ trustProxy: fastifyTrustProxy(parsed!) }), raw).not.toThrow();
+    }
   });
 
   it('defaults to trusting the proxy (dev) and reads the env var', () => {
@@ -57,6 +69,28 @@ describe('TRUST_PROXY', () => {
     expect(await clientIp(['loopback'], '127.0.0.1', xff)).toBe('203.0.113.7');
   });
 
+  it('TRUST_PROXY=1 from the environment (docker-compose behind Caddy) trusts exactly one hop', async () => {
+    const config = loadConfig({ ...env('1'), DATABASE_URL: testConfig().databaseUrl });
+    expect(config.trustProxy).toBe(1);
+    const db = createDb(config.databaseUrl, { max: 1 });
+    const app = await buildApp({ config, db, jobs: 'inline', logger: false });
+    app.get('/__ip', async (request) => ({ ip: request.ip }));
+    try {
+      const ip = async (remoteAddress: string, xff?: string) =>
+        (await app.inject({ method: 'GET', url: '/__ip', remoteAddress, headers: xff ? { 'x-forwarded-for': xff } : {} })).json<{ ip: string }>().ip;
+      // Caddy replaces X-Forwarded-For with the one address it verified: that is the client.
+      expect(await ip('172.18.0.5', '203.0.113.50')).toBe('203.0.113.50');
+      // Addresses a client prepended itself (spoofing) are ignored: only Caddy's right-most entry counts.
+      expect(await ip('172.18.0.5', '1.2.3.4, 203.0.113.50')).toBe('203.0.113.50');
+      expect(await ip('172.18.0.5', '10.9.9.9, 1.2.3.4, 203.0.113.50')).toBe('203.0.113.50');
+      // Without the header the peer itself is the client.
+      expect(await ip('172.18.0.5')).toBe('172.18.0.5');
+    } finally {
+      await app.close();
+      await db.close();
+    }
+  });
+
   it('is what the app is built with', async () => {
     const config = testConfig({ trustProxy: 1 });
     const db = createDb(config.databaseUrl, { max: 1 });
@@ -69,5 +103,63 @@ describe('TRUST_PROXY', () => {
       await app.close();
       await db.close();
     }
+  });
+});
+
+describe('blank environment variables', () => {
+  const base = { NODE_ENV: 'test', JWT_SECRET: 'x'.repeat(40), CONFIG_DIR: '/tmp/vc-config-test' };
+
+  it('withoutBlankValues drops empty and whitespace-only values only', () => {
+    expect(withoutBlankValues({ A: '', B: '  ', C: 'x', D: undefined, E: ' y ', F: '0' })).toEqual({ C: 'x', E: ' y ', F: '0' });
+  });
+
+  it('a blank KEY= line means "not set": defaults apply instead of a start-up crash', () => {
+    const blanks = {
+      HOST: '',
+      PORT: '',
+      LOG_LEVEL: '',
+      PUBLIC_URL: '',
+      MEDIA_ROOTS: '',
+      CORS_ORIGINS: ' ',
+      TRUST_PROXY: '',
+      JOBS_ENABLED: '',
+      HW_ACCEL: '',
+      VAAPI_DEVICE: '',
+      AUTH_RATE_LIMIT_PER_MINUTE: '',
+      TMDB_API_KEY: '',
+      STRIPE_SECRET_KEY: '',
+      SMTP_URL: '',
+    };
+    const config = loadConfig({ ...base, ...blanks });
+    expect(config).toMatchObject({
+      host: '0.0.0.0',
+      port: 4000,
+      logLevel: 'info',
+      publicUrl: 'http://localhost:8080',
+      mediaRoots: ['/media'],
+      corsOrigins: [],
+      trustProxy: true,
+      jobsEnabled: true,
+      vaapiDevice: '/dev/dri/renderD128',
+      authRateLimits: { login: 10_000 },
+    });
+    expect(config.envOverrides).toMatchObject({ HW_ACCEL: undefined, TMDB_API_KEY: undefined, STRIPE_SECRET_KEY: undefined, SMTP_URL: undefined });
+  });
+
+  it('a blank JWT_SECRET falls back to the generated secret file', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'vc-config-'));
+    const config = loadConfig({ NODE_ENV: 'test', CONFIG_DIR: dir, JWT_SECRET: '' });
+    expect(config.jwtSecret.length).toBeGreaterThanOrEqual(32);
+    expect(readFileSync(path.join(dir, 'secret.key'), 'utf8').trim()).toBe(config.jwtSecret);
+  });
+
+  it('set values are still validated', () => {
+    expect(() => loadConfig({ ...base, HW_ACCEL: 'cuda' })).toThrow();
+    expect(() => loadConfig({ ...base, PUBLIC_URL: 'not a url' })).toThrow();
+    expect(() => loadConfig({ ...base, JWT_SECRET: 'short' })).toThrow();
+    expect(loadConfig({ ...base, HW_ACCEL: 'vaapi', AUTH_RATE_LIMIT_PER_MINUTE: '20' })).toMatchObject({
+      envOverrides: { HW_ACCEL: 'vaapi' },
+      authRateLimits: { login: 20, register: 10 },
+    });
   });
 });

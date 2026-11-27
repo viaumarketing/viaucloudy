@@ -58,6 +58,14 @@ export class StripeApiGateway implements StripeGateway {
         metadata: input.metadata,
         ...(input.trialPeriodDays ? { trial_period_days: input.trialPeriodDays } : {}),
       },
+      ...(input.automaticTax
+        ? {
+            automatic_tax: { enabled: true },
+            billing_address_collection: 'required' as const,
+            // The customer already exists: store the address entered in Checkout on it (Stripe Tax requires it).
+            customer_update: { address: 'auto' as const },
+          }
+        : {}),
     });
     if (!session.url) throw new Error('Stripe did not return a Checkout URL');
     return { id: session.id, url: session.url };

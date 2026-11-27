@@ -12,7 +12,8 @@
 #   docker-compose.tmpfs.yml    transcode scratch space in RAM
 #   docker-compose.https.yml    ports 80 + 443 for automatic HTTPS with your own domain
 #   docker-compose.tunnel.yml   Cloudflare Tunnel for NAS container apps (same as COMPOSE_PROFILES=tunnel)
-#   docker-compose.build.yml    build the images from source instead of downloading them
+# Building the images from source (instead of downloading them) needs a full copy of the repository:
+# https://github.com/viaumarketing/viaucloudy/blob/main/deploy/docker/README-dev.md
 # Remote access with Cloudflare Tunnel: set TUNNEL_TOKEN and COMPOSE_PROFILES=tunnel (or the tunnel add-on).
 #
 # All data lives below DATA_PATH (default ./data) - back up this folder together with .env,
@@ -98,7 +99,7 @@ services:
       - ${MEDIA_PATH:?MEDIA_PATH is not set - put the path of your movies / TV folder in .env}:/media:ro
     networks: [backend, frontend]
     # Root only sets up PUID/PGID and folder owners, then the server runs as PUID:PGID without any capability
-    # (see docker/server/entrypoint.sh). KILL lets tini pass `docker stop` on to the server process.
+    # (deploy/docker/server/entrypoint.sh in the repository). KILL lets tini pass `docker stop` on to the server.
     cap_drop: [ALL]
     cap_add: [CHOWN, DAC_READ_SEARCH, KILL, SETGID, SETUID]
     security_opt: *no-new-privileges
