@@ -33,7 +33,7 @@ On this page: [Summary](#summary) · [Checks that ran](#checks-that-ran) ·
 |---|---|---|
 | Type checks of all 9 workspace packages | pass | `pnpm -r --if-present typecheck` |
 | Server tests (Vitest, real PostgreSQL 16 and real ffmpeg 6.1) | 1,023 tests in 71 files pass | `pnpm --filter @viaucloudy/server test` |
-| Web, app and shared-package tests | 1,183 tests in 80 files pass (web 529, app-core 277, design tokens 113, TV 92, Samsung / LG 90, phone and tablet 70, API client 12) | `pnpm -r --if-present --filter '!@viaucloudy/server' test` |
+| Web, app and shared-package tests | 1,194 tests in 80 files pass (web 529, app-core 283, design tokens 113, TV 92, Samsung / LG 90, phone and tablet 70, API client 17) | `pnpm -r --if-present --filter '!@viaucloudy/server' test` |
 | Production builds | `next build` of the website, `expo export` (Android and iOS) of both Expo apps, `vite build` and the `.wgt` / `.ipk` packages of the Samsung / LG app, the server bundle | [CI.md](CI.md#ci), [APPS.md](APPS.md) |
 | Demo stack end to end | `scripts/dev-stack.sh check`: health, home rows, artwork, direct play and a 480p transcode, Kids filtering, PIN lock, a lapsed account | [DEMO.md](DEMO.md) |
 | Browser runs | Playwright (Chromium) against demo stacks: storefront, account pages, watch app, player and admin at desktop and phone widths; the phone app's web preview at phone and tablet sizes; both TV apps' previews at 1920 × 1080 driven only by the keyboard; the packaged webOS app from `file://` | [APPS.md](APPS.md) lists the TV runs |
@@ -63,8 +63,13 @@ builds and deployment-file checks on every pull request.
   kids, teen, PIN-stale, pre-switch and deleted-profile tokens of the owner and an admin on routes of every module
   with admin routes, the owner-only hook, and PINs set or changed on kids and teen profiles other devices have open
   (also racing a profile switch); app-core, api-client and website tests cover the re-read and retry (an account-page
-  edit after the selected profile was deleted elsewhere is saved, not refused); checked live on a demo stack (API calls
-  as the owner and as `family@` made an admin, and the dashboard in Chromium).
+  edit after the selected profile was deleted elsewhere is saved, not refused; a refresh that failed offline or while
+  the server restarted is tried again on the next refusal instead of leaving the refusal in place until the token
+  expires; a refresh answered after a profile switch, sign-in or sign-out made meanwhile no longer replaces the newer
+  token; a refusal answered after the device signed out and into another account, or switched profile, is no longer
+  sent again as that account or profile, while a profile pick that failed on a wrong PIN no longer blocks the retry);
+  checked live on a demo stack (API calls as the owner and as `family@` made an admin, and the dashboard in
+  Chromium).
 - **Retry-After for the Samsung / LG apps:** CORS exposes the header (`Access-Control-Expose-Headers`), so a
   `429` on the TV says how long to wait (checked live with the packaged-style build loaded from `file://`).
 - **`API_DOCS=false`** switches the public API reference (`/api/docs`, `/api/docs/json`) off; on by default

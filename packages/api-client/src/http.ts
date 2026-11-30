@@ -56,6 +56,9 @@ export interface ApiClientOptions {
    * was sent with (null when none was stored). Resolve true to send the request **once** more, with the access
    * token stored by then — e.g. after replacing a token the server refused as stale; false (or a rejection) rejects
    * the request with the error. Only answer true for refusals the server gives before changing anything.
+   * Once other tokens were stored or cleared since the request was sent (a sign-in, a profile switch, a sign-out;
+   * see `HttpClient.tokenGeneration`), it is not asked and the request is not sent again: the error belongs to the
+   * account or profile the request was sent for, and the request must not run as another one.
    * `createAppClient` (app-core) sets it to `SessionStore.recoverRefusedProfile`.
    */
   recover?: (error: ApiError, accessToken: string | null) => Promise<boolean>;
@@ -122,6 +125,12 @@ export class HttpClient {
   readonly identity: ClientIdentity;
   private readonly fetchImpl: typeof fetch;
   private refreshing: Promise<boolean> | null = null;
+  /**
+   * Counts the stores and clears other than the single-flight refresh's own (sign-in, profile switch, sign-out),
+   * once when one starts and again once it is written: a request that read its token while one was being written
+   * never counts as sent under the newer tokens. See `tokenGeneration`.
+   */
+  private issued = 0;
 
   constructor(private readonly opts: ApiClientOptions) {
     this.baseUrl = opts.baseUrl.replace(/\/+$/, '');
@@ -139,8 +148,40 @@ export class HttpClient {
     return !!this.opts.cookieRefresh;
   }
 
-  /** Persist tokens returned by login/register/refresh/profile-select endpoints. */
+  /**
+   * Changes whenever tokens are stored (`storeTokens`: sign-in, profile switch, an explicit `auth.refresh()`) or
+   * cleared (`clearTokens`: sign-out): a request sent under another generation may have been sent for another account
+   * or profile than the stored tokens. The transparent refresh (`refresh`) keeps it: its token continues the same
+   * sign-in.
+   */
+  get tokenGeneration(): number {
+    return this.issued;
+  }
+
+  /**
+   * Persist tokens returned by login/register/refresh/profile-select endpoints. They win over the answer of a
+   * single-flight refresh still in flight (see `refresh`).
+   */
   async storeTokens(tokens: { accessToken: string; refreshToken?: string | null }): Promise<void> {
+    this.issued++;
+    try {
+      await this.saveTokens(tokens);
+    } finally {
+      this.issued++;
+    }
+  }
+
+  /** Forget the stored tokens (sign-out); a single-flight refresh still in flight no longer stores its answer. */
+  async clearTokens(): Promise<void> {
+    this.issued++;
+    try {
+      await this.tokens.clear();
+    } finally {
+      this.issued++;
+    }
+  }
+
+  private async saveTokens(tokens: { accessToken: string; refreshToken?: string | null }): Promise<void> {
     const current = await this.tokens.get();
     const next: StoredTokens = {
       accessToken: tokens.accessToken,
@@ -150,12 +191,10 @@ export class HttpClient {
     this.opts.onTokens?.(next);
   }
 
-  async clearTokens(): Promise<void> {
-    await this.tokens.clear();
-  }
-
   async request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
     const auth = options.auth ?? true;
+    // Taken before `send` reads the token (see `issued`).
+    const generation = this.issued;
     let sent = await this.send(method, path, options, auth);
     if (sent.response.status === 401 && auth) {
       if (await this.refresh()) sent = await this.send(method, path, options, auth);
@@ -165,21 +204,33 @@ export class HttpClient {
     try {
       return await this.decode<T>(sent.response);
     } catch (err) {
-      if (!(err instanceof ApiError) || err.status === 401 || !(await this.recoverable(err, sent.accessToken))) throw err;
+      if (!(err instanceof ApiError) || err.status === 401) throw err;
+      if (!(await this.recoverable(err, sent.accessToken, generation))) throw err;
       return this.decode<T>((await this.send(method, path, options, auth)).response);
     }
   }
 
-  /** `ApiClientOptions.recover`; never rejects. */
-  private async recoverable(error: ApiError, accessToken: string | null): Promise<boolean> {
+  /**
+   * `ApiClientOptions.recover`; never rejects. False without asking when other tokens were stored or cleared since
+   * the request was sent (`generation`), or while it was asked: the request was sent for another account or
+   * profile than the stored tokens, and sending it again would run it as that one.
+   */
+  private async recoverable(error: ApiError, accessToken: string | null, generation: number): Promise<boolean> {
+    if (generation !== this.issued) return false;
     try {
-      return (await this.opts.recover?.(error, accessToken)) === true;
+      return (await this.opts.recover?.(error, accessToken)) === true && generation === this.issued;
     } catch {
       return false;
     }
   }
 
-  /** Single-flight refresh. Resolves false when the session is gone. */
+  /**
+   * Single-flight refresh. Resolves false when the session is gone. Tokens stored or cleared while it is in flight
+   * (a profile switch, a sign-in, a sign-out) are newer than its answer: the server may have handled the refresh
+   * first, e.g. before the profile switch, and answered it last. Its access token, or its rejection, is then dropped;
+   * a rotated refresh token of the same session is still kept (the one it replaces no longer works). Resolves true
+   * then when an access token is stored.
+   */
   refresh(): Promise<boolean> {
     if (!this.refreshing) {
       this.refreshing = this.doRefresh().finally(() => {
@@ -190,20 +241,31 @@ export class HttpClient {
   }
 
   private async doRefresh(): Promise<boolean> {
+    const issued = this.issued;
     const { refreshToken } = await this.tokens.get();
     if (!refreshToken && !this.opts.cookieRefresh) return false;
     try {
       const { response: res } = await this.send('POST', '/auth/refresh', { body: refreshToken ? { refreshToken } : {} }, false);
-      if (!res.ok) {
+      const data = res.ok ? ((await res.json()) as RefreshResponse) : null;
+      if (issued !== this.issued) return await this.supersededRefresh(refreshToken, data);
+      if (!data) {
         await this.tokens.clear();
         return false;
       }
-      const data = (await res.json()) as RefreshResponse;
-      await this.storeTokens(data);
+      await this.saveTokens(data);
       return true;
     } catch {
       return false;
     }
+  }
+
+  /** A refresh answered after other tokens were stored or cleared (see `refresh`). */
+  private async supersededRefresh(presented: string | null, data: RefreshResponse | null): Promise<boolean> {
+    const current = await this.tokens.get();
+    if (presented && data?.refreshToken && current.refreshToken === presented) {
+      await this.tokens.set({ accessToken: current.accessToken, refreshToken: data.refreshToken });
+    }
+    return current.accessToken !== null;
   }
 
   /** Sends one request; also returns the access token it carried (null without one). */

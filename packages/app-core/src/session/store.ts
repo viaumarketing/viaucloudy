@@ -40,7 +40,7 @@ export class SessionStore extends ExternalStore<SessionState> {
   private signingOut: Promise<void> | null = null;
   /** Sign-ins / profile selections in flight: the tokens they store are followed by their own /auth/me. */
   private issuing = 0;
-  /** The last `recoverRefusedProfile` run, keyed by the access token of the refused request. */
+  /** The `recoverRefusedProfile` run in flight, keyed by the access token of the refused request. */
   private recovery: { accessToken: string; retry: Promise<boolean> } | null = null;
   private readonly unsubscribeStorage: () => void;
 
@@ -201,15 +201,28 @@ export class SessionStore extends ExternalStore<SessionState> {
    * stale token: this replaces the token once (a refreshed one carries the session's current selection), reloads
    * `/auth/me`, and resolves true so the request is sent once more — unless the session now shows a restricted
    * profile (e.g. the profile was made a kids profile elsewhere), whose refusal stands. Requests refused with the
-   * same token share one run, and the api-client retries a request at most once, so a refusal that persists
-   * reaches the caller after one re-read.
+   * same token while a run is in flight share it, and the api-client retries a request at most once, so a refusal
+   * that persists reaches the caller after one re-read. A settled run is not reused: after a refresh that failed
+   * without ending the session (offline, or a proxy answering 502/503/429 while the server restarts) the next
+   * refusal of the still-stored token tries again, and one that arrives after a successful run only re-reads
+   * `/auth/me` (its token was replaced already). The refusal stands when the session signed out or in, or another
+   * profile was picked, after the request was sent (the api-client does not even ask then:
+   * `HttpClient.tokenGeneration`) or while the refresh was in flight, and when the refused token is another
+   * account's than the session's: a refused request is never sent again as another account or profile. A
+   * profile selection that failed (wrong PIN) changed nothing and does not count.
    */
   recoverRefusedProfile(error: unknown, accessToken: string | null): Promise<boolean> {
-    if (!isRestrictedProfileError(error) || !accessToken || !this.mayRecoverRefusal()) return Promise.resolve(false);
+    if (!isRestrictedProfileError(error) || !accessToken || !this.mayRecoverRefusal(accessToken)) {
+      return Promise.resolve(false);
+    }
     if (this.recovery?.accessToken === accessToken) return this.recovery.retry;
-    const retry = this.recoverFrom(accessToken);
-    this.recovery = { accessToken, retry };
-    return retry;
+    const recovery = { accessToken, retry: this.recoverFrom(accessToken) };
+    this.recovery = recovery;
+    const settled = () => {
+      if (this.recovery === recovery) this.recovery = null;
+    };
+    void recovery.retry.then(settled, settled);
+    return recovery.retry;
   }
 
   /** Stops listening to cross-tab storage events. */
@@ -250,22 +263,34 @@ export class SessionStore extends ExternalStore<SessionState> {
     }
   }
 
-  /** Signed in, and the session shows no restricted profile (where the server's refusal is expected). */
-  private mayRecoverRefusal(): boolean {
+  /**
+   * Signed in, the session shows no restricted profile (where the server's refusal is expected), and the refused
+   * token (when readable) is this account's — not one of an account signed out of since, e.g. in another tab of a
+   * browser sharing the refresh cookie.
+   */
+  private mayRecoverRefusal(refused: string): boolean {
     const state = this.getSnapshot();
-    return state.status === 'signedIn' && !isRestrictedProfile(state);
+    if (state.status !== 'signedIn' || isRestrictedProfile(state)) return false;
+    const identity = readAccessTokenIdentity(refused);
+    return !identity || identity.userId === state.me.user.id;
   }
 
   private async recoverFrom(refused: string): Promise<boolean> {
+    // Equal to the refused request's: the api-client asks only while it is unchanged.
+    const generation = this.api.http.tokenGeneration;
     const { accessToken } = await this.api.http.tokens.get();
-    // Replaces the refused token, unless something else did meanwhile (a refresh, a profile switch).
+    // Replaces the refused token, unless a refresh did meanwhile.
     if (accessToken === refused && !(await this.api.http.refresh())) {
       // The session ended meanwhile (the refresh was rejected): signed out, like any other request would find.
       await this.handleSessionExpired();
       return false;
     }
+    // Signed out or in, or another profile picked, meanwhile: the refusal belongs to the earlier identity, and that
+    // transition loads `/auth/me` itself (re-reading it here could show an older answer over the new selection).
+    // A selection that failed (wrong PIN) stored nothing and does not count.
+    if (generation !== this.api.http.tokenGeneration) return false;
     await this.refreshMe();
-    return this.mayRecoverRefusal();
+    return this.mayRecoverRefusal(refused);
   }
 
   private async loadMe(epoch: number): Promise<Me> {

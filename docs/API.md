@@ -76,7 +76,10 @@ Each domain section names its owning server module (`apps/server/src/modules/<mo
   or a deletion takes the other devices off that 18+ profile, not off the account; only signing a device out does
   that. Clients built with app-core's `createAppClient` refresh on their own: while the session shows no restricted
   profile, such a 403 refreshes the token once, reloads `/auth/me` and sends the request again
-  (`SessionStore.recoverRefusedProfile`); if the session then shows a kids or teen profile, the 403 stands. Setting a
+  (`SessionStore.recoverRefusedProfile`; when that refresh fails offline or while the server restarts, the next such
+  403 tries again); if the session then shows a kids or teen profile, the 403 stands. So does a 403 answered after
+  the device signed out or in, or switched profile, since the request was sent: a refused request is never sent
+  again for another account or profile than it was sent for (`HttpClient.tokenGeneration`). Setting a
   PIN on a restricted profile, and deleting one, signs out every other session that has it selected (its tokens
   answer 401 at once), so that device cannot refresh into a profile-less session; sessions on a deleted 18+ profile
   just fall back to "no profile selected". Clients hide the management controls when

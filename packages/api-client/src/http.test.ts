@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SERVED_IMAGE_WIDTHS } from '@viaucloudy/contracts';
-import { ApiError, HttpClient } from './http';
+import { ApiError, HttpClient, type StoredTokens, type TokenStore } from './http';
 import { IMAGE_WIDTHS, imageUrl, snapImageWidth } from './images';
 import { PlaybackApi } from './playback';
 import { SystemApi } from './system';
@@ -157,5 +157,159 @@ describe('recover (a refusal the client can fix, e.g. a stale access token)', ()
     await expect(http.request('GET', '/gone')).rejects.toMatchObject({ status: 401 });
     await expect(http.request('GET', '/public', { auth: false })).rejects.toMatchObject({ status: 403 });
     expect(recovered).toEqual([]);
+  });
+
+  describe('once other tokens were stored or cleared since the request was sent', () => {
+    /**
+     * Holds `old` / `r0`; `PATCH /profiles/p1` sent with `old` is refused once `release()` is called, with any other
+     * token it is saved; `/auth/refresh` answers `refreshed`. `recover` runs `decide()`.
+     */
+    function setup(decide: (http: HttpClient) => Promise<boolean>, tokenStore?: TokenStore) {
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => (release = resolve));
+      let sent!: () => void;
+      const firstSent = new Promise<void>((resolve) => (sent = resolve));
+      const seen: Array<string | undefined> = [];
+      const fetchImpl = (async (input: unknown, init?: RequestInit) => {
+        const path = new URL(String(input)).pathname.replace('/api/v1', '');
+        const authorization = (init?.headers as Record<string, string> | undefined)?.authorization;
+        const json = (status: number, body: unknown) =>
+          new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+        if (path === '/auth/refresh') return json(200, { accessToken: 'refreshed', refreshToken: 'r1' });
+        seen.push(authorization);
+        sent();
+        if (authorization !== 'Bearer old') return json(200, { ok: true });
+        await released;
+        return json(403, refusal);
+      }) as typeof fetch;
+      const asked: Array<string | null> = [];
+      const http: HttpClient = new HttpClient({
+        baseUrl: 'https://watch.example.com',
+        identity: { platform: 'android', deviceName: 'Test' },
+        fetch: fetchImpl,
+        tokenStore,
+        recover: (_error, accessToken) => {
+          asked.push(accessToken);
+          return decide(http);
+        },
+      });
+      void http.tokens.set({ accessToken: 'old', refreshToken: 'r0' });
+      const edit = () => http.request('PATCH', '/profiles/p1', { body: { name: 'A' } });
+      return { http, seen, asked, release, firstSent, edit };
+    }
+
+    it('a refusal answered after a sign-in, profile switch or sign-out stands: not asked, not sent with the new tokens', async () => {
+      const changes: Array<(http: HttpClient) => Promise<void>> = [
+        (http) => http.storeTokens({ accessToken: 'another-account', refreshToken: 'r-other' }), // sign-in
+        (http) => http.storeTokens({ accessToken: 'another-profile' }), // profile switch (keeps the refresh token)
+        (http) => http.clearTokens(), // sign-out
+      ];
+      for (const change of changes) {
+        const { http, seen, asked, release, firstSent, edit } = setup(async () => true);
+        const before = http.tokenGeneration;
+        const pending = edit();
+        await firstSent;
+        await change(http);
+        expect(http.tokenGeneration).not.toBe(before);
+        release();
+        await expect(pending).rejects.toMatchObject({ status: 403, details: { reason: 'restricted_profile' } });
+        expect(asked).toEqual([]);
+        expect(seen).toEqual(['Bearer old']);
+      }
+    });
+
+    it('a switch made while recover runs is caught too; a refresh keeps the generation and the request is sent again', async () => {
+      const switched = setup(async (http) => {
+        await http.storeTokens({ accessToken: 'another-profile' });
+        return true;
+      });
+      switched.release();
+      await expect(switched.edit()).rejects.toMatchObject({ status: 403 });
+      expect(switched.asked).toEqual(['old']);
+      expect(switched.seen).toEqual(['Bearer old']);
+
+      const refreshed = setup((http) => http.refresh());
+      const before = refreshed.http.tokenGeneration;
+      refreshed.release();
+      await expect(refreshed.edit()).resolves.toEqual({ ok: true });
+      expect(refreshed.http.tokenGeneration).toBe(before);
+      expect(refreshed.seen).toEqual(['Bearer old', 'Bearer refreshed']);
+    });
+
+    it('a request that read its token while a sign-in was still being written (slow keychain) is not sent again', async () => {
+      let written!: () => void;
+      const keychain = new Promise<void>((resolve) => (written = resolve));
+      let stored: StoredTokens = { accessToken: null, refreshToken: null };
+      const slow: TokenStore = {
+        get: () => stored,
+        set: async (tokens) => {
+          if (tokens.accessToken !== 'old') await keychain;
+          stored = tokens;
+        },
+        clear: () => {
+          stored = { accessToken: null, refreshToken: null };
+        },
+      };
+      const { http, seen, asked, release, firstSent, edit } = setup(async () => true, slow);
+      const signIn = http.storeTokens({ accessToken: 'another-account', refreshToken: 'r-other' });
+      const pending = edit(); // sent with `old`: the sign-in is not written yet
+      await firstSent;
+      written();
+      await signIn;
+      release();
+      await expect(pending).rejects.toMatchObject({ status: 403 });
+      expect(asked).toEqual([]);
+      expect(seen).toEqual(['Bearer old']);
+    });
+  });
+});
+
+describe('a refresh answered after other tokens were stored or cleared', () => {
+  /** Token mode, holding `old` / `r0`; each `/auth/refresh` answers `[status, body]` once `release()` is called. */
+  function setup(status: number, body: unknown) {
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    const fetchImpl = (async () => {
+      await released;
+      return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+    const issued: string[] = [];
+    const http = new HttpClient({
+      baseUrl: 'https://watch.example.com',
+      identity: { platform: 'android', deviceName: 'Test' },
+      fetch: fetchImpl,
+      onTokens: (tokens) => issued.push(tokens.accessToken ?? 'none'),
+    });
+    void http.tokens.set({ accessToken: 'old', refreshToken: 'r0' });
+    return { http, release, issued };
+  }
+
+  it('keeps the access token of a profile switch made meanwhile, and the rotated refresh token', async () => {
+    // The server handled the refresh before the switch (its token names the earlier profile) but answered it last.
+    const { http, release, issued } = setup(200, { accessToken: 'refreshed', refreshToken: 'r1' });
+    const refreshed = http.refresh();
+    await http.storeTokens({ accessToken: 'switched' }); // POST /auth/profile keeps the refresh token
+    release();
+    await expect(refreshed).resolves.toBe(true);
+    // r0 was rotated: keeping it would make the next refresh look like a replayed token.
+    expect(await http.tokens.get()).toEqual({ accessToken: 'switched', refreshToken: 'r1' });
+    expect(issued).toEqual(['switched']);
+  });
+
+  it('never brings back a signed-out session, nor ends a newer sign-in when rejected', async () => {
+    const signedOut = setup(200, { accessToken: 'refreshed', refreshToken: 'r1' });
+    const late = signedOut.http.refresh();
+    await signedOut.http.clearTokens();
+    signedOut.release();
+    await expect(late).resolves.toBe(false);
+    expect(await signedOut.http.tokens.get()).toEqual({ accessToken: null, refreshToken: null });
+
+    const signedIn = setup(401, { error: { code: 'unauthorized', message: 'Session expired' } });
+    const rejected = signedIn.http.refresh();
+    await signedIn.http.storeTokens({ accessToken: 'new-login', refreshToken: 'r-new' });
+    signedIn.release();
+    await expect(rejected).resolves.toBe(true);
+    expect(await signedIn.http.tokens.get()).toEqual({ accessToken: 'new-login', refreshToken: 'r-new' });
+    expect(signedOut.issued).toEqual([]);
   });
 });

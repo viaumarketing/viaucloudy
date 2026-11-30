@@ -40,7 +40,11 @@ both apps identical; align native modules with the installed Expo's `bundledNati
   admin dashboard shows "Switch to a grown-up profile"). When only the server refuses the profile (its token names a
   profile deleted or PIN-locked on another device since), every app re-reads the session first and sends the request
   again (`createAppClient` wires `SessionStore.recoverRefusedProfile`): after such a change it continues without a
-  profile, and a profile made kids or teen elsewhere gets the restricted view.
+  profile, and a profile made kids or teen elsewhere gets the restricted view. If the token refresh for that fails
+  (offline, server restarting), the next refused request tries again; a refresh answered after the viewer picked
+  another profile never undoes that choice. A refused request is never sent again for another account or profile:
+  when the viewer signed out and in, or picked another profile, before the refusal arrived, it stands (a profile pick
+  that failed on a wrong PIN does not count).
 - **"Who's watching?" again** when a profile route answers 403 `profile_required` — a PIN was set on the profile
   from another device, which clears an 18+ profile's selection on every other device (`bindProfileRequired` and
   `leaveProfileOnProfileRequired` from app-core, for the catalog and the player). A device on a kids or teen profile

@@ -107,13 +107,20 @@ describe('HLS streaming (real ffmpeg)', () => {
 
     const jobDirs = (await readdir(path.join(t.config.transcodeDir, info.sessionId, 'v0'))).sort();
     expect(jobDirs).toEqual(['j1', 'j2']); // one restart for the seek back
-    // The continuous run (j2) also produces segment 4: same start time (within a frame) as the restarted j1 →
-    // players see one seamless timeline whichever process produced a segment.
-    const j2seg4 = path.join(t.config.transcodeDir, info.sessionId, 'v0', 'j2', '00004.ts');
-    await waitForFile(j2seg4);
-    const continuous = await probeSegment(j2seg4);
+    // One seamless timeline whichever process produced a segment: the continuous run (j2) plays segments 0–3, the
+    // restarted j1 segment 4 on. j2's own copy of segment 4 is deleted as soon as it is written (the first completed
+    // copy stays authoritative), so the seam is checked where the player crosses it: j2's segment 3 ends where j1's
+    // segment 4 starts (within a frame).
+    const j2seg3 = path.join(t.config.transcodeDir, info.sessionId, 'v0', 'j2', '00003.ts');
+    await waitForFile(j2seg3);
+    const continuous = await probeSegment(j2seg3);
     expect(continuous.codecs).toEqual(['h264', 'aac']);
-    expect(Math.abs(continuous.videoStart - far.probe.videoStart)).toBeLessThanOrEqual(FRAME);
+    expect(continuous.videoStart).toBeCloseTo(TS_ORIGIN + 3 * SEG, 2);
+    expect(Math.abs(continuous.videoEnd - far.probe.videoStart)).toBeLessThanOrEqual(FRAME);
+    // Segment 4 asked for again is still j1's copy, byte for byte.
+    const again = await t.app.inject({ method: 'GET', url: `/api/v1/stream/${info.sessionId}/v0/4.ts?token=${info.streamToken}` });
+    expect(again.statusCode).toBe(200);
+    expect(again.rawPayload.equals(far.res.rawPayload)).toBe(true);
 
     // Out of range / wrong variant
     expect((await t.app.inject({ method: 'GET', url: `/api/v1/stream/${info.sessionId}/v0/6.ts?token=${info.streamToken}` })).statusCode).toBe(404);

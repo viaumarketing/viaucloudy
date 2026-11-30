@@ -158,7 +158,9 @@ come back without a profile. Staff open the dashboard without picking a profile,
 A PIN set on an 18+ profile, or deleting one, does **not** take staff rights away from the other devices that had it
 open. Only their sign-in tokens that still name that profile are refused (for up to 15 minutes). Those devices are
 back at "Who's watching?", which counts as a grown-up's sign-in, so their next token (the website and apps fetch one
-on their own) has full staff rights again. To take admin access away from a device, sign it out under
+on their own) has full staff rights again. A request refused for such a token is sent once more with the new token,
+but never for another account or profile than it was sent for: when the device signed out and in, or switched
+profile, before the refusal arrived, the refusal stands. To take admin access away from a device, sign it out under
 **Account → Devices** of that staff account, or change its password, which signs out every other device.
 
 Admin changes are written to the audit log (**Admin → Audit log**). Give the admin role only to people you would

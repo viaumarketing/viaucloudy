@@ -246,15 +246,20 @@ export async function seedExternalSubtitle(t: TestContext, mediaFileId: string, 
 }
 
 /** ffprobe of an HLS segment: stream codecs + start times. */
-export async function probeSegment(file: string): Promise<{ codecs: string[]; videoStart: number; formatName: string; duration: number }> {
+/** `videoEnd`: where the video stream ends (its start plus its duration), i.e. where the next segment should start. */
+export async function probeSegment(file: string): Promise<{ codecs: string[]; videoStart: number; videoEnd: number; formatName: string; duration: number }> {
   const { stdout } = await run(process.env.FFPROBE_PATH ?? 'ffprobe', [
-    '-v', 'error', '-show_entries', 'format=format_name,duration:stream=codec_type,codec_name,start_time', '-of', 'json', file,
+    '-v', 'error', '-show_entries', 'format=format_name,duration:stream=codec_type,codec_name,start_time,duration', '-of', 'json', file,
   ]);
-  const j = JSON.parse(stdout) as { format: { format_name: string; duration: string }; streams: Array<{ codec_type: string; codec_name: string; start_time: string }> };
+  const j = JSON.parse(stdout) as {
+    format: { format_name: string; duration: string };
+    streams: Array<{ codec_type: string; codec_name: string; start_time: string; duration?: string }>;
+  };
   const v = j.streams.find((s) => s.codec_type === 'video');
   return {
     codecs: j.streams.map((s) => s.codec_name),
     videoStart: Number(v?.start_time ?? NaN),
+    videoEnd: Number(v?.start_time ?? NaN) + Number(v?.duration ?? NaN),
     formatName: j.format.format_name,
     duration: Number(j.format.duration),
   };

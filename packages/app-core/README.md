@@ -93,7 +93,9 @@ Actions on `useSessionStore()` (or the mutation hooks `useSignIn`, `useSignUp`, 
 uses the stored access token (refreshed transparently on 401) or the stored refresh token. A refresh that fails
 offline — or is answered 5xx / 429, e.g. by a reverse proxy while the server restarts — never signs anyone out; only a
 rejected refresh (401) does. A sign-in started while a sign-out is still revoking waits for it (the logout clears the
-stored tokens when it settles).
+stored tokens when it settles). Tokens stored or cleared while a refresh is in flight win over its answer: a profile
+switch, sign-in or sign-out made meanwhile is never undone by a refresh the server handled before it but answered
+last (in token mode its rotated refresh token is still kept).
 
 The session always shows the profile the server serves: when a profile switch succeeded but `/auth/me` failed, or a
 token refresh brings another profile (web cookie mode: every tab shares one server session, so a profile picked in
@@ -107,8 +109,15 @@ also on account, billing and TV-code routes. While the session shows no restrict
 client refresh the token once (the new one carries the session's current selection, usually none), reload
 `/auth/me` and send the request again, so a grown-up is never told "not available on a restricted profile" for a
 profile that is gone. If the re-read session shows a kids or teen profile, the refusal stands. A request is retried
-at most once, and refusals of the same token share one refresh. `createAppClient` wires this too (`recover` →
-`session.recoverRefusedProfile`).
+at most once, and refusals of the same token share one refresh while it is in flight. When that refresh fails without
+ending the session (offline, or answered 5xx / 429 while the server restarts), the next refusal tries again. A
+refused request is never sent again under another account or profile than it was sent for: when the session signed
+out or in, or another profile was picked, at any point from sending the request to the end of the recovery (also
+while the refusal was still on its way), or the refresh brought another account (cookie mode, another tab), the
+refusal stands. A profile selection that failed (wrong PIN) changes nothing and does not count. `createAppClient`
+wires this too (`recover` → `session.recoverRefusedProfile`; the api-client only asks while `http.tokenGeneration`,
+which every sign-in, profile switch and sign-out changes but a refresh does not, is the same as when the request was
+sent).
 
 TV sign-in by code:
 

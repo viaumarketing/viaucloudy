@@ -719,6 +719,161 @@ describe('a request refused for a profile the session no longer has (403 restric
     expect(server.callsTo('PATCH', `/profiles/${IDS.kids}`)).toHaveLength(1);
     await waitFor(() => expect(session.getSnapshot()).toEqual({ status: 'signedOut', reason: 'expired' }));
   });
+
+  it('tries again on the next refusal when the refresh failed without ending the session', async () => {
+    const { server, api, session } = await adultSession();
+    // Offline, then a proxy answering 503 while the server restarts: the refresh fails, the tokens stay.
+    server.once('POST', '/auth/refresh', networkFailure);
+    server.once('POST', '/auth/refresh', apiError(503, 'service_unavailable'));
+    profileDeletedElsewhere(server);
+    for (const name of ['Offline', 'Restarting']) {
+      await expect(api.profiles.update(IDS.kids, { name })).rejects.toMatchObject({ details: RESTRICTED_PROFILE_DETAILS });
+    }
+    expect(session.getSnapshot().status).toBe('signedIn');
+    expect((await api.http.tokens.get()).accessToken).toBe(stale);
+
+    // The server is back: the same, still stored token is refused once more and this time replaced.
+    await expect(api.profiles.update(IDS.kids, { name: 'Pippa' })).resolves.toMatchObject({ name: 'Pippa' });
+    expect(server.callsTo('POST', '/auth/refresh')).toHaveLength(4);
+    expect(server.callsTo('PATCH', `/profiles/${IDS.kids}`).map((c) => c.headers.authorization)).toEqual(
+      [stale, stale, stale, fresh].map((token) => `Bearer ${token}`),
+    );
+    expect(deriveSession(session.getSnapshot())).toMatchObject({ needsProfile: true, isRestrictedProfile: false });
+  });
+
+  it('a refresh answered after a profile switch made meanwhile does not undo the switch', async () => {
+    const { server, api, session } = await adultSession();
+    const sam = makeProfile({ id: '33333333-3333-4333-8333-333333333333', name: 'Sam' });
+    const samToken = makeJwt({ pid: sam.id, jti: 'sam' });
+    // The server handles the refresh while the session has no profile, but its answer arrives after the switch.
+    const late = deferred<void>();
+    server.on('POST', '/auth/refresh', async () => {
+      await late.promise;
+      return makeTokens({ accessToken: fresh, refreshToken: undefined, profileId: null });
+    });
+    server.on('POST', '/auth/profile', makeTokens({ accessToken: samToken, refreshToken: undefined, profileId: sam.id }));
+    server.on('GET', '/auth/me', (req) =>
+      makeMe({ profile: req.headers.authorization === `Bearer ${samToken}` ? sam : null }),
+    );
+    const meCalls = server.callsTo('GET', '/auth/me').length;
+
+    const edit = api.profiles.update(IDS.kids, { name: 'Pippa' }).catch((err: unknown) => err);
+    await waitFor(() => expect(server.callsTo('POST', '/auth/refresh')).toHaveLength(2));
+    const selected = await act(() => session.selectProfile(sam.id));
+    expect(selected.ok).toBe(true);
+    late.resolve();
+
+    // The refusal belongs to the earlier selection: it stands, with no re-read and no second send on Sam's token.
+    await expect(edit).resolves.toMatchObject({ status: 403, details: RESTRICTED_PROFILE_DETAILS });
+    expect((await api.http.tokens.get()).accessToken).toBe(samToken);
+    expect(deriveSession(session.getSnapshot())).toMatchObject({ profileId: sam.id, needsProfile: false });
+    expect(server.callsTo('GET', '/auth/me')).toHaveLength(meCalls + 1); // the switch's own
+    expect(server.callsTo('PATCH', `/profiles/${IDS.kids}`)).toHaveLength(1);
+  });
+
+  describe('the request never runs as another account or profile than it was sent for', () => {
+    const bea = makeMe({
+      user: { ...makeMe().user, id: IDS.otherUser, email: 'bea@example.test', displayName: 'Bea' },
+      profile: null,
+    });
+    const beaToken = makeJwt({ sub: IDS.otherUser, pid: null, jti: 'bea' });
+
+    /** `PATCH /profiles/:id` sent with `stale` is refused once `answer` resolves; with any other token it is saved. */
+    function slowRefusal(server: FakeServer) {
+      const answer = deferred<void>();
+      server.on('PATCH', '/profiles/:id', async (req) => {
+        if (req.headers.authorization !== `Bearer ${stale}`) return kidsEdit(req);
+        await answer.promise;
+        return refused();
+      });
+      return answer;
+    }
+
+    it('a refusal answered after signing out and into another account stands', async () => {
+      const { server, api, session } = await adultSession();
+      const answer = slowRefusal(server);
+      server.on('POST', '/auth/logout', { ok: true });
+      server.on('POST', '/auth/login', makeTokens({ accessToken: beaToken, refreshToken: undefined, user: bea.user, profileId: null }));
+      server.on('GET', '/auth/me', (req) => (req.headers.authorization === `Bearer ${beaToken}` ? bea : makeMe()));
+
+      // Robin's edit is answered late; meanwhile Robin signs out and Bea signs in on this device.
+      const edit = api.profiles.update(IDS.kids, { name: 'Pippa' }).catch((err: unknown) => err);
+      await waitFor(() => expect(server.callsTo('PATCH', `/profiles/${IDS.kids}`)).toHaveLength(1));
+      await act(() => session.signOut());
+      await act(() => session.signIn({ email: 'bea@example.test', password: 'correct horse' }));
+      const meCalls = server.callsTo('GET', '/auth/me').length;
+      answer.resolve();
+
+      // Robin's refusal stands: nothing is sent with Bea's token, and Bea's session is neither refreshed nor re-read.
+      await expect(edit).resolves.toMatchObject({ status: 403, details: RESTRICTED_PROFILE_DETAILS });
+      expect(server.callsTo('PATCH', `/profiles/${IDS.kids}`)).toHaveLength(1);
+      expect(server.callsTo('POST', '/auth/refresh')).toHaveLength(1); // the bootstrap's
+      expect(server.callsTo('GET', '/auth/me')).toHaveLength(meCalls);
+      expect(deriveSession(session.getSnapshot()).user?.id).toBe(IDS.otherUser);
+    });
+
+    it('a refusal answered after another profile was picked stands', async () => {
+      const { server, api, session } = await adultSession();
+      const sam = makeProfile({ id: '33333333-3333-4333-8333-333333333333', name: 'Sam' });
+      const samToken = makeJwt({ pid: sam.id, jti: 'sam' });
+      const answer = slowRefusal(server);
+      server.on('POST', '/auth/profile', makeTokens({ accessToken: samToken, refreshToken: undefined, profileId: sam.id }));
+      server.on('GET', '/auth/me', (req) => (req.headers.authorization === `Bearer ${samToken}` ? makeMe({ profile: sam }) : makeMe()));
+
+      const edit = api.profiles.update(IDS.kids, { name: 'Pippa' }).catch((err: unknown) => err);
+      await waitFor(() => expect(server.callsTo('PATCH', `/profiles/${IDS.kids}`)).toHaveLength(1));
+      const selected = await act(() => session.selectProfile(sam.id));
+      expect(selected.ok).toBe(true);
+      const meCalls = server.callsTo('GET', '/auth/me').length;
+      answer.resolve();
+
+      await expect(edit).resolves.toMatchObject({ status: 403, details: RESTRICTED_PROFILE_DETAILS });
+      expect(server.callsTo('PATCH', `/profiles/${IDS.kids}`)).toHaveLength(1);
+      expect(server.callsTo('POST', '/auth/refresh')).toHaveLength(1);
+      expect(server.callsTo('GET', '/auth/me')).toHaveLength(meCalls);
+      expect(deriveSession(session.getSnapshot())).toMatchObject({ profileId: sam.id });
+    });
+
+    it('a profile selection that failed while the refresh was in flight (wrong PIN) changes nothing: the request is sent again', async () => {
+      const { server, api, session } = await adultSession();
+      const late = deferred<void>();
+      server.on('POST', '/auth/refresh', async () => {
+        await late.promise;
+        return makeTokens({ accessToken: fresh, refreshToken: undefined, profileId: null });
+      });
+      server.on('GET', '/auth/me', makeMe({ profile: null }));
+      server.on('POST', '/auth/profile', apiError(403, 'invalid_pin'));
+
+      const edit = api.profiles.update(IDS.kids, { name: 'Pippa' });
+      await waitFor(() => expect(server.callsTo('POST', '/auth/refresh')).toHaveLength(2));
+      const picked = await act(() => session.selectProfile(IDS.kids, { pin: '0000' }));
+      expect(picked).toMatchObject({ ok: false, reason: 'invalid_pin' });
+      late.resolve();
+
+      await expect(edit).resolves.toMatchObject({ id: IDS.kids, name: 'Pippa' });
+      expect(server.callsTo('PATCH', `/profiles/${IDS.kids}`).map((c) => c.headers.authorization)).toEqual([
+        `Bearer ${stale}`,
+        `Bearer ${fresh}`,
+      ]);
+      expect(deriveSession(session.getSnapshot())).toMatchObject({ needsProfile: true, isRestrictedProfile: false });
+    });
+
+    it('keeps the refusal when the refresh brings another account (another tab of this browser signed in as someone else)', async () => {
+      const { server, api, session } = await adultSession();
+      // Cookie mode: the tabs of a browser share one refresh cookie, so this tab's refresh can bring Bea's session.
+      slowRefusal(server).resolve();
+      server.on('POST', '/auth/refresh', makeTokens({ accessToken: beaToken, refreshToken: undefined, user: bea.user, profileId: null }));
+      server.on('GET', '/auth/me', (req) => (req.headers.authorization === `Bearer ${beaToken}` ? bea : makeMe()));
+
+      await expect(api.profiles.update(IDS.kids, { name: 'Pippa' })).rejects.toMatchObject({
+        status: 403,
+        details: RESTRICTED_PROFILE_DETAILS,
+      });
+      expect(server.callsTo('PATCH', `/profiles/${IDS.kids}`)).toHaveLength(1);
+      // The session follows the server, as after any refresh that brings another account.
+      await waitFor(() => expect(deriveSession(session.getSnapshot()).user?.id).toBe(IDS.otherUser));
+    });
+  });
 });
 
 describe('derived helpers', () => {
