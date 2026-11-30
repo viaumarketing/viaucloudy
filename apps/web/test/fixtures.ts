@@ -73,9 +73,19 @@ export function makeMe(
   };
 }
 
+/**
+ * The access token the server issues for `me`. JWT-shaped, because the clients read its `sub` / `pid` claims locally
+ * (they never verify it), e.g. before sending a request again; its first part names the profile so tests can tell
+ * tokens apart: `token-<profile id | none>.<claims>.sig`.
+ */
+export function accessTokenFor(me: Me): string {
+  const claims = btoa(JSON.stringify({ sub: me.user.id, ...(me.profile ? { pid: me.profile.id } : {}) }));
+  return `token-${me.profile?.id ?? 'none'}.${claims}.sig`;
+}
+
 export function makeTokens(me: Me): AuthTokens {
   return {
-    accessToken: `token-${me.profile?.id ?? 'none'}`,
+    accessToken: accessTokenFor(me),
     expiresIn: 900,
     user: me.user,
     profileId: me.profile?.id ?? null,

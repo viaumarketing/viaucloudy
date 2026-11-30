@@ -106,22 +106,29 @@ describe('api-client ↔ server (system, auth, profiles, devices)', () => {
   it('refreshes transparently (rotating the stored refresh token) when the access token is rejected', async () => {
     const api = makeClient(t.app, { platform: 'android', deviceName: 'Pixel' });
     const first = await api.auth.register({ email: 'a@example.com', password: 'correct horse battery' });
-    await api.http.tokens.set({ accessToken: 'expired-or-garbage', refreshToken: first.refreshToken! });
+    // The account's token with a broken signature: rejected (401), and sent again once refreshed (same account).
+    const rejected = withBrokenSignature(first.accessToken);
+    await api.http.tokens.set({ accessToken: rejected, refreshToken: first.refreshToken! });
     const me = await api.auth.me();
     expect(me.user.email).toBe('a@example.com');
     const stored = await api.http.tokens.get();
     expect(stored.refreshToken).not.toBe(first.refreshToken);
-    expect(stored.accessToken).not.toBe('expired-or-garbage');
+    expect(stored.accessToken).not.toBe(rejected);
 
     const explicit = await api.auth.refresh();
     expect(explicit.refreshToken).not.toBe(stored.refreshToken);
+
+    // A token whose account cannot be read is refreshed too, but the request is not sent again (fails closed).
+    await api.http.tokens.set({ accessToken: 'garbage', refreshToken: explicit.refreshToken! });
+    await expect(api.auth.me()).rejects.toMatchObject({ status: 401 });
+    expect((await api.auth.me()).user.email).toBe('a@example.com');
   });
 
   it('web app: refresh token lives in the httpOnly cookie, never in the token store', async () => {
     const web = makeClient(t.app, { platform: 'web', deviceName: 'Chrome on macOS' }, { cookieRefresh: true });
-    await web.auth.register({ email: 'w@example.com', password: 'correct horse battery' });
+    const registered = await web.auth.register({ email: 'w@example.com', password: 'correct horse battery' });
     expect((await web.http.tokens.get()).refreshToken).toBeNull();
-    await web.http.tokens.set({ accessToken: 'stale', refreshToken: null });
+    await web.http.tokens.set({ accessToken: withBrokenSignature(registered.accessToken), refreshToken: null });
     // 401 → cookie refresh → retry
     expect((await web.auth.me()).user.email).toBe('w@example.com');
     await web.auth.logout();
@@ -187,6 +194,9 @@ describe('api-client ↔ server (system, auth, profiles, devices)', () => {
     expect(relogin.user.email).toBe('reset@example.com');
   });
 });
+
+/** An access token the server rejects (401) that still names its account: the client may send a request again. */
+const withBrokenSignature = (token: string) => token.replace(/\.[^.]+$/, '.not-the-signature');
 
 async function fetchVia(app: App, url: string): Promise<string> {
   const res = await app.inject({ method: 'GET', url: new URL(url).pathname });

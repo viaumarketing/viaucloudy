@@ -4,7 +4,7 @@ import type { Device, DeviceCodeInfo } from '@viaucloudy/contracts';
 import { describe, expect, it } from 'vitest';
 import { emptyLegal, systemInfo } from '../../../test/billing-fixtures';
 import { FakeApi, Reply } from '../../../test/fake-api';
-import { IDS, kidsProfile, makeMe, makeProfile, teenProfile } from '../../../test/fixtures';
+import { accessTokenFor, IDS, kidsProfile, makeMe, makeProfile, teenProfile } from '../../../test/fixtures';
 import { setLocation } from '../../../test/navigation';
 import { renderApp } from '../../../test/render';
 import { AccountDetails, AccountSecurity } from './account-details';
@@ -200,10 +200,9 @@ describe('<ProfilesOverview>', () => {
   });
 
   describe('when the selected 18+ profile changed on another device meanwhile', () => {
-    // This tab's access token still names Robin (`token-<id>`, see makeTokens). The server refuses such a stale
-    // token on account routes (403 restricted_profile, failing closed); a refreshed token carries the session's
-    // current state.
-    const robinsToken = `Bearer token-${IDS.adult}`;
+    // This tab's access token still names Robin (see accessTokenFor). The server refuses such a stale token on
+    // account routes (403 restricted_profile, failing closed); a refreshed token carries the session's current state.
+    const robinsToken = `Bearer ${accessTokenFor(makeMe())}`;
     const restricted = () =>
       new Reply(403, {
         error: {
@@ -242,7 +241,7 @@ describe('<ProfilesOverview>', () => {
       expect(screen.queryByText(/not available on a restricted profile/)).not.toBeInTheDocument();
       expect(api.calls.filter((c) => c.method === 'PATCH').map((c) => c.authorization)).toEqual([
         robinsToken,
-        'Bearer token-none',
+        `Bearer ${accessTokenFor(makeMe({ profile: null }))}`,
       ]);
       // The tab follows the server: no profile selected, the list without Robin, every profile still manageable.
       expect(app.session.getSnapshot()).toMatchObject({ status: 'signedIn', me: { profile: null } });

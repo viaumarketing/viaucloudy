@@ -34,6 +34,8 @@ export function PinDialog({
       .then((result) => {
         if (result.ok) return;
         setPin('');
+        // A sign-out (or another selection) came meanwhile: it decides what is shown, nothing to report.
+        if (result.reason === 'superseded') return;
         setShake((n) => n + 1);
         setMessage(
           result.reason === 'rate_limited'

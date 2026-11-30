@@ -206,6 +206,8 @@ function PinDialog({
         setMessage('Couldn’t check the PIN. Check the connection and try again.');
       } else if (!result.ok) {
         setPin('');
+        // A sign-out (or another selection) came meanwhile: it decides what is shown, nothing to report.
+        if (result.reason === 'superseded') return;
         setMessage(
           result.reason === 'rate_limited'
             ? (rateLimitMessage(result.error, 'Too many wrong PINs. Wait a few minutes, then try again.') ?? 'Too many wrong PINs. Wait a few minutes, then try again.')

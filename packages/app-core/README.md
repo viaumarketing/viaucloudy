@@ -88,36 +88,80 @@ if (!isEntitled) return <ChoosePlan />;
 
 Actions on `useSessionStore()` (or the mutation hooks `useSignIn`, `useSignUp`, `useSignOut`, `useSelectProfile`):
 `bootstrap()`, `signIn({ email, password })`, `signUp({ email, password, displayName })`, `signOut()`,
-`selectProfile(id, { pin })` → `{ ok: true, me } | { ok: false, reason: 'pin_required' | 'invalid_pin' | 'rate_limited' }`,
+`selectProfile(id, { pin })` → `{ ok: true, me } | { ok: false, reason: 'pin_required' | 'invalid_pin' | 'rate_limited' | 'superseded' }`,
 `refreshMe()` (never rejects), `patchMe(fn)`. Bootstrap: web refreshes via the cookie then loads `/auth/me`; native
-uses the stored access token (refreshed transparently on 401) or the stored refresh token. A refresh that fails
-offline — or is answered 5xx / 429, e.g. by a reverse proxy while the server restarts — never signs anyone out; only a
-rejected refresh (401) does. A sign-in started while a sign-out is still revoking waits for it (the logout clears the
-stored tokens when it settles). Tokens stored or cleared while a refresh is in flight win over its answer: a profile
-switch, sign-in or sign-out made meanwhile is never undone by a refresh the server handled before it but answered
-last (in token mode its rotated refresh token is still kept).
+uses the stored access token (refreshed transparently on 401) or the stored refresh token. A refresh that fails —
+offline, or answered 5xx, 429 or another 4xx (e.g. a reverse proxy's 404 or 408 while the server restarts) — never
+signs anyone out and keeps the tokens (the request that needed it fails with its own error); only a refresh the server
+rejects does: 401, or 403 `account_disabled` (`isRefreshRejection` in the api-client). The same holds at startup:
+`/auth/me` answered with a 5xx, 429 or another 4xx shows `error` and keeps the stored sign-in for the retry; only a 401
+whose refresh was rejected, or 403 `account_disabled`, shows the sign-in. A sign-in started while a sign-out is still
+revoking waits for it (the logout clears the stored tokens when it settles). Tokens stored or cleared while a refresh
+is in flight win over its answer: a profile switch, sign-in or sign-out made meanwhile is never undone by a refresh the
+server handled before it but answered last (in token mode its rotated refresh token is still kept), also with an
+api-client `TokenStore` whose `get()` or `set()` is async: the api-client writes tokens one at a time, each from a read
+no other write has outdated.
+
+A profile selection stores its tokens only if nothing newer happened while its answer was on its way: after a
+sign-out, a sign-in or another selection (or the end of the session), or once other tokens were stored or cleared
+(`http.tokenGeneration`, taken before it is sent: also by a sign-in or sign-out started before it), it drops them and
+resolves `{ ok: false, reason: 'superseded' }`, with nothing to report — the newer change decides what is shown. The
+same holds when that change comes while the selection's `/auth/me` is on its way. So a selection answered late never
+sends the requests of an account signed in since as the previous one, never puts its access token next to the
+refresh token of a sign-in made meanwhile, and never leaves the profile picked after it (e.g. a kids profile) on its
+token. The server switched its session's profile all the same, possibly after the newer
+selection: unless the stored tokens are another account's, the client then refreshes its token right away
+(`http.resyncTokens()`, which counts as storing tokens: a request sent before is never sent again with the refreshed
+one) and follows what the server has selected — back to `needsProfile` if that is not the profile shown.
 
 The session always shows the profile the server serves: when a profile switch succeeded but `/auth/me` failed, or a
 token refresh brings another profile (web cookie mode: every tab shares one server session, so a profile picked in
 another tab arrives with this tab's next refresh), the session goes back to `needsProfile` instead of showing one
-profile while the catalog is served for another. `createAppClient` wires this (`onTokens` → `session.handleTokens`);
-for an api-client built elsewhere forward `onTokens` and `onSessionExpired` yourself.
+profile while the catalog is served for another. Tokens of another account (another tab signed in as someone else)
+reload `/auth/me`, and its answer is shown even when a change to the previous account's session lands while it is on
+its way (a `profile_required` patch, another re-read that fails, a profile selection that failed and stored nothing);
+when it cannot be read, the session goes to `error` (its retry loads the stored tokens' account) instead of showing
+the previous account. An answer is never shown for tokens that were replaced meanwhile. Until that `/auth/me` answer
+arrives the session still shows the previous account, while requests already go out with the stored tokens, the
+other account's: a change made from the previous account's screens in that moment (e.g. an account edit) is made as
+the other account. Where the tabs share a `BroadcastChannel`, a sign-out in one tab signs the others out first, so
+this only arises in a tab that missed that message (e.g. a browser without `BroadcastChannel`). Tokens a refresh brings while
+a sign-in or profile selection is in flight are checked once it has settled, also when it failed (e.g. the
+selection's own `401` refreshed into another account's session): another account is loaded, another profile goes back
+to `needsProfile`. `createAppClient` wires this (`onTokens` → `session.handleTokens`); for an api-client built
+elsewhere forward `onTokens` and `onSessionExpired` yourself.
 
 A stale token is replaced on its own as well. The server refuses an access token that names a profile deleted or
 PIN-locked on another device since (403 `forbidden` with `details.reason: 'restricted_profile'`, failing closed),
-also on account, billing and TV-code routes. While the session shows no restricted profile, such a refusal makes the
-client refresh the token once (the new one carries the session's current selection, usually none), reload
-`/auth/me` and send the request again, so a grown-up is never told "not available on a restricted profile" for a
-profile that is gone. If the re-read session shows a kids or teen profile, the refusal stands. A request is retried
-at most once, and refusals of the same token share one refresh while it is in flight. When that refresh fails without
-ending the session (offline, or answered 5xx / 429 while the server restarts), the next refusal tries again. A
-refused request is never sent again under another account or profile than it was sent for: when the session signed
-out or in, or another profile was picked, at any point from sending the request to the end of the recovery (also
-while the refusal was still on its way), or the refresh brought another account (cookie mode, another tab), the
-refusal stands. A profile selection that failed (wrong PIN) changes nothing and does not count. `createAppClient`
-wires this too (`recover` → `session.recoverRefusedProfile`; the api-client only asks while `http.tokenGeneration`,
-which every sign-in, profile switch and sign-out changes but a refresh does not, is the same as when the request was
-sent).
+also on account, billing and TV-code routes. While the session is signed in and shows no restricted profile (not
+while it is loading or in `error`: nothing tells such a refusal apart then), such a refusal makes the client refresh
+the token once (the new one carries the session's current selection, usually none), reload `/auth/me` and send the
+request again, so a grown-up is never told "not available on a restricted profile" for a profile that is gone. If
+the re-read shows a kids or teen profile, or fails, the refusal stands. A request is retried at most once, and
+refusals of the same token share one refresh while it is in flight. When that refresh fails without ending the
+session (offline, or answered 5xx, 429 or another 4xx while the server restarts), the next refusal tries again.
+`createAppClient` wires this too (`recover` → `session.recoverRefusedProfile`).
+
+The api-client sends a request again — after the refresh on a 401, and after such a recovery — under one rule: only
+while this client stored and cleared no other tokens since the request was sent (`http.tokenGeneration`, which every
+sign-in, profile switch, sign-out, explicit `auth.refresh()` and `http.resyncTokens()` changes; the transparent
+refresh on a 401 does not) and no sign-in, sign-out or profile selection started since is still on its way (the
+session runs each of its own through `http.changeIdentity()`: the server may serve the new identity before its answer
+arrives, and a token refreshed then would carry it), and only with an access token of the same account as the one it
+was sent with (the JWT `sub` of both, read locally, so the check never depends on `/auth/me` or any other request
+succeeding). If either token cannot be read, or the request went out without one, it is not sent again: the original
+error stands. So a request is never sent again for another account, and never after a sign-in, sign-out or profile
+switch made by this client since it was sent — counted from the moment that change is sent, so also while its own
+answer is still on its way, and also when it happened while the request's answer, or the refresh, was on its way. In
+cookie mode a profile of the same account picked in another tab is followed: the recovery re-reads `/auth/me`, the
+session shows that profile and the request is sent again as it, which the server checks again. A profile selection
+that failed (wrong PIN) changes nothing and does not count once it has settled. A 401 that arrives after the refresh
+of another request already replaced the token it was sent with is sent again with that token, under the same rule,
+without refreshing once more: requests sent together with an expired token cost one refresh, however late their 401s
+arrive. Only if that token is refused as well (it expired too meanwhile) does the request refresh, and is sent once
+more; a refresh that fails is reported (`onSessionExpired`) as after any 401. In all, one request is sent at most four
+times (twice more for 401s, once more after the recovery) and costs at most two refreshes (one for its 401, one in the
+recovery); every re-send follows a refusal the server gives before it acts on the request.
 
 TV sign-in by code:
 

@@ -96,9 +96,14 @@ export class AuthApi {
     return this.http.request<Me>('GET', '/auth/me');
   }
 
-  /** POST /auth/profile — select the active profile ("Who's watching?"); `pin` for locked profiles. */
-  async selectProfile(input: SelectProfileRequest): Promise<AuthTokens> {
-    return this.keep(await this.http.request<AuthTokens>('POST', '/auth/profile', { body: input }));
+  /**
+   * POST /auth/profile — select the active profile ("Who's watching?"); `pin` for locked profiles. `store: false`
+   * resolves the tokens without storing them, for a caller that stores them only if nothing newer happened while the
+   * answer was on its way (app-core's `SessionStore.selectProfile`: no sign-out, sign-in or other selection).
+   */
+  async selectProfile(input: SelectProfileRequest, options: { store?: boolean } = {}): Promise<AuthTokens> {
+    const tokens = await this.http.request<AuthTokens>('POST', '/auth/profile', { body: input });
+    return options.store === false ? tokens : this.keep(tokens);
   }
 
   /** POST /auth/password/forgot — always resolves `{ ok: true }` (no account enumeration). */

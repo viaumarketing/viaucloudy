@@ -41,10 +41,21 @@ both apps identical; align native modules with the installed Expo's `bundledNati
   profile deleted or PIN-locked on another device since), every app re-reads the session first and sends the request
   again (`createAppClient` wires `SessionStore.recoverRefusedProfile`): after such a change it continues without a
   profile, and a profile made kids or teen elsewhere gets the restricted view. If the token refresh for that fails
-  (offline, server restarting), the next refused request tries again; a refresh answered after the viewer picked
-  another profile never undoes that choice. A refused request is never sent again for another account or profile:
-  when the viewer signed out and in, or picked another profile, before the refusal arrived, it stands (a profile pick
-  that failed on a wrong PIN does not count).
+  (offline, server restarting), the next refused request tries again and the viewer stays signed in (only a refresh
+  the server rejects signs out, also when the app starts); a refresh answered after the viewer picked another profile
+  never undoes that choice. A request is never sent again for another account, and never after a sign-in, sign-out or
+  profile switch made on this device: when the viewer signed out and in, or picked another profile, before the answer
+  arrived — also while that sign-out or pick is still on its way — the refusal (or a `401`) stands (a profile pick that
+  failed on a wrong PIN does not count once it has failed). In a browser, a profile of the same account picked in
+  another tab is followed.
+- **A profile pick answered late** (e.g. a stalled connection) is dropped when the viewer signed out, signed in or
+  picked another profile meanwhile, also when a sign-in started just before it stored its tokens first
+  (`SessionStore.selectProfile` resolves `superseded`; every picker, PIN pad and the website's profile menu shows
+  nothing for it): its token never replaces the newer sign-in, and a kids profile picked after it never browses on its
+  token. The server switched the profile all the same: the app then fetches a new token, which says which profile the
+  server has selected, and goes back to "Who's watching?" if that is not the one shown. In a browser, an account or
+  profile that another tab switched to while a pick was on its way (also one that failed) is followed once the pick
+  settles.
 - **"Who's watching?" again** when a profile route answers 403 `profile_required` — a PIN was set on the profile
   from another device, which clears an 18+ profile's selection on every other device (`bindProfileRequired` and
   `leaveProfileOnProfileRequired` from app-core, for the catalog and the player). A device on a kids or teen profile

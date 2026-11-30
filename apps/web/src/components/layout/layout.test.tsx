@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { FakeApi } from '../../../test/fake-api';
@@ -93,6 +93,28 @@ describe('<WatchHeader>', () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Pip' }));
     await waitFor(() => expect(navigation.router.push).toHaveBeenCalledWith('/kids'));
     expect(fake.calls.find((c) => c.path === '/auth/profile')?.body).toEqual({ profileId: IDS.kids });
+  });
+
+  it('goes nowhere when a sign-out comes while the switch is on its way (the PIN page would pick it again)', async () => {
+    setLocation('/browse');
+    let release = () => undefined as void;
+    const answered = new Promise<void>((resolve) => (release = resolve));
+    const fake = new FakeApi()
+      .on('GET', '/profiles', () => [makeProfile(), kidsProfile()])
+      .on('POST', '/auth/profile', async () => {
+        await answered;
+        return makeTokens(makeMe({ profile: kidsProfile() }));
+      });
+    const { session, queryClient } = renderApp(<WatchHeader />, { me: makeMe(), api: fake });
+    await userEvent.click(await screen.findByRole('button', { name: /profile menu/i }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Pip' }));
+    await waitFor(() => expect(fake.calls.some((c) => c.path === '/auth/profile')).toBe(true));
+    await act(() => session.signOut()); // e.g. in another tab
+    release();
+    // The selection resolves `superseded`: the sign-out decides what is shown.
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+    expect(navigation.router.push).not.toHaveBeenCalled();
+    expect(session.getSnapshot()).toEqual({ status: 'signedOut', reason: 'signed_out' });
   });
 
   it('offers the admin dashboard to staff', async () => {

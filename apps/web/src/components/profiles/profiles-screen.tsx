@@ -56,6 +56,8 @@ export function ProfilesScreen({ next, manage: initialManage = false, selectId }
     try {
       const result = await select.mutateAsync({ profileId: profile.id, pin });
       if (!result.ok) {
+        // A sign-out (or another selection) came meanwhile: it decides what is shown.
+        if (result.reason === 'superseded') return 'superseded';
         if (result.reason === 'pin_required' && !pin) setPinFor(profile);
         // 429: the 15-minute window or the daily cap (the server's message says which, and how to reset it).
         const limited = result.reason === 'rate_limited' ? rateLimitMessage(result.error, 'Too many wrong PINs. Try again later.') : null;

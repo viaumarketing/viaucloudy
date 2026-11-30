@@ -18,10 +18,13 @@ import { routes } from '@/lib/routes';
 
 export const PIN_LENGTH = 4;
 
-/** `error`: the request failed for another reason (network, server) — the caller has reported it. */
-export type PinOutcome = 'ok' | 'invalid_pin' | 'rate_limited' | 'pin_required' | 'error';
+/**
+ * `error`: the request failed for another reason (network, server) — the caller has reported it. `superseded`: a
+ * sign-out (or another selection) came while the PIN was checked; it decides what is shown, nothing to report.
+ */
+export type PinOutcome = 'ok' | 'invalid_pin' | 'rate_limited' | 'pin_required' | 'error' | 'superseded';
 /** A failed outcome with the text to show (e.g. the server's 429: which limit, and how long to wait). */
-export type PinFailure = { outcome: Exclude<PinOutcome, 'ok'>; message: string };
+export type PinFailure = { outcome: Exclude<PinOutcome, 'ok' | 'superseded'>; message: string };
 
 export interface PinDialogProps {
   profile: Profile | null;
@@ -30,7 +33,7 @@ export interface PinDialogProps {
   onSubmit: (pin: string) => Promise<PinOutcome | PinFailure>;
 }
 
-const MESSAGES: Record<Exclude<PinOutcome, 'ok'>, string> = {
+const MESSAGES: Record<Exclude<PinOutcome, 'ok' | 'superseded'>, string> = {
   invalid_pin: 'That PIN is not right. Try again.',
   pin_required: 'Enter the 4-digit PIN.',
   rate_limited: 'Too many wrong PINs. Try again later.',
@@ -59,7 +62,8 @@ export function PinDialog({ profile, onOpenChange, onSubmit }: PinDialogProps) {
     setError(null);
     try {
       const result = await onSubmit(value);
-      if (result !== 'ok') {
+      if (result === 'superseded') setPin('');
+      else if (result !== 'ok') {
         setError(typeof result === 'string' ? MESSAGES[result] : result.message);
         setPin('');
         inputRef.current?.focus();

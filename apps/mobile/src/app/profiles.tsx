@@ -65,6 +65,8 @@ export default function ProfilesScreen() {
         setPicked(profile.id);
         return null;
       }
+      // A sign-out (or another selection) came meanwhile: it decides what is shown, nothing to report.
+      if (result.reason === 'superseded') return null;
       if (result.reason === 'pin_required' && !pin) {
         setPinFor(profile);
         return null;

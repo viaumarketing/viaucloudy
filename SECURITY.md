@@ -159,9 +159,12 @@ A PIN set on an 18+ profile, or deleting one, does **not** take staff rights awa
 open. Only their sign-in tokens that still name that profile are refused (for up to 15 minutes). Those devices are
 back at "Who's watching?", which counts as a grown-up's sign-in, so their next token (the website and apps fetch one
 on their own) has full staff rights again. A request refused for such a token is sent once more with the new token,
-but never for another account or profile than it was sent for: when the device signed out and in, or switched
-profile, before the refusal arrived, the refusal stands. To take admin access away from a device, sign it out under
-**Account → Devices** of that staff account, or change its password, which signs out every other device.
+but never for another account (the clients compare the account named by both tokens on the device, without asking
+the server), and never after a sign-in, sign-out or profile switch made on that device since the request was sent,
+also while that change is still on its way: the refusal stands then. In a browser, a profile of the same account
+picked in another tab is followed, and the server checks the request again for it. To take admin access away from a
+device, sign it out under **Account → Devices** of that staff account, or change its password, which signs out every
+other device.
 
 Admin changes are written to the audit log (**Admin → Audit log**). Give the admin role only to people you would
 trust with your customer list and your revenue.
@@ -250,6 +253,12 @@ These are known and accepted, by design or as normal for this kind of software:
 - **Updates come by version tag:** `install.sh` and `update.sh` download images by tag (not by digest) and the
   one-line installer runs without a checksum. The release download carries `SHA256SUMS.txt`, and the images carry
   build provenance and an SBOM.
+- **A browser tab that missed another tab's sign-out.** The tabs of a browser share one sign-in, and a sign-out in
+  one tab signs the others out (`BroadcastChannel`). A tab that missed that message (e.g. a browser without
+  `BroadcastChannel`) learns that another tab signed in as someone else with its next token refresh. Until it has
+  re-read who is signed in (one request), it still shows the previous account while its requests already go out as
+  the new one: a change made from the previous account's page in that moment (e.g. an account edit) is made as the
+  account signed in in the other tab.
 - **Samsung / LG apps need `CORS_ORIGINS=null,file://`.** That also lets sandboxed web pages call the API, but only
   with credentials they hold themselves: the website's sign-in cookie is never sent to them. This browser
   behaviour was tested in Chromium only.

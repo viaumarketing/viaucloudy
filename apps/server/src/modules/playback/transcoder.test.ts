@@ -288,17 +288,20 @@ describe('TranscodeManager', () => {
       longClip = await createSampleVideo(path.join(dir, 'long.mkv'), { durationSec: 120, width: 320, height: 180 });
     }, 60_000);
 
-    /** Every segment-like file below a session folder, by job folder. */
-    async function filesOf(sessionId: string): Promise<{ total: number; jobs: Record<string, number> }> {
+    /**
+     * The segment numbers of every segment-like file below a session folder, by encoder (job folder `j1`, `j2`, … in
+     * the order they started); `newest` is the running encoder's number (0 when there is none yet).
+     */
+    async function filesOf(sessionId: string): Promise<{ total: number; newest: number; jobs: Record<number, number[]> }> {
       const root = path.join(dir, 'transcode', sessionId, 'v0');
-      const jobs: Record<string, number> = {};
+      const jobs: Record<number, number[]> = {};
       let total = 0;
       for (const job of await readdir(root).catch(() => [] as string[])) {
-        const n = (await readdir(path.join(root, job)).catch(() => [] as string[])).filter((f) => /\.(ts|m4s)(\.tmp)?$/.test(f)).length;
-        jobs[job] = n;
-        total += n;
+        const names = (await readdir(path.join(root, job)).catch(() => [] as string[])).filter((f) => /\.(ts|m4s)(\.tmp)?$/.test(f));
+        jobs[Number(job.slice(1))] = names.map((name) => Number.parseInt(name, 10));
+        total += names.length;
       }
-      return { total, jobs };
+      return { total, newest: Math.max(0, ...Object.keys(jobs).map(Number)), jobs };
     }
 
     it('a fast remux seeked back and forth keeps only a window of segments on disk', async () => {
@@ -313,20 +316,32 @@ describe('TranscodeManager', () => {
         waitWindowSegments: window,
       });
       const p = plan({ mode: 'remux', input: longClip, sourceContainer: 'matroska', segments: uniformSegments(120, 2), video: { ...plan().video, action: 'copy' } });
-      // The bound: the window around the playhead (kept segments of the replaced encoder, plus the new one's
-      // copies until they are recognised as duplicates) and what an encoder completes between two 200 ms checks.
-      // Without the clean-up every seek leaves a whole run behind: hundreds of files after these 12 seeks.
-      const bound = (behind + ahead + window + 1) * 2 + 12;
+      // What replaced encoders leave behind is what the clean-up bounds. Of the encoder a seek replaces, only its
+      // segments in the window around the new playhead stay, at once; the window kept at the previous seek stays until
+      // the next housekeeping (every second) drops what left it; one file per segment (a later copy is deleted as a
+      // duplicate). Without the clean-up every seek leaves a whole run behind: hundreds of files after these 12 seeks.
+      // The running encoder's own files are not counted: how far it gets before the throttle pauses it (checked every
+      // 200 ms) depends on the machine's load (a loaded test machine let it write 40-odd segments), not on the clean-up.
+      const leftoverBound = (behind + ahead + window + 1) * 2;
       let peak = 0;
+      const outsideWindow: string[] = [];
       const targets = [58, 2, 50, 10, 44, 16, 38, 22, 33, 27, 59, 0];
       for (const index of targets) {
+        const before = (await filesOf(p.sessionId)).newest;
         expect(await m.getSegment(p, index)).toContain(`${String(index).padStart(5, '0')}.ts`);
         for (let i = 0; i < 6; i++) {
           await new Promise((r) => setTimeout(r, 250));
-          peak = Math.max(peak, (await filesOf(p.sessionId)).total);
+          const { total, newest, jobs } = await filesOf(p.sessionId);
+          peak = Math.max(peak, total - (jobs[newest]?.length ?? 0));
+          // The seek replaced encoder `before` (unless that one could serve it): nothing of it outside the window.
+          if (before === 0 || newest === before) continue;
+          for (const n of jobs[before] ?? []) {
+            if (n < index - behind || n > index + ahead + window) outsideWindow.push(`j${before}/${n} after the seek to ${index}`);
+          }
         }
       }
-      expect(peak).toBeLessThanOrEqual(bound);
+      expect(outsideWindow).toEqual([]);
+      expect(peak).toBeLessThanOrEqual(leftoverBound);
       // Replaced encoders' folders are gone once nothing in them is needed any more.
       const { jobs } = await filesOf(p.sessionId);
       expect(Object.keys(jobs).length).toBeLessThanOrEqual(2);

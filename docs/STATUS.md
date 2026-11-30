@@ -33,7 +33,7 @@ On this page: [Summary](#summary) · [Checks that ran](#checks-that-ran) ·
 |---|---|---|
 | Type checks of all 9 workspace packages | pass | `pnpm -r --if-present typecheck` |
 | Server tests (Vitest, real PostgreSQL 16 and real ffmpeg 6.1) | 1,023 tests in 71 files pass | `pnpm --filter @viaucloudy/server test` |
-| Web, app and shared-package tests | 1,194 tests in 80 files pass (web 529, app-core 283, design tokens 113, TV 92, Samsung / LG 90, phone and tablet 70, API client 17) | `pnpm -r --if-present --filter '!@viaucloudy/server' test` |
+| Web, app and shared-package tests | 1,264 tests in 80 files pass (web 531, app-core 329, design tokens 113, TV 92, Samsung / LG 90, phone and tablet 70, API client 39) | `pnpm -r --if-present --filter '!@viaucloudy/server' test` |
 | Production builds | `next build` of the website, `expo export` (Android and iOS) of both Expo apps, `vite build` and the `.wgt` / `.ipk` packages of the Samsung / LG app, the server bundle | [CI.md](CI.md#ci), [APPS.md](APPS.md) |
 | Demo stack end to end | `scripts/dev-stack.sh check`: health, home rows, artwork, direct play and a 480p transcode, Kids filtering, PIN lock, a lapsed account | [DEMO.md](DEMO.md) |
 | Browser runs | Playwright (Chromium) against demo stacks: storefront, account pages, watch app, player and admin at desktop and phone widths; the phone app's web preview at phone and tablet sizes; both TV apps' previews at 1920 × 1080 driven only by the keyboard; the packaged webOS app from `file://` | [APPS.md](APPS.md) lists the TV runs |
@@ -70,6 +70,43 @@ builds and deployment-file checks on every pull request.
   sent again as that account or profile, while a profile pick that failed on a wrong PIN no longer blocks the retry);
   checked live on a demo stack (API calls as the owner and as `family@` made an admin, and the dashboard in
   Chromium).
+- **Sending a request again** (clients, after reviews of the follow-up above): the api-client applies one rule to both
+  of its re-sends, after the refresh on a `401` and after the restricted-profile recovery. A request goes out again
+  only if the device stored no other tokens since it was sent (no sign-in, sign-out or profile switch, also not while
+  the answer or the refresh was on its way), has no sign-in, sign-out or profile switch started since still on its
+  way (the server may serve the new profile before its answer arrives, and a refreshed token would carry it), and only
+  with a token of the same account (the `sub` of both tokens, read on the device, so a failed `/auth/me` can no longer
+  let it through as another account); a token that cannot be read, or none, means no re-send. One request is sent at
+  most four times and costs at most two refreshes, each re-send after a refusal the server gives before acting. A `401` answered after such a change no longer refreshes the new sign-in and sends the
+  request as it. A session whose tokens turn out to be another account's (a browser tab's shared cookie) no longer
+  keeps showing the previous account when `/auth/me` fails, nor when its answer lands after another change to the
+  session (a `profile_required` patch, a later re-read that failed, a profile pick that failed), nor when the refresh
+  that brings them comes during a profile pick (e.g. the pick's own `401`); it never shows an answer for tokens
+  replaced meanwhile. A refresh answered with a `4xx` other than `401` or `403 account_disabled` (e.g. a proxy's `404`
+  or `408` while the server restarts) no longer signs the device out, and neither does such an answer to `/auth/me` at
+  startup (e.g. `429`). Requests sent together with an expired token cost one refresh, however late their `401`s
+  arrive (each later one used to refresh and rotate the token again); one whose `401` arrives so late that the
+  replacement token has expired too refreshes then, and a rejected refresh signs out as after any `401`. With a token
+  store whose reads or writes are async, a sign-out or sign-in made while a refresh stores its answer is no longer
+  undone, nor is the refresh token a late refresh rotated put back by a profile switch that read the store before it
+  (the api-client writes tokens one at a time). A profile pick answered after the device signed out, signed in or
+  picked another profile is dropped (`superseded`; the pickers, PIN pads and the website's profile menu show nothing
+  for it — the menu used to open the PIN page, which picked the dropped profile again), and so is one answered after a
+  sign-in started before it stored its tokens (its access token used to land next to the new sign-in's refresh token,
+  whose refresh then let a kids screen's request through without a profile). The device then re-reads which profile
+  the server has selected (it may have handled the dropped pick last) and follows it: before, its token replaced the
+  newer one, so a newly signed-in account's requests could go out as the previous account, or a kids profile picked
+  after it browsed on the earlier pick's adult token. A refusal arriving while the session is loading
+  or could not be loaded no longer refreshes the token. In a browser, a profile of the same account picked in another
+  tab is followed (the server checks the request again); a tab that missed another tab's sign-out sends its requests
+  as the account signed in there until it has re-read the session (accepted, see
+  [SECURITY.md](../SECURITY.md#accepted-limits)). Covered by api-client, app-core and website tests and the server's
+  api-client test; not re-checked live.
+- **Seek-storm test (media-1):** the server test that seeks a fast remux back and forth now bounds what replaced
+  encoders leave on disk, and checks that the encoder each seek replaces keeps nothing outside the window around the
+  new playhead. It used to bound every file, the running encoder's included, and failed now and then on a busy
+  machine, where that encoder gets further before the throttle pauses it (44 files against a bound of 32 in one full
+  run; reproduced with a busy event loop). The transcoder itself is unchanged.
 - **Retry-After for the Samsung / LG apps:** CORS exposes the header (`Access-Control-Expose-Headers`), so a
   `429` on the TV says how long to wait (checked live with the packaged-style build loaded from `file://`).
 - **`API_DOCS=false`** switches the public API reference (`/api/docs`, `/api/docs/json`) off; on by default

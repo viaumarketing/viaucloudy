@@ -56,7 +56,8 @@ export function ProfilesScreen() {
         onSuccess: (result) => {
           if (result.ok) done();
           else if (result.reason === 'pin_required') setPinFor(profile);
-          else setError(failureMessage(result));
+          // `superseded`: a sign-out came meanwhile and decides what is shown, nothing to report.
+          else if (result.reason !== 'superseded') setError(failureMessage(result));
         },
         onError: () => setError('Couldn’t switch to that profile. Check the connection and try again.'),
       },
@@ -118,7 +119,7 @@ export function ProfilesScreen() {
   );
 }
 
-function failureMessage(result: Extract<SelectProfileResult, { ok: false }>): string {
+function failureMessage(result: Exclude<Extract<SelectProfileResult, { ok: false }>, { reason: 'superseded' }>): string {
   return result.reason === 'rate_limited'
     ? (rateLimitMessage(result.error, 'Too many tries. Wait a minute, then try again.') ?? 'Too many tries. Wait a minute, then try again.')
     : 'That PIN isn’t right.';

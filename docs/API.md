@@ -51,6 +51,15 @@ Each domain section names its owning server module (`apps/server/src/modules/<mo
   - The web app sends header `X-Client: web`; the server then sets the refresh token as an httpOnly,
     `SameSite=Lax`, `Secure` (when PUBLIC_URL is https) cookie `vc_refresh` scoped to path `/api/v1/auth`,
     and omits it from JSON bodies. `POST /auth/refresh` reads the cookie when the body has no token.
+  - Only a refresh answered `401`, or `403 account_disabled`, ends a session in the api-client (it clears the stored
+    tokens, `isRefreshRejection`); offline, `5xx`, `429` or any other `4xx` (e.g. a reverse proxy's `404` or `408`
+    while the server restarts) keeps them for the next attempt, and the request that needed the refresh fails with its
+    own error. App-core's session applies the same rule to `/auth/me` at startup. A `401` that arrives after another
+    request's refresh already replaced the token is sent again with the new token, without a second refresh (under
+    the rule for sending a request again, see **Restricted profile sessions**); only if the new token is refused as
+    well (it expired too meanwhile) does it refresh, and a failed refresh is handled as after any `401`. With the
+    restricted-profile recovery below, one request is sent at most four times and costs at most two refreshes; each
+    re-send follows a refusal the server gives before acting.
 - **Profile selection**: `POST /auth/profile` returns a new access token whose `pid` is the selected profile.
   The session remembers the profile so refreshed tokens keep it. Setting or changing the PIN of an 18+ profile
   (`PUT /profiles/{id}/pin`) clears that selection on the account's other sessions: their next refresh carries
@@ -74,12 +83,16 @@ Each domain section names its owning server module (`apps/server/src/modules/<mo
   session no longer has selected, counts as restricted until the client refreshes. The refreshed token carries the
   session's current state, usually no profile, and with it the account's full rights (staff rights included): a PIN
   or a deletion takes the other devices off that 18+ profile, not off the account; only signing a device out does
-  that. Clients built with app-core's `createAppClient` refresh on their own: while the session shows no restricted
-  profile, such a 403 refreshes the token once, reloads `/auth/me` and sends the request again
+  that. Clients built with app-core's `createAppClient` refresh on their own: while the session is loaded and shows
+  no restricted profile, such a 403 refreshes the token once, reloads `/auth/me` and sends the request again
   (`SessionStore.recoverRefusedProfile`; when that refresh fails offline or while the server restarts, the next such
-  403 tries again); if the session then shows a kids or teen profile, the 403 stands. So does a 403 answered after
-  the device signed out or in, or switched profile, since the request was sent: a refused request is never sent
-  again for another account or profile than it was sent for (`HttpClient.tokenGeneration`). Setting a
+  403 tries again); if the re-read shows a kids or teen profile, or fails, the 403 stands. The api-client sends a
+  request again (after this, or after refreshing on a `401`) only with an access token of the same account as the
+  one it was sent with (the `sub` claim of both, read on the device) and only if the device stored no other tokens
+  since (`HttpClient.tokenGeneration`) and has no sign-in, sign-out or profile switch started since still on its way
+  (`HttpClient.changeIdentity`): never for another account, and never after a sign-in, sign-out or profile switch
+  made by this client, counted from the moment it is sent. In a browser, a profile of the same account picked in
+  another tab is followed (the tabs share one session); the server checks the request again for it. Setting a
   PIN on a restricted profile, and deleting one, signs out every other session that has it selected (its tokens
   answer 401 at once), so that device cannot refresh into a profile-less session; sessions on a deleted 18+ profile
   just fall back to "no profile selected". Clients hide the management controls when

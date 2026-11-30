@@ -188,6 +188,29 @@ describe('ProfilesScreen', () => {
     expect(navigation.router.replace).not.toHaveBeenCalled();
   });
 
+  it('reports nothing for an unlock answered after a sign-out (its tokens are dropped)', async () => {
+    const { api, session } = setup();
+    let release = () => undefined as void;
+    const answered = new Promise<void>((resolve) => (release = resolve));
+    api.on('POST', '/auth/profile', async () => {
+      await answered;
+      return makeTokens(makeMe({ profile: lockedProfile() }));
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Quinn, locked' }));
+    const dialog = await screen.findByRole('dialog', { name: /profile lock is on/i });
+    const pin = within(dialog).getByLabelText(/4-digit pin for quinn/i);
+    await waitFor(() => expect(pin).toHaveFocus());
+    await userEvent.keyboard('2468');
+    await waitFor(() => expect(pin).toHaveAttribute('aria-busy', 'true'));
+    await session.signOut(); // e.g. in another tab
+    release();
+    await waitFor(() => expect(pin).not.toHaveAttribute('aria-busy', 'true'));
+    expect(pin).toHaveValue('');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(/^$/); // no message
+    expect(navigation.router.replace).not.toHaveBeenCalled();
+    expect((await session.api.http.tokens.get()).accessToken).toBeNull();
+  });
+
   it('selects a profile once even when its tile is clicked twice', async () => {
     const { api, setMe } = setup();
     let release = () => undefined as void;

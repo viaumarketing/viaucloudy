@@ -51,8 +51,10 @@ export function ProfileMenu() {
       {
         onSuccess: (result) => {
           if (result.ok) router.push(watchHome(result.me.profile?.isKids ?? false));
-          // Locked profile (or throttled): the profile page asks for the PIN.
-          else router.push(withParams(routes.profiles, { select: id }));
+          // Locked profile (or throttled): the profile page asks for the PIN. Not for `superseded` (a sign-out or
+          // another selection came meanwhile and decides what is shown): that page would pick this profile again.
+          else if (result.reason === 'pin_required' || result.reason === 'rate_limited')
+            router.push(withParams(routes.profiles, { select: id }));
         },
         onError: (err) => error('Could not switch profile', describeError(err).message),
       },

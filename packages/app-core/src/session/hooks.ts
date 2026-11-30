@@ -46,7 +46,9 @@ export interface SelectProfileVariables {
 
 /**
  * Profile picker / PIN pad. Resolves `{ ok: false, reason: 'pin_required' | 'invalid_pin' | 'rate_limited' }`
- * for PIN problems (no error state), rejects for anything else.
+ * for PIN problems (no error state), and `{ ok: false, reason: 'superseded' }` — nothing to report — when a sign-out,
+ * sign-in or another selection came while it was on its way (see `SessionStore.selectProfile`); rejects for anything
+ * else.
  */
 export function useSelectProfile() {
   const session = useSessionStore();

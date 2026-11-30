@@ -245,8 +245,10 @@ export async function seedExternalSubtitle(t: TestContext, mediaFileId: string, 
   return row!;
 }
 
-/** ffprobe of an HLS segment: stream codecs + start times. */
-/** `videoEnd`: where the video stream ends (its start plus its duration), i.e. where the next segment should start. */
+/**
+ * ffprobe of an HLS segment: stream codecs + start times. `videoEnd`: where the video stream ends (its start plus its
+ * duration), i.e. where the next segment should start.
+ */
 export async function probeSegment(file: string): Promise<{ codecs: string[]; videoStart: number; videoEnd: number; formatName: string; duration: number }> {
   const { stdout } = await run(process.env.FFPROBE_PATH ?? 'ffprobe', [
     '-v', 'error', '-show_entries', 'format=format_name,duration:stream=codec_type,codec_name,start_time,duration', '-of', 'json', file,
