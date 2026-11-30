@@ -1,0 +1,22 @@
+.person-header {
+  display: flex;
+  align-items: center;
+  margin-bottom: 24px;
+}
+.person-header p {
+  margin: 8px 0 0;
+}
+.person-header-photo {
+  width: 180px;
+  height: 180px;
+  border-radius: 90px;
+  overflow: hidden;
+  margin-right: 44px;
+  flex: none;
+}
+.person-header-photo .artwork {
+  border-radius: 90px;
+}
+.person-scroll {
+  height: 800px;
+}

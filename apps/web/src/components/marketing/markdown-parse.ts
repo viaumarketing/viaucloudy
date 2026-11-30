@@ -191,7 +191,25 @@ class InlineParser {
       if (j - i > 2000) break; // labels are short; do not scan whole documents per bracket
     }
     if (end === -1 || src[end + 1] !== '(') return null;
-    const close = this.find('paren', ')', end + 2);
+    // The destination may contain balanced parentheses (`(https://x.test/a_(b))`, `alert(1)`).
+    let close = -1;
+    let parens = 0;
+    for (let j = end + 2; j < src.length && j - end < 2048; j++) {
+      const c = src[j];
+      if (c === '\\') {
+        j++;
+        continue;
+      }
+      if (c === '\n' && src[j + 1] === '\n') break;
+      if (c === '(') parens++;
+      else if (c === ')') {
+        if (parens === 0) {
+          close = j;
+          break;
+        }
+        parens--;
+      }
+    }
     if (close === -1) return null;
     const label = src.slice(i + 1, end);
     // `(url "title")` — titles are dropped.
@@ -220,7 +238,10 @@ class InlineParser {
     if (close === -1 || close - i > 2048) return null;
     const inner = src.slice(i + 1, close);
     if (/\s/.test(inner)) return null;
-    const href = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inner) ? safeHref(`mailto:${inner}`) : safeHref(inner);
+    // CommonMark autolinks are absolute URIs (`<https://…>`) or email addresses; `</p>` and friends stay text.
+    const isEmail = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(inner);
+    if (!isEmail && !/^[a-z][a-z0-9+.-]{1,31}:/i.test(inner)) return null;
+    const href = isEmail ? safeHref(`mailto:${inner}`) : safeHref(inner);
     if (!href || this.inLink) return null;
     this.push({ type: 'link', href, children: [{ type: 'text', value: inner.replace(/^mailto:/i, '') }] });
     return close + 1;

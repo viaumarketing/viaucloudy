@@ -1,0 +1,73 @@
+.search-page {
+  display: flex;
+  padding-top: 72px;
+  padding-right: 56px;
+}
+.search-input {
+  width: 700px;
+  flex: none;
+  margin-right: 64px;
+}
+.search-keyboard {
+  margin-top: 36px;
+}
+.search-results {
+  flex: 1;
+  position: relative;
+  height: 1008px;
+}
+.search-scroll {
+  height: 1008px;
+  overflow: hidden;
+  margin: 0 -40px;
+  padding: 0 40px 160px;
+}
+.search-heading {
+  display: flex;
+  align-items: center;
+  height: 64px;
+  margin-bottom: 20px;
+}
+.search-heading > * + * {
+  margin-left: 20px;
+}
+.search-suggestions {
+  margin-bottom: 32px;
+}
+.chip {
+  height: 56px;
+  padding: 0 26px;
+  display: flex;
+  align-items: center;
+  border-radius: 28px;
+  --ring-radius: 28px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 24px;
+  font-weight: 600;
+  transition: transform 140ms var(--tv-ease);
+}
+.chip.is-focused {
+  background: #fff;
+  color: var(--vc-bg);
+  transform: scale(1.05);
+}
+.search-empty {
+  padding-top: 64px;
+  color: var(--vc-text-muted);
+}
+.search-empty p {
+  margin: 16px 0 0;
+}
+.search-empty .t-body-lg {
+  color: var(--vc-text);
+  font-weight: 600;
+}
+.search-people {
+  margin-top: 48px;
+}
+.search-people h2 {
+  margin-bottom: 24px;
+}
+.search-message > * + * {
+  margin-top: 24px;
+}

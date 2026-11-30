@@ -8,11 +8,14 @@ export interface EmptyStateProps {
   /** Primary call to action (button or link). */
   action?: ReactNode;
   size?: 'sm' | 'md' | 'lg';
+  /** 1 when the state is the whole page (its only heading); 2 inside a page section. */
+  headingLevel?: 1 | 2 | 3;
   className?: string;
 }
 
 /** "Nothing here yet" panel with an optional call to action. */
-export function EmptyState({ icon, title, description, action, size = 'md', className }: EmptyStateProps) {
+export function EmptyState({ icon, title, description, action, size = 'md', headingLevel = 2, className }: EmptyStateProps) {
+  const Heading = `h${headingLevel}` as const;
   return (
     <div
       className={cn(
@@ -26,9 +29,9 @@ export function EmptyState({ icon, title, description, action, size = 'md', clas
           {icon}
         </div>
       )}
-      <h2 className={cn('font-display font-bold text-fg', size === 'lg' ? 'text-2xl' : 'text-lg')}>
+      <Heading className={cn('font-display font-bold text-fg', size === 'lg' ? 'text-2xl' : 'text-lg')}>
         {title}
-      </h2>
+      </Heading>
       {description && <p className="max-w-md text-sm text-muted">{description}</p>}
       {action && <div className="mt-2 flex flex-wrap items-center justify-center gap-3">{action}</div>}
     </div>

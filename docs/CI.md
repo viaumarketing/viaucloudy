@@ -21,6 +21,7 @@ the smallest permissions they need (read-only everywhere, `packages: write` only
 | **Server tests & build** | the server's Vitest suite against a real PostgreSQL 16 service container and the real `ffmpeg`/`ffprobe` (installed with apt); then the production bundle (`tsup`) and a check that the SQL migrations in `apps/server/drizzle` match the schema (a warning here, a hard failure at release time) |
 | **Package & web unit tests** | `pnpm -r --if-present --filter '!@viaucloudy/server' test` - the shared packages, the web app, and any package added later (`packages/app-core`, `apps/mobile`, ...) are picked up automatically |
 | **Web build** | `next build` of `apps/web` (with the Next.js build cache) and a check that the standalone server was produced |
+| **App bundles** | the JavaScript bundles of the Expo apps for Android and iOS (`expo export` of `apps/mobile`, and of `apps/tv` with `EXPO_TV=1`) and the `vite build` of the Samsung / LG app (`apps/tv-web`); the native builds run on EAS ([APPS.md](APPS.md)) |
 | **Deploy files** | what NAS owners run: `shellcheck` of the helper, entrypoint and CI scripts; `docker compose config` for all 64 add-on combinations (with and without the tunnel profile); `caddy validate` of the Caddyfile (LAN and own-domain setups); a test run of the release bundle script |
 
 All jobs share `.github/actions/setup-workspace`: pnpm from the `packageManager` field of `package.json`,
@@ -35,6 +36,8 @@ pnpm -r --if-present typecheck
 TEST_DATABASE_ADMIN_URL=postgres://postgres:postgres@localhost:5432/postgres pnpm --filter @viaucloudy/server test
 pnpm -r --if-present --filter '!@viaucloudy/server' test
 pnpm --filter @viaucloudy/web build
+pnpm --filter @viaucloudy/mobile export:android && pnpm --filter @viaucloudy/tv export:android
+pnpm --filter @viaucloudy/tv-web build
 .github/scripts/check-migrations.sh warn     # leaves any generated migration in apps/server/drizzle
 shellcheck -x deploy/scripts/*.sh deploy/docker/server/entrypoint.sh deploy/docker/smoke-stack.sh .github/scripts/*.sh
 .github/scripts/build-deploy-bundle.sh 0.0.0-test /tmp/bundle

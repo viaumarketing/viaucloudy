@@ -1,20 +1,8 @@
 import type { Metadata } from 'next';
-import { PlaceholderPage } from '@/components/layout/placeholder-page';
+import { ProfilesOverview } from '@/components/account/profiles-overview';
 
-export const metadata: Metadata = { title: 'Profiles' };
+export const metadata: Metadata = { title: 'Profiles', robots: { index: false } };
 
-export default function Page() {
-  return (
-    <PlaceholderPage
-      title={'Profiles & parental controls'}
-      description={
-        'Per-profile settings: maturity rating, profile lock (PIN), language, subtitles and autoplay preferences.'
-      }
-      apis={[
-        'GET /profiles → useProfiles()',
-        'PATCH /profiles/{id} → useUpdateProfile()',
-        'PUT /profiles/{id}/pin → useSetProfilePin()',
-      ]}
-    />
-  );
+export default function AccountProfilesPage() {
+  return <ProfilesOverview />;
 }

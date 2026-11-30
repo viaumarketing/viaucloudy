@@ -1,22 +1,24 @@
 import type { Metadata } from 'next';
-import { PlaceholderPage } from '@/components/layout/placeholder-page';
+import { parseCatalogType, parseSort } from '@/components/catalog/browse-params';
+import { GenreView } from '@/components/catalog/genre-view';
+import { firstParam } from '@/lib/routes';
 
 export const metadata: Metadata = { title: 'Genre' };
 
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+export default async function Page({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
   return (
-    <PlaceholderPage
-      title={'Genre'}
-      description={
-        'All titles in one genre as a poster grid with sorting (recently added, A–Z, year, popularity).'
-      }
-      apis={['GET /catalog/browse?genre=… → useBrowse()', 'GET /catalog/genres → useGenres()']}
-      className="pt-28 sm:pt-32"
-    >
-      <p className="text-sm text-subtle">
-        id: <code className="font-mono text-muted">{id}</code>
-      </p>
-    </PlaceholderPage>
+    <GenreView
+      key={id}
+      slug={decodeURIComponent(id).toLowerCase()}
+      type={parseCatalogType(firstParam(query.type))}
+      sort={parseSort(firstParam(query.sort))}
+    />
   );
 }

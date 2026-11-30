@@ -3,7 +3,7 @@
 import { useSignUp, useSystemInfo } from '@viaucloudy/app-core';
 import { UserRoundPlus } from 'lucide-react';
 import Link from 'next/link';
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { GuestOnly } from '@/components/guards/guard';
 import {
   Alert,
@@ -15,6 +15,7 @@ import {
   Input,
   PasswordInput,
 } from '@/components/ui';
+import { useBrandName } from '@/lib/brand';
 import { describeError, fieldErrors } from '@/lib/errors';
 import { loginHref, routes } from '@/lib/routes';
 import { collectErrors, PASSWORD_HINT, validateEmail, validateNewPassword } from '@/lib/validation';
@@ -22,12 +23,21 @@ import { AuthCard } from './auth-card';
 
 type Field = 'displayName' | 'email' | 'password' | 'terms';
 
+export interface SignupFormProps {
+  next: string | null;
+  /** Pre-fills the email field (the landing page's "Get started" form). */
+  initialEmail?: string | null;
+  /** Shown above the form (e.g. the plan picked on the pricing page). */
+  aside?: ReactNode;
+}
+
 /** Create an account; then plans (no subscription yet) or profiles (staff / already subscribed). */
-export function SignupForm({ next }: { next: string | null }) {
+export function SignupForm({ next, initialEmail, aside }: SignupFormProps) {
   const signUp = useSignUp();
   const system = useSystemInfo();
+  const brandName = useBrandName();
   const [displayName, setDisplayName] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(initialEmail?.trim() ?? '');
   const [password, setPassword] = useState('');
   const [terms, setTerms] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
@@ -75,7 +85,7 @@ export function SignupForm({ next }: { next: string | null }) {
           <EmptyState
             icon={<UserRoundPlus aria-hidden="true" />}
             title="Sign-ups are closed"
-            description="New accounts on this ViauCloudy server are created by its owner. If you already have an account, sign in."
+            description={`New accounts on ${brandName} are created by the people who run it. If you already have an account, sign in.`}
             action={
               <Button asChild>
                 <Link href={loginHref(next)}>Sign in</Link>
@@ -103,6 +113,7 @@ export function SignupForm({ next }: { next: string | null }) {
                 <Link href={routes.setup}>setup wizard</Link> walks you through it.
               </Alert>
             )}
+            {aside}
             {failure && <Alert variant="danger">{failure}</Alert>}
           </div>
           <form noValidate onSubmit={onSubmit} className="grid gap-4" aria-label="Create account">
@@ -166,7 +177,7 @@ export function SignupForm({ next }: { next: string | null }) {
                       className="font-medium text-fg underline underline-offset-2"
                       target="_blank"
                     >
-                      Privacy notice
+                      Privacy policy
                     </Link>
                     .
                   </>

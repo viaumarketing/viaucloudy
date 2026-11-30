@@ -1,22 +1,14 @@
 import type { Metadata } from 'next';
-import { PlaceholderPage } from '@/components/layout/placeholder-page';
+import { InvoicesList } from '@/components/billing/invoices-list';
+import { MembershipCard } from '@/components/billing/membership-card';
 
-export const metadata: Metadata = { title: 'Billing' };
+export const metadata: Metadata = { title: 'Plan & billing', robots: { index: false } };
 
-export default function Page() {
+export default function AccountBillingPage() {
   return (
-    <PlaceholderPage
-      title={'Plan & billing'}
-      description={
-        'Current plan, change or cancel, payment method and invoices through the Stripe Billing Portal.'
-      }
-      apis={[
-        'GET /billing/subscription → useSubscription()',
-        'POST /billing/change-plan → useChangePlan()',
-        'POST /billing/cancel | /billing/resume',
-        'POST /billing/portal → useBillingPortal()',
-        'GET /billing/invoices → useInvoices()',
-      ]}
-    />
+    <div className="grid gap-6">
+      <MembershipCard />
+      <InvoicesList />
+    </div>
   );
 }

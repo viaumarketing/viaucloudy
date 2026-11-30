@@ -1,16 +1,12 @@
 import type { Metadata } from 'next';
-import { PlaceholderPage } from '@/components/layout/placeholder-page';
+import { AboutView } from '@/components/marketing/about-view';
+import { getServerBrandName } from '@/lib/brand-server';
 
-export const metadata: Metadata = { title: 'About' };
+export async function generateMetadata(): Promise<Metadata> {
+  const brandName = await getServerBrandName();
+  return { title: 'About', description: `About ${brandName}: who runs it, the service version and credits.` };
+}
 
-export default function Page() {
-  return (
-    <PlaceholderPage
-      title={'About ViauCloudy'}
-      description={
-        'What ViauCloudy is: a streaming service you run on your own server, with apps for the web, phones, tablets and TVs.'
-      }
-      apis={['GET /system/info → useSystemInfo()']}
-    />
-  );
+export default function AboutPage() {
+  return <AboutView />;
 }

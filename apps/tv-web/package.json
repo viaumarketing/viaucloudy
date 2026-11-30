@@ -1,0 +1,46 @@
+{
+  "name": "@viaucloudy/tv-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ViauCloudy Samsung Tizen / LG webOS TV app (Vite + React, spatial navigation, hls.js / native HLS)",
+  "scripts": {
+    "dev": "vite --port 5207 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 5207 --strictPort",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "package:tizen": "node scripts/package-tizen.mjs",
+    "package:webos": "node scripts/package-webos.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
+    "@noriginmedia/norigin-spatial-navigation": "^3.4.0",
+    "@tanstack/react-query": "^5.108.4",
+    "@viaucloudy/api-client": "workspace:*",
+    "@viaucloudy/app-core": "workspace:*",
+    "@viaucloudy/contracts": "workspace:*",
+    "@viaucloudy/design-tokens": "workspace:*",
+    "hls.js": "^1.7.4",
+    "lucide-react": "^1.80.0",
+    "qrcode": "1.5.4",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^22.20.7",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "@webos-tools/cli": "^3.2.6",
+    "fflate": "^0.8.3",
+    "jsdom": "^31.0.1",
+    "sharp": "0.35.5",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.0",
+    "vitest": "^4.1.12"
+  }
+}

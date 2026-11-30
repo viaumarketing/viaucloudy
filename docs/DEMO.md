@@ -39,7 +39,7 @@ Every account uses the password **`viaucloudy-demo`**.
 | `owner@viaucloudy.test` | owner (always entitled) | Avery | Admin dashboard, libraries, users, plans |
 | `basic@viaucloudy.test` | Basic (720p, 1 screen, 2 profiles) | Basil | Quality cap 720p, single stream limit |
 | `standard@viaucloudy.test` | Standard (1080p, 2 screens) | Stella (subtitles: English) | The typical subscriber |
-| `premium@viaucloudy.test` | Premium (4K, 4 screens, downloads) | Paz | 4K direct play |
+| `premium@viaucloudy.test` | Premium (4K, 4 screens) | Paz | 4K direct play |
 | `lapsed@viaucloudy.test` | none (a Standard grant that ended) | Leo | Storefront, resubscribe, `subscription_required` |
 | `family@viaucloudy.test` | Premium | Marco, Elena (PIN **1234**), Teo (13+), Kids | Profile picker, PIN lock, Kids mode |
 
@@ -48,20 +48,29 @@ and Premium.
 
 ## In the web app
 
-The web app is at its foundation stage. At http://localhost:3000 you can:
+At http://localhost:3000:
 
-- sign in (`/login`), create an account, reset a password (the reset link is logged by the server when no SMTP
-  server is configured);
-- pick a profile on "Who's watching?" (`/profiles`): on `family@`, Elena asks for PIN **1234** and Kids opens the
-  Kids home (`/kids`); "Manage profiles" adds, edits and deletes profiles within the plan's limit;
-- see the route guards at work: `lapsed@` lands on `/plans` with a "choose a plan" notice; signed out, `/browse`,
-  `/watch/…` and `/admin` ask you to sign in and continue there afterwards; a Kids profile is kept on `/kids`;
-- open the admin dashboard shell at `/admin` as `owner@` (also from the profile menu);
-- sign out from the profile menu (streaming app) or the account menu (storefront).
+- **Storefront.** The landing page, `/plans` with the plan comparison, sign-up, help, about and legal pages. Stripe is
+  not configured in the demo, so the plans page says that online payment isn't available and how to get a plan;
+  the owner grants one in **Admin → Users → the member → Grant complimentary plan**. With Stripe test keys in
+  **Admin → Settings → Payments** the plan buttons go to Stripe Checkout instead.
+- **Accounts.** Sign in (`/login`), create an account, reset a password (the reset link is logged by the server when
+  no SMTP server is configured). `/account` shows the membership, invoices, account details, profiles and devices.
+- **Who's watching?** (`/profiles`): on `family@`, Elena asks for PIN **1234** and Kids opens the Kids home
+  (`/kids`); "Manage profiles" adds, edits and deletes profiles within the plan's limit.
+- **Watching.** Home rows (Continue Watching, Top 10, My List, genres, "Because you watched …"), Shows, Movies,
+  New & Popular, genre pages, My List, search, title pages with seasons and episodes, person pages, and the player
+  (`/watch/{titleId}`): resume, audio / subtitle / quality menus, skip intro, next episode. `basic@` is capped at
+  720p and one screen at a time; `premium@` plays the 4K clip.
+- **TV sign-in.** `/activate` approves the code a TV app shows (`POST /api/v1/auth/device-code` creates one if you
+  have no TV at hand).
+- **Route guards.** `lapsed@` lands on `/plans` with a "choose a plan" notice; signed out, `/browse`, `/watch/…` and
+  `/admin` ask you to sign in and continue there afterwards; a Kids profile is kept on `/kids`.
+- **Admin dashboard** at `/admin` as `owner@` (also from the profile menu): libraries and scans, titles and Fix
+  match, collections, users, plans & pricing, now playing, jobs, settings and the audit log.
 
-The catalog pages (home rows, title details, search, My List), the player, the plan picker and checkout, the
-account pages and the admin pages are still placeholders that name the API they will use. Explore the catalog
-through the API meanwhile ([Trying it out](#trying-it-out), or the OpenAPI docs at http://localhost:4000/api/docs).
+The phone, tablet and TV apps connect to the same stack; see [APPS.md](APPS.md) (use `HOST=0.0.0.0` so devices on
+your network can reach it).
 
 ## What the demo catalog contains
 
@@ -134,13 +143,13 @@ stack). `scripts/dev-stack.sh list` shows every stack on the machine. All stacks
 The state dir is private to your user (mode 700); the script refuses a state dir that is a symlink, owned by
 someone else or writable by others, because it sources `stack.env`.
 
-**Web app and parallel stacks.** Next.js allows only one `next dev` per project directory. The default
-`WEB_MODE=dev` therefore works for one stack at a time; a second dev-mode stack starts without its web app and
-says so. Use `WEB_MODE=prod` for parallel stacks: they share one `next build` of `apps/web` (built on first use;
-`WEB_BUILD=1` forces a rebuild, which briefly affects other running prod stacks) and each serves it through
-`scripts/dev-stack/web-server.mjs`, which sends `/api/*` to its own media server at runtime. An existing build is
-reused as it is (`up` prints its date): pass `WEB_BUILD=1` after changing `apps/web`. `WEB=0` runs a server-only
-stack.
+**Web app and parallel stacks.** Next.js allows one `next dev` per build directory, so each dev-mode stack gets its
+own: the `dev` stack uses `apps/web/.next`, every other stack `apps/web/.next-stack-<STACK_NAME>` (delete it when you
+no longer need that stack). Several `WEB_MODE=dev` stacks can therefore run side by side. `WEB_MODE=prod` stacks
+share one `next build` of `apps/web` (built on first use; `WEB_BUILD=1` forces a rebuild, which briefly affects other
+running prod stacks) and each serves it through `scripts/dev-stack/web-server.mjs`, which sends `/api/*` to its own
+media server at runtime. An existing build is reused as it is (`up` prints its date): pass `WEB_BUILD=1` after
+changing `apps/web`. `WEB=0` runs a server-only stack.
 
 ## Commands and settings
 
@@ -234,12 +243,15 @@ curl -s "$API/catalog/home" -H "authorization: Bearer $TOKEN" | jq '.rows[] | {t
 
 - **`port … is already in use`**: pick other `SERVER_PORT` / `WEB_PORT` values, or stop the stack using them
   (`scripts/dev-stack.sh list`).
-- **`apps/web already has a 'next dev' server`**: another stack (or a manual `pnpm dev:web`) owns the dev server.
-  Use `WEB_MODE=prod` or stop the other one.
-- **`next dev` changes files in `apps/web`**: Next.js 16 writes `apps/web/AGENTS.md` and rewrites
-  `apps/web/next-env.d.ts` when the dev server starts (it imports `.next/dev/types/…`; `next build`, also the
-  `WEB_MODE=prod` build, switches it to `.next/types/…`). That is standard Next.js behaviour, not the stack; the
-  committed file is the `next dev` variant.
+- **`stack '…' already has a 'next dev' server`**: a `next dev` (another start of the same stack, or a manual
+  `pnpm dev:web` for the `dev` stack) already uses that stack's build directory. Stop it, or use another
+  `STACK_NAME`.
+- **`next dev` changes files in `apps/web`**: Next.js 16 writes `apps/web/AGENTS.md`, rewrites
+  `apps/web/next-env.d.ts` when the dev server starts (it imports `<build dir>/dev/types/…`; `next build`, also the
+  `WEB_MODE=prod` build, switches it to `.next/types/…`) and adds the build directory's type folders to
+  `apps/web/tsconfig.json`. That is standard Next.js behaviour, not the stack. The committed files are the `next dev`
+  variants for `.next`: restore them (`git checkout apps/web/next-env.d.ts apps/web/tsconfig.json`) before you
+  commit.
 - **Seed says the database is not a demo database**: it holds accounts but no `owner@viaucloudy.test`. Use
   another `STACK_NAME`, or wipe it with `pnpm seed:demo --reset --force` (pointed at that database).
 - **`"next start" does not work with "output: standalone"`** in `web.log` (WEB_MODE=prod): harmless. The stack

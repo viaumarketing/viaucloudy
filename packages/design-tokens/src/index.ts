@@ -64,6 +64,9 @@ export const gradients = {
   /** Deeper brand gradient behind `onPrimary` labels (badges, avatars, filled CTAs): ≥ 4.8:1 at every point. */
   brandFill: 'linear-gradient(135deg, #2F6BE0 0%, #7A4BE6 100%)',
   brandFillStops: ['#2F6BE0', '#7A4BE6'] as const,
+  /** Lighter brand gradient for gradient-clipped headline text: ≥ 4.5:1 at every point on every surface. */
+  brandText: 'linear-gradient(135deg, #6AA1FF 0%, #B38BFF 100%)',
+  brandTextStops: ['#6AA1FF', '#B38BFF'] as const,
   /** Bottom fade on hero / billboard art into the page background. */
   heroFade: 'linear-gradient(180deg, rgba(7,9,15,0) 0%, rgba(7,9,15,0.55) 55%, #07090F 100%)',
   heroFadeStops: ['rgba(7,9,15,0)', 'rgba(7,9,15,0.55)', '#07090F'] as const,

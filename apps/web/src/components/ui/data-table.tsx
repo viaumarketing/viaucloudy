@@ -90,7 +90,9 @@ export function DataTable<T>({
   };
 
   return (
-    <div className={cn('w-full overflow-x-auto rounded-xl border border-border bg-surface', className)}>
+    // `relative`: absolutely positioned content (sr-only labels in wide columns) stays inside the scroll box
+    // instead of widening the page on phones.
+    <div className={cn('relative w-full overflow-x-auto rounded-xl border border-border bg-surface', className)}>
       <table className="w-full border-collapse text-sm" aria-busy={loading || undefined}>
         <caption className={cn(showCaption ? 'px-4 pt-4 text-left font-semibold text-fg' : 'sr-only')}>
           {caption}

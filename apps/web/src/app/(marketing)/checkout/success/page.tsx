@@ -1,16 +1,14 @@
 import type { Metadata } from 'next';
-import { PlaceholderPage } from '@/components/layout/placeholder-page';
+import { CheckoutSuccess } from '@/components/billing/checkout-result';
+import { Guard } from '@/components/guards/guard';
 
-export const metadata: Metadata = { title: 'Welcome aboard' };
+export const metadata: Metadata = { title: 'Welcome aboard', robots: { index: false } };
 
-export default function Page() {
+/** Return page after a completed checkout (Stripe's success URL lands on /account, which forwards here). */
+export default function CheckoutSuccessPage() {
   return (
-    <PlaceholderPage
-      title={'You’re subscribed'}
-      description={
-        'Confirms a completed Stripe Checkout, refreshes the session’s entitlements and sends the member on to choose a profile.'
-      }
-      apis={['GET /billing/subscription → useSubscription()', 'session.refreshMe()']}
-    />
+    <Guard require="account" embedded>
+      <CheckoutSuccess />
+    </Guard>
   );
 }

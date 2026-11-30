@@ -167,7 +167,7 @@ Open **`http://NAS-IP:8080/setup`** in a browser (with your port, if you chose a
    is `/media/Movies`. Never mix movies and shows in one library. The first scan starts right away. Naming tips:
    [media-naming.md](guides/media-naming.md).
 4. **Plans and payments.** A new server has three monthly plans in US dollars: **Basic** (7.99, 720p, 1 screen),
-   **Standard** (13.99, 1080p, 2 screens) and **Premium** (19.99, 4K, 4 screens, downloads). Change names,
+   **Standard** (13.99, 1080p, 2 screens) and **Premium** (19.99, 4K, 4 screens). Change names,
    prices, currency and limits in **Admin → Plans & pricing**. The default currency for new plans is in
    **Admin → Settings → Payments**. To take payments, connect Stripe: [payments.md](guides/payments.md). Family
    and friends can get a free plan or a complimentary subscription (**Admin → Users**) without Stripe.

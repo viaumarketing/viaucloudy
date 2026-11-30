@@ -1,0 +1,212 @@
+.title-screen {
+  background: var(--vc-bg);
+}
+.title-shade {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(180deg, rgba(7, 9, 15, 0) 0%, rgba(7, 9, 15, 0.35) 100%);
+}
+.title-scroll {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+}
+.title-hero {
+  position: relative;
+  min-height: 900px;
+  padding: 150px 96px 0 160px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.title-screen[aria-busy='true'] .title-hero {
+  justify-content: flex-start;
+  padding-top: 300px;
+}
+.title-facts {
+  margin-top: 16px;
+  font-weight: 600;
+}
+.title-credits {
+  margin-top: 14px;
+  max-width: 1100px;
+}
+.title-credits > div {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.title-actions-wrap {
+  margin-top: 40px;
+  min-height: 140px;
+}
+.title-resume {
+  display: flex;
+  align-items: center;
+  margin-top: 22px;
+}
+.title-resume-bar {
+  width: 260px;
+  margin-right: 18px;
+}
+.title-rate-hint {
+  margin-top: 22px;
+}
+
+.title-sections {
+  position: relative;
+  padding-top: 40px;
+  background: linear-gradient(180deg, rgba(7, 9, 15, 0) 0%, rgba(7, 9, 15, 0.9) 60px, #07090f 200px);
+}
+.title-section {
+  position: relative;
+  padding: 24px 0 24px 160px;
+}
+.title-section-last {
+  padding-bottom: 140px;
+}
+.title-section-heading {
+  margin-bottom: 26px;
+}
+.season-tabs {
+  margin-bottom: 36px;
+}
+.season-tab {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-gap: 12px;
+  align-items: center;
+  height: 64px;
+  padding: 0 28px;
+  border-radius: 32px;
+  --ring-radius: 32px;
+  border: 2px solid var(--vc-border-strong);
+  color: var(--vc-text-muted);
+  font-size: 26px;
+  font-weight: 600;
+  transition: transform 140ms var(--tv-ease);
+}
+.season-tab.is-selected {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: transparent;
+  color: var(--vc-text);
+}
+.season-tab.is-focused {
+  background: #ffffff;
+  color: var(--vc-bg);
+  transform: scale(1.05);
+}
+.season-count {
+  font-size: 22px;
+  opacity: 0.7;
+}
+.season-single {
+  margin: -12px 0 28px;
+}
+.episode-clip {
+  min-height: 300px;
+}
+.episode {
+  width: 440px;
+}
+.episode-still {
+  position: relative;
+  width: 440px;
+  height: 248px;
+  border-radius: 12px;
+  --ring-radius: 12px;
+  transition: transform 200ms var(--tv-ease);
+}
+.episode.is-focused .episode-still {
+  transform: scale(1.05);
+}
+.episode.is-focused .episode-still::after {
+  opacity: 1;
+}
+.episode.is-upcoming .episode-still .artwork {
+  opacity: 0.55;
+}
+.episode-progress {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 12px;
+  height: 6px;
+}
+.episode-watched {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  border-radius: 18px;
+  background: rgba(7, 9, 15, 0.82);
+  color: var(--vc-success);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.episode-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+}
+.episode-name {
+  margin-top: 18px;
+  font-size: 28px;
+  font-weight: 700;
+}
+.episode-meta {
+  margin-top: 4px;
+}
+.episode-overview {
+  margin-top: 8px;
+}
+.episode-message {
+  display: flex;
+  align-items: center;
+}
+.episode-message > * + * {
+  margin-left: 24px;
+}
+
+.person-chip {
+  width: 240px;
+  text-align: center;
+}
+.person-photo {
+  width: 180px;
+  height: 180px;
+  margin: 0 auto;
+  border-radius: 90px;
+  --ring-radius: 90px;
+  transition: transform 180ms var(--tv-ease);
+}
+.person-photo .artwork {
+  border-radius: 90px;
+}
+.person-photo .artwork-fallback {
+  justify-content: center;
+  align-items: center;
+  font-size: 48px;
+}
+.person-chip.is-focused .person-photo {
+  transform: scale(1.08);
+}
+.person-chip.is-focused .person-photo::after {
+  opacity: 1;
+}
+.person-name {
+  margin-top: 18px;
+  font-size: 26px;
+  font-weight: 600;
+}
+.person-role {
+  margin-top: 2px;
+}

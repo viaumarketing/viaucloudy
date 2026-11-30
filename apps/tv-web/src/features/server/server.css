@@ -1,0 +1,39 @@
+.server-screen {
+  display: flex;
+  padding: 96px 120px 54px;
+}
+.server-left {
+  flex: 1;
+  max-width: 900px;
+  padding-right: 96px;
+}
+.server-title {
+  margin-top: 56px;
+}
+.server-lead {
+  margin: 20px 0 44px;
+}
+.server-status {
+  min-height: 64px;
+  padding-top: 18px;
+}
+.server-help {
+  margin-top: 24px;
+  padding: 28px 36px;
+}
+.server-help ul {
+  margin: 16px 0;
+  padding-left: 36px;
+}
+.server-help p {
+  margin: 0;
+}
+.server-right {
+  padding-top: 200px;
+}
+.server-kb-hint {
+  margin-top: 32px;
+}
+.server-back {
+  margin-top: 28px;
+}

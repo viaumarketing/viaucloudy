@@ -1,0 +1,88 @@
+.keyboard {
+  display: grid;
+  grid-auto-rows: 76px;
+  grid-gap: 10px;
+  width: max-content;
+}
+.kb-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  --ring-radius: 12px;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--vc-text);
+  font-size: 34px;
+  font-weight: 600;
+  transition:
+    transform 120ms var(--tv-ease),
+    background-color 100ms linear;
+}
+.kb-key-wide {
+  font-size: 26px;
+}
+.kb-key-submit {
+  background: var(--vc-primary-fill);
+  color: var(--vc-on-primary);
+}
+.kb-key-active {
+  background: rgba(76, 141, 255, 0.34);
+}
+.kb-key.is-focused {
+  background: #ffffff;
+  color: var(--vc-bg);
+  transform: scale(1.1);
+  z-index: 1;
+}
+
+.text-field {
+  width: 100%;
+}
+.text-field-label {
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+.text-field-box {
+  display: flex;
+  align-items: center;
+  height: 88px;
+  padding: 0 28px;
+  border-radius: 14px;
+  background: var(--vc-surface-elevated);
+  border: 3px solid var(--vc-border-strong);
+  font-size: 36px;
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.text-field.is-active .text-field-box {
+  border-color: var(--vc-primary);
+}
+.text-field.has-error .text-field-box {
+  border-color: var(--vc-danger);
+}
+.text-field-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  direction: ltr;
+}
+.text-field-placeholder {
+  color: var(--vc-text-subtle);
+  font-weight: 500;
+}
+.text-field-caret {
+  width: 3px;
+  height: 44px;
+  margin: 0 4px;
+  background: var(--vc-primary-hover);
+  animation: caret 1.1s steps(2, start) infinite;
+  flex: none;
+}
+.text-field-error {
+  margin-top: 10px;
+}
+@keyframes caret {
+  to {
+    visibility: hidden;
+  }
+}

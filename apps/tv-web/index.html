@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+    <meta name="theme-color" content="#07090F" />
+    <title>ViauCloudy</title>
+    <link rel="icon" type="image/png" href="./icon-192.png" />
+    <style>
+      html, body { margin: 0; height: 100%; background: #07090F; overflow: hidden; }
+      #boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+      #boot svg { width: 12vw; height: auto; opacity: 0.9; }
+    </style>
+    <!--tizen-webapis-->
+  </head>
+  <body>
+    <div id="root">
+      <div id="boot" aria-hidden="true">
+        <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="boot-g" gradientUnits="userSpaceOnUse" x1="6" y1="14" x2="58" y2="51">
+              <stop offset="0" stop-color="#4C8DFF" /><stop offset="1" stop-color="#9B6BFF" />
+            </linearGradient>
+          </defs>
+          <path fill="url(#boot-g)" fill-rule="evenodd" d="M17 51A11 11 0 1 1 17.031 29A16 16 0 1 1 48.966 31.047A10 10 0 0 1 48 51ZM27 25.7Q27 23.5 28.903 24.605L40.597 31.395Q42.5 32.5 40.597 33.605L28.903 40.395Q27 41.5 27 39.3Z" />
+        </svg>
+      </div>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

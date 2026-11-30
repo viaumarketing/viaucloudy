@@ -43,6 +43,21 @@ const INVALID_CODE =
 /** Unknown, expired, already used or another account's code: the API answers 404 for all of them. */
 const isGoneError = (error: unknown) => error instanceof ApiError && error.status === 404;
 
+/**
+ * Removes `?code=` from the address once that code has been used up (approved, denied, rejected or replaced), so a
+ * reload or a bookmark does not look up a dead code again and greet the user with an error.
+ */
+export function forgetCodeInUrl() {
+  try {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('code')) return;
+    url.searchParams.delete('code');
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+  } catch {
+    // history unavailable: nothing to tidy up
+  }
+}
+
 /** Seconds until `iso`, ticking every second while `active`. */
 function useSecondsLeft(iso: string | null, active: boolean): number | null {
   const [now, setNow] = useState(() => Date.now());
@@ -93,12 +108,14 @@ export function ActivateFlow({ initialCode = null }: ActivateFlowProps) {
   const gone = !!submitted && info.isError && isGoneError(info.error);
   useEffect(() => {
     if (!gone) return;
+    forgetCodeInUrl();
     setFormError(INVALID_CODE);
     setSubmitted(null);
     inputRef.current?.focus();
   }, [gone]);
 
   const reset = (message: string | null = null) => {
+    forgetCodeInUrl();
     if (submitted) queryClient.removeQueries({ queryKey: queryKeys.account.deviceCode(submitted) });
     approve.reset();
     setSubmitted(null);
@@ -134,7 +151,10 @@ export function ActivateFlow({ initialCode = null }: ActivateFlowProps) {
     approve.mutate(
       { userCode: device.userCode, approve: approved },
       {
-        onSuccess: () => setOutcome({ kind: approved ? 'approved' : 'denied', device }),
+        onSuccess: () => {
+          forgetCodeInUrl();
+          setOutcome({ kind: approved ? 'approved' : 'denied', device });
+        },
         onError: (error) => {
           if (isGoneError(error)) reset(INVALID_CODE);
         },
@@ -252,7 +272,7 @@ export function ActivateFlow({ initialCode = null }: ActivateFlowProps) {
           </div>
           <p className="text-sm text-muted">
             This device wants to sign in to {brandName} as{' '}
-            <strong className="font-semibold break-all text-fg">{session.user?.email}</strong>. It will be
+            <strong className="font-semibold [overflow-wrap:anywhere] text-fg">{session.user?.email}</strong>. It will be
             able to watch on your account and choose a profile. Only approve it if you started the sign-in on
             your own screen.
           </p>

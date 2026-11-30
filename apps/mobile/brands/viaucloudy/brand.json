@@ -1,0 +1,36 @@
+{
+  "$comment": "Default ViauCloudy brand. Copy this folder to brands/<your-brand>/ and build with APP_BRAND=<your-brand> (docs/APPS.md). Asset paths are relative to this folder.",
+  "name": "ViauCloudy",
+  "slug": "viaucloudy",
+  "scheme": "viaucloudy",
+  "ios": {
+    "bundleIdentifier": "com.viaucloudy.app"
+  },
+  "android": {
+    "package": "com.viaucloudy.app"
+  },
+  "colors": {
+    "background": "#07090F",
+    "primary": "#4C8DFF",
+    "primaryFill": "#2F6BE0",
+    "secondary": "#9B6BFF",
+    "adaptiveIconBackground": "#07090F"
+  },
+  "assets": {
+    "icon": "../../../../packages/design-tokens/assets/app/icon.png",
+    "adaptiveForeground": "../../../../packages/design-tokens/assets/app/adaptive-foreground.png",
+    "adaptiveBackground": "../../../../packages/design-tokens/assets/app/adaptive-background.png",
+    "adaptiveMonochrome": "../../../../packages/design-tokens/assets/app/adaptive-monochrome.png",
+    "splash": "../../../../packages/design-tokens/assets/app/splash-icon.png",
+    "favicon": "../../../../packages/design-tokens/assets/app/favicon.png"
+  },
+  "server": {
+    "$comment": "Leave url null to ask for the server address on first launch; EXPO_PUBLIC_SERVER_URL overrides it at build time.",
+    "url": null,
+    "allowCleartextHttp": true
+  },
+  "links": {
+    "$comment": "Optional support page shown in About (no purchase links: the app follows the reader-app model).",
+    "support": null
+  }
+}

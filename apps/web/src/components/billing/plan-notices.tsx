@@ -36,7 +36,7 @@ export function ContactOperator({ subject }: { subject?: string }) {
   return (
     <>
       contact {displayName} at{' '}
-      <a href={href} className="font-medium break-all text-fg underline underline-offset-2">
+      <a href={href} className="font-medium [overflow-wrap:anywhere] text-fg underline underline-offset-2">
         {email}
       </a>
     </>
@@ -151,12 +151,12 @@ export function PlanNoticeDialog({
 }) {
   return (
     <Dialog open={!!notice} onOpenChange={onOpenChange}>
-      <DialogContent size="md">{notice && <NoticeContent notice={notice} current={current} />}</DialogContent>
+      <DialogContent size="md">{notice && <PlanNoticeContent notice={notice} current={current} />}</DialogContent>
     </Dialog>
   );
 }
 
-function NoticeContent({ notice, current }: { notice: PlanNotice; current: SubscriptionSummary | null }) {
+export function PlanNoticeContent({ notice, current }: { notice: PlanNotice; current: SubscriptionSummary | null }) {
   const { title, body, action } = useNoticeBody({ notice, current });
   const { email } = useOperatorContact();
   return (

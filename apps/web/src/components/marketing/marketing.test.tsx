@@ -1,0 +1,219 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { NoticeBanner } from '@/components/auth/notice-banner';
+import { MarketingFooter } from '@/components/layout/marketing-footer';
+import { MarketingHeader } from '@/components/layout/marketing-header';
+import { SetupRedirect } from '@/components/layout/setup-redirect';
+import { resolveBrandName } from '@/lib/brand';
+import { defaultPlans, emptyLegal, freePlan, systemInfo } from '../../../test/billing-fixtures';
+import { FakeApi } from '../../../test/fake-api';
+import { makeMe } from '../../../test/fixtures';
+import { navigation } from '../../../test/navigation';
+import { renderApp } from '../../../test/render';
+import { AboutView } from './about-view';
+import { TMDB_NOTICE } from './attribution';
+import { EmailCapture, signupWithEmailHref } from './email-capture';
+import { HelpView } from './help-view';
+import { LandingFaq } from './landing-faq';
+import { WatchEverywhere } from './landing-sections';
+import { externalLegalUrl, LegalDocument, legalNavigation } from './legal-document';
+import { PlansTeaser, startingPriceLabel } from './plans-teaser';
+
+const api = (legal = emptyLegal(), info = systemInfo()) =>
+  new FakeApi()
+    .on('GET', '/system/info', () => info)
+    .on('GET', '/system/legal', () => legal)
+    .on('GET', '/plans', () => defaultPlans());
+
+describe('<LegalDocument>', () => {
+  it('renders the operator’s Markdown safely', async () => {
+    const legal = {
+      ...emptyLegal(),
+      operatorName: 'Cloud Nine Media',
+      terms: {
+        markdown: '# Terms of service\n\n**Be kind.** <script>window.hacked = true</script> [x](javascript:alert(1))',
+        url: 'https://ignored.example/terms',
+      },
+    };
+    const go = vi.spyOn(legalNavigation, 'go').mockImplementation(() => undefined);
+    const { container } = renderApp(<LegalDocument kind="terms" />, { api: api(legal) });
+    expect(await screen.findByRole('heading', { level: 2, name: 'Terms of service' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Terms of use' })).toBeInTheDocument();
+    expect(screen.getByText('Provided by Cloud Nine Media.')).toBeInTheDocument();
+    expect(container.querySelector('script')).toBeNull();
+    expect(container.querySelector('a[href^="javascript"]')).toBeNull();
+    expect(container).toHaveTextContent('<script>window.hacked = true</script>');
+    expect((window as { hacked?: boolean }).hacked).toBeUndefined();
+    // Markdown wins over the link: no redirect.
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it('sends visitors to the operator’s published page when there is only a link', async () => {
+    const go = vi.spyOn(legalNavigation, 'go').mockImplementation(() => undefined);
+    const legal = { ...emptyLegal(), privacy: { markdown: null, url: 'https://cloudnine.example/privacy' } };
+    renderApp(<LegalDocument kind="privacy" />, { api: api(legal) });
+    await waitFor(() => expect(go).toHaveBeenCalledWith('https://cloudnine.example/privacy'));
+    expect(screen.getByRole('link', { name: /Open the privacy policy/ })).toHaveAttribute(
+      'href',
+      'https://cloudnine.example/privacy',
+    );
+  });
+
+  it('never follows a non-web link', () => {
+    expect(externalLegalUrl('javascript:alert(1)')).toBeNull();
+    expect(externalLegalUrl('//evil.example')).toBeNull();
+    expect(externalLegalUrl(' https://ok.example/terms ')).toBe('https://ok.example/terms');
+  });
+
+  it('explains when the operator has not published the document', async () => {
+    const legal = { ...emptyLegal(), contactEmail: 'legal@cloudnine.example' };
+    renderApp(<LegalDocument kind="terms" />, { api: api(legal) });
+    expect(await screen.findByText('The terms of use aren’t published yet')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'legal@cloudnine.example' })).toHaveAttribute(
+      'href',
+      'mailto:legal@cloudnine.example?subject=Terms%20of%20use',
+    );
+  });
+
+  it('points owners to the legal settings', async () => {
+    renderApp(<LegalDocument kind="privacy" />, { api: api(), me: makeMe({ role: 'owner' }) });
+    expect(await screen.findByRole('link', { name: /Admin › Settings › Legal/ })).toHaveAttribute(
+      'href',
+      '/admin/settings#legal',
+    );
+  });
+});
+
+describe('<EmailCapture>', () => {
+  it('validates and hands the email to sign-up', async () => {
+    renderApp(<EmailCapture lead="Enter your email" />, { api: api() });
+    const input = await screen.findByLabelText('Enter your email');
+    await userEvent.click(screen.getByRole('button', { name: 'Get started' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter your email address.');
+    expect(navigation.router.push).not.toHaveBeenCalled();
+    await userEvent.type(input, ' robin@example.test ');
+    await userEvent.click(screen.getByRole('button', { name: 'Get started' }));
+    expect(navigation.router.push).toHaveBeenCalledWith('/signup?email=robin%40example.test');
+    expect(signupWithEmailHref('a+b@example.test')).toBe('/signup?email=a%2Bb%40example.test');
+  });
+
+  it('offers signed-in visitors a way into the app instead', async () => {
+    renderApp(<EmailCapture />, { api: api(), me: makeMe() });
+    expect(await screen.findByRole('link', { name: 'Open Cloud Nine' })).toHaveAttribute('href', '/browse');
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+});
+
+describe('<PlansTeaser>', () => {
+  it('lists the plans with formatted prices, linking to the pricing page', async () => {
+    renderApp(<PlansTeaser />, { api: api() });
+    const premium = await screen.findByRole('link', { name: /Premium/ });
+    expect(premium).toHaveAttribute('href', '/plans?plan=premium');
+    expect(premium).toHaveTextContent('$19.99/ month');
+    expect(screen.getByRole('link', { name: /Compare all plans/ })).toHaveAttribute('href', '/plans');
+  });
+
+  it('summarises the starting price', () => {
+    expect(startingPriceLabel([freePlan(), ...defaultPlans()])).toBe('$7.99/mo');
+    expect(startingPriceLabel([freePlan()])).toBeNull();
+    expect(startingPriceLabel(undefined)).toBeNull();
+  });
+});
+
+describe('<LandingFaq>', () => {
+  it('answers with live prices and opens one answer at a time', async () => {
+    renderApp(<LandingFaq brandName="Cloud Nine" />, { api: api() });
+    const cost = await screen.findByRole('button', { name: 'How much does Cloud Nine cost?' });
+    expect(cost).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(cost);
+    expect(cost).toHaveAttribute('aria-expanded', 'true');
+    expect(await screen.findByText(/Plans start at \$7.99\/mo/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Where can I watch?' }));
+    expect(cost).toHaveAttribute('aria-expanded', 'false');
+    expect(await screen.findByText('localhost:3000/activate')).toBeInTheDocument();
+  });
+});
+
+describe('runtime brand name', () => {
+  it('prefers the server’s name, falling back to the build-time brand', () => {
+    expect(resolveBrandName('  Cloud Nine  ', 'Fallback')).toBe('Cloud Nine');
+    expect(resolveBrandName('', 'Fallback')).toBe('Fallback');
+    expect(resolveBrandName(null, 'Fallback')).toBe('Fallback');
+  });
+
+  it('brands the header and footer with the server’s name', async () => {
+    const legal = { ...emptyLegal(), operatorName: 'Cloud Nine Media' };
+    renderApp(
+      <>
+        <MarketingHeader />
+        <MarketingFooter />
+      </>,
+      { api: api(legal), me: makeMe() },
+    );
+    expect(await screen.findByRole('link', { name: 'Open Cloud Nine' })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Cloud Nine home' }).length).toBeGreaterThan(0);
+    const footer = screen.getByRole('contentinfo');
+    expect(await within(footer).findByText(/© \d{4} Cloud Nine Media\. All rights reserved\. Powered by ViauCloudy\./)).toBeInTheDocument();
+    expect(footer).toHaveTextContent(TMDB_NOTICE);
+    expect(within(footer).getByRole('img', { name: 'TMDB logo' })).toBeInTheDocument();
+  });
+});
+
+describe('<AboutView>', () => {
+  it('shows the server name, version and the providers’ attribution', async () => {
+    renderApp(<AboutView />, { api: api() });
+    expect(await screen.findByRole('heading', { level: 1, name: 'About Cloud Nine' })).toBeInTheDocument();
+    expect(await screen.findByText('ViauCloudy 1.2.3')).toBeInTheDocument();
+    // The web app's own version is labelled as such (it used to read "Website: 0.1.0").
+    expect(screen.queryByText('Website')).not.toBeInTheDocument();
+    expect(screen.getByText('Server version')).toBeInTheDocument();
+    expect(screen.getByText(TMDB_NOTICE, { exact: false })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'TMDB logo' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'TheTVDB' })).toHaveAttribute('href', 'https://thetvdb.com/');
+  });
+});
+
+describe('<HelpView>', () => {
+  it('groups answers by topic and explains how to get a plan without online payment', async () => {
+    renderApp(<HelpView />, { api: api({ ...emptyLegal(), contactEmail: 'help@cloudnine.example' }) });
+    for (const topic of ['Devices', 'Signing in on a TV', 'Profiles', 'Kids', 'Video quality & playback', 'Plans & billing']) {
+      expect(screen.getByRole('heading', { level: 2, name: topic })).toBeInTheDocument();
+    }
+    await userEvent.click(screen.getByRole('button', { name: 'How do I pay?' }));
+    expect(await screen.findByText(/Online payment isn’t available yet/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'What picture quality do I get?' }));
+    expect(await screen.findByText(/up to 4K Ultra HD \(2160p\)/)).toBeInTheDocument();
+  });
+});
+
+describe('<NoticeBanner>', () => {
+  it('welcomes new members with the server’s name', async () => {
+    renderApp(<NoticeBanner notice="welcome" />, { api: api() });
+    expect(await screen.findByText('Welcome to Cloud Nine')).toBeInTheDocument();
+  });
+});
+
+describe('<WatchEverywhere>', () => {
+  it('draws four device illustrations without duplicate element ids', () => {
+    const { container } = renderApp(<WatchEverywhere brandName="Cloud Nine" />, { api: api() });
+    const ids = [...container.querySelectorAll('[id]')].map((el) => el.id);
+    expect(ids.length).toBeGreaterThan(4);
+    expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
+  });
+});
+
+describe('<SetupRedirect> (landing page)', () => {
+  it('sends the first visitor of a brand-new server to the setup wizard', async () => {
+    renderApp(<SetupRedirect />, { api: api(emptyLegal(), systemInfo({ setupRequired: true })) });
+    await waitFor(() => expect(navigation.router.replace).toHaveBeenCalledWith('/setup'));
+  });
+
+  it('stays on the landing page once the server is set up', async () => {
+    const fake = api();
+    renderApp(<SetupRedirect />, { api: fake });
+    await waitFor(() => expect(fake.calls.some((c) => c.path === '/system/info')).toBe(true));
+    expect(navigation.router.replace).not.toHaveBeenCalled();
+  });
+});
+

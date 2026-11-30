@@ -118,6 +118,15 @@ describe('design tokens: WCAG AA contrast', () => {
     }
   });
 
+  it.each(SURFACES)('brandText gradient headline text reaches 4.5:1 at every point on %s', (surface) => {
+    const [from, to] = gradients.brandTextStops;
+    for (let i = 0; i <= 20; i++) {
+      expect(contrast(lerp(from, to, i / 20), colors[surface]), `at ${i * 5}%`).toBeGreaterThanOrEqual(
+        AA_TEXT,
+      );
+    }
+  });
+
   it('keeps text legible on scrims over the brightest artwork', () => {
     // Modal / menu overlay, billboard side vignette (its opaque end) and card bottom shade.
     expect(contrast(colors.text, over(colors.overlay, WHITE))).toBeGreaterThanOrEqual(AA_TEXT);
@@ -165,14 +174,20 @@ describe('design tokens: theme.css mirrors src/index.ts', () => {
     expect(normalize(cssVars.get(cssName)!)).toBe(normalize(colors[name]));
   });
 
-  it.each(['brand', 'brandFill', 'heroFade', 'heroSide', 'cardShade'] as const)('gradients.%s', (name) => {
-    const cssName = `gradient-${kebab(name)}`;
-    expect(cssVars.get(cssName), `--vc-${cssName}`).toBeDefined();
-    expect(normalize(cssVars.get(cssName)!)).toBe(normalize(gradients[name]));
-  });
+  it.each(['brand', 'brandFill', 'brandText', 'heroFade', 'heroSide', 'cardShade'] as const)(
+    'gradients.%s',
+    (name) => {
+      const cssName = `gradient-${kebab(name)}`;
+      expect(cssVars.get(cssName), `--vc-${cssName}`).toBeDefined();
+      expect(normalize(cssVars.get(cssName)!)).toBe(normalize(gradients[name]));
+    },
+  );
 
   it('gradient stop lists match their gradients', () => {
     for (const stop of gradients.brandStops) expect(gradients.brand).toContain(stop);
     for (const stop of gradients.brandFillStops) expect(gradients.brandFill).toContain(stop);
+    for (const stop of gradients.brandTextStops) expect(gradients.brandText).toContain(stop);
+    for (const stop of gradients.heroFadeStops)
+      expect(normalize(gradients.heroFade)).toContain(normalize(stop));
   });
 });

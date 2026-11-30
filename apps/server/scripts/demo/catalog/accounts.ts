@@ -127,7 +127,7 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     displayName: 'Paz',
     role: 'user',
     plan: 'premium',
-    purpose: 'Premium plan: 4K, 4 screens, downloads',
+    purpose: 'Premium plan: 4K, 4 screens',
     profiles: [
       {
         name: 'Paz',

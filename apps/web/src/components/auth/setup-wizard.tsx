@@ -112,6 +112,7 @@ export function SetupWizard() {
     return (
       <div className="mx-auto max-w-lg px-4 py-16">
         <EmptyState
+          headingLevel={1}
           icon={<Check aria-hidden="true" />}
           title="This server is already set up"
           description={`${system.data.name} already has an owner. Sign in to manage it.`}
@@ -122,7 +123,7 @@ export function SetupWizard() {
               </Button>
             ) : session.isSignedIn ? (
               <Button asChild>
-                <Link href={postAuthDestination(session)}>Open ViauCloudy</Link>
+                <Link href={postAuthDestination(session)}>Open {system.data.name}</Link>
               </Button>
             ) : (
               <Button asChild>

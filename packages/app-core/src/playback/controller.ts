@@ -81,6 +81,11 @@ export interface EndedSession {
   positionMs: number;
 }
 
+export interface StopOptions {
+  /** Send the stop with `fetch(…, { keepalive: true })` (browsers): it outlives a page that is unloading. */
+  keepalive?: boolean;
+}
+
 export interface TrackChange {
   audioStreamIndex?: number;
   subtitle?: SubtitleSelection | null;
@@ -249,10 +254,13 @@ export class PlaybackController extends ExternalStore<PlaybackSnapshot> {
     return this.begin(request);
   }
 
-  /** Ends the session (saving the final position) and returns to `idle`. */
-  async stop(): Promise<StopPlaybackResponse | null> {
+  /**
+   * Ends the session (saving the final position) and returns to `idle`. Pass `{ keepalive: true }` when the page is
+   * going away (web `pagehide`: tab closed, reload, bfcache), so the final stop still reaches the server.
+   */
+  async stop(options: StopOptions = {}): Promise<StopPlaybackResponse | null> {
     ++this.generation;
-    const stopping = this.endSession();
+    const stopping = this.endSession(undefined, options.keepalive);
     this.releasePlayer();
     this.resetSessionFlags();
     this.update(IDLE);
@@ -830,7 +838,7 @@ export class PlaybackController extends ExternalStore<PlaybackSnapshot> {
   }
 
   /** Detaches the current session and stops it on the server with its final position (never rejects). */
-  private endSession(finalPositionMs?: number): Promise<StopPlaybackResponse | null> {
+  private endSession(finalPositionMs?: number, keepalive = false): Promise<StopPlaybackResponse | null> {
     const sessionId = this.sessionId;
     const info = this.getSnapshot().info;
     const positionMs = clampPositionMs(finalPositionMs ?? this.readPosition());
@@ -844,7 +852,10 @@ export class PlaybackController extends ExternalStore<PlaybackSnapshot> {
       episodeId: info.episode?.id ?? null,
       positionMs,
     };
-    return this.api.playback.stop(sessionId, { positionMs }).then(
+    const request = keepalive
+      ? this.api.playback.stop(sessionId, { positionMs }, { keepalive: true })
+      : this.api.playback.stop(sessionId, { positionMs });
+    return request.then(
       (res) => {
         this.options.onSessionEnd?.(ended);
         return res;

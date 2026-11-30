@@ -1,0 +1,175 @@
+.browse {
+  --accent: var(--vc-primary);
+}
+.browse.is-kids {
+  --accent: var(--vc-highlight);
+}
+.browse-content {
+  position: absolute;
+  top: 0;
+  left: 128px;
+  width: 1792px;
+  height: 1080px;
+}
+.browse-content-inner {
+  position: absolute;
+  top: 0;
+  left: -128px;
+  width: 1920px;
+  height: 1080px;
+}
+
+/* ---- navigation rail ------------------------------------------------------------------------------------------ */
+
+.rail {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 128px;
+  z-index: 20;
+  padding-top: 54px;
+}
+.rail-backdrop {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 720px;
+  /* Opaque behind the labels (they end near x = 350): the content behind never competes with them. */
+  background: linear-gradient(90deg, rgba(7, 9, 15, 0.98) 0%, rgba(7, 9, 15, 0.96) 52%, rgba(7, 9, 15, 0.7) 72%, rgba(7, 9, 15, 0) 100%);
+  opacity: 0;
+  transition: opacity 180ms linear;
+  pointer-events: none;
+}
+.rail-backdrop.is-open {
+  opacity: 1;
+}
+/* A faint edge so the icons stay legible over bright artwork while the rail is closed. */
+.rail::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 136px;
+  background: linear-gradient(90deg, rgba(7, 9, 15, 0.72) 0%, rgba(7, 9, 15, 0.45) 70%, rgba(7, 9, 15, 0) 100%);
+  pointer-events: none;
+}
+.rail-brand {
+  position: relative;
+  width: 128px;
+  display: flex;
+  justify-content: center;
+  margin-bottom: 36px;
+}
+.rail-items {
+  position: relative;
+  margin-top: 56px;
+}
+.rail-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 76px;
+  margin: 6px 0 6px 28px;
+  width: 72px;
+  border-radius: 38px;
+  color: var(--vc-text-muted);
+  transition:
+    width 0ms linear,
+    background-color 120ms linear,
+    color 120ms linear;
+}
+.rail-icon {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.rail-icon svg {
+  width: 36px;
+  height: 36px;
+}
+.rail-label {
+  position: absolute;
+  left: 92px;
+  white-space: nowrap;
+  font-size: 30px;
+  font-weight: 600;
+  opacity: 0;
+  transform: translateX(-12px);
+  transition:
+    opacity 160ms linear,
+    transform 180ms var(--tv-ease);
+  pointer-events: none;
+}
+.rail-label.is-open {
+  opacity: 1;
+  transform: none;
+}
+.rail-item.is-current {
+  color: var(--vc-text);
+}
+.rail-current {
+  position: absolute;
+  left: -16px;
+  top: 22px;
+  width: 6px;
+  height: 32px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+.rail-item.is-focused {
+  width: 320px;
+  background: #ffffff;
+  color: var(--vc-bg);
+}
+.rail-item.is-focused .rail-label {
+  color: var(--vc-bg);
+}
+.rail-profile {
+  margin-top: 0;
+}
+.rail-avatar {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--vc-gradient-brand-fill);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 32px;
+  color: #fff;
+}
+.rail-avatar img {
+  width: 72px;
+  height: 72px;
+}
+.rail-profile.is-focused {
+  border-radius: 20px;
+}
+.rail-profile .rail-label {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.rail-profile-name {
+  font-size: 28px;
+  font-weight: 700;
+}
+.rail-profile-hint {
+  font-size: 22px;
+  font-weight: 500;
+  opacity: 0.8;
+}
+.rail-kids {
+  position: absolute;
+  bottom: 54px;
+  left: 30px;
+}

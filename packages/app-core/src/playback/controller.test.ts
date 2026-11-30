@@ -394,6 +394,21 @@ describe('stopping', () => {
     expect(progressCalls(server)).toHaveLength(0);
   });
 
+  it('stop({ keepalive: true }) sends the final stop with fetch keepalive (page unloading)', async () => {
+    const { controller, adapter, server } = await playing();
+    adapter.tick(42_000);
+    await controller.stop({ keepalive: true });
+    expect(stopCalls(server)).toHaveLength(1);
+    expect(stopCalls(server)[0]).toMatchObject({ body: { positionMs: 42_000 }, keepalive: true });
+    expect(controller.getSnapshot().status).toBe('idle');
+  });
+
+  it('a regular stop() does not use keepalive', async () => {
+    const { controller, server } = await playing();
+    await controller.stop();
+    expect(stopCalls(server)[0]!.keepalive).toBeUndefined();
+  });
+
   it('dispose() also detaches the adapter, and the controller can start again', async () => {
     const { controller, adapter, server } = await playing();
     await controller.dispose();

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, EmptyState, ErrorState, FullPageSpinner } from '@/components/ui';
+import { useBrandName } from '@/lib/brand';
 import { routes } from '@/lib/routes';
 import { decide, postAuthDestination, watchHome, type ForbiddenReason, type Requirement } from './rules';
 
@@ -52,7 +53,7 @@ export function Guard({ require, children, fallback, embedded = false }: GuardPr
   if (decision.type === 'forbidden') {
     return (
       <StatusScreen embedded={embedded}>
-        <Forbidden reason={decision.reason} />
+        <Forbidden reason={decision.reason} embedded={embedded} />
       </StatusScreen>
     );
   }
@@ -76,13 +77,17 @@ function StatusScreen({ embedded, children }: { embedded: boolean; children: Rea
   );
 }
 
-function Forbidden({ reason }: { reason: ForbiddenReason }) {
+function Forbidden({ reason, embedded }: { reason: ForbiddenReason; embedded: boolean }) {
   const { isKidsProfile } = useSession();
+  const brandName = useBrandName();
+  // On its own the notice is the page's only heading; embedded, the page around it may have its own h1.
+  const headingLevel = embedded ? 2 : 1;
   return (
     <>
       {reason === 'kids_profile' ? (
         <EmptyState
           size="lg"
+          headingLevel={headingLevel}
           icon={<UserRound aria-hidden="true" />}
           title="Switch to a grown-up profile"
           description="The admin dashboard is not available from a kids profile."
@@ -95,12 +100,13 @@ function Forbidden({ reason }: { reason: ForbiddenReason }) {
       ) : (
         <EmptyState
           size="lg"
+          headingLevel={headingLevel}
           icon={<ShieldBan aria-hidden="true" />}
           title="Admins only"
-          description="This area is for the people who run this ViauCloudy server. Ask the server owner if you need access."
+          description={`This area is for the people who run ${brandName}. Ask the server owner if you need access.`}
           action={
             <Button asChild variant="secondary">
-              <Link href={watchHome(isKidsProfile)}>Back to ViauCloudy</Link>
+              <Link href={watchHome(isKidsProfile)}>Back to {brandName}</Link>
             </Button>
           }
         />
@@ -111,13 +117,14 @@ function Forbidden({ reason }: { reason: ForbiddenReason }) {
 
 function ServerUnavailable({ error }: { error: unknown }) {
   const store = useSessionStore();
+  const brandName = useBrandName();
   const [retrying, setRetrying] = useState(false);
   return (
     <ErrorState
         size="lg"
         error={error}
         title="Can’t reach the server"
-        description="ViauCloudy could not restore your session because the server did not answer. Check your connection and try again."
+        description={`${brandName} could not restore your session because the server did not answer. Check your connection and try again.`}
         retrying={retrying}
         onRetry={() => {
           setRetrying(true);

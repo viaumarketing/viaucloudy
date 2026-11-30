@@ -1,0 +1,310 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { Device, DeviceCodeInfo } from '@viaucloudy/contracts';
+import { describe, expect, it } from 'vitest';
+import { emptyLegal, systemInfo } from '../../../test/billing-fixtures';
+import { FakeApi, Reply } from '../../../test/fake-api';
+import { IDS, kidsProfile, makeMe } from '../../../test/fixtures';
+import { setLocation } from '../../../test/navigation';
+import { renderApp } from '../../../test/render';
+import { AccountDetails, AccountSecurity } from './account-details';
+import { ActivateFlow } from './activate-flow';
+import { profileAllowance } from './profiles-overview';
+import { deviceActivity, DevicesView } from './devices-view';
+
+const baseApi = () =>
+  new FakeApi()
+    .on('GET', '/system/info', () => systemInfo())
+    .on('GET', '/system/legal', () => emptyLegal());
+
+const tvCode = (overrides: Partial<DeviceCodeInfo> = {}): DeviceCodeInfo => ({
+  userCode: 'BCDF-GH23',
+  deviceName: 'Living room TV',
+  platform: 'android_tv',
+  expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+  ...overrides,
+});
+
+describe('<ActivateFlow>', () => {
+  it('formats the typed code, looks it up and approves the device', async () => {
+    const api = baseApi()
+      .on('GET', '/auth/device-code/BCDF-GH23', () => tvCode())
+      .on('POST', '/auth/device-code/approve', () => ({ ok: true }));
+    renderApp(<ActivateFlow />, { api, me: makeMe() });
+    const input = await screen.findByLabelText('Code shown on your TV');
+    await userEvent.type(input, 'bcdf gh23');
+    expect(input).toHaveValue('BCDF-GH23');
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByRole('heading', { name: 'Living room TV' })).toBeInTheDocument();
+    expect(screen.getByText('Android TV')).toBeInTheDocument();
+    expect(screen.getByText(/Code expires in/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Approve sign-in' }));
+    expect(await screen.findByRole('heading', { name: 'Your TV is signed in' })).toBeInTheDocument();
+    expect(api.calls.find((c) => c.path === '/auth/device-code/approve')?.body).toEqual({
+      userCode: 'BCDF-GH23',
+      approve: true,
+    });
+  });
+
+  it('accepts a pasted code and can deny the request', async () => {
+    const api = baseApi()
+      .on('GET', '/auth/device-code/BCDF-GH23', () => tvCode())
+      .on('POST', '/auth/device-code/approve', () => ({ ok: true }));
+    renderApp(<ActivateFlow />, { api, me: makeMe() });
+    const input = await screen.findByLabelText('Code shown on your TV');
+    await userEvent.click(input);
+    await userEvent.paste(' bcdf-gh23 ');
+    expect(input).toHaveValue('BCDF-GH23');
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Deny' }));
+    expect(await screen.findByRole('heading', { name: 'Sign-in denied' })).toBeInTheDocument();
+    expect(api.calls.find((c) => c.path === '/auth/device-code/approve')?.body).toEqual({
+      userCode: 'BCDF-GH23',
+      approve: false,
+    });
+  });
+
+  it('forgets the link’s code once it is used, so a reload does not look up a dead code', async () => {
+    setLocation('/activate?code=BCDF-GH23');
+    const api = baseApi()
+      .on('GET', '/auth/device-code/BCDF-GH23', () => tvCode())
+      .on('POST', '/auth/device-code/approve', () => ({ ok: true }));
+    renderApp(<ActivateFlow initialCode="BCDF-GH23" />, { api, me: makeMe() });
+    await userEvent.click(await screen.findByRole('button', { name: 'Approve sign-in' }));
+    expect(await screen.findByRole('heading', { name: 'Your TV is signed in' })).toBeInTheDocument();
+    expect(window.location.search).toBe('');
+    expect(window.location.pathname).toBe('/activate');
+  });
+
+  it('forgets an unknown code from the link', async () => {
+    setLocation('/activate?code=ZZZZ-ZZZZ');
+    const api = baseApi().on('GET', '/auth/device-code/ZZZZ-ZZZZ', () => {
+      throw Reply.error(404, 'not_found');
+    });
+    renderApp(<ActivateFlow initialCode="ZZZZ-ZZZZ" />, { api, me: makeMe() });
+    expect(await screen.findByText(/That code didn’t work/)).toBeInTheDocument();
+    expect(window.location.search).toBe('');
+  });
+
+  it('starts from a code in the link', async () => {
+    const api = baseApi().on('GET', '/auth/device-code/BCDF-GH23', () => tvCode());
+    renderApp(<ActivateFlow initialCode="BCDF-GH23" />, { api, me: makeMe() });
+    expect(await screen.findByRole('heading', { name: 'Living room TV' })).toBeInTheDocument();
+  });
+
+  it('explains unknown, expired or used codes and returns to the field', async () => {
+    const api = baseApi().on('GET', '/auth/device-code/ZZZZ-ZZZZ', () => {
+      throw Reply.error(404, 'not_found');
+    });
+    renderApp(<ActivateFlow />, { api, me: makeMe() });
+    await userEvent.type(await screen.findByLabelText('Code shown on your TV'), 'zzzzzzzz');
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByText(/That code didn’t work. It may have expired or already been used/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Code shown on your TV')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('handles a code that was used meanwhile when approving', async () => {
+    const api = baseApi()
+      .on('GET', '/auth/device-code/BCDF-GH23', () => tvCode())
+      .on('POST', '/auth/device-code/approve', () => {
+        throw Reply.error(404, 'not_found');
+      });
+    renderApp(<ActivateFlow initialCode="BCDF-GH23" />, { api, me: makeMe() });
+    await userEvent.click(await screen.findByRole('button', { name: 'Approve sign-in' }));
+    expect(await screen.findByText(/That code didn’t work/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Code shown on your TV')).toHaveValue('');
+  });
+
+  it('blocks approval once the code has expired', async () => {
+    const api = baseApi().on('GET', '/auth/device-code/BCDF-GH23', () =>
+      tvCode({ expiresAt: new Date(Date.now() - 1000).toISOString() }),
+    );
+    renderApp(<ActivateFlow initialCode="BCDF-GH23" />, { api, me: makeMe() });
+    expect(await screen.findByText('This code has expired')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Approve sign-in' })).toBeDisabled();
+  });
+
+  it('asks for all eight characters before looking anything up', async () => {
+    const api = baseApi();
+    renderApp(<ActivateFlow />, { api, me: makeMe() });
+    await userEvent.type(await screen.findByLabelText('Code shown on your TV'), 'bcd');
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByText('Enter all 8 characters of the code shown on your TV.')).toBeInTheDocument();
+    expect(api.calls.some((c) => c.path.startsWith('/auth/device-code/'))).toBe(false);
+  });
+
+  it('needs a grown-up profile', async () => {
+    const api = baseApi();
+    renderApp(<ActivateFlow initialCode="BCDF-GH23" />, { api, me: makeMe({ profile: kidsProfile() }) });
+    expect(await screen.findByText('Switch to a grown-up profile')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Switch profile' })).toHaveAttribute(
+      'href',
+      '/profiles?next=%2Factivate%3Fcode%3DBCDF-GH23',
+    );
+    expect(api.calls.some((c) => c.path.startsWith('/auth/device-code'))).toBe(false);
+  });
+});
+
+const device = (overrides: Partial<Device>): Device => ({
+  id: IDS.device,
+  name: 'Chrome on macOS',
+  platform: 'web',
+  appVersion: null,
+  lastSeenAt: new Date().toISOString(),
+  lastIp: '192.0.2.10',
+  current: true,
+  createdAt: '2026-11-01T10:00:00.000Z',
+  ...overrides,
+});
+
+describe('<DevicesView>', () => {
+  const otherId = '66666666-6666-4666-8666-666666666666';
+  const devicesApi = () => {
+    let list = [
+      device({}),
+      device({
+        id: otherId,
+        name: 'Living room TV',
+        platform: 'android_tv',
+        appVersion: '1.0.0',
+        current: false,
+        lastSeenAt: new Date(Date.now() - 3 * 3_600_000).toISOString(),
+      }),
+    ];
+    return baseApi()
+      .on('GET', '/devices', () => list)
+      .on('DELETE', `/devices/${otherId}`, () => {
+        list = list.filter((d) => d.id !== otherId);
+        return { ok: true };
+      })
+      .on('POST', '/devices/sign-out-all', () => {
+        list = list.filter((d) => d.current);
+        return { ok: true };
+      });
+  };
+
+  it('lists devices with the current one marked and signs another out', async () => {
+    const api = devicesApi();
+    renderApp(<DevicesView />, { api, me: makeMe() });
+    expect(await screen.findByText('This device')).toBeInTheDocument();
+    expect(screen.getByText('Android TV · App 1.0.0 · 192.0.2.10')).toBeInTheDocument();
+    expect(screen.getByText(/Last used 3 hours ago/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out Living room TV' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Sign out Living room TV?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Sign out device' }));
+    await waitFor(() => expect(screen.queryByText('Living room TV')).not.toBeInTheDocument());
+    expect(api.calls.some((c) => c.method === 'DELETE' && c.path === `/devices/${otherId}`)).toBe(true);
+    expect(screen.getByText('This is the only device signed in to your account.')).toBeInTheDocument();
+  });
+
+  it('signs out every other device', async () => {
+    const api = devicesApi();
+    renderApp(<DevicesView />, { api, me: makeMe() });
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out all other devices' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('1 device is signed out right away');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Sign out other devices' }));
+    await waitFor(() => expect(api.calls.some((c) => c.path === '/devices/sign-out-all')).toBe(true));
+    await waitFor(() => expect(screen.queryByText('Living room TV')).not.toBeInTheDocument());
+  });
+
+  it('is read-only for kids profiles', async () => {
+    renderApp(<DevicesView />, { api: devicesApi(), me: makeMe({ profile: kidsProfile() }) });
+    expect(await screen.findByText('Living room TV')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Sign out Living room TV/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sign out all other devices' })).not.toBeInTheDocument();
+  });
+
+  it('describes activity', () => {
+    const now = Date.parse('2026-11-29T12:00:00.000Z');
+    expect(
+      deviceActivity({ current: false, lastSeenAt: '2026-11-28T12:00:00.000Z', createdAt: '2026-11-01T10:00:00.000Z' }, now),
+    ).toBe('Last used yesterday · Signed in Nov 1, 2026');
+    expect(deviceActivity({ current: true, lastSeenAt: '2026-11-28T12:00:00.000Z', createdAt: '2026-11-01T10:00:00.000Z' }, now)).toBe(
+      'Active now · Signed in Nov 1, 2026',
+    );
+  });
+});
+
+describe('<AccountDetails>', () => {
+  it('changes the email with the current password', async () => {
+    const me = makeMe();
+    const api = baseApi().on('PATCH', '/auth/account', ({ body }) => {
+      const { currentPassword, email } = body as { currentPassword: string; email: string };
+      if (currentPassword !== 'correct horse') throw Reply.error(403, 'invalid_credentials');
+      return { ...me.user, email };
+    });
+    renderApp(<AccountDetails />, { api, me });
+    await userEvent.click(await screen.findByRole('button', { name: 'Change email' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Change your email' });
+    await userEvent.type(within(dialog).getByLabelText(/New email address/), 'robin.new@example.test');
+    await userEvent.type(within(dialog).getByLabelText(/Current password/, { selector: 'input' }), 'wrong one');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Change email' }));
+    expect(await within(dialog).findByText(/That password isn’t right/)).toBeInTheDocument();
+
+    const password = within(dialog).getByLabelText(/Current password/, { selector: 'input' });
+    await userEvent.clear(password);
+    await userEvent.type(password, 'correct horse');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Change email' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(await screen.findByText('robin.new@example.test')).toBeInTheDocument();
+  });
+
+  it('reports an email address that is taken', async () => {
+    const api = baseApi().on('PATCH', '/auth/account', () => {
+      throw Reply.error(409, 'conflict');
+    });
+    renderApp(<AccountDetails />, { api, me: makeMe() });
+    await userEvent.click(await screen.findByRole('button', { name: 'Change email' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/New email address/), 'taken@example.test');
+    await userEvent.type(within(dialog).getByLabelText(/Current password/, { selector: 'input' }), 'correct horse');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Change email' }));
+    expect(await within(dialog).findByText('Another account already uses this email address.')).toBeInTheDocument();
+  });
+
+  it('validates and changes the password', async () => {
+    const api = baseApi().on('POST', '/auth/password/change', () => ({ ok: true }));
+    renderApp(<AccountDetails />, { api, me: makeMe() });
+    await userEvent.click(await screen.findByRole('button', { name: 'Change password' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Change your password' });
+    const field = (label: RegExp) => within(dialog).getByLabelText(label, { selector: 'input' });
+    await userEvent.type(field(/^Current password/), 'old password');
+    await userEvent.type(field(/^New password/), 'a brand new password');
+    await userEvent.type(field(/^Confirm new password/), 'a different password');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Change password' }));
+    expect(await within(dialog).findByText('The passwords do not match.')).toBeInTheDocument();
+    expect(api.calls.some((c) => c.path === '/auth/password/change')).toBe(false);
+
+    await userEvent.clear(field(/^Confirm new password/));
+    await userEvent.type(field(/^Confirm new password/), 'a brand new password');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Change password' }));
+    await waitFor(() =>
+      expect(api.calls.find((c) => c.path === '/auth/password/change')?.body).toEqual({
+        currentPassword: 'old password',
+        newPassword: 'a brand new password',
+      }),
+    );
+    expect(await screen.findByText('Password changed')).toBeInTheDocument();
+  });
+});
+
+describe('<AccountSecurity>', () => {
+  it('signs out every other device after confirming', async () => {
+    const api = baseApi().on('POST', '/devices/sign-out-all', () => ({ ok: true }));
+    renderApp(<AccountSecurity />, { api, me: makeMe() });
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out of all other devices' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Sign out other devices' }));
+    expect(await screen.findByText('Signed out everywhere else')).toBeInTheDocument();
+  });
+});
+
+describe('profileAllowance', () => {
+  it('names the plan’s limit, or how to get more profiles without a plan', () => {
+    expect(profileAllowance(5, true)).toBe(' Your plan allows 5 profiles.');
+    expect(profileAllowance(1, true)).toBe(' Your plan allows 1 profile.');
+    // A lapsed account keeps one profile: "Your plan allows 1 profile" would describe a plan it does not have.
+    expect(profileAllowance(1, false)).toBe(' Choose a plan to add profiles for everyone at home.');
+  });
+});
+

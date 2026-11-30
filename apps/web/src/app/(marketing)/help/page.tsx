@@ -1,16 +1,11 @@
 import type { Metadata } from 'next';
-import { PlaceholderPage } from '@/components/layout/placeholder-page';
+import { HelpView } from '@/components/marketing/help-view';
 
-export const metadata: Metadata = { title: 'Help' };
+export const metadata: Metadata = {
+  title: 'Help centre',
+  description: 'Answers about devices, profiles, kids profiles, picture quality, TV sign-in and billing.',
+};
 
-export default function Page() {
-  return (
-    <PlaceholderPage
-      title={'Help centre'}
-      description={
-        'Answers about plans and billing, profiles and PINs, supported devices, signing in on a TV and playback problems.'
-      }
-      apis={['GET /system/info → useSystemInfo() (activation URL, billing availability)']}
-    />
-  );
+export default function HelpPage() {
+  return <HelpView />;
 }

@@ -1,7 +1,7 @@
 # ViauCloudy
 
-**Your own subscription streaming service.** ViauCloudy is a complete Netflix / Prime Video–style platform
-that you host yourself:
+**Your own subscription streaming service.** ViauCloudy is a complete subscription streaming platform, in the
+style of the big streaming services, that you host yourself:
 
 - **Media server** — runs in Docker on your NAS, scans your movie & TV folders, pulls metadata and artwork from
   **TMDB** and **TheTVDB**, and streams to any device (direct play or on-the-fly HLS transcoding with
@@ -16,21 +16,21 @@ that you host yourself:
 
 | Viewer experience | Business & operations |
 |---|---|
-| "Who's watching?" profiles (kids profiles, maturity ratings, PIN locks) | Sellable packages: price, screens, profiles, max quality (480p → 4K), downloads, library access |
-| Billboard hero with trailer, Netflix-style rows, Top 10, Continue Watching, My List | Stripe Checkout, Billing Portal, trials, proration, webhooks |
+| "Who's watching?" profiles (kids profiles, maturity ratings, PIN locks) | Sellable packages: price, screens, profiles, max quality (480p → 4K), library access |
+| Billboard hero, horizontal rows, Top 10, Continue Watching, My List | Stripe Checkout, Billing Portal, trials, proration, webhooks |
 | Title pages with cast, seasons & episodes, "More like this" | Free / manual (comp) subscriptions for family & friends |
 | Search with typo tolerance | Simultaneous-stream limits per plan, device management |
 | Player: resume, audio & subtitle tracks, skip intro, autoplay next episode | TV sign-in with a code (`/activate`) |
-| Thumbs up/down ratings, viewing history | Admin dashboard, audit log, OpenAPI docs at `/api/docs` |
+| Ratings (not for me / like / love), "Because you watched" recommendations | Admin dashboard, audit log, OpenAPI docs at `/api/docs` |
 
 ## Repository layout
 
 ```
 apps/server        Media server + REST API (Node 22, Fastify, PostgreSQL, ffmpeg)
 apps/web           Storefront + web player + admin dashboard (Next.js)
-apps/mobile        iOS / Android phone & tablet app (Expo / React Native)          — planned
-apps/tv            Android TV / Fire TV / Apple TV app (Expo + react-native-tvos)  — planned
-apps/tv-web        Samsung Tizen / LG webOS app (Vite + React)                     — planned
+apps/mobile        iOS / Android phone & tablet app (Expo / React Native)
+apps/tv            Android TV / Fire TV / Apple TV app (Expo + react-native-tvos)
+apps/tv-web        Samsung Tizen / LG webOS app (Vite + React)
 packages/*         Shared contracts, API client, React hooks (app-core), design tokens
 deploy/            Docker Compose stack, Caddy, NAS installation guides
 docs/              Architecture, API contract, development, demo & media naming guides
@@ -38,17 +38,31 @@ docs/              Architecture, API contract, development, demo & media naming 
 
 ## Project status
 
+Every part below is built and covered by automated checks (type checks, about 2,000 unit and integration tests,
+production builds) plus end-to-end runs in a browser against the demo stack. What still needs real hardware or
+accounts is listed under [Not verified yet](#not-verified-yet).
+
 - **Media server and API**: complete (every endpoint in [docs/API.md](docs/API.md), with tests).
 - **Shared client layer** (`packages/contracts`, `api-client`, `app-core`, `design-tokens`): complete — session,
   query hooks for every endpoint, playback controller, device capabilities.
-- **Web app**: the foundation is in place — brand, UI kit, sign-in / sign-up / password reset / first-run setup,
-  "Who's watching?" with PIN-locked and Kids profiles, route guards and the storefront, streaming-app and admin
-  shells. The catalog pages, the player, the plan picker / checkout, the account pages and the admin dashboard
-  pages are placeholders that name the API they will use.
-- **Phone, tablet and TV apps**: not started.
+- **Web app** (`apps/web`): storefront (landing page, plans and comparison, sign-up, Stripe Checkout / Billing
+  Portal, account pages for membership, invoices, profiles and devices, TV activation at `/activate`, help, about
+  and legal pages), the streaming app (home rows, Shows / Movies / New & Popular / genres, My List, search, title
+  and person pages, Kids home) with the web player (direct play and HLS, resume, audio / subtitle / quality menus,
+  skip intro, next episode), and the admin dashboard (libraries, titles and Fix match, collections, users and
+  complimentary plans, plans & pricing, now playing, jobs, settings, audit log).
+- **Phone & tablet app** (`apps/mobile`), **TV app** (`apps/tv`) and **Samsung / LG app** (`apps/tv-web`): complete
+  viewer apps (sign-in, profiles, browsing, search, title pages, player); see [docs/APPS.md](docs/APPS.md).
+- **Deployment**: Docker images, Compose stack with Caddy, NAS guides, backups and CI ([deploy/](deploy/README.md)).
 
-Until the admin dashboard is built, the server is configured through its API (`/api/docs`) or environment
-variables; the NAS guides in `deploy/` already describe the finished dashboard.
+### Not verified yet
+
+- Native builds on real devices and store submission (the JS bundles of the Expo apps build; the native projects
+  are generated by EAS Build), and Tizen / webOS packages on real TVs.
+- Payments against a real Stripe account (the Stripe integration is tested with a mocked API), TMDB / TheTVDB
+  lookups with real keys, and hardware transcoding on a real GPU.
+- **Downloads for offline viewing** are not available: plans have a downloads setting, but no app downloads
+  titles yet, so the storefront does not advertise it.
 
 ## Quick start (NAS / Docker)
 

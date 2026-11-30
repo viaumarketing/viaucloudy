@@ -1,0 +1,17 @@
+{
+  "id": "app.viaucloudy.tv",
+  "version": "1.0.0",
+  "vendor": "ViauCloudy",
+  "type": "web",
+  "main": "index.html",
+  "title": "ViauCloudy",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "splashBackground": "splash.png",
+  "bgColor": "#07090F",
+  "iconColor": "#07090F",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true,
+  "uiRevision": 2,
+  "requiredACG": []
+}

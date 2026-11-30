@@ -33,8 +33,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-workspace
-      # Every workspace package that defines a "typecheck" script (server, web, shared packages, and the
-      # mobile/TV apps once they exist).
+      # Every workspace package that defines a "typecheck" script (server, web, shared packages, the mobile, TV
+      # and Samsung / LG apps).
       - name: Typecheck all packages
         run: pnpm -r --if-present typecheck
 
@@ -122,6 +122,33 @@ jobs:
         run: pnpm --filter @viaucloudy/web build
       - name: Check standalone output
         run: test -f apps/web/.next/standalone/apps/web/server.js
+
+  apps:
+    name: App bundles
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # Non-interactive Expo CLI.
+      CI: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      # The JavaScript bundles of the Expo apps (Metro) for both platforms: catches imports Metro cannot resolve
+      # and code that only breaks in the React Native build. The native projects are built by EAS (release.yml).
+      - name: Phone & tablet app (expo export)
+        run: |
+          pnpm --filter @viaucloudy/mobile export:android
+          pnpm --filter @viaucloudy/mobile export:ios
+      - name: TV app (expo export, EXPO_TV=1)
+        run: |
+          pnpm --filter @viaucloudy/tv export:android
+          pnpm --filter @viaucloudy/tv export:ios
+      - name: Samsung / LG app (vite build)
+        run: |
+          pnpm --filter @viaucloudy/tv-web build
+          test -f apps/tv-web/dist/index.html
 
   # What NAS owners run: the helper scripts, every compose add-on combination, the Caddyfile and the release
   # bundle. No Node.js needed.

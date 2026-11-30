@@ -12,6 +12,12 @@ import type {
 } from '@viaucloudy/contracts';
 import type { HttpClient } from './http';
 
+/** Options of the playback calls a page may send while it unloads. */
+export interface PlaybackRequestOptions {
+  /** Browsers: `fetch(…, { keepalive: true })`, so the request survives the page being closed. */
+  keepalive?: boolean;
+}
+
 /**
  * Client for the `playback` domain (see docs/API.md). Owned by the server `playback` module.
  *
@@ -36,13 +42,26 @@ export class PlaybackApi {
   }
 
   /** POST /playback/{sessionId}/progress — heartbeat; honour `stop` when present. */
-  progress(sessionId: string, input: PlaybackProgressRequest): Promise<PlaybackProgressResponse> {
-    return this.http.request<PlaybackProgressResponse>('POST', `/playback/${encodeURIComponent(sessionId)}/progress`, { body: input });
+  progress(
+    sessionId: string,
+    input: PlaybackProgressRequest,
+    options: PlaybackRequestOptions = {},
+  ): Promise<PlaybackProgressResponse> {
+    return this.http.request<PlaybackProgressResponse>('POST', `/playback/${encodeURIComponent(sessionId)}/progress`, {
+      body: input,
+      ...(options.keepalive ? { keepalive: true } : {}),
+    });
   }
 
-  /** POST /playback/{sessionId}/stop — saves the final position; returns the next episode for autoplay. */
-  stop(sessionId: string, input: StopPlaybackRequest): Promise<StopPlaybackResponse> {
-    return this.http.request<StopPlaybackResponse>('POST', `/playback/${encodeURIComponent(sessionId)}/stop`, { body: input });
+  /**
+   * POST /playback/{sessionId}/stop — saves the final position; returns the next episode for autoplay.
+   * `keepalive: true` when the page is going away (tab closed, `pagehide`), so the request still reaches the server.
+   */
+  stop(sessionId: string, input: StopPlaybackRequest, options: PlaybackRequestOptions = {}): Promise<StopPlaybackResponse> {
+    return this.http.request<StopPlaybackResponse>('POST', `/playback/${encodeURIComponent(sessionId)}/stop`, {
+      body: input,
+      ...(options.keepalive ? { keepalive: true } : {}),
+    });
   }
 
   /** POST /playback/{sessionId}/switch — change audio / subtitles / quality; load the returned `streamUrl`. */

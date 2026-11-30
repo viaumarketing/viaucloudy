@@ -1,0 +1,16 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "forceConsistentCasingInFileNames": true,
+    "types": ["node"],
+    "paths": {
+      "@/*": ["./src/*"],
+      "@brand": ["./brands/viaucloudy/index.ts"]
+    }
+  },
+  "include": ["src", "brands", "test", "app.config.ts", "vitest.config.mts", "expo-env.d.ts"],
+  "exclude": ["node_modules", "dist-*", "ios", "android"]
+}

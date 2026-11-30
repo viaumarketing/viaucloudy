@@ -39,7 +39,7 @@ export function caretAfterFormat(raw: string, caret: number): number {
  */
 export function codeFromParam(value: string | null | undefined): string | null {
   if (!value || value.length > 32) return null;
-  const chars = normalizeUserCode(value);
+  const chars = value.toUpperCase().replace(/[^A-Z0-9]/g, '');
   return chars.length === USER_CODE_LENGTH ? formatUserCode(chars) : null;
 }
 

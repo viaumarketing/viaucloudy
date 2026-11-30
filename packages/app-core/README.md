@@ -201,7 +201,8 @@ time, in order — and reloads at the current position when the stream changed (
 a reload when the adapter supports it; a refused switch keeps the current stream and sets `state.switchError`); while
 a stream loads, the player's transitional events and clock are ignored (the last known position is reported); exposes skip intro / credits from the markers;
 prefetches the next episode 30 s before the credits and runs a 10 s autoplay countdown (paused while paused);
-honours server stop instructions; maps errors to `PlaybackError.code` (`stream_limit_reached` with who is watching,
+honours server stop instructions (`controller.stop({ keepalive: true })` sends the final stop with
+`fetch(…, { keepalive: true })` for a page that is unloading — web `pagehide`); maps errors to `PlaybackError.code` (`stream_limit_reached` with who is watching,
 `subscription_required`, `content_not_in_plan`, `maturity_restricted`, `stream_ended` + `reason`,
 `transcode_limit_reached`, `transcode_failed`, `unsupported_media`, `network`, `player` …). Pass
 `startPositionMs` (e.g. a `PlayTarget.positionMs`) to resume explicitly, `fromBeginning: true` to start over, or

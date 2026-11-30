@@ -26,9 +26,9 @@ TVs. Metadata and artwork come from TMDB and TheTVDB.
 |---|---|---|
 | `apps/server` | Media server + API | Node 22, Fastify 5, Drizzle ORM, PostgreSQL 16, pg-boss, ffmpeg, sharp, Stripe |
 | `apps/web` | Storefront (marketing, pricing, checkout, account), web player app, admin dashboard | Next.js (App Router), React 19, Tailwind CSS 4, TanStack Query, hls.js |
-| `apps/mobile` | iOS / iPadOS / Android phone & tablet app (planned) | Expo (React Native), Expo Router, expo-video |
-| `apps/tv` | Android TV, Fire TV, Apple TV app (planned) | Expo + react-native-tvos (D-pad focus engine) |
-| `apps/tv-web` | Samsung Tizen & LG webOS app (planned) | Vite + React, spatial navigation, hls.js / native HLS |
+| `apps/mobile` | iOS / iPadOS / Android phone & tablet app | Expo (React Native), Expo Router, expo-video |
+| `apps/tv` | Android TV, Fire TV, Apple TV app | Expo + react-native-tvos (D-pad focus engine) |
+| `apps/tv-web` | Samsung Tizen & LG webOS app | Vite + React, spatial navigation, hls.js / native HLS |
 | `packages/contracts` | zod schemas + TS types for every API payload | zod 4 |
 | `packages/api-client` | Typed fetch client used by every app | fetch, works in browser / RN / TV |
 | `packages/app-core` | Shared React hooks (TanStack Query) + auth/session state for all React apps | React, TanStack Query |

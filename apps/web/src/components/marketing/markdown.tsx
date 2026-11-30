@@ -10,12 +10,34 @@ export interface MarkdownProps {
   source: string;
   /** Heading levels are shifted by this much (`#` → h2 under a page's h1 by default). */
   headingOffset?: number;
+  /**
+   * The page's own title: a leading top-level heading that only repeats it ("# Terms of use" under the page's
+   * "Terms of use") is left out instead of showing the title twice.
+   */
+  pageTitle?: string;
   className?: string;
 }
 
-export function Markdown({ source, headingOffset = 1, className }: MarkdownProps) {
-  const blocks = useMemo(() => parseMarkdown(source), [source]);
-  const slugs = new Map<string, number>();
+/**
+ * Element ids the app shell already uses: a document heading that slugifies to one of them gets a suffix instead
+ * of a duplicate id (a "Main" heading must not steal the skip link's `#main` target).
+ */
+export const RESERVED_IDS: readonly string[] = ['main', 'legal-title'];
+
+const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** Drops a first `#` heading that repeats `pageTitle`. */
+export function withoutRepeatedTitle(blocks: readonly Block[], pageTitle: string | undefined): readonly Block[] {
+  const [first, ...rest] = blocks;
+  if (pageTitle && first?.type === 'heading' && first.level === 1 && sameText(inlineText(first.children), pageTitle)) {
+    return rest;
+  }
+  return blocks;
+}
+
+export function Markdown({ source, headingOffset = 1, pageTitle, className }: MarkdownProps) {
+  const blocks = useMemo(() => withoutRepeatedTitle(parseMarkdown(source), pageTitle), [source, pageTitle]);
+  const slugs = new Map<string, number>(RESERVED_IDS.map((id) => [id, 1]));
   return (
     <div className={cn('markdown grid gap-4 text-base leading-7 text-muted', className)}>
       {renderBlocks(blocks, { headingOffset, slugs })}

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SERVED_IMAGE_WIDTHS } from '@viaucloudy/contracts';
 import { ApiError, HttpClient } from './http';
 import { IMAGE_WIDTHS, imageUrl, snapImageWidth } from './images';
+import { PlaybackApi } from './playback';
 import { SystemApi } from './system';
 
 /** A client whose fetch answers every request with `status` and `body` (JSON unless a string). */
@@ -70,5 +71,23 @@ describe('images', () => {
     expect(snapImageWidth(10_000)).toBe(3840);
     expect(imageUrl('https://watch.example.com/', 'tmdb_abc', 400)).toBe('https://watch.example.com/api/v1/images/tmdb_abc?w=500&format=webp');
     expect(imageUrl('', null, 400)).toBeNull();
+  });
+});
+
+describe('keepalive', () => {
+  it('passes keepalive to fetch only when asked (playback stop from pagehide)', async () => {
+    const inits: Array<RequestInit | undefined> = [];
+    const fetchImpl = (async (_input: unknown, init?: RequestInit) => {
+      inits.push(init);
+      return new Response(JSON.stringify({ ok: true, nextEpisode: null }), { status: 200 });
+    }) as typeof fetch;
+    const http = new HttpClient({ baseUrl: 'https://watch.example.com', identity: { platform: 'web', deviceName: 'Test' }, fetch: fetchImpl });
+    const playback = new PlaybackApi(http);
+    await playback.stop('s1', { positionMs: 1000 });
+    await playback.stop('s1', { positionMs: 2000 }, { keepalive: true });
+    await playback.progress('s1', { positionMs: 3000, state: 'paused' }, { keepalive: true });
+    expect(inits[0]).not.toHaveProperty('keepalive');
+    expect(inits[1]).toMatchObject({ method: 'POST', keepalive: true, body: JSON.stringify({ positionMs: 2000 }) });
+    expect(inits[2]).toMatchObject({ keepalive: true });
   });
 });

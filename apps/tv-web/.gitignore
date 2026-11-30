@@ -1,0 +1,11 @@
+dist/
+dist-tizen/
+dist-webos/
+*.wgt
+*.ipk
+.env*.local
+# Tizen Studio / certificates
+.buildResult/
+*.p12
+author.xml
+signature*.xml

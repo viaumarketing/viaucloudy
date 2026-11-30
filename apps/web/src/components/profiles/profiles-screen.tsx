@@ -6,9 +6,10 @@ import { Lock, Pencil, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { Logo } from '@/components/brand/logo';
+import { BrandLockup } from '@/components/marketing/brand-lockup';
 import { postAuthDestination } from '@/components/guards/rules';
 import { Avatar, Badge, Button, ErrorState, Skeleton, Tooltip, useToast } from '@/components/ui';
+import { useBrandName } from '@/lib/brand';
 import { cn } from '@/lib/cn';
 import { describeError } from '@/lib/errors';
 import { routes } from '@/lib/routes';
@@ -27,6 +28,7 @@ export interface ProfilesScreenProps {
 /** "Who's watching?": pick a profile (PIN for locked ones), or manage profiles within the plan's limit. */
 export function ProfilesScreen({ next, manage: initialManage = false, selectId }: ProfilesScreenProps) {
   const session = useSession();
+  const brandName = useBrandName();
   const profiles = useProfiles();
   const select = useSelectProfile();
   const router = useRouter();
@@ -93,8 +95,8 @@ export function ProfilesScreen({ next, manage: initialManage = false, selectId }
   return (
     <div className="flex min-h-dvh flex-col bg-night-sky">
       <header className="flex h-16 items-center px-4 sm:px-8 lg:h-20 lg:px-12">
-        <Link href={routes.home} className="focus-ring -m-1 rounded-md p-1" aria-label="ViauCloudy home">
-          <Logo className="h-7 sm:h-8" decorative />
+        <Link href={routes.home} className="focus-ring -m-1 rounded-md p-1" aria-label={`${brandName} home`}>
+          <BrandLockup size="sm" decorative />
         </Link>
       </header>
       <main id="main" className="flex flex-1 flex-col items-center justify-center px-4 pb-16">

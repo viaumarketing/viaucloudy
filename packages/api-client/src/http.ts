@@ -83,6 +83,11 @@ export interface RequestOptions {
   auth?: boolean;
   signal?: AbortSignal;
   headers?: Record<string, string>;
+  /**
+   * Browsers: let the request outlive the page (`fetch(…, { keepalive: true })`), e.g. the final playback stop
+   * sent from `pagehide` when a tab closes. Bodies are limited to 64 KB.
+   */
+  keepalive?: boolean;
 }
 
 export const API_PREFIX = '/api/v1';
@@ -193,6 +198,7 @@ export class HttpClient {
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
       signal: options.signal,
       credentials: this.opts.cookieRefresh ? 'include' : undefined,
+      ...(options.keepalive ? { keepalive: true } : {}),
     });
   }
 

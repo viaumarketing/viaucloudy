@@ -83,7 +83,8 @@ describe('<Guard>', () => {
       </Guard>,
       { me: makeMe() },
     );
-    expect(await screen.findByRole('heading', { name: 'Admins only' })).toBeInTheDocument();
+    // A full-page notice is the page's h1.
+    expect(await screen.findByRole('heading', { level: 1, name: 'Admins only' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to ViauCloudy' })).toHaveAttribute('href', '/browse');
     expect(screen.queryByText('Dashboard')).not.toBeInTheDocument();
   });

@@ -7,7 +7,9 @@ import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import { Logo } from '@/components/brand/logo';
 import { postAuthDestination } from '@/components/guards/rules';
+import { BrandLockup } from '@/components/marketing/brand-lockup';
 import { Button, IconButton, Sheet, SheetContent, SheetTrigger, Skeleton } from '@/components/ui';
+import { useBrandName } from '@/lib/brand';
 import { cn } from '@/lib/cn';
 import { routes } from '@/lib/routes';
 import { AccountMenu } from './account-menu';
@@ -17,9 +19,10 @@ const LINKS = [
   { href: routes.help, label: 'Help' },
 ] as const;
 
-/** Storefront header: logo, Plans, and sign-in / "Get started" — or "Open ViauCloudy" + account menu. */
+/** Storefront header: logo, Plans, and sign-in / "Get started" — or "Open <brand>" + account menu. */
 export function MarketingHeader() {
   const session = useSession();
+  const brandName = useBrandName();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   // No plan → plans; no profile yet → "Who's watching?"; else the profile's home.
@@ -31,9 +34,9 @@ export function MarketingHeader() {
         <Link
           href={routes.home}
           className="focus-ring -m-1 shrink-0 rounded-md p-1"
-          aria-label="ViauCloudy home"
+          aria-label={`${brandName} home`}
         >
-          <Logo className="hidden h-8 sm:block" decorative />
+          <BrandLockup className="hidden sm:inline-flex" decorative />
           <Logo variant="mark" className="h-9 sm:hidden" decorative />
         </Link>
         <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
@@ -57,7 +60,7 @@ export function MarketingHeader() {
           ) : session.isSignedIn ? (
             <>
               <Button asChild size="sm" className="hidden sm:inline-flex">
-                <Link href={openHref}>Open ViauCloudy</Link>
+                <Link href={openHref}>Open {brandName}</Link>
               </Button>
               <AccountMenu />
             </>
@@ -88,7 +91,7 @@ export function MarketingHeader() {
                     onClick={() => setMenuOpen(false)}
                     className="focus-ring rounded-md px-3 py-3 text-base font-semibold text-fg hover:bg-white/5"
                   >
-                    Open ViauCloudy
+                    Open {brandName}
                   </Link>
                 )}
                 {[

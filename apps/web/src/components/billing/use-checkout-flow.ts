@@ -3,10 +3,10 @@
 import { errorCode, useBillingPortal, useCheckout } from '@viaucloudy/app-core';
 import type { Plan } from '@viaucloudy/contracts';
 import { useRouter } from 'next/navigation';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useToast } from '@/components/ui';
 import { describeError } from '@/lib/errors';
-import { routes, safeNext } from '@/lib/routes';
+import { routes, safeNext, withParams } from '@/lib/routes';
 import { navigateExternal } from './navigate';
 import { isFreePlan } from './plan-logic';
 
@@ -35,17 +35,17 @@ export function takeCheckoutNext(): string | null {
 }
 
 /**
- * The in-app path of a URL the API returned for this site (free plans answer `${PUBLIC_URL}/account?subscribed=1`).
- * PUBLIC_URL may name another host than the one in the address bar (LAN address, tunnel), so only the path is used.
+ * Runs `reset` when the page comes back from the back/forward cache (Back from Stripe's page): the tab's state is
+ * restored as it was when it left, i.e. with the "redirecting" spinner still on and every plan button disabled.
  */
-export function inAppPath(url: string, fallback: string): string {
-  try {
-    const parsed = new URL(url, 'http://placeholder.invalid');
-    const path = `${parsed.pathname}${parsed.search}${parsed.hash}`;
-    return safeNext(path) ?? fallback;
-  } catch {
-    return fallback;
-  }
+export function useRestoredFromCache(reset: () => void) {
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) reset();
+    };
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, [reset]);
 }
 
 const CHECKOUT_ERRORS = {
@@ -71,6 +71,13 @@ export function useCheckoutFlow({ next }: { next?: string | null } = {}): Checko
   const { error: toastError } = useToast();
   const [redirecting, setRedirecting] = useState<string | null>(null);
   const [unavailablePlan, setUnavailablePlan] = useState<Plan | null>(null);
+  const { reset } = checkout;
+  useRestoredFromCache(
+    useCallback(() => {
+      setRedirecting(null);
+      reset();
+    }, [reset]),
+  );
 
   const start = useCallback(
     (plan: Plan) => {
@@ -78,7 +85,8 @@ export function useCheckoutFlow({ next }: { next?: string | null } = {}): Checko
         onSuccess: ({ url }) => {
           rememberCheckoutNext(next);
           setRedirecting(plan.id);
-          if (isFreePlan(plan)) router.push(inAppPath(url, `${routes.checkoutSuccess}?free=1`));
+          // Free plans are active already (the API answers with the account page): confirm and continue.
+          if (isFreePlan(plan)) router.push(withParams(routes.checkoutSuccess, { plan: plan.slug }));
           else navigateExternal(url);
         },
         onError: (error) => {
@@ -109,6 +117,13 @@ export function useBillingPortalFlow() {
   const portal = useBillingPortal();
   const { error: toastError } = useToast();
   const [redirecting, setRedirecting] = useState(false);
+  const { reset } = portal;
+  useRestoredFromCache(
+    useCallback(() => {
+      setRedirecting(false);
+      reset();
+    }, [reset]),
+  );
   const open = useCallback(() => {
     portal.mutate(undefined, {
       onSuccess: ({ url }) => {

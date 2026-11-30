@@ -2,14 +2,13 @@
 
 import { formatMoney, formatQuality } from '@viaucloudy/app-core';
 import type { Plan } from '@viaucloudy/contracts';
-import { Check, Download, MonitorPlay, Sparkles, Users } from 'lucide-react';
+import { Check, Gauge, MonitorPlay, Sparkles, Users } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Badge, Button, Skeleton } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { routes, withParams } from '@/lib/routes';
 import {
-  downloadsLabel,
   isFreePlan,
   monthlyEquivalentLabel,
   planActionLabel,
@@ -115,10 +114,10 @@ export function PlanCard({
         <Fact icon={<MonitorPlay aria-hidden="true" />} label="Screens" value={String(plan.maxStreams)} />
         <Fact icon={<Users aria-hidden="true" />} label="Profiles" value={String(plan.maxProfiles)} />
         <Fact
-          icon={<Download aria-hidden="true" />}
-          label="Downloads"
-          value={plan.downloadsEnabled ? (plan.maxDownloadDevices > 0 ? String(plan.maxDownloadDevices) : '✓') : '—'}
-          srValue={downloadsLabel(plan)}
+          icon={<Gauge aria-hidden="true" />}
+          label="Resolution"
+          value={plan.maxQuality === '2160p' ? '4K' : plan.maxQuality}
+          srValue={formatQuality(plan.maxQuality, 'long')}
         />
       </dl>
 

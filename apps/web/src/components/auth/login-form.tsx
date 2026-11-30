@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRef, useState, type FormEvent } from 'react';
 import { GuestOnly } from '@/components/guards/guard';
 import { Alert, Button, FormField, Input, PasswordInput } from '@/components/ui';
+import { useBrandName } from '@/lib/brand';
 import { describeError } from '@/lib/errors';
 import { routes, withParams, type Notice } from '@/lib/routes';
 import { collectErrors, validateEmail } from '@/lib/validation';
@@ -21,6 +22,7 @@ type Field = 'email' | 'password';
 /** Sign in with email + password; <GuestOnly> continues to `next` (or plans / profiles) once signed in. */
 export function LoginForm({ next, notice }: LoginFormProps) {
   const signIn = useSignIn();
+  const brandName = useBrandName();
   const system = useSystemInfo();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -65,7 +67,7 @@ export function LoginForm({ next, notice }: LoginFormProps) {
             <>New accounts are created by the server owner.</>
           ) : (
             <>
-              New to ViauCloudy?{' '}
+              New to {brandName}?{' '}
               <Link href={signupHref} className="font-semibold text-fg hover:underline">
                 Create an account
               </Link>

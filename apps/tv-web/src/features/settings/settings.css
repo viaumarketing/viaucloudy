@@ -1,0 +1,154 @@
+.settings-page {
+  padding-top: 72px;
+}
+.settings-body {
+  display: flex;
+  margin-top: 40px;
+}
+.settings-tabs {
+  width: 380px;
+  flex: none;
+  margin-right: 64px;
+}
+.settings-tab {
+  display: flex;
+  align-items: center;
+  height: 84px;
+  padding: 0 28px;
+  margin-bottom: 12px;
+  border-radius: 16px;
+  color: var(--vc-text-muted);
+  font-size: 30px;
+  font-weight: 600;
+  transition:
+    transform 140ms var(--tv-ease),
+    background-color 120ms linear;
+}
+.settings-tab svg {
+  margin-right: 22px;
+}
+.settings-tab.is-selected {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--vc-text);
+}
+.settings-tab.is-focused {
+  background: #ffffff;
+  color: var(--vc-bg);
+  transform: scale(1.03);
+}
+.settings-panel {
+  flex: 1;
+  max-width: 1180px;
+}
+.settings-scroll {
+  height: 860px;
+  overflow: hidden;
+  margin: -24px -30px 0;
+  padding: 24px 30px 120px;
+}
+.settings-heading {
+  margin-bottom: 24px;
+}
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 88px;
+  padding: 16px 32px;
+  margin-bottom: 12px;
+  border-radius: 16px;
+  --ring-radius: 16px;
+  background: var(--vc-surface);
+  border: 2px solid var(--vc-border);
+}
+.setting-row.is-interactive {
+  transition: transform 140ms var(--tv-ease);
+}
+.setting-row.is-interactive.is-focused {
+  background: var(--vc-surface-hover);
+  transform: scale(1.02);
+}
+.setting-label {
+  font-size: 28px;
+  font-weight: 600;
+  margin-right: 32px;
+}
+.setting-value {
+  display: flex;
+  align-items: center;
+  color: var(--vc-text-muted);
+  font-size: 26px;
+  text-align: right;
+}
+.setting-action {
+  margin-left: 24px;
+  padding: 6px 18px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--vc-text);
+  font-weight: 600;
+}
+.setting-row.is-focused .setting-action {
+  background: #ffffff;
+  color: var(--vc-bg);
+}
+.switch {
+  position: relative;
+  width: 76px;
+  height: 42px;
+  margin-left: 24px;
+  border-radius: 21px;
+  background: rgba(255, 255, 255, 0.22);
+  transition: background-color 140ms linear;
+  flex: none;
+}
+.switch > span {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  width: 32px;
+  height: 32px;
+  border-radius: 16px;
+  background: #ffffff;
+  transition: transform 160ms var(--tv-ease);
+}
+.switch.is-on {
+  background: var(--vc-primary-fill);
+}
+.switch.is-on > span {
+  transform: translateX(34px);
+}
+.settings-note {
+  margin: 16px 4px 0;
+}
+.settings-actions {
+  margin-top: 32px;
+}
+.settings-attribution {
+  margin-top: 28px;
+}
+.settings-attribution p {
+  margin: 0 0 10px;
+}
+.read-dialog {
+  width: 1400px;
+  max-width: 1400px;
+}
+.read-text {
+  margin-top: 32px;
+  height: 560px;
+  overflow: hidden;
+  padding: 8px 24px;
+  border-radius: 16px;
+  background: var(--vc-bg-alt);
+}
+.read-text.is-focused {
+  box-shadow: 0 0 0 4px var(--vc-focus);
+}
+.read-text h3 {
+  margin: 24px 0 8px;
+}
+.read-text p {
+  margin: 0 0 16px;
+  color: var(--vc-text-muted);
+}

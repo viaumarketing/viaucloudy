@@ -23,6 +23,7 @@ import {
   DropdownMenuTrigger,
   useToast,
 } from '@/components/ui';
+import { useBrandName } from '@/lib/brand';
 import { describeError } from '@/lib/errors';
 import { routes, withParams } from '@/lib/routes';
 import { useSignOutAction } from './use-sign-out';
@@ -32,6 +33,7 @@ const QUICK_SWITCH_LIMIT = 4;
 /** Watch-app profile menu: quick profile switch, manage profiles, account, admin (staff), help, sign out. */
 export function ProfileMenu() {
   const { profile, user, isStaff, isKidsProfile } = useSession();
+  const brandName = useBrandName();
   const profiles = useProfiles();
   const select = useSelectProfile();
   const router = useRouter();
@@ -128,7 +130,7 @@ export function ProfileMenu() {
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem icon={<LogOut />} onSelect={signOut}>
-          Sign out of ViauCloudy
+          Sign out of {brandName}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

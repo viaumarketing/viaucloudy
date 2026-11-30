@@ -11,6 +11,7 @@ export interface FakeRequest {
   body: unknown;
   headers: Record<string, string>;
   credentials?: RequestCredentials;
+  keepalive?: boolean;
 }
 
 export interface FakeReply {
@@ -93,6 +94,7 @@ export class FakeServer {
       body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
       headers,
       credentials: init?.credentials,
+      keepalive: init?.keepalive,
     };
     this.calls.push(request);
     if (init?.signal?.aborted) throw new DOMException('Aborted', 'AbortError');

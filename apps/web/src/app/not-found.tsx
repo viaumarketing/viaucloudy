@@ -1,18 +1,20 @@
 import { Compass } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Logo } from '@/components/brand/logo';
+import { BrandLockup } from '@/components/marketing/brand-lockup';
 import { Button } from '@/components/ui';
+import { getServerBrandName } from '@/lib/brand-server';
 import { routes } from '@/lib/routes';
 
 export const metadata: Metadata = { title: 'Page not found' };
 
-export default function NotFound() {
+export default async function NotFound() {
+  const brandName = await getServerBrandName();
   return (
     <div className="bg-night-sky flex min-h-dvh flex-col">
       <header className="flex h-16 items-center px-4 sm:px-8">
-        <Link href={routes.home} className="focus-ring -m-1 rounded-md p-1" aria-label="ViauCloudy home">
-          <Logo className="h-7" decorative />
+        <Link href={routes.home} className="focus-ring -m-1 rounded-md p-1" aria-label={`${brandName} home`}>
+          <BrandLockup size="sm" decorative />
         </Link>
       </header>
       <main id="main" className="flex flex-1 flex-col items-center justify-center px-4 pb-24 text-center">
@@ -28,7 +30,7 @@ export default function NotFound() {
         </p>
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
           <Button asChild size="lg">
-            <Link href={routes.profiles}>Go to ViauCloudy</Link>
+            <Link href={routes.profiles}>Go to {brandName}</Link>
           </Button>
           <Button asChild size="lg" variant="secondary">
             <Link href={routes.home}>Home page</Link>

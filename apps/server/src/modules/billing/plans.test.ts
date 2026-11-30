@@ -38,7 +38,7 @@ describe('billing: plans', () => {
       expect(rows.every((r) => r.currency === 'eur' && r.priceCents > 0 && r.isActive && r.features.length > 0)).toBe(true);
       expect(rows[0]).toMatchObject({ maxQuality: '720p', maxStreams: 1, maxProfiles: 2, downloadsEnabled: false });
       expect(rows[1]).toMatchObject({ maxQuality: '1080p', maxStreams: 2, maxProfiles: 5, isFeatured: true });
-      expect(rows[2]).toMatchObject({ maxQuality: '2160p', maxStreams: 4, maxProfiles: 5, downloadsEnabled: true });
+      expect(rows[2]).toMatchObject({ maxQuality: '2160p', maxStreams: 4, maxProfiles: 5, downloadsEnabled: false });
       expect(DEFAULT_PLANS).toHaveLength(3);
     });
 

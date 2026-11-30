@@ -1,0 +1,515 @@
+/*
+ * ViauCloudy TV (Tizen / webOS) — base styles. Designed at 1920 × 1080 (the stage is scaled to the screen).
+ * Written for the oldest supported engines (Chromium 68): no flexbox `gap` (grid gap only), no `inset`,
+ * `aspect-ratio`, `clamp()`, `:is()` or `:focus-visible`. Motion is transform / opacity only.
+ */
+
+:root {
+  --tv-font-display: 'Plus Jakarta Sans Variable', var(--vc-font-display);
+  --tv-font-body: 'Inter Variable', var(--vc-font-body);
+  --tv-safe-x: 96px;
+  --tv-safe-y: 54px;
+  --tv-rail: 128px;
+  --tv-radius: 14px;
+  --tv-focus-scale: 1.08;
+  --tv-ring: 4px;
+  --tv-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--vc-bg);
+  color: var(--vc-text);
+  font-family: var(--tv-font-body);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  cursor: default;
+}
+
+#root {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
+  background: var(--vc-bg);
+}
+
+/* The fixed 1920 × 1080 design, scaled (and letterboxed) to the screen by <Stage>. */
+.stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  transform-origin: 0 0;
+  background: var(--vc-bg);
+  font-size: 28px;
+  line-height: 1.4;
+}
+
+.screen {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+}
+
+.focusable {
+  outline: none;
+  position: relative;
+}
+
+img {
+  display: block;
+}
+
+/* ---- type ------------------------------------------------------------------------------------------------- */
+
+.t-display {
+  font-family: var(--tv-font-display);
+  font-weight: 800;
+  font-size: 72px;
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+.t-h1 {
+  font-family: var(--tv-font-display);
+  font-weight: 800;
+  font-size: 56px;
+  line-height: 1.12;
+  margin: 0;
+}
+.t-h2 {
+  font-family: var(--tv-font-display);
+  font-weight: 700;
+  font-size: 40px;
+  line-height: 1.2;
+  margin: 0;
+}
+.t-h3 {
+  font-family: var(--tv-font-display);
+  font-weight: 700;
+  font-size: 32px;
+  line-height: 1.25;
+  margin: 0;
+}
+.t-body-lg {
+  font-size: 32px;
+  line-height: 1.45;
+}
+.t-body {
+  font-size: 28px;
+  line-height: 1.45;
+}
+.t-small {
+  font-size: 24px;
+  line-height: 1.4;
+}
+.t-muted {
+  color: var(--vc-text-muted);
+}
+.t-subtle {
+  color: var(--vc-text-subtle);
+}
+.t-primary {
+  color: var(--vc-primary-hover);
+}
+.t-success {
+  color: var(--vc-success);
+}
+.t-warning {
+  color: var(--vc-warning);
+}
+.t-danger {
+  color: var(--vc-danger);
+}
+.t-clamp-2,
+.t-clamp-3,
+.t-clamp-4 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.t-clamp-2 {
+  -webkit-line-clamp: 2;
+}
+.t-clamp-3 {
+  -webkit-line-clamp: 3;
+}
+.t-clamp-4 {
+  -webkit-line-clamp: 4;
+}
+.t-ellipsis {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---- layout helpers (grid gap: flexbox gap needs Chromium 84) ---------------------------------------------- */
+
+.row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: max-content;
+  align-items: center;
+  grid-gap: 24px;
+}
+.row-tight {
+  grid-gap: 12px;
+}
+.row-loose {
+  grid-gap: 32px;
+}
+.stack {
+  display: grid;
+  grid-auto-flow: row;
+  align-content: start;
+  grid-gap: 16px;
+}
+.stack-tight {
+  grid-gap: 8px;
+}
+.stack-loose {
+  grid-gap: 32px;
+}
+
+/* ---- focus ring: outside the element, follows its radius, cheap to animate (opacity only) ------------------ */
+
+.ring::after {
+  content: '';
+  position: absolute;
+  top: -10px;
+  left: -10px;
+  right: -10px;
+  bottom: -10px;
+  border: var(--tv-ring) solid var(--vc-focus);
+  border-radius: calc(var(--ring-radius, var(--tv-radius)) + 10px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms linear;
+}
+.ring.is-focused::after {
+  opacity: 1;
+}
+
+/* ---- buttons ------------------------------------------------------------------------------------------------ */
+
+.btn {
+  display: inline-grid;
+  grid-auto-flow: column;
+  align-items: center;
+  justify-content: center;
+  grid-gap: 14px;
+  height: 72px;
+  padding: 0 36px;
+  border-radius: 12px;
+  --ring-radius: 12px;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--vc-text);
+  font-family: var(--tv-font-body);
+  font-weight: 600;
+  font-size: 28px;
+  white-space: nowrap;
+  transition:
+    transform 160ms var(--tv-ease),
+    background-color 120ms linear,
+    color 120ms linear;
+}
+.btn svg {
+  width: 32px;
+  height: 32px;
+  flex: none;
+}
+.btn-primary {
+  background: var(--vc-primary-fill);
+  color: var(--vc-on-primary);
+}
+.btn-ghost {
+  background: transparent;
+  color: var(--vc-text-muted);
+}
+.btn-danger {
+  background: var(--vc-danger-fill);
+  color: var(--vc-on-danger);
+}
+.btn-lg {
+  height: 84px;
+  padding: 0 44px;
+  font-size: 32px;
+}
+.btn-sm {
+  height: 60px;
+  padding: 0 28px;
+  font-size: 24px;
+}
+.btn-icon {
+  width: 72px;
+  padding: 0;
+}
+.btn-icon.btn-lg {
+  width: 84px;
+}
+/* The "lift": focused buttons turn white with dark text (focus is never shown by colour alone: ring + zoom too). */
+.btn.is-focused {
+  background: #ffffff;
+  color: var(--vc-bg);
+  transform: scale(1.06);
+}
+.btn.is-disabled {
+  opacity: 0.45;
+}
+.btn .btn-badge {
+  font-size: 22px;
+  font-weight: 700;
+  color: inherit;
+  opacity: 0.75;
+}
+
+/* ---- surfaces ------------------------------------------------------------------------------------------------ */
+
+.panel {
+  background: var(--vc-surface);
+  border: 2px solid var(--vc-border);
+  border-radius: 24px;
+}
+
+.badge {
+  display: inline-block;
+  padding: 4px 14px;
+  border-radius: 8px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--vc-text);
+  white-space: nowrap;
+}
+.badge-outline {
+  background: transparent;
+  border: 2px solid var(--vc-border-strong);
+  color: var(--vc-text-muted);
+  padding: 2px 12px;
+}
+.badge-highlight {
+  background: var(--vc-highlight);
+  color: var(--vc-on-highlight);
+}
+.badge-kids {
+  background: var(--vc-highlight);
+  color: var(--vc-on-highlight);
+}
+
+.progress {
+  position: relative;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--vc-progress-track);
+}
+.progress > span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  background: var(--vc-primary);
+  border-radius: 4px;
+  transform-origin: 0 50%;
+}
+
+/* ---- skeletons ------------------------------------------------------------------------------------------------ */
+
+.skeleton {
+  background: var(--vc-surface-elevated);
+  border-radius: 12px;
+  position: relative;
+  overflow: hidden;
+}
+.skeleton::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 60%;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.06) 50%, rgba(255, 255, 255, 0) 100%);
+  transform: translateX(-100%);
+  animation: skeleton-sweep 1.6s ease-in-out infinite;
+}
+@keyframes skeleton-sweep {
+  to {
+    transform: translateX(260%);
+  }
+}
+
+/* ---- spinner ------------------------------------------------------------------------------------------------- */
+
+.spinner {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 6px solid rgba(255, 255, 255, 0.16);
+  border-top-color: var(--vc-primary);
+  animation: spin 0.9s linear infinite;
+}
+.spinner-sm {
+  width: 32px;
+  height: 32px;
+  border-width: 4px;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after,
+  .spinner {
+    animation-duration: 3s;
+  }
+}
+
+/* ---- centred states (loading / empty / error) ---------------------------------------------------------------- */
+
+.state {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0 240px;
+}
+.state > * + * {
+  margin-top: 24px;
+}
+.state-icon {
+  width: 112px;
+  height: 112px;
+  border-radius: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--vc-surface-elevated);
+  color: var(--vc-text-muted);
+}
+.state-icon svg {
+  width: 56px;
+  height: 56px;
+}
+.state-actions {
+  margin-top: 40px !important;
+}
+
+/* ---- dialog ---------------------------------------------------------------------------------------------------- */
+
+.dialog-backdrop {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(4, 6, 10, 0.86);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+  animation: fade-in 160ms linear;
+}
+.dialog {
+  min-width: 880px;
+  max-width: 1160px;
+  padding: 64px 72px;
+  background: var(--vc-surface);
+  border: 2px solid var(--vc-border-strong);
+  border-radius: 32px;
+  animation: dialog-in 200ms var(--tv-ease);
+}
+.dialog-actions {
+  margin-top: 48px;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+/* ---- toast ------------------------------------------------------------------------------------------------------ */
+
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 72px;
+  transform: translateX(-50%);
+  padding: 20px 36px;
+  border-radius: 16px;
+  background: var(--vc-surface-elevated);
+  border: 2px solid var(--vc-border-strong);
+  font-size: 28px;
+  font-weight: 600;
+  z-index: 60;
+  animation: toast-in 200ms var(--tv-ease);
+  white-space: nowrap;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 16px);
+  }
+}
+
+/* ---- horizontal scrolling rows (title page, search) ------------------------------------------------------------ */
+
+.scroll-row-clip {
+  position: relative;
+  margin-left: -24px;
+  padding: 30px 0 30px 24px;
+  margin-top: -30px;
+  overflow: hidden;
+}
+.scroll-row {
+  position: relative;
+}
+.scroll-row-track {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transition: transform 260ms var(--tv-ease);
+  will-change: transform;
+}
+.scroll-row-cell {
+  position: absolute;
+  top: 0;
+}

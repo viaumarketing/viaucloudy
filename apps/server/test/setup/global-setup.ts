@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import pg from 'pg';
 import type { TestProject } from 'vitest/node';
@@ -19,6 +21,11 @@ declare module 'vitest' {
 }
 
 export default async function setup(project: TestProject) {
+  // Temp dirs the tests create through os.tmpdir() (config, transcode and media dirs, sample videos) go into one
+  // folder per run, removed at the end. The test workers start after this and inherit TMPDIR.
+  const tmpRoot = mkdtempSync(path.join(tmpdir(), 'viaucloudy-testrun-'));
+  process.env.TMPDIR = tmpRoot;
+
   const dbName = `viaucloudy_test_${process.pid}_${randomBytes(3).toString('hex')}`;
   const admin = new pg.Client({ connectionString: ADMIN_URL });
   await admin.connect();
@@ -50,5 +57,6 @@ export default async function setup(project: TestProject) {
   return async () => {
     await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
     await admin.end();
+    rmSync(tmpRoot, { recursive: true, force: true });
   };
 }

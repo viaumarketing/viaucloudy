@@ -1,0 +1,64 @@
+/* Motion for the catalog pages (keyframes the Tailwind theme does not have). */
+
+/* Hover preview: grows out of the card it replaces (2/3 = card width / preview width). */
+.previewIn {
+  animation: preview-in 240ms var(--vc-ease) both;
+}
+
+@keyframes preview-in {
+  from {
+    opacity: 0.35;
+    transform: scale(0.667);
+  }
+}
+
+/* Billboard / hero artwork: a slow, gentle push-in and drift ("Ken Burns"). */
+.kenBurns {
+  animation: ken-burns 38s ease-in-out infinite alternate;
+  transform-origin: 70% 40%;
+  will-change: transform;
+}
+
+@keyframes ken-burns {
+  from {
+    transform: scale(1.02) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.12) translate3d(-1.5%, 1%, 0);
+  }
+}
+
+/* Hero copy rises in once the artwork is on screen. */
+.riseIn {
+  animation: rise-in 700ms var(--vc-ease) both;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+/* Kids home: drifting clouds behind the rows. */
+.cloudDrift {
+  animation: cloud-drift 60s linear infinite alternate;
+}
+
+@keyframes cloud-drift {
+  from {
+    transform: translateX(-4%);
+  }
+  to {
+    transform: translateX(4%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .previewIn,
+  .kenBurns,
+  .riseIn,
+  .cloudDrift {
+    animation: none;
+  }
+}

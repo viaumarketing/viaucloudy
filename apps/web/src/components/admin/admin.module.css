@@ -1,0 +1,22 @@
+/* Admin dashboard: the few styles Tailwind utilities do not cover. */
+
+@keyframes indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.indeterminate {
+  animation: indeterminate 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .indeterminate {
+    animation: none;
+    transform: translateX(100%);
+    opacity: 0.7;
+  }
+}

@@ -77,6 +77,9 @@ export async function buildApp(opts: BuildAppOptions = {}) {
   await app.register(cors, {
     origin: config.corsOrigins.length ? config.corsOrigins : false,
     credentials: true,
+    // Cross-origin clients (the Tizen / webOS apps run from file://, Origin: null) also use PUT / PATCH / DELETE
+    // (My List, ratings, profile settings); @fastify/cors only allows GET, HEAD and POST by default.
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
   });
   await app.register(rateLimit, { global: false });
   await app.register(swagger, {

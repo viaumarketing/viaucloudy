@@ -1,15 +1,8 @@
 import type { Metadata } from 'next';
-import { PlaceholderPage } from '@/components/layout/placeholder-page';
+import { LegalDocument } from '@/components/marketing/legal-document';
 
-export const metadata: Metadata = { title: 'Privacy' };
+export const metadata: Metadata = { title: 'Privacy policy' };
 
-export default function Page() {
-  return (
-    <PlaceholderPage
-      title={'Privacy notice'}
-      description={
-        'What this server stores (account, profiles, viewing activity, devices), why, and how to get it deleted.'
-      }
-    />
-  );
+export default function PrivacyPage() {
+  return <LegalDocument kind="privacy" />;
 }

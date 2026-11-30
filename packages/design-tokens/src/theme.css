@@ -38,6 +38,8 @@
   --vc-gradient-brand: linear-gradient(135deg, #4c8dff 0%, #9b6bff 100%);
   /* Behind white labels: --vc-gradient-brand is only 3.2:1 with white at its blue end. */
   --vc-gradient-brand-fill: linear-gradient(135deg, #2f6be0 0%, #7a4be6 100%);
+  /* Gradient-clipped headline text (background-clip: text). */
+  --vc-gradient-brand-text: linear-gradient(135deg, #6aa1ff 0%, #b38bff 100%);
   --vc-gradient-hero-fade: linear-gradient(180deg, rgba(7, 9, 15, 0) 0%, rgba(7, 9, 15, 0.55) 55%, #07090f 100%);
   --vc-gradient-hero-side: linear-gradient(90deg, rgba(7, 9, 15, 0.92) 0%, rgba(7, 9, 15, 0.4) 45%, rgba(7, 9, 15, 0) 75%);
   --vc-gradient-card-shade: linear-gradient(180deg, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, 0.85) 100%);

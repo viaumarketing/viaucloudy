@@ -88,8 +88,8 @@ on their account page). Stripe only opens it after you saved its settings once, 
 ## 5. Plans, prices, trials and coupons
 
 Plans are managed in **Admin → Plans & pricing**: name, description, monthly or yearly price, number of screens and
-profiles, maximum quality (480p to 4K), downloads, and which libraries are included. ViauCloudy creates a
-matching Product and Price in Stripe the first time a plan is sold. Do not edit those prices in Stripe.
+profiles, maximum quality (480p to 4K) and which libraries are included. ViauCloudy creates a matching Product
+and Price in Stripe the first time a plan is sold. Do not edit those prices in Stripe.
 
 - **Changing a price** creates a new Stripe Price for new subscribers. Existing subscribers keep paying their old
   price.

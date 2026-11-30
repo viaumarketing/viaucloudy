@@ -1,33 +1,31 @@
 import type { Metadata } from 'next';
-import { NoticeBanner } from '@/components/auth/notice-banner';
-import { PlaceholderPage } from '@/components/layout/placeholder-page';
-import { firstParam, isNotice, type PageSearchParams } from '@/lib/routes';
+import { redirect } from 'next/navigation';
+import { PlansView } from '@/components/billing/plans-view';
+import { getServerBrandName } from '@/lib/brand-server';
+import { firstParam, isNotice, routes, safeNext, type PageSearchParams } from '@/lib/routes';
 
-export const metadata: Metadata = {
-  title: 'Plans & pricing',
-  description: 'Compare ViauCloudy plans: screens, profiles, video quality and downloads.',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const brandName = await getServerBrandName();
+  return {
+    title: 'Plans & pricing',
+    description: `Compare ${brandName} plans: screens at a time, profiles and picture quality.`,
+  };
+}
+
+/** Plan slugs are lowercase letters, digits and dashes (contracts `PlanSlug`). */
+const planSlug = (value: string | undefined) => (value && /^[a-z0-9-]{1,40}$/.test(value) ? value : null);
 
 export default async function PlansPage({ searchParams }: PageSearchParams) {
   const params = await searchParams;
+  // Stripe Checkout's cancel URL is `/plans?checkout=canceled`.
+  if (firstParam(params.checkout) === 'canceled') redirect(routes.checkoutCancel);
   const notice = firstParam(params.notice);
   return (
-    <>
-      {isNotice(notice) && (
-        <div className="mx-auto w-full max-w-3xl px-4 pt-10 sm:px-6">
-          <NoticeBanner notice={notice} />
-        </div>
-      )}
-      <PlaceholderPage
-        title="Plans & pricing"
-        description="Plan cards with price, screens, profiles, maximum quality and downloads; “Choose plan” starts Stripe Checkout (free plans activate at once) and continues to ?next= afterwards."
-        apis={[
-          'GET /plans → usePlans()',
-          'POST /billing/checkout → useCheckout()',
-          'GET /system/info → billing.enabled',
-        ]}
-        className={isNotice(notice) ? 'pt-10 sm:pt-12' : undefined}
-      />
-    </>
+    <PlansView
+      notice={isNotice(notice) ? notice : null}
+      next={safeNext(firstParam(params.next))}
+      preselect={planSlug(firstParam(params.plan))}
+      autoContinue={firstParam(params.continue) === '1'}
+    />
   );
 }

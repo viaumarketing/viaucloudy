@@ -1,17 +1,13 @@
 import type { Metadata } from 'next';
-import { PlaceholderPage } from '@/components/layout/placeholder-page';
+import { DashboardView } from '@/components/admin/dashboard/dashboard-view';
+import { getServerBrandName } from '@/lib/brand-server';
 
-export const metadata: Metadata = { title: 'Dashboard' };
+// The admin layout's title template applies to child routes only: give the dashboard the same form.
+export async function generateMetadata(): Promise<Metadata> {
+  const siteName = await getServerBrandName();
+  return { title: { absolute: `Dashboard · Admin · ${siteName}` } };
+}
 
 export default function Page() {
-  return (
-    <PlaceholderPage
-      title={'Dashboard'}
-      description={
-        'Server at a glance: members and subscriptions, revenue (MRR), library size, active streams, plays and top titles.'
-      }
-      apis={['GET /admin/stats → useAdminStats()']}
-      className="max-w-4xl px-4 py-10 sm:px-8 sm:py-12"
-    />
-  );
+  return <DashboardView />;
 }

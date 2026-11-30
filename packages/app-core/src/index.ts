@@ -95,6 +95,7 @@ export {
   type PlaybackSnapshot,
   type PlaybackStatus,
   type PlayRequest,
+  type StopOptions,
   type TrackChange,
   type UpNext,
 } from './playback/controller';

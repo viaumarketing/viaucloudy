@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Samsung Smart TV (Tizen) widget configuration. `scripts/package-tizen.mjs` copies it into the package with the
+  version of package.json. Change `id`, the package / application ids and the name for your own build (white label):
+  the 10-character package id must be unique in Samsung Seller Office.
+-->
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
+        id="https://viaucloudy.app/tv" version="1.0.0" viewmodes="maximized">
+  <tizen:application id="VCloudyTV1.ViauCloudy" package="VCloudyTV1" required_version="5.5"/>
+  <tizen:profile name="tv-samsung"/>
+  <content src="index.html"/>
+  <icon src="icon.png"/>
+  <name>ViauCloudy</name>
+  <description>Watch the movies and shows of your ViauCloudy server.</description>
+  <author href="https://viaucloudy.app">ViauCloudy</author>
+  <feature name="http://tizen.org/feature/screen.size.normal.1080.1920"/>
+
+  <!-- The server address is chosen by the viewer (or baked in with VITE_SERVER_URL): allow the network. -->
+  <access origin="*" subdomains="true"/>
+  <tizen:privilege name="http://tizen.org/privilege/internet"/>
+  <!-- Media keys (Play, Pause, Stop, Fast-forward, Rewind) and number keys: tizen.tvinputdevice.registerKey(). -->
+  <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+
+  <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable"
+                 encryption="disable" install-location="auto" hwkey-event="enable"/>
+</widget>

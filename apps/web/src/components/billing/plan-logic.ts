@@ -25,6 +25,17 @@ export const liveSubscription = (
   subscription: SubscriptionSummary | null | undefined,
 ): SubscriptionSummary | null => (subscription && isEntitledStatus(subscription.status) ? subscription : null);
 
+/** The paid plan with the lowest monthly cost ("plans from $7.99/mo"), or null when every plan is free. */
+export function cheapestPaidPlan(plans: readonly Plan[]): Plan | null {
+  const perMonth = (p: Plan) => (p.interval === 'year' ? p.priceCents / 12 : p.priceCents);
+  let best: Plan | null = null;
+  for (const plan of plans) {
+    if (isFreePlan(plan)) continue;
+    if (!best || perMonth(plan) < perMonth(best)) best = plan;
+  }
+  return best;
+}
+
 const INTERVAL_ORDER: readonly BillingInterval[] = ['month', 'year'];
 
 /** Billing intervals offered by paid plans, monthly first (free plans have no meaningful interval). */
@@ -166,13 +177,8 @@ export function planActionLabel(plan: Plan, action: PlanAction): string {
 export const screensLabel = (n: number) => `${n} ${n === 1 ? 'screen' : 'screens'} at a time`;
 export const profilesLabel = (n: number) => `${n} ${n === 1 ? 'profile' : 'profiles'}`;
 
-export function downloadsLabel(plan: Pick<Plan, 'downloadsEnabled' | 'maxDownloadDevices'>): string {
-  if (!plan.downloadsEnabled) return 'No downloads';
-  if (plan.maxDownloadDevices > 0) {
-    return `On ${plan.maxDownloadDevices} ${plan.maxDownloadDevices === 1 ? 'device' : 'devices'}`;
-  }
-  return 'Included';
-}
+// Plans' download setting is not described to customers: no ViauCloudy app offers offline downloads yet, so the
+// storefront, the account page and the plan-change summary leave it out (it stays editable in the admin dashboard).
 
 export const librariesLabel = (plan: Pick<Plan, 'libraryNames'>): string =>
   plan.libraryNames === null
@@ -207,11 +213,6 @@ export function comparisonRows(plans: readonly Plan[]): ComparisonRow[] {
       key: 'quality',
       label: 'Best video quality',
       values: plans.map((p) => formatQuality(p.maxQuality, 'long')),
-    },
-    {
-      key: 'downloads',
-      label: 'Downloads for offline viewing',
-      values: plans.map((p) => (p.downloadsEnabled ? downloadsLabel(p) : false)),
     },
     { key: 'libraries', label: 'Libraries', values: plans.map(librariesLabel) },
     { key: 'devices', label: 'TV, computer, phone and tablet', values: plans.map(() => true) },
@@ -273,16 +274,6 @@ export function describePlanChange(from: Plan, to: Plan): PlanChangeLine[] {
       from: String(from.maxProfiles),
       to: String(to.maxProfiles),
       direction: compare(from.maxProfiles, to.maxProfiles),
-    },
-    {
-      key: 'downloads',
-      label: 'Downloads',
-      from: downloadsLabel(from),
-      to: downloadsLabel(to),
-      direction: compare(
-        from.downloadsEnabled ? Math.max(1, from.maxDownloadDevices) : 0,
-        to.downloadsEnabled ? Math.max(1, to.maxDownloadDevices) : 0,
-      ),
     },
     {
       key: 'libraries',

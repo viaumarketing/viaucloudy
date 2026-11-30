@@ -69,13 +69,20 @@ Anything else stops the server at start-up with a configuration error.
   is decided on the client by `<Guard require="account" | "watch" | "staff">` in the group layouts (rules in
   `src/components/guards/rules.ts`); there is no `proxy.ts` (Next 16's middleware), the session only exists in the
   browser.
-- UI kit in `src/components/ui` (Radix primitives + Tailwind 4, tokens from `@viaucloudy/design-tokens/theme.css`);
-  pages not built yet render `PlaceholderPage` with the API they will use.
+- UI kit in `src/components/ui` (Radix primitives + Tailwind 4, tokens from `@viaucloudy/design-tokens/theme.css`).
+  Feature components live next to it by area: `marketing`, `auth`, `billing`, `account`, `profiles`, `catalog`,
+  `player` and `admin`; the route files in `src/app` stay thin.
 - `/api/*` is rewritten to `API_INTERNAL_URL` (default `http://localhost:4000`) when the web app is reached
   directly; behind Caddy the proxy sends it to the server first.
 - Tests: Vitest + jsdom + Testing Library (`pnpm --filter @viaucloudy/web test`), with a fake API in
   `apps/web/test/fake-api.ts`. `pnpm --filter @viaucloudy/web build` must pass too (it type-checks and
   prerenders).
+
+## Phone, tablet and TV apps
+
+`apps/mobile`, `apps/tv` (Expo) and `apps/tv-web` (Vite) have their own guide in [APPS.md](APPS.md): how to run them
+against a demo stack, their checks (`typecheck`, `test`, `expo export`, `vite build`) and how to build and publish
+them.
 
 ## Installing dependencies
 

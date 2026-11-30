@@ -13,6 +13,7 @@ import { SystemApi } from './system';
 
 export * from './http';
 export * from './images';
+export type { PlaybackRequestOptions } from './playback';
 
 /**
  * The one client every app uses:
