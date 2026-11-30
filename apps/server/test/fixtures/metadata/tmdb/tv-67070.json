@@ -65,7 +65,7 @@
     {
       "id": 1024,
       "logo_path": "/ifhbNuuVnlwYy5oXA5VIb2YR8AZ.png",
-      "name": "Prime Video",
+      "name": "Example Streaming",
       "origin_country": ""
     }
   ],
@@ -462,7 +462,7 @@
       {
         "iso_639_1": "en",
         "iso_3166_1": "US",
-        "name": "Fleabag Season 2 - Official Trailer | Prime Video",
+        "name": "Fleabag Season 2 - Official Trailer",
         "key": "aX2ViXkW-7Q",
         "site": "YouTube",
         "size": 1080,

@@ -107,6 +107,8 @@ describe('billing: account integration', () => {
       const free = await t.createPlan({ slug: 'free-tier', priceCents: 0 });
       const user = await t.createUser({ plan: null, profile: { isKids: true, maturityLevel: 7 } });
       expect((await post('checkout', user.token, { planId: free.id })).statusCode).toBe(403);
+      // A grown-up's profile-less session (a fresh sign-in has nothing selected) may.
+      await t.db.update(sessions).set({ profileId: null }).where(eq(sessions.id, user.sessionId));
       expect((await post('checkout', user.accountToken, { planId: free.id })).statusCode).toBe(200);
     });
   });

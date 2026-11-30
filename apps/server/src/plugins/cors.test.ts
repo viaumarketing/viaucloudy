@@ -45,5 +45,25 @@ describe('CORS for the TV web apps', () => {
     expect(res.statusCode).toBe(200);
     expect(res.headers['access-control-allow-origin']).toBe('null');
     expect(res.headers['access-control-allow-credentials']).toBe('true');
+    expect(res.headers['access-control-expose-headers']).toBe('retry-after');
+  });
+
+  it('exposes Retry-After on a 429, so the TV apps can show how long to wait', async () => {
+    // Sign-in allows 10 tries a minute per address (and 10 wrong passwords per account): the 11th answers 429.
+    let res;
+    for (let i = 0; i < 11; i++) {
+      res = await t.app.inject({
+        method: 'POST',
+        url: '/api/v1/auth/login',
+        headers: { origin: 'null' },
+        payload: { email: 'nobody@example.com', password: 'wrong password', device: { name: 'TV', platform: 'tizen' } },
+      });
+    }
+    expect(res!.statusCode).toBe(429);
+    expect(res!.json().error.code).toBe('rate_limited');
+    expect(Number(res!.headers['retry-after'])).toBeGreaterThan(0);
+    expect(res!.headers['access-control-allow-origin']).toBe('null');
+    const exposed = String(res!.headers['access-control-expose-headers']).split(',').map((h) => h.trim().toLowerCase());
+    expect(exposed).toContain('retry-after');
   });
 });

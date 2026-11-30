@@ -43,8 +43,9 @@ export interface SessionView {
   isKidsProfile: boolean;
   /**
    * A restricted profile is selected — a kids profile or one below 18+ (e.g. a teen's 13+). The server refuses
-   * adding/deleting/editing other profiles, loosening the own restrictions, approving TV sign-in codes and
-   * billing changes from such sessions (403 `forbidden`): hide those controls.
+   * adding/deleting/editing other profiles, loosening the own restrictions, approving TV sign-in codes, billing
+   * changes and the admin API from such sessions (403 `forbidden`, see `isRestrictedProfileError`): hide those
+   * controls.
    */
   isRestrictedProfile: boolean;
 }

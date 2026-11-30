@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { cn } from '@/lib/cn';
-import { TMDB_LOGO_ENDPOINT, tmdbLogoTarget } from '@/lib/tmdb-logo';
+import { endpointHasTmdbLogo, TMDB_LOGO_ENDPOINT, tmdbLogoTarget } from '@/lib/tmdb-logo';
 
 /**
  * Metadata providers' attribution (required by TMDB and TheTVDB, shown in the footer and on /about).
@@ -27,17 +27,25 @@ export const TMDB_LOGO_SRC: string | null = tmdbLogoTarget(process.env.NEXT_PUBL
 
 let logoProbe: Promise<boolean> | null = null;
 
-/**
- * Whether the logo endpoint has a logo (it answers 404 while `TMDB_LOGO_URL` is unset): loaded once per page load
- * and shared by every attribution on the page; the browser keeps the answer for a few minutes.
- */
-export function probeTmdbLogo(): Promise<boolean> {
-  logoProbe ??= new Promise<boolean>((resolve) => {
+/** Whether the image behind `src` loads (a configured address that is broken keeps the placeholder). */
+function imageLoads(src: string): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
     const image = new Image();
     image.onload = () => resolve(true);
     image.onerror = () => resolve(false);
-    image.src = TMDB_LOGO_ENDPOINT;
+    image.src = src;
   });
+}
+
+/**
+ * Whether the logo endpoint has a logo: asked once per page load and shared by every attribution on the page; the
+ * browser keeps the answer for a few minutes. The endpoint answers 204 No Content while `TMDB_LOGO_URL` is unset,
+ * which means "no logo" (and no image is requested); a redirect means there is one, and the image must load too.
+ */
+export function probeTmdbLogo(): Promise<boolean> {
+  logoProbe ??= fetch(TMDB_LOGO_ENDPOINT, { redirect: 'manual' })
+    .then((response) => (endpointHasTmdbLogo(response) ? imageLoads(TMDB_LOGO_ENDPOINT) : false))
+    .catch(() => false);
   return logoProbe;
 }
 

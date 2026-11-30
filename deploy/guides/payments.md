@@ -95,12 +95,35 @@ and Price in Stripe the first time a plan is sold. Do not edit those prices in S
   price.
 - **Currency:** each plan has its own currency. The three starter plans are created in US dollars: change the
   currency on each plan if you sell in another one.
-- **Free trial:** set the plan's trial days. Checkout then starts with a free trial period.
+- **Free trial:** set the plan's trial days. Checkout then starts with a free trial period (Checkout still asks
+  for a card, which is charged when the trial ends). Each account and each card get **one** free trial: see
+  [One free trial per card](#one-free-trial-per-card).
 - **Coupons:** promotion codes you create in Stripe (**Product catalog → Coupons**, then add a promotion code)
   can be entered on the checkout page.
 - **Free plans** (price 0) are activated right away, without Stripe.
 - A plan with subscribers cannot be deleted. Deactivate it instead: it disappears from the storefront, and
   existing subscribers keep it.
+
+### One free trial per card
+
+Anyone can open a new account (unless you close sign-up), so trials are also limited per **card**: ViauCloudy
+remembers Stripe's fingerprint of the card (or bank account) that started a trial, which is the same in every
+Stripe customer.
+
+- A new account that pays with a card that already had a trial on another account still sees the trial on
+  Stripe's checkout page: which card will be used is only known after paying. Nothing is charged.
+- A few seconds later Stripe's webhook reports the new subscription, and ViauCloudy **cancels it at once**. The
+  audit log (**Admin → Audit log**) gets a `billing.trial_reused` entry that names both accounts: the new one and
+  the one whose trial that card started.
+- What the customer sees: the return page cannot confirm the plan (it keeps "Confirming your subscription…", and
+  after about 45 seconds says it is still confirming; rarely the plan shows for a moment first); the account page
+  shows no plan and offers the plans again. ViauCloudy sends no e-mail about it. Choosing a plan again opens Checkout **without** a trial: the
+  first payment is taken right away, and the plan starts as usual.
+- The account that had the trial first keeps it. Payment methods without a fingerprint (some wallets) are not
+  checked.
+- A customer asks why their trial disappeared: the card already had one. If that is fine with you (say, two
+  family members with one card), give the second account a complimentary period (**Admin → Users →** the
+  member **→ Grant complimentary plan**, with an end date); otherwise they subscribe again without the trial.
 
 ## 6. Test a purchase
 
@@ -188,5 +211,6 @@ answer. The server log (`sudo docker compose logs server | grep -i stripe`) show
 | `404` | Wrong endpoint URL. It must end in `/api/v1/billing/webhook`. |
 | Checkout says the plan is not available / Stripe error in the log | Wrong or test/live-mixed keys. Check that publishable and secret key are from the same mode. |
 | Customer paid but is not active | Webhook deliveries failed (see above). Stripe retries failed deliveries for several days; once fixed, use **Resend** on the failed event. |
+| A new customer's free trial was canceled right after Checkout | Their card already had a trial on another account: see [One free trial per card](#one-free-trial-per-card) (audit log entry `billing.trial_reused`). They can subscribe again without the trial. |
 | "Manage billing" fails | Save the customer portal settings in Stripe ([step 4](#4-customer-portal)) for this mode. |
 | Checkout fails after switching on **Automatic tax** (log: `Stripe Tax has not been activated`, `tax_behavior`, `origin address`) | Finish the Stripe Tax setup ([Automatic tax](#automatic-tax-with-stripe-tax)): head office address and a default tax behavior, in the same mode (test / live) as your keys. Or switch **Automatic tax** off again. |

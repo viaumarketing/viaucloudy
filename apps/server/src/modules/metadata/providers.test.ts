@@ -183,7 +183,7 @@ describe('provider mappers', () => {
     });
     expect(m).toMatchObject({ tvdbId: 318226, imdbId: 'tt5687612', status: 'Ended', endDate: '2019-04-08', runtimeMinutes: 27 });
     expect(m.contentRatings.US).toBe('TV-MA');
-    expect(m.studios).toEqual(['BBC Three', 'BBC One', 'Prime Video', 'Two Brothers Pictures']);
+    expect(m.studios).toEqual(['BBC Three', 'BBC One', 'Example Streaming', 'Two Brothers Pictures']);
     expect(m.credits.filter((c) => c.role === 'cast')).toHaveLength(8);
     expect(m.credits.find((c) => c.name === 'Andrew Scott')?.character).toBe('The Priest');
     expect(m.credits.filter((c) => c.role !== 'cast').map((c) => `${c.role}:${c.name}`)).toEqual([

@@ -131,6 +131,7 @@ case "$kind" in
       fail "ffprobe is not runnable inside the image (FFPROBE_PATH): $out"
     head -n 1 <<< "$out"
 
+    # Public by default (API_DOCS unset); API_DOCS=false would make this answer 404.
     log "Checking API docs"
     wait_http "$base/api/docs/json"
 

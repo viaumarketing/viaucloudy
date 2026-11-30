@@ -51,6 +51,14 @@ export interface ApiClientOptions {
   onSessionExpired?: () => void;
   /** Called whenever new tokens are issued (login, refresh, profile switch). */
   onTokens?: (tokens: StoredTokens) => void;
+  /**
+   * Called when an authenticated request fails with an `ApiError` other than 401, with the access token the request
+   * was sent with (null when none was stored). Resolve true to send the request **once** more, with the access
+   * token stored by then — e.g. after replacing a token the server refused as stale; false (or a rejection) rejects
+   * the request with the error. Only answer true for refusals the server gives before changing anything.
+   * `createAppClient` (app-core) sets it to `SessionStore.recoverRefusedProfile`.
+   */
+  recover?: (error: ApiError, accessToken: string | null) => Promise<boolean>;
 }
 
 export class ApiError extends Error {
@@ -148,13 +156,27 @@ export class HttpClient {
 
   async request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
     const auth = options.auth ?? true;
-    const res = await this.send(method, path, options, auth);
-    if (res.status === 401 && auth) {
-      const refreshed = await this.refresh();
-      if (refreshed) return this.decode<T>(await this.send(method, path, options, auth));
-      this.opts.onSessionExpired?.();
+    let sent = await this.send(method, path, options, auth);
+    if (sent.response.status === 401 && auth) {
+      if (await this.refresh()) sent = await this.send(method, path, options, auth);
+      else this.opts.onSessionExpired?.();
     }
-    return this.decode<T>(res);
+    if (!auth || !this.opts.recover) return this.decode<T>(sent.response);
+    try {
+      return await this.decode<T>(sent.response);
+    } catch (err) {
+      if (!(err instanceof ApiError) || err.status === 401 || !(await this.recoverable(err, sent.accessToken))) throw err;
+      return this.decode<T>((await this.send(method, path, options, auth)).response);
+    }
+  }
+
+  /** `ApiClientOptions.recover`; never rejects. */
+  private async recoverable(error: ApiError, accessToken: string | null): Promise<boolean> {
+    try {
+      return (await this.opts.recover?.(error, accessToken)) === true;
+    } catch {
+      return false;
+    }
   }
 
   /** Single-flight refresh. Resolves false when the session is gone. */
@@ -171,7 +193,7 @@ export class HttpClient {
     const { refreshToken } = await this.tokens.get();
     if (!refreshToken && !this.opts.cookieRefresh) return false;
     try {
-      const res = await this.send('POST', '/auth/refresh', { body: refreshToken ? { refreshToken } : {} }, false);
+      const { response: res } = await this.send('POST', '/auth/refresh', { body: refreshToken ? { refreshToken } : {} }, false);
       if (!res.ok) {
         await this.tokens.clear();
         return false;
@@ -184,15 +206,19 @@ export class HttpClient {
     }
   }
 
-  private async send(method: string, path: string, options: RequestOptions, auth: boolean): Promise<Response> {
+  /** Sends one request; also returns the access token it carried (null without one). */
+  private async send(
+    method: string,
+    path: string,
+    options: RequestOptions,
+    auth: boolean,
+  ): Promise<{ response: Response; accessToken: string | null }> {
     const headers: Record<string, string> = { accept: 'application/json', ...options.headers };
     if (options.body !== undefined) headers['content-type'] = 'application/json';
     if (this.opts.cookieRefresh) headers['x-client'] = 'web';
-    if (auth) {
-      const { accessToken } = await this.tokens.get();
-      if (accessToken) headers.authorization = `Bearer ${accessToken}`;
-    }
-    return this.fetchImpl(this.url(path, options.query), {
+    const accessToken = auth ? (await this.tokens.get()).accessToken : null;
+    if (accessToken) headers.authorization = `Bearer ${accessToken}`;
+    const response = await this.fetchImpl(this.url(path, options.query), {
       method,
       headers,
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
@@ -200,6 +226,7 @@ export class HttpClient {
       credentials: this.opts.cookieRefresh ? 'include' : undefined,
       ...(options.keepalive ? { keepalive: true } : {}),
     });
+    return { response, accessToken };
   }
 
   private async decode<T>(res: Response): Promise<T> {

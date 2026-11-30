@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { describeBrowser, loadDevice } from './device-identity';
 import { describeError, fieldErrors } from './errors';
 import { shouldRetryQuery } from './query-client';
-import { resolveTmdbLogo, tmdbLogoTarget } from './tmdb-logo';
+import { endpointHasTmdbLogo, resolveTmdbLogo, tmdbLogoTarget } from './tmdb-logo';
 import { isNotice, isWatchPath, loginHref, safeNext, withParams } from './routes';
 import { validateEmail, validateNewPassword, validatePasswordConfirmation } from './validation';
 
@@ -209,6 +209,18 @@ describe('validation', () => {
     expect(validateNewPassword('short')).toMatch(/at least 8/);
     expect(validateNewPassword('long enough')).toBeNull();
     expect(validatePasswordConfirmation('a', 'b')).toMatch(/do not match/);
+  });
+});
+
+describe('TMDB logo endpoint answer', () => {
+  it('204 No Content (and error answers) mean "no logo"; a redirect or an image means there is one', () => {
+    expect(endpointHasTmdbLogo({ status: 204, type: 'basic' })).toBe(false);
+    expect(endpointHasTmdbLogo({ status: 404, type: 'basic' })).toBe(false);
+    expect(endpointHasTmdbLogo({ status: 500, type: 'basic' })).toBe(false);
+    // `fetch(…, { redirect: 'manual' })` in a browser: the 307 arrives as an opaque redirect with status 0.
+    expect(endpointHasTmdbLogo({ status: 0, type: 'opaqueredirect' })).toBe(true);
+    expect(endpointHasTmdbLogo({ status: 307 })).toBe(true);
+    expect(endpointHasTmdbLogo({ status: 200, type: 'basic' })).toBe(true);
   });
 });
 

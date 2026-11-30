@@ -96,7 +96,7 @@ describe('admin titles & episodes', () => {
     it('returns the full row with genres, collections, seasons/episodes (markers) and media files', async () => {
       const lib = await seedLibrary(t, 'shows');
       const show = await seedShow(t, lib, { title: 'Severance', tmdbId: 95396, contentRating: 'TV-MA' }, { seasons: [2, 1], withoutFile: ['1x2'] });
-      await t.db.update(titles).set({ countries: ['US'], studios: ['Apple TV+'] }).where(eq(titles.id, show.title.id));
+      await t.db.update(titles).set({ countries: ['US'], studios: ['Northwind Pictures'] }).where(eq(titles.id, show.title.id));
       const [g] = await t.db.insert(genres).values({ name: 'Drama', slug: 'drama' }).returning();
       await t.db.insert(titleGenres).values({ titleId: show.title.id, genreId: g!.id });
       const [c] = await t.db.insert(collections).values({ name: 'Office horror', slug: 'office-horror' }).returning();
@@ -111,7 +111,7 @@ describe('admin titles & episodes', () => {
         tmdbId: 95396,
         contentRating: 'TV-MA',
         countries: ['US'],
-        studios: ['Apple TV+'],
+        studios: ['Northwind Pictures'],
         genres: ['Drama'],
         collections: [{ id: c!.id, name: 'Office horror' }],
         fileCount: 2,

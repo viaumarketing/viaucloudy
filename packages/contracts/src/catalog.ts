@@ -4,7 +4,7 @@ import { Quality, TitleRating, TitleType } from './enums';
 import { CreditPerson, Episode, Genre, ImageSet, SeasonSummary, TitleCard, TitleUserState } from './media';
 
 /**
- * Contracts for the `catalog` domain — the Netflix-style browsing experience (home rows, billboard, browse,
+ * Contracts for the `catalog` domain — the streaming-app browsing experience (home rows, billboard, browse,
  * details, search, My List, ratings, viewing history). Owned by apps/server/src/modules/catalog.
  * See docs/API.md (section "catalog"). Every endpoint requires a selected profile and an active subscription;
  * results are always filtered by the profile's maturity level and the plan's libraries.

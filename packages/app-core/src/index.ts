@@ -129,7 +129,7 @@ export * from './format/media';
 export * from './format/money';
 
 // Utilities
-export { errorCode, isAbortError, isApiError, isTransientError } from './lib/errors';
+export { errorCode, isAbortError, isApiError, isRestrictedProfileError, isTransientError } from './lib/errors';
 export {
   formatWait,
   parseRetryAfter,

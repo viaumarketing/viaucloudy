@@ -18,8 +18,10 @@ export interface AppClient {
 
 /**
  * Creates the api-client and the session store wired together: tokens persist through `storage`, a rejected
- * refresh (`onSessionExpired`) signs the session out, and issued tokens keep the session on the profile the
- * server serves (`session.handleTokens`).
+ * refresh (`onSessionExpired`) signs the session out, issued tokens keep the session on the profile the server
+ * serves (`session.handleTokens`), and a request refused for a profile the session no longer has (deleted or
+ * PIN-locked on another device: 403 `restricted_profile` to a stale token) is sent again once with a refreshed
+ * token (`session.recoverRefusedProfile`).
  *
  *   const { api, session } = createAppClient({
  *     baseUrl: '', identity: { platform: 'web', deviceName: 'Chrome on macOS' },
@@ -31,6 +33,7 @@ export function createAppClient(options: AppClientOptions): AppClient {
     storage = createMemoryTokenStorage(),
     onSessionExpired,
     onTokens,
+    recover,
     fetch: fetchImpl,
     ...clientOptions
   } = options;
@@ -47,6 +50,9 @@ export function createAppClient(options: AppClientOptions): AppClient {
       session?.handleTokens(tokens);
       onTokens?.(tokens);
     },
+    recover: async (error, accessToken) =>
+      (await session?.recoverRefusedProfile(error, accessToken)) === true ||
+      (await recover?.(error, accessToken)) === true,
   });
   session = new SessionStore(api);
   return { api, session };

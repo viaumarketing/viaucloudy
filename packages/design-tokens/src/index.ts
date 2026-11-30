@@ -126,7 +126,7 @@ export const tv = {
 /** Responsive breakpoints (px) for web + tablet layouts. */
 export const breakpoints = { sm: 640, md: 768, lg: 1024, xl: 1280, '2xl': 1536 } as const;
 
-/** Cards per row by viewport width (Netflix-style rows). */
+/** Cards per row by viewport width (horizontally scrolling title rows). */
 export const rowItemsForWidth = (width: number): number =>
   width >= 1536 ? 7 : width >= 1280 ? 6 : width >= 1024 ? 5 : width >= 768 ? 4 : width >= 480 ? 3 : 2.3;
 

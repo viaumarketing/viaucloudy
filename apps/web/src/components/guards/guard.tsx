@@ -7,7 +7,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, EmptyState, ErrorState, FullPageSpinner } from '@/components/ui';
 import { useBrandName } from '@/lib/brand';
-import { routes } from '@/lib/routes';
+import { routes, safeNext, withParams } from '@/lib/routes';
+import { useRestrictedProfileRefusal } from './restricted-refusal';
 import { decide, postAuthDestination, watchHome, type ForbiddenReason, type Requirement } from './rules';
 
 const currentPath = (pathname: string) =>
@@ -41,7 +42,11 @@ export function Guard({ require, children, fallback, embedded = false, headingLe
   const pathname = usePathname();
   // Signing out on this page goes home; opening it after signing out (elsewhere, earlier) asks to sign in.
   const sawSignedIn = useRef(false);
-  const decision = decide(require, session, pathname);
+  // The admin API may refuse this profile even when the page cannot tell (see useRestrictedProfileRefusal).
+  const refused = useRestrictedProfileRefusal(require === 'staff', session.profileId);
+  const decided = decide(require, session, pathname);
+  const decision: typeof decided =
+    decided.type === 'allow' && refused ? { type: 'forbidden', reason: 'restricted_profile' } : decided;
   const redirecting = decision.type === 'redirect';
 
   useEffect(() => {
@@ -59,7 +64,7 @@ export function Guard({ require, children, fallback, embedded = false, headingLe
   if (decision.type === 'forbidden') {
     return (
       <StatusScreen embedded={embedded}>
-        <Forbidden reason={decision.reason} headingLevel={headingLevel} />
+        <Forbidden reason={decision.reason} headingLevel={headingLevel} path={pathname} />
       </StatusScreen>
     );
   }
@@ -83,8 +88,8 @@ function StatusScreen({ embedded, children }: { embedded: boolean; children: Rea
   );
 }
 
-function Forbidden({ reason, headingLevel }: { reason: ForbiddenReason; headingLevel: 1 | 2 }) {
-  const { isKidsProfile } = useSession();
+function Forbidden({ reason, headingLevel, path }: { reason: ForbiddenReason; headingLevel: 1 | 2; path: string }) {
+  const { isKidsProfile, isRestrictedProfile } = useSession();
   const brandName = useBrandName();
   return (
     <>
@@ -94,10 +99,16 @@ function Forbidden({ reason, headingLevel }: { reason: ForbiddenReason; headingL
           headingLevel={headingLevel}
           icon={<UserRound aria-hidden="true" />}
           title="Switch to a grown-up profile"
-          description="The admin dashboard is not available on a kids or teen profile. Switch to another profile first."
+          description={
+            isRestrictedProfile
+              ? 'The admin dashboard is not available on a kids or teen profile. Switch to another profile first.'
+              : // Refused by the server only, even after re-reading the session (see useRestrictedProfileRefusal).
+                'The admin dashboard is not available on this profile right now: it was locked or restricted on another device. Choose a profile again to continue.'
+          }
+          // Back to this page once a grown-up profile is picked.
           action={
             <Button asChild>
-              <Link href={routes.profiles}>Switch profile</Link>
+              <Link href={withParams(routes.profiles, { next: safeNext(currentPath(path)) })}>Switch profile</Link>
             </Button>
           }
         />

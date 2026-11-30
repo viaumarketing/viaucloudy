@@ -12,7 +12,8 @@ const profileIdOf = (state: SessionState): string | null =>
 /**
  * Keeps the query cache consistent with the session:
  *  - signing out, expiry or a different account → `queryClient.clear()` (nothing of the old account survives);
- *  - another profile selected → every profile-scoped (catalog) cache is removed;
+ *  - another profile selected → every profile-scoped (catalog) cache is removed; when the selection is simply gone
+ *    (the profile was deleted or PIN-locked on another device), the profile list is reloaded too;
  *  - a query or mutation failing with 401 → `session.handleSessionExpired()` (covers clients not built by
  *    `createAppClient`).
  * Returns the unsubscribe function. `ViauCloudyProvider` calls this for you.
@@ -28,6 +29,11 @@ export function bindQueryClient(session: SessionStore, queryClient: QueryClient)
       queryClient.clear();
     } else if (prevUser && prevProfile !== profileIdOf(next)) {
       queryClient.removeQueries({ queryKey: queryKeys.profile.all });
+      // The selected profile went away without another being picked here — deleted or PIN-locked on another
+      // device, or another tab's choice: the profile list has most likely changed as well.
+      if (prevProfile && profileIdOf(next) === null) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.account.profiles() });
+      }
     }
   });
   const onUpdate = (event: { type: string; action?: { type: string; error?: unknown } }) => {

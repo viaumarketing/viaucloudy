@@ -4,6 +4,7 @@ import fp from 'fastify-plugin';
 import { ErrorCodes } from '@viaucloudy/contracts';
 import { profiles, sessions, users } from '../db/schema';
 import { AppError, errors } from '../lib/errors';
+import { isRestrictedSession, restrictedProfileForbidden } from '../modules/profiles/service';
 import type { RequestAuth } from '../types/fastify';
 
 /** Short cache so revoked sessions / disabled users are rejected within seconds without a DB hit per request. */
@@ -77,14 +78,29 @@ export default fp(
       request.auth = await resolve(request);
     });
 
+    /**
+     * Staff rights belong to the grown-ups of a staff account, not to every profile on it: a session that has a
+     * restricted profile selected (kids, below 18+) gets 403 on every admin / owner route, so a child on the
+     * owner's TV cannot re-rate titles, grant plans or read the customer list by calling the API directly. The
+     * session's current selection counts, not only the profile the token names: an earlier token without a profile
+     * is refused too once the session switched to a kids profile, and so is a token naming a deleted profile or one
+     * PIN-locked after it was selected (see `isRestrictedSession`). One primary-key lookup per admin request,
+     * deliberately not the session-validity cache above, so a switch, a PIN or a lowered level applies at once.
+     */
+    async function refuseRestrictedProfile(auth: RequestAuth): Promise<void> {
+      if (await isRestrictedSession(app.db, auth)) throw restrictedProfileForbidden('The admin dashboard');
+    }
+
     app.decorate('requireAdmin', async (request: FastifyRequest) => {
       if (!request.auth) throw errors.unauthorized();
       if (request.auth.role !== 'admin' && request.auth.role !== 'owner') throw errors.forbidden('Admin access required');
+      await refuseRestrictedProfile(request.auth);
     });
 
     app.decorate('requireOwner', async (request: FastifyRequest) => {
       if (!request.auth) throw errors.unauthorized();
       if (request.auth.role !== 'owner') throw errors.forbidden('Owner access required');
+      await refuseRestrictedProfile(request.auth);
     });
 
     app.decorate('requireProfile', async (request: FastifyRequest) => {
@@ -105,7 +121,8 @@ export default fp(
         .where(and(eq(profiles.id, request.auth.profileId), eq(profiles.userId, request.auth.userId)));
       if (!profile) throw new AppError(403, ErrorCodes.profileRequired, 'Select a profile first');
       // A PIN-locked profile is only honoured while the session still has it selected: setting a PIN clears the
-      // selection on the account's other devices, and their access tokens must stop at once, not in 15 minutes.
+      // selection on the account's other devices (an 18+ profile; on a kids or teen profile they are signed out),
+      // and their access tokens must stop at once, not in 15 minutes.
       if (profile.locked && profile.selected !== profile.id) {
         throw new AppError(403, ErrorCodes.profileRequired, 'Select a profile first');
       }

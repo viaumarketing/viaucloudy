@@ -101,6 +101,15 @@ another tab arrives with this tab's next refresh), the session goes back to `nee
 profile while the catalog is served for another. `createAppClient` wires this (`onTokens` → `session.handleTokens`);
 for an api-client built elsewhere forward `onTokens` and `onSessionExpired` yourself.
 
+A stale token is replaced on its own as well. The server refuses an access token that names a profile deleted or
+PIN-locked on another device since (403 `forbidden` with `details.reason: 'restricted_profile'`, failing closed),
+also on account, billing and TV-code routes. While the session shows no restricted profile, such a refusal makes the
+client refresh the token once (the new one carries the session's current selection, usually none), reload
+`/auth/me` and send the request again, so a grown-up is never told "not available on a restricted profile" for a
+profile that is gone. If the re-read session shows a kids or teen profile, the refusal stands. A request is retried
+at most once, and refusals of the same token share one refresh. `createAppClient` wires this too (`recover` →
+`session.recoverRefusedProfile`).
+
 TV sign-in by code:
 
 ```tsx

@@ -100,6 +100,7 @@ services:
       - CORS_ORIGINS
       - JWT_SECRET
       - AUTH_RATE_LIMIT_PER_MINUTE
+      - API_DOCS
     volumes:
       - ${DATA_PATH:-./data}/config:/config
       - ${TRANSCODE_PATH:-./data/transcode}:/transcode

@@ -77,10 +77,15 @@ only for the account that approved it and only once. Kids and teen profiles cann
 - Maturity levels and plan libraries are enforced **on the server** for every list, search result, title page and
   playback, not just hidden in the apps.
 - **Restricted profiles** (kids profiles and every profile below 18+) are for watching: they cannot add, delete or
-  loosen profiles, approve TV codes or change billing.
+  loosen profiles, approve TV codes, change billing or use the admin dashboard, not even on the owner's or an
+  admin's account (the server refuses them on every admin route, not just the website).
 - **Profile PINs** are 4 digits, stored hashed. Setting or removing one needs the account password. Wrong PINs are
-  limited to 5 per profile in 15 minutes and 20 in 24 hours (the daily count survives restarts). Setting a PIN sends
-  every other device that had the profile open back to "Who's watching?".
+  limited to 5 per profile in 15 minutes and 20 in 24 hours (the daily count survives restarts). Setting or changing
+  a PIN sends every other device that had an 18+ profile open back to "Who's watching?"; devices that had a kids or
+  teen profile open are signed out instead (a device without a profile counts as a grown-up's sign-in).
+- **A PIN locks a profile, not a device.** A device sent back to "Who's watching?" (also when the 18+ profile it had
+  open is deleted) keeps the account's grown-up rights: adding profiles, approving TV codes, managing the subscription
+  and, on a staff account, the admin dashboard. Sign a device out under **Account → Devices** to take those away.
 
 ### Payments (Stripe)
 
@@ -142,6 +147,19 @@ only for the account that approved it and only once. Kids and teen profiles cann
 | Disable or delete customers, stop streams | yes | yes |
 | Change secrets (Stripe keys, TMDB / TheTVDB keys, mail server) | yes | no (values are always masked) |
 | Create, promote, demote, disable or delete admins | yes | no |
+| Any of the above from a device on a kids or teen (below 18+) profile | no | no |
+
+Staff rights belong to the grown-ups of a staff account, not to every profile on it: a kids or teen profile on the
+owner's TV is refused by every admin and owner route of the API (403), not only by the website. The profile the
+device has selected now counts, so a sign-in token kept from before the switch to a kids profile is refused too.
+Setting or changing a PIN on a kids or teen profile signs out the other devices that have it open, so they cannot
+come back without a profile. Staff open the dashboard without picking a profile, or from an 18+ profile.
+
+A PIN set on an 18+ profile, or deleting one, does **not** take staff rights away from the other devices that had it
+open. Only their sign-in tokens that still name that profile are refused (for up to 15 minutes). Those devices are
+back at "Who's watching?", which counts as a grown-up's sign-in, so their next token (the website and apps fetch one
+on their own) has full staff rights again. To take admin access away from a device, sign it out under
+**Account → Devices** of that staff account, or change its password, which signs out every other device.
 
 Admin changes are written to the audit log (**Admin → Audit log**). Give the admin role only to people you would
 trust with your customer list and your revenue.
@@ -222,7 +240,8 @@ These are known and accepted, by design or as normal for this kind of software:
 - **Sign-in limits are kept in memory** (the daily PIN limit excepted), so a server restart resets them.
 - **Plain-text secrets in the database and backups** (see above); encrypting them with a key kept in the same backup
   would add little.
-- **The API reference at `/api/docs` is public.** It shows only what the source code shows.
+- **The API reference at `/api/docs` is public** by default. It shows only what the source code shows; set
+  `API_DOCS=false` in `.env` to switch it off.
 - **Running the server outside Docker** trusts any `X-Forwarded-For` by default (`TRUST_PROXY=true`, meant for
   development). The Docker stack sets `TRUST_PROXY=1` and does not publish the server's port; see
   [DEVELOPMENT.md](docs/DEVELOPMENT.md) before running it any other way.
@@ -243,7 +262,8 @@ webhooks, path tricks, rate limits, header spoofing, backup restore and more).
 
 The review confirmed **19 findings: 8 medium and 11 low, none high or critical** (one more was refuted). **All 19 are
 fixed**, each with an automated regression test, and the affected apps were updated to match. One fix adds a
-database table (migration `0003_trial_payment_fingerprints`, applied automatically at start-up).
+database table (migration `0003_trial_payment_fingerprints`, applied automatically at start-up). A follow-up of
+authz-1 closed the same gap in the admin API (last row; not counted in the 19).
 
 | Id | Severity | Problem (fixed) | Fix |
 |---|---|---|---|
@@ -257,7 +277,7 @@ database table (migration `0003_trial_payment_fingerprints`, applied automatical
 | platform-1 | medium | Sign-in was limited per visitor address only | Added a per-account limit |
 | auth-2 | low | A replayed refresh token could take over a session within the 15 s grace window | The grace window applies only to the same device |
 | auth-3 | low | Sign-up and email change revealed which emails have accounts | Throttled per address / per account |
-| auth-4, authz-2 | low | Setting a PIN did not affect devices that already had the profile open | Those devices go back to "Who's watching?" |
+| auth-4, authz-2 | low | Setting a PIN did not affect devices that already had the profile open | Those devices go back to "Who's watching?" (signed out on a kids or teen profile) |
 | auth-5 | low | The PIN limit reset on restart and never grew stricter | Daily limit kept in the audit log |
 | media-2 | low | A disguised streaming manifest in a library could make the server fetch from the network | ffmpeg opens only local files in known formats |
 | apps-2 | low | TV apps could send an https session to the http address of the same host | Sessions stored per exact address |
@@ -265,6 +285,7 @@ database table (migration `0003_trial_payment_fingerprints`, applied automatical
 | platform-2 | low | Repeated "forgot password" requests could flood an inbox and void the link already sent | 5-minute cooldown, at most 3 mails an hour |
 | platform-3 | low | The Synology guide's proxy setting let some clients forge their address | Separate `127.0.0.1:8091` entrance for proxies on the NAS |
 | platform-extra-1 | low | "Forgot password" answered faster for unknown emails | Answers before any account-specific work |
+| authz-1 follow-up | medium | A kids or teen profile session of the owner or an admin could call the admin API directly, e.g. to change a title's age rating or grant plans; only the website refused it | Every admin and owner route refuses restricted profile sessions (403), checked on the server for each request against the device's current profile (a token naming a profile deleted or PIN-locked since is refused until it is refreshed); a PIN set on a kids or teen profile signs out the devices that have it open; the website shows "Switch to a grown-up profile" |
 
 What the review checked and found sound is summarised in [What ViauCloudy protects](#what-viaucloudy-protects);
 the API-level rules are in [docs/API.md](docs/API.md#authentication-model).

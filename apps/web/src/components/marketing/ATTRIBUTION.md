@@ -15,8 +15,10 @@ offline. Until it is configured, `TmdbLogo` renders a dashed slot labelled "TMDB
 of the same size, so the layout does not change when the real file arrives.
 
 The page asks the web app's own endpoint `/attribution/tmdb-logo` (`app/attribution/tmdb-logo/route.ts`) for the
-logo. It answers with a redirect to the configured file, read **at request time**, or 404 (then the placeholder
-stays). Browsers keep the answer for five minutes.
+logo, once per page load. It answers with a redirect to the configured file, read **at request time**, or with
+**204 No Content** while no logo is configured: the placeholder then stays, no image is requested, and the browser
+console stays clean (a 404 would be logged as a failed load on every page). A configured file that fails to load
+keeps the placeholder too. Browsers keep the answer for five minutes.
 
 1. Pick one of the approved logos (the compact blue "short" logo suits the footer) on TMDB's logos &
    attribution page: <https://www.themoviedb.org/about/logos-attribution>. Do not recolour, crop or redraw it.

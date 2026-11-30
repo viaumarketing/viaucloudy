@@ -175,7 +175,11 @@ export function useSetProfilePin() {
   });
 }
 
-/** DELETE /profiles/{id} — drops the profile's catalog caches. */
+/**
+ * DELETE /profiles/{id} — drops the profile's catalog caches. Deleting the selected profile also replaces the
+ * access token: the server trusts no token naming a profile that no longer exists (account and admin routes answer
+ * 403 `restricted_profile` to it), and a refreshed one carries the session's current state (no profile).
+ */
 export function useDeleteProfile() {
   const api = useApi();
   const session = useSessionStore();
@@ -186,7 +190,10 @@ export function useDeleteProfile() {
     onSuccess: async (_data, id) => {
       updateList((list) => list.filter((p) => p.id !== id));
       queryClient.removeQueries({ queryKey: queryKeys.profile.scope(id) });
-      if (currentProfileId(session) === id) await session.refreshMe();
+      if (currentProfileId(session) === id) {
+        await api.http.refresh();
+        await session.refreshMe();
+      }
       await queryClient.invalidateQueries({ queryKey: queryKeys.account.profiles() });
     },
   });

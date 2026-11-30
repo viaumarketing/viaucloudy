@@ -1,14 +1,15 @@
 import { QueryClient, useMutation } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { createApiClient } from '@viaucloudy/api-client';
+import { RESTRICTED_PROFILE_DETAILS, type Profile } from '@viaucloudy/contracts';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { apiError, deferred, FakeServer, networkFailure } from '../../test/fakeServer';
-import { IDS, kidsProfile, makeJwt, makeMe, makeTokens } from '../../test/fixtures';
+import { IDS, kidsProfile, makeJwt, makeMe, makeProfile, makeTokens } from '../../test/fixtures';
 import { BASE_URL, setup } from '../../test/setup';
 import { useApi, useSessionStore, ViauCloudyProvider } from '../client/context';
 import { queryKeys } from '../query/keys';
-import { useDevices } from '../query/account';
+import { useDevices, useProfiles, useUpdateProfile } from '../query/account';
 import { useHome } from '../query/catalog';
 import { createMemoryTokenStorage } from './tokenStorage';
 import { deriveSession } from './state';
@@ -597,6 +598,126 @@ describe('profile selection', () => {
     const { result } = renderHook(() => useHome(), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(queryClient.getQueryCache().find({ queryKey: queryKeys.profile.home(IDS.adult) })).toBeDefined();
+  });
+});
+
+describe('a request refused for a profile the session no longer has (403 restricted_profile)', () => {
+  // The server refuses, failing closed, an access token naming a profile deleted or PIN-locked on another device
+  // since; the session itself then has no profile selected. A refreshed token carries that.
+  const stale = makeJwt({ pid: IDS.adult, jti: 'before' });
+  const fresh = makeJwt({ pid: null, jti: 'after' });
+  const refused = () =>
+    apiError(403, 'forbidden', RESTRICTED_PROFILE_DETAILS, 'Editing other profiles is not available on a restricted profile.');
+  const kidsEdit = (req: { body: unknown }): Profile => ({ ...kidsProfile(), ...(req.body as Partial<Profile>) });
+
+  /** Signed in on the adult profile with the `stale` token; `PATCH /profiles/:id` accepts only `fresh`. */
+  async function adultSession(options: { me?: ReturnType<typeof makeMe> } = {}) {
+    const server = new FakeServer()
+      .once('POST', '/auth/refresh', makeTokens({ accessToken: stale, refreshToken: undefined }))
+      .on('GET', '/auth/me', options.me ?? makeMe())
+      .on('GET', '/profiles', [makeProfile(), kidsProfile()])
+      .on('PATCH', '/profiles/:id', (req) =>
+        req.headers.authorization === `Bearer ${fresh}` ? kidsEdit(req) : refused(),
+      );
+    const ctx = setup({ server });
+    const view = renderHook(() => ({ session: useSession(), update: useUpdateProfile(), profiles: useProfiles() }), {
+      wrapper: ctx.wrapper,
+    });
+    await waitFor(() => expect(ctx.session.getSnapshot().status).toBe('signedIn'));
+    return { ...ctx, view };
+  }
+
+  /** What the server answers once the adult profile was deleted on another device. */
+  function profileDeletedElsewhere(server: FakeServer) {
+    server.on('POST', '/auth/refresh', makeTokens({ accessToken: fresh, refreshToken: undefined, profileId: null }));
+    server.on('GET', '/auth/me', makeMe({ profile: null }));
+    server.on('GET', '/profiles', [kidsProfile()]);
+  }
+
+  it('replaces the token, re-reads the session and sends the request once more', async () => {
+    const { server, view, api } = await adultSession();
+    await waitFor(() => expect(view.result.current.profiles.isSuccess).toBe(true));
+    profileDeletedElsewhere(server);
+    const meCalls = server.callsTo('GET', '/auth/me').length;
+
+    const saved = await act(() => view.result.current.update.mutateAsync({ id: IDS.kids, input: { name: 'Pippa' } }));
+    expect(saved).toMatchObject({ id: IDS.kids, name: 'Pippa' });
+    expect(server.callsTo('PATCH', `/profiles/${IDS.kids}`).map((c) => c.headers.authorization)).toEqual([
+      `Bearer ${stale}`,
+      `Bearer ${fresh}`,
+    ]);
+    // bootstrap + the one replacing the refused token
+    expect(server.callsTo('POST', '/auth/refresh')).toHaveLength(2);
+    expect(server.callsTo('GET', '/auth/me')).toHaveLength(meCalls + 1);
+    expect((await api.http.tokens.get()).accessToken).toBe(fresh);
+    // The session follows the server: no profile selected ("Who's watching?"), nothing restricted; the profile list
+    // (which still shows the deleted profile) is reloaded.
+    expect(view.result.current.session).toMatchObject({ needsProfile: true, isRestrictedProfile: false });
+    await waitFor(() => expect(view.result.current.profiles.data?.map((p) => p.id)).toEqual([IDS.kids]));
+  });
+
+  it('requests refused with the same token share one refresh and one /auth/me', async () => {
+    const { server, api } = await adultSession();
+    profileDeletedElsewhere(server);
+    const meCalls = server.callsTo('GET', '/auth/me').length;
+    const results = await Promise.all([
+      api.profiles.update(IDS.kids, { name: 'One' }),
+      api.profiles.update(IDS.kids, { name: 'Two' }),
+      api.profiles.update(IDS.kids, { name: 'Three' }),
+    ]);
+    expect(results.map((p) => p.name)).toEqual(['One', 'Two', 'Three']);
+    expect(server.callsTo('POST', '/auth/refresh')).toHaveLength(2);
+    expect(server.callsTo('GET', '/auth/me')).toHaveLength(meCalls + 1);
+    expect(server.callsTo('PATCH', `/profiles/${IDS.kids}`)).toHaveLength(6);
+  });
+
+  it('keeps the refusal when the re-read session shows a restricted profile (made a kids profile elsewhere)', async () => {
+    const { server, view, api } = await adultSession();
+    const nowKids = makeProfile({ isKids: true, maturityLevel: 7 });
+    server.on('POST', '/auth/refresh', makeTokens({ accessToken: makeJwt({ pid: IDS.adult, jti: 'kids' }), refreshToken: undefined }));
+    server.on('GET', '/auth/me', makeMe({ profile: nowKids }));
+    server.on('PATCH', '/profiles/:id', refused);
+
+    await expect(api.profiles.update(IDS.kids, { name: 'Pippa' })).rejects.toMatchObject({
+      status: 403,
+      details: RESTRICTED_PROFILE_DETAILS,
+    });
+    expect(server.callsTo('PATCH', `/profiles/${IDS.kids}`)).toHaveLength(1);
+    await waitFor(() => expect(view.result.current.session.isRestrictedProfile).toBe(true));
+  });
+
+  it('does not ask again from a session that shows a restricted profile (the refusal is expected)', async () => {
+    const { server, api } = await adultSession({ me: makeMe({ profile: kidsProfile() }) });
+    profileDeletedElsewhere(server);
+    await expect(api.profiles.update(IDS.adult, { name: 'Mine now' })).rejects.toMatchObject({ status: 403 });
+    expect(server.callsTo('POST', '/auth/refresh')).toHaveLength(1);
+    expect(server.callsTo('PATCH', `/profiles/${IDS.adult}`)).toHaveLength(1);
+  });
+
+  it('retries at most once when the server still refuses after the re-read', async () => {
+    const { server, api, session } = await adultSession();
+    server.on('POST', '/auth/refresh', makeTokens({ accessToken: makeJwt({ pid: IDS.adult, jti: 'again' }), refreshToken: undefined }));
+    server.on('PATCH', '/profiles/:id', refused);
+    await expect(api.profiles.update(IDS.kids, { name: 'Pippa' })).rejects.toMatchObject({ details: RESTRICTED_PROFILE_DETAILS });
+    expect(server.callsTo('PATCH', `/profiles/${IDS.kids}`)).toHaveLength(2);
+    expect(server.callsTo('POST', '/auth/refresh')).toHaveLength(2);
+    expect(session.getSnapshot().status).toBe('signedIn');
+  });
+
+  it('leaves other 403s alone', async () => {
+    const { server, api } = await adultSession();
+    server.on('PATCH', '/profiles/:id', apiError(403, 'forbidden', undefined, 'Admin access required'));
+    await expect(api.profiles.update(IDS.kids, { name: 'Pippa' })).rejects.toMatchObject({ status: 403 });
+    expect(server.callsTo('POST', '/auth/refresh')).toHaveLength(1);
+    expect(server.callsTo('PATCH', `/profiles/${IDS.kids}`)).toHaveLength(1);
+  });
+
+  it('signs out when the session itself ended meanwhile (the refresh is rejected)', async () => {
+    const { server, api, session } = await adultSession();
+    server.on('POST', '/auth/refresh', apiError(401, 'unauthorized'));
+    await expect(api.profiles.update(IDS.kids, { name: 'Pippa' })).rejects.toMatchObject({ status: 403 });
+    expect(server.callsTo('PATCH', `/profiles/${IDS.kids}`)).toHaveLength(1);
+    await waitFor(() => expect(session.getSnapshot()).toEqual({ status: 'signedOut', reason: 'expired' }));
   });
 });
 

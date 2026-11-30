@@ -1,8 +1,8 @@
 import type { ApiClient, ApiError, StoredTokens } from '@viaucloudy/api-client';
 import type { Me } from '@viaucloudy/contracts';
 import { ExternalStore } from '../lib/externalStore';
-import { isApiError, isTransientError } from '../lib/errors';
-import { LOADING_SESSION, type SessionState } from './state';
+import { isApiError, isRestrictedProfileError, isTransientError } from '../lib/errors';
+import { isRestrictedProfile, LOADING_SESSION, type SessionState } from './state';
 import { readAccessTokenIdentity } from './tokenClaims';
 import { PersistentTokenStore } from './tokenStorage';
 
@@ -40,6 +40,8 @@ export class SessionStore extends ExternalStore<SessionState> {
   private signingOut: Promise<void> | null = null;
   /** Sign-ins / profile selections in flight: the tokens they store are followed by their own /auth/me. */
   private issuing = 0;
+  /** The last `recoverRefusedProfile` run, keyed by the access token of the refused request. */
+  private recovery: { accessToken: string; retry: Promise<boolean> } | null = null;
   private readonly unsubscribeStorage: () => void;
 
   constructor(readonly api: ApiClient) {
@@ -191,6 +193,25 @@ export class SessionStore extends ExternalStore<SessionState> {
     }
   }
 
+  /**
+   * Wire to `ApiClientOptions.recover` (`createAppClient` does). The server answers account, billing, TV-code and
+   * admin requests with 403 `restricted_profile` from a kids or teen profile, but also — failing closed — when the
+   * access token names a profile that was deleted, or PIN-locked, on another device since (the session itself then
+   * has no profile selected any more). While this session shows no restricted profile, such a refusal comes from a
+   * stale token: this replaces the token once (a refreshed one carries the session's current selection), reloads
+   * `/auth/me`, and resolves true so the request is sent once more — unless the session now shows a restricted
+   * profile (e.g. the profile was made a kids profile elsewhere), whose refusal stands. Requests refused with the
+   * same token share one run, and the api-client retries a request at most once, so a refusal that persists
+   * reaches the caller after one re-read.
+   */
+  recoverRefusedProfile(error: unknown, accessToken: string | null): Promise<boolean> {
+    if (!isRestrictedProfileError(error) || !accessToken || !this.mayRecoverRefusal()) return Promise.resolve(false);
+    if (this.recovery?.accessToken === accessToken) return this.recovery.retry;
+    const retry = this.recoverFrom(accessToken);
+    this.recovery = { accessToken, retry };
+    return retry;
+  }
+
   /** Stops listening to cross-tab storage events. */
   destroy(): void {
     this.unsubscribeStorage();
@@ -227,6 +248,24 @@ export class SessionStore extends ExternalStore<SessionState> {
       if (epoch === this.epoch) await this.api.http.clearTokens().catch(noop);
       return this.apply(epoch, { status: 'signedOut', reason: 'initial' });
     }
+  }
+
+  /** Signed in, and the session shows no restricted profile (where the server's refusal is expected). */
+  private mayRecoverRefusal(): boolean {
+    const state = this.getSnapshot();
+    return state.status === 'signedIn' && !isRestrictedProfile(state);
+  }
+
+  private async recoverFrom(refused: string): Promise<boolean> {
+    const { accessToken } = await this.api.http.tokens.get();
+    // Replaces the refused token, unless something else did meanwhile (a refresh, a profile switch).
+    if (accessToken === refused && !(await this.api.http.refresh())) {
+      // The session ended meanwhile (the refresh was rejected): signed out, like any other request would find.
+      await this.handleSessionExpired();
+      return false;
+    }
+    await this.refreshMe();
+    return this.mayRecoverRefusal();
   }
 
   private async loadMe(epoch: number): Promise<Me> {

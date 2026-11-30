@@ -161,24 +161,33 @@ describe('runtime brand name', () => {
 });
 
 describe('TMDB logo', () => {
-  /** jsdom never loads images: stand in for the browser's answer to the logo endpoint. */
-  const fakeImage = (outcome: 'load' | 'error') => {
-    const requested: string[] = [];
+  /**
+   * The browser's answers: the logo endpoint (`fetch` with `redirect: 'manual'`: 204 without a logo, an opaque
+   * redirect with one) and the image itself (jsdom never loads images).
+   */
+  const fakeBrowser = (endpoint: { status: number; type: string }, image: 'load' | 'error' = 'load') => {
+    const fetched: Array<{ url: string; redirect?: string }> = [];
+    const images: string[] = [];
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      fetched.push({ url, redirect: init?.redirect });
+      return { status: endpoint.status, type: endpoint.type, ok: endpoint.status >= 200 && endpoint.status < 300 };
+    });
     class FakeImage {
       onload: (() => void) | null = null;
       onerror: (() => void) | null = null;
       set src(value: string) {
-        requested.push(value);
-        setTimeout(() => (outcome === 'load' ? this.onload?.() : this.onerror?.()), 0);
+        images.push(value);
+        setTimeout(() => (image === 'load' ? this.onload?.() : this.onerror?.()), 0);
       }
     }
     vi.stubGlobal('Image', FakeImage);
     resetTmdbLogoProbe();
-    return requested;
+    return { fetched, images };
   };
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
 
   it('shows the operator’s logo (TMDB_LOGO_URL, read by the web app at runtime) once the endpoint has one', async () => {
-    const requested = fakeImage('load');
+    const { fetched, images } = fakeBrowser({ status: 0, type: 'opaqueredirect' });
     try {
       renderApp(<MetadataAttribution />, { api: api() });
       // First paint (and the server render) is the placeholder, then the logo from the endpoint.
@@ -186,21 +195,57 @@ describe('TMDB logo', () => {
       const logo = await screen.findByRole('img', { name: 'TMDB' });
       expect(logo).toHaveAttribute('src', '/attribution/tmdb-logo');
       expect(screen.queryByRole('img', { name: 'TMDB logo' })).not.toBeInTheDocument();
-      expect(requested).toEqual(['/attribution/tmdb-logo']);
+      expect(fetched).toEqual([{ url: '/attribution/tmdb-logo', redirect: 'manual' }]);
+      expect(images).toEqual(['/attribution/tmdb-logo']);
     } finally {
       vi.unstubAllGlobals();
       resetTmdbLogoProbe();
     }
   });
 
-  it('keeps the labelled placeholder while no logo is configured (the endpoint answers 404)', async () => {
-    const requested = fakeImage('error');
+  it('keeps the labelled placeholder while no logo is configured (204 No Content), without loading an image', async () => {
+    const { fetched, images } = fakeBrowser({ status: 204, type: 'basic' });
     try {
       renderApp(<MetadataAttribution />, { api: api() });
-      await waitFor(() => expect(requested).toHaveLength(1));
-      await new Promise((resolve) => setTimeout(resolve, 10));
+      await waitFor(() => expect(fetched).toHaveLength(1));
+      await settle();
       expect(screen.getByRole('img', { name: 'TMDB logo' })).toBeInTheDocument();
       expect(screen.queryByRole('img', { name: 'TMDB' })).not.toBeInTheDocument();
+      expect(images).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+      resetTmdbLogoProbe();
+    }
+  });
+
+  it('keeps the placeholder when the configured logo does not load', async () => {
+    const { images } = fakeBrowser({ status: 0, type: 'opaqueredirect' }, 'error');
+    try {
+      renderApp(<MetadataAttribution />, { api: api() });
+      await waitFor(() => expect(images).toHaveLength(1));
+      await settle();
+      expect(screen.getByRole('img', { name: 'TMDB logo' })).toBeInTheDocument();
+      expect(screen.queryByRole('img', { name: 'TMDB' })).not.toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+      resetTmdbLogoProbe();
+    }
+  });
+
+  it('asks once per page, however many attributions it shows', async () => {
+    const { fetched } = fakeBrowser({ status: 204, type: 'basic' });
+    try {
+      renderApp(
+        <>
+          <MetadataAttribution />
+          <MetadataAttribution size="md" />
+        </>,
+        { api: api() },
+      );
+      await waitFor(() => expect(fetched).toHaveLength(1));
+      await settle();
+      expect(fetched).toHaveLength(1);
+      expect(screen.getAllByRole('img', { name: 'TMDB logo' })).toHaveLength(2);
     } finally {
       vi.unstubAllGlobals();
       resetTmdbLogoProbe();

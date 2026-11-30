@@ -91,3 +91,71 @@ describe('keepalive', () => {
     expect(inits[2]).toMatchObject({ keepalive: true });
   });
 });
+
+describe('recover (a refusal the client can fix, e.g. a stale access token)', () => {
+  const refusal = { error: { code: 'forbidden', message: 'Refused', details: { reason: 'restricted_profile' } } };
+
+  /** A client holding access token `old`; `answer(authorization, path)` decides each response. */
+  function setup(answer: (authorization: string | undefined, path: string) => [number, unknown]) {
+    const seen: Array<{ path: string; authorization: string | undefined }> = [];
+    const fetchImpl = (async (input: unknown, init?: RequestInit) => {
+      const path = new URL(String(input)).pathname.replace('/api/v1', '');
+      const authorization = (init?.headers as Record<string, string> | undefined)?.authorization;
+      seen.push({ path, authorization });
+      const [status, body] = answer(authorization, path);
+      return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+    const recovered: Array<{ code: string; accessToken: string | null }> = [];
+    let decision: () => Promise<boolean> = async () => {
+      await http.tokens.set({ accessToken: 'new', refreshToken: null });
+      return true;
+    };
+    const http = new HttpClient({
+      baseUrl: 'https://watch.example.com',
+      identity: { platform: 'web', deviceName: 'Test' },
+      fetch: fetchImpl,
+      recover: (error, accessToken) => {
+        recovered.push({ code: error.code, accessToken });
+        return decision();
+      },
+    });
+    void http.tokens.set({ accessToken: 'old', refreshToken: null });
+    return { http, seen, recovered, decide: (next: () => Promise<boolean>) => (decision = next) };
+  }
+
+  it('sends the request once more, with the token stored by then, when recover resolves true', async () => {
+    const { http, seen, recovered } = setup((auth) => (auth === 'Bearer new' ? [200, { ok: true }] : [403, refusal]));
+    await expect(http.request('PATCH', '/profiles/p1', { body: { name: 'A' } })).resolves.toEqual({ ok: true });
+    expect(recovered).toEqual([{ code: 'forbidden', accessToken: 'old' }]);
+    expect(seen.map((s) => s.authorization)).toEqual(['Bearer old', 'Bearer new']);
+  });
+
+  it('rejects with the error when recover resolves false or throws, and retries at most once', async () => {
+    const { http, seen, decide } = setup(() => [403, refusal]);
+    decide(async () => false);
+    await expect(http.request('GET', '/admin/stats')).rejects.toMatchObject({ status: 403, details: { reason: 'restricted_profile' } });
+    expect(seen).toHaveLength(1);
+    decide(async () => {
+      throw new Error('boom');
+    });
+    await expect(http.request('GET', '/admin/stats')).rejects.toMatchObject({ status: 403 });
+    expect(seen).toHaveLength(2);
+    // Refused again after the retry: that error, no second recovery.
+    decide(async () => true);
+    await expect(http.request('GET', '/admin/stats')).rejects.toMatchObject({ status: 403 });
+    expect(seen).toHaveLength(4);
+  });
+
+  it('is not asked for successes, 401s (the refresh handles those) or requests without auth', async () => {
+    const answers: Record<string, [number, unknown]> = {
+      '/ok': [200, { ok: true }],
+      '/gone': [401, { error: { code: 'unauthorized' } }],
+      '/auth/refresh': [401, { error: { code: 'unauthorized' } }],
+    };
+    const { http, recovered } = setup((_auth, path) => answers[path] ?? [403, refusal]);
+    await http.request('GET', '/ok');
+    await expect(http.request('GET', '/gone')).rejects.toMatchObject({ status: 401 });
+    await expect(http.request('GET', '/public', { auth: false })).rejects.toMatchObject({ status: 403 });
+    expect(recovered).toEqual([]);
+  });
+});

@@ -41,9 +41,9 @@ Workspace packages ship TypeScript source (`exports` → `src/index.ts`); consum
 ## Server design
 
 - `src/app.ts` builds the Fastify app: zod type provider (request/response validation + OpenAPI at
-  `/api/docs`), error plugin (uniform `{ error: { code, message } }`), auth plugin (JWT bearer →
-  `request.auth`, hooks `app.authenticate`, `requireProfile`, `requireEntitlement`, `requireAdmin`), and the
-  domain modules mounted under `/api/v1`.
+  `/api/docs`, unless `API_DOCS=false`), error plugin (uniform `{ error: { code, message } }`), auth plugin (JWT
+  bearer → `request.auth`, hooks `app.authenticate`, `requireProfile`, `requireEntitlement`, `requireAdmin`,
+  `requireOwner`), and the domain modules mounted under `/api/v1`.
 - **Modules** (`src/modules/<name>`) own their routes, services, jobs and tests. Cross-module calls go through
   the interfaces in `src/services/types.ts` exposed on `app.services` (`metadata`, `library`, `playback`) and
   the core services (`settings`, `entitlements`, `jobs`, `mailer`, `audit`, `tokens`).
@@ -97,8 +97,9 @@ The operator-facing summary, the review of November 2026 and the accepted limits
 - Tokens: HS256 access and stream tokens with pinned algorithm, issuer and `typ` (`src/lib/tokens.ts`); every access
   token is checked against its session row, the account's state and role (`src/plugins/auth.ts`). Refresh tokens:
   random, hashed at rest, rotated, reuse detection (`src/modules/auth/sessions.ts`).
-- Restricted profile sessions (kids, below 18+) cannot manage profiles, approve TV codes or change billing
-  (`isRestrictedSession` in `src/modules/profiles/service.ts`).
+- Restricted profile sessions (kids, below 18+) cannot manage profiles, approve TV codes, change billing or use the
+  admin API, even on a staff account (`isRestrictedSession` in `src/modules/profiles/service.ts`; `requireAdmin` /
+  `requireOwner` in `src/plugins/auth.ts`).
 - File-system access is confined to `MEDIA_ROOTS` by normalised path and realpath (library paths, folder browser,
   streaming by DB id only: `src/modules/library/paths.ts`, `src/modules/playback/media-paths.ts`); ffmpeg / ffprobe
   open only local files in whitelisted container formats (`src/lib/media-input.ts`).

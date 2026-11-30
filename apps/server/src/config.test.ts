@@ -126,6 +126,7 @@ describe('blank environment variables', () => {
       HW_ACCEL: '',
       VAAPI_DEVICE: '',
       AUTH_RATE_LIMIT_PER_MINUTE: '',
+      API_DOCS: '',
       TMDB_API_KEY: '',
       STRIPE_SECRET_KEY: '',
       SMTP_URL: '',
@@ -142,6 +143,7 @@ describe('blank environment variables', () => {
       jobsEnabled: true,
       vaapiDevice: '/dev/dri/renderD128',
       authRateLimits: { login: 10_000 },
+      apiDocs: true,
     });
     expect(config.envOverrides).toMatchObject({ HW_ACCEL: undefined, TMDB_API_KEY: undefined, STRIPE_SECRET_KEY: undefined, SMTP_URL: undefined });
   });
@@ -151,6 +153,12 @@ describe('blank environment variables', () => {
     const config = loadConfig({ NODE_ENV: 'test', CONFIG_DIR: dir, JWT_SECRET: '' });
     expect(config.jwtSecret.length).toBeGreaterThanOrEqual(32);
     expect(readFileSync(path.join(dir, 'secret.key'), 'utf8').trim()).toBe(config.jwtSecret);
+  });
+
+  it('API_DOCS: the public API reference is on unless switched off', () => {
+    expect(loadConfig(base).apiDocs).toBe(true);
+    for (const on of ['true', 'TRUE', '1', 'yes', 'on']) expect(loadConfig({ ...base, API_DOCS: on }).apiDocs, on).toBe(true);
+    for (const off of ['false', 'False', '0', 'no', 'off']) expect(loadConfig({ ...base, API_DOCS: off }).apiDocs, off).toBe(false);
   });
 
   it('set values are still validated', () => {

@@ -32,9 +32,12 @@ declare module 'fastify' {
     authenticate: onRequestHookHandler;
     /** onRequest hook: like authenticate but never fails; request.auth stays null when absent/invalid. */
     authenticateOptional: onRequestHookHandler;
-    /** onRequest hook (after authenticate): requires role owner/admin. */
+    /**
+     * onRequest hook (after authenticate): requires role owner/admin, from a session without a restricted profile
+     * selected (403 `forbidden` with `details.reason: 'restricted_profile'` otherwise).
+     */
     requireAdmin: onRequestHookHandler;
-    /** onRequest hook (after authenticate): requires role owner. */
+    /** onRequest hook (after authenticate): requires role owner, from a session without a restricted profile selected. */
     requireOwner: onRequestHookHandler;
     /** onRequest hook (after authenticate): requires a selected profile. Sets request.profile. */
     requireProfile: onRequestHookHandler;

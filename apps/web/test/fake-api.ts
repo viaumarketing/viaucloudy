@@ -1,4 +1,4 @@
-type Handler = (request: { body: unknown; url: URL }) => unknown | Promise<unknown>;
+type Handler = (request: { body: unknown; url: URL; authorization: string | undefined }) => unknown | Promise<unknown>;
 
 /** Thrown from a handler to answer with an API error body. */
 export class Reply {
@@ -16,7 +16,7 @@ export class Reply {
  * 404 so a test fails loudly when the UI calls something unexpected; `calls` records every request.
  */
 export class FakeApi {
-  readonly calls: Array<{ method: string; path: string; body: unknown }> = [];
+  readonly calls: Array<{ method: string; path: string; body: unknown; authorization?: string }> = [];
   private readonly routes = new Map<string, Handler>();
 
   on(method: string, path: string, handler: Handler): this {
@@ -33,12 +33,13 @@ export class FakeApi {
     const method = (init?.method ?? 'GET').toUpperCase();
     const path = url.pathname.replace(/^\/api\/v1/, '');
     const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
-    this.calls.push({ method, path, body });
+    const authorization = new Headers(init?.headers).get('authorization') ?? undefined;
+    this.calls.push({ method, path, body, ...(authorization ? { authorization } : {}) });
     const handler = this.routes.get(`${method} ${path}`);
     if (!handler)
       return json(404, { error: { code: 'not_found', message: `No fake route for ${method} ${path}` } });
     try {
-      return json(200, await handler({ body, url }));
+      return json(200, await handler({ body, url, authorization }));
     } catch (err) {
       if (err instanceof Reply) return json(err.status, err.body);
       throw err;

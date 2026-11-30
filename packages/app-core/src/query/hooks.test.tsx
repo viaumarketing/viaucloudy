@@ -421,9 +421,30 @@ describe('invalidation rules', () => {
     queryClient.setQueryData(queryKeys.account.profiles(), [makeProfile(), kidsProfile()]);
     queryClient.setQueryData(queryKeys.profile.home(IDS.kids), { billboard: null, rows: [] });
     const { result } = renderHook(() => hooks.useDeleteProfile(), { wrapper });
+    const refreshes = server.callsTo('POST', '/auth/refresh').length;
     await act(() => result.current.mutateAsync(IDS.kids));
     expect(queryClient.getQueryData<Profile[]>(queryKeys.account.profiles())!.map((p) => p.id)).toEqual([P]);
     expect(queryClient.getQueryData(queryKeys.profile.home(IDS.kids))).toBeUndefined();
+    // Another profile than the selected one: the access token stays.
+    expect(server.callsTo('POST', '/auth/refresh').length).toBe(refreshes);
+  });
+
+  it('deleting the selected profile replaces the access token that names it, then re-reads the session', async () => {
+    const server = new FakeServer()
+      .on('DELETE', '/profiles/:id', { ok: true })
+      .on('GET', '/profiles', [kidsProfile()]);
+    const { wrapper, session } = await adminContext(server);
+    const refreshes = server.callsTo('POST', '/auth/refresh').length;
+    const meCalls = server.callsTo('GET', '/auth/me').length;
+    const { result } = renderHook(() => hooks.useDeleteProfile(), { wrapper });
+    await act(() => result.current.mutateAsync(P));
+    // The server refuses a token naming a deleted profile on account and admin routes (403 restricted_profile).
+    expect(server.callsTo('POST', '/auth/refresh').length).toBe(refreshes + 1);
+    expect(server.callsTo('GET', '/auth/me').length).toBe(meCalls + 1);
+    const refresh = server.callsTo('POST', '/auth/refresh').at(-1)!;
+    const me = server.callsTo('GET', '/auth/me').at(-1)!;
+    expect(server.calls.indexOf(refresh)).toBeLessThan(server.calls.indexOf(me));
+    expect(session.getSnapshot().status).toBe('signedIn');
   });
 
   it('a PIN change updates hasPin in the list', async () => {

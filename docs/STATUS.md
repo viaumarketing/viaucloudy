@@ -10,7 +10,8 @@ the familiar streaming patterns (profiles, rows, Top 10, Continue Watching, auto
 service's name, branding or design. "Packages" are subscription plans sold through **Stripe**. The phone, tablet
 and TV apps follow the **reader-app** model: customers subscribe on the website and sign in to the apps.
 
-On this page: [Summary](#summary) · [Checks that ran](#checks-that-ran) · [Each part in detail](#each-part-in-detail)
+On this page: [Summary](#summary) · [Checks that ran](#checks-that-ran) ·
+[Follow-ups after the security review](#follow-ups-after-the-security-review) · [Each part in detail](#each-part-in-detail)
 · [Not verified yet](#not-verified-yet) · [What the operator must provide](#what-the-operator-must-provide) ·
 [Not included](#not-included)
 
@@ -31,17 +32,48 @@ On this page: [Summary](#summary) · [Checks that ran](#checks-that-ran) · [Eac
 | Check | Result | How to repeat |
 |---|---|---|
 | Type checks of all 9 workspace packages | pass | `pnpm -r --if-present typecheck` |
-| Server tests (Vitest, real PostgreSQL 16 and real ffmpeg 6.1) | 1,003 tests in 69 files pass | `pnpm --filter @viaucloudy/server test` |
-| Web, app and shared-package tests | 1,159 tests in 79 files pass (web 518, app-core 267, design tokens 113, TV 92, Samsung / LG 90, phone and tablet 70, API client 9) | `pnpm -r --if-present --filter '!@viaucloudy/server' test` |
+| Server tests (Vitest, real PostgreSQL 16 and real ffmpeg 6.1) | 1,023 tests in 71 files pass | `pnpm --filter @viaucloudy/server test` |
+| Web, app and shared-package tests | 1,183 tests in 80 files pass (web 529, app-core 277, design tokens 113, TV 92, Samsung / LG 90, phone and tablet 70, API client 12) | `pnpm -r --if-present --filter '!@viaucloudy/server' test` |
 | Production builds | `next build` of the website, `expo export` (Android and iOS) of both Expo apps, `vite build` and the `.wgt` / `.ipk` packages of the Samsung / LG app, the server bundle | [CI.md](CI.md#ci), [APPS.md](APPS.md) |
 | Demo stack end to end | `scripts/dev-stack.sh check`: health, home rows, artwork, direct play and a 480p transcode, Kids filtering, PIN lock, a lapsed account | [DEMO.md](DEMO.md) |
 | Browser runs | Playwright (Chromium) against demo stacks: storefront, account pages, watch app, player and admin at desktop and phone widths; the phone app's web preview at phone and tablet sizes; both TV apps' previews at 1920 × 1080 driven only by the keyboard; the packaged webOS app from `file://` | [APPS.md](APPS.md) lists the TV runs |
 | Docker install | `deploy/docker/smoke-stack.sh` on locally built amd64 images: install, first owner, library scan, HLS and direct play through Caddy, rate limits, container hardening, database user, backup / restore, the guard against a second database | [README-dev.md](../deploy/docker/README-dev.md#smoke-test-reviewer) |
-| Security review | 8 areas, 19 findings (8 medium, 11 low), all fixed with regression tests | [SECURITY.md](../SECURITY.md#security-review-november-2026) |
+| Security review | 8 areas, 19 findings (8 medium, 11 low), all fixed with regression tests; one follow-up (admin API and restricted profiles) fixed after it | [SECURITY.md](../SECURITY.md#security-review-november-2026) |
 
-The type checks and both test runs above were repeated for this page on 30 November 2026, after the security fixes.
-The builds, browser runs and the Docker smoke test ran during development and the security fixes; CI
-([CI.md](CI.md)) repeats the type checks, tests, builds and deployment-file checks on every pull request.
+The type checks and both test runs above were repeated for this page on 30 November 2026, after the security fixes
+and the follow-ups below, together with `next build` of the website. The other builds, the browser runs and the
+Docker smoke test ran during development and the security fixes; CI ([CI.md](CI.md)) repeats the type checks, tests,
+builds and deployment-file checks on every pull request.
+
+### Follow-ups after the security review
+
+- **Admin API and restricted profiles** (follow-up of authz-1): every admin and owner route now refuses a session
+  with a kids or teen (below 18+) profile selected, or a token of a profile PIN-locked on another device since, with
+  `403 forbidden` (`details.reason: 'restricted_profile'`); before, only the website's admin guard refused them.
+  The device's current profile counts, not only the one its token names: a sign-in token kept from before a switch
+  to a kids profile, or a token of a since deleted profile, is refused too. Setting or changing a PIN on a kids or
+  teen profile signs out the other devices that have it open (as deleting it does) instead of dropping them to "no
+  profile", which counts as a grown-up's sign-in. Staff without a profile or with an 18+ profile are unaffected.
+  When only the server refuses (the page still shows a grown-up profile), the website and the apps re-read the
+  session and send the request again (`SessionStore.recoverRefusedProfile` in app-core): after a PIN set on, or the
+  deletion of, the selected 18+ profile on another device they continue without a profile (admin dashboard, account
+  pages, billing and TV-code approval alike), and a profile made kids or teen elsewhere gets the restricted view
+  ("Switch to a grown-up profile" on the dashboard). Such a device keeps the account's grown-up rights, staff rights
+  included: a PIN locks a profile, not a device ([SECURITY.md](../SECURITY.md#staff-accounts)). Server tests cover
+  kids, teen, PIN-stale, pre-switch and deleted-profile tokens of the owner and an admin on routes of every module
+  with admin routes, the owner-only hook, and PINs set or changed on kids and teen profiles other devices have open
+  (also racing a profile switch); app-core, api-client and website tests cover the re-read and retry (an account-page
+  edit after the selected profile was deleted elsewhere is saved, not refused); checked live on a demo stack (API calls
+  as the owner and as `family@` made an admin, and the dashboard in Chromium).
+- **Retry-After for the Samsung / LG apps:** CORS exposes the header (`Access-Control-Expose-Headers`), so a
+  `429` on the TV says how long to wait (checked live with the packaged-style build loaded from `file://`).
+- **`API_DOCS=false`** switches the public API reference (`/api/docs`, `/api/docs/json`) off; on by default
+  (checked live with the production server bundle).
+- **TMDB logo endpoint:** answers `204 No Content` instead of 404 while no logo is configured, so browsers no
+  longer log a failed request on every page; the attribution keeps its placeholder.
+- **Operator docs:** one free trial per card and what customers see ([payments.md](../deploy/guides/payments.md#one-free-trial-per-card));
+  `TRANSCODE_PATH` on another volume than `DATA_PATH` (or the tmpfs add-on). Comments and test data no longer name
+  other streaming services.
 
 ## Each part in detail
 

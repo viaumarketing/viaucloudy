@@ -1,7 +1,8 @@
 # ViauCloudy API contract (v1)
 
 Base path: `/api/v1`. JSON everywhere (`content-type: application/json`) except media streams, images and the
-Stripe webhook. Interactive OpenAPI docs are served at `/api/docs`.
+Stripe webhook. Interactive OpenAPI docs are served at `/api/docs` (the OpenAPI document at `/api/docs/json`):
+public by default; the server setting `API_DOCS=false` switches both off (they then answer `404 not_found`).
 
 This document is the **source of truth** shared by the server modules and every client (web, mobile, TV).
 Each domain section names its owning server module (`apps/server/src/modules/<module>`), which also owns
@@ -21,11 +22,18 @@ Each domain section names its owning server module (`apps/server/src/modules/<mo
   - **account** — valid access token (`Authorization: Bearer <accessToken>`).
   - **profile** — account + a selected profile (`pid` claim). Fails with `403 profile_required`.
   - **entitled** — profile + active subscription (staff are always entitled). Fails with `403 subscription_required`.
-  - **admin** — role `admin` or `owner`. **owner** — role `owner`.
+  - **admin** — role `admin` or `owner`. **owner** — role `owner`. Both also refuse a session that has a
+    *restricted profile* selected (see "Restricted profile sessions"): `403 forbidden` with
+    `details: { reason: 'restricted_profile' }`. A staff session without a profile, or with an 18+ profile, passes;
+    the session's current selection counts, not only the token's `pid`.
 - Response headers: every API response carries `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`;
   JSON responses also `X-Frame-Options: DENY` and `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`
   (routes that set their own, such as the avatar SVGs, keep theirs). Request logs never contain credential query
   parameters (`?token=` and the like are written as `REDACTED`); `GET /health` requests are not logged.
+- Cross-origin (CORS): answered only for the origins in the server's `CORS_ORIGINS` (e.g. `null,file://` for the
+  Samsung / LG apps), with credentials, the methods `GET, HEAD, POST, PUT, PATCH, DELETE`, and
+  `Access-Control-Expose-Headers: retry-after` so those clients can read how long a `429 rate_limited` asks them to
+  wait.
 - Images: every artwork field is an opaque key. URL = `GET /api/v1/images/{key}?w={width}&format=webp|jpeg`
   (public, long-cache). Allowed widths are snapped to: 92, 154, 185, 342, 500, 780, 1280, 1920, 3840.
 
@@ -44,28 +52,41 @@ Each domain section names its owning server module (`apps/server/src/modules/<mo
     `SameSite=Lax`, `Secure` (when PUBLIC_URL is https) cookie `vc_refresh` scoped to path `/api/v1/auth`,
     and omits it from JSON bodies. `POST /auth/refresh` reads the cookie when the body has no token.
 - **Profile selection**: `POST /auth/profile` returns a new access token whose `pid` is the selected profile.
-  The session remembers the profile so refreshed tokens keep it. Setting or changing a profile's PIN
+  The session remembers the profile so refreshed tokens keep it. Setting or changing the PIN of an 18+ profile
   (`PUT /profiles/{id}/pin`) clears that selection on the account's other sessions: their next refresh carries
   `profileId: null` ("Who's watching?", where the PIN is asked), and their outstanding access tokens answer
   `403 profile_required` on profile routes at once (a token naming a PIN-locked profile is only honoured while its
-  session still has that profile selected).
+  session still has that profile selected). On a restricted (kids or teen) profile those sessions are signed out
+  instead (refresh `401`, every token `401` at once): a session without a profile counts as a grown-up's.
 - **Restricted profile sessions** (`pid` is a *restricted* profile: a kids profile, or any profile below 18+ — e.g. a
   teen's 13+; `isRestrictedProfile()` in contracts) are for watching: they may edit their own profile's
   name/avatar/languages/autoplay and tighten (never loosen) its restrictions (lower the level, turn kids mode on),
   but answer `403 forbidden` for adding or deleting profiles, editing other profiles, turning kids mode off /
-  raising the maturity level, looking up or approving TV sign-in codes, and billing changes (checkout, change plan,
-  cancel, resume, billing portal). Otherwise the restrictions — and the PIN locks on grown-up profiles — could be
-  sidestepped (a 13+ profile creating an 18+ one, or approving a TV code whose new session has no profile). A token
-  still naming a PIN-locked profile its session no longer has selected counts as restricted too. Deleting a
-  restricted profile signs out every session that has it selected (its tokens answer 401 at once), so that device
-  cannot refresh into a profile-less session; sessions on a deleted 18+ profile just fall back to "no profile
-  selected". Clients hide the management controls when `SessionView.isRestrictedProfile` (app-core) is true.
+  raising the maturity level, looking up or approving TV sign-in codes, billing changes (checkout, change plan,
+  cancel, resume, billing portal) and **every admin / owner route** (`/admin/*`, also on an owner's or admin's
+  account). Otherwise the restrictions — and the PIN locks on grown-up profiles — could be sidestepped (a 13+
+  profile creating an 18+ one, approving a TV code whose new session has no profile, or re-rating a title through
+  the admin API). These 403s carry `details: { reason: 'restricted_profile' }` (`RESTRICTED_PROFILE_DETAILS` in
+  contracts, `isRestrictedProfileError()` in app-core) and the message "… is not available on a restricted
+  profile. Switch to another profile first." The session's current selection counts as well as the token's `pid`:
+  an earlier token of the session (without a profile, or of an unlocked 18+ profile) is restricted once the session
+  switched to a restricted profile. It fails closed: a token naming a deleted profile, or a PIN-locked profile its
+  session no longer has selected, counts as restricted until the client refreshes. The refreshed token carries the
+  session's current state, usually no profile, and with it the account's full rights (staff rights included): a PIN
+  or a deletion takes the other devices off that 18+ profile, not off the account; only signing a device out does
+  that. Clients built with app-core's `createAppClient` refresh on their own: while the session shows no restricted
+  profile, such a 403 refreshes the token once, reloads `/auth/me` and sends the request again
+  (`SessionStore.recoverRefusedProfile`); if the session then shows a kids or teen profile, the 403 stands. Setting a
+  PIN on a restricted profile, and deleting one, signs out every other session that has it selected (its tokens
+  answer 401 at once), so that device cannot refresh into a profile-less session; sessions on a deleted 18+ profile
+  just fall back to "no profile selected". Clients hide the management controls when
+  `SessionView.isRestrictedProfile` (app-core) is true.
 - **Sign-out clean-up**: every revocation of an account's sessions (logout, `DELETE /devices/{id}`,
   `POST /devices/sign-out-all`, password reset or change, refresh-token reuse) also voids the account's approved but
   not yet redeemed TV sign-in codes: such a TV's next poll answers `400 forbidden`.
 - **Brute-force limits** (on top of the per-address rate limits; in memory unless noted, answer `429 rate_limited`
-  with `retry-after`): sign-in 10 wrong passwords per account (email address as typed, known or not) per 15 min —
-  then even the right password waits; the "current password" checks of a signed-in account (password change,
+  with `retry-after`, which CORS also exposes to the `CORS_ORIGINS`): sign-in 10 wrong passwords per account (email
+  address as typed, known or not) per 15 min — then even the right password waits; the "current password" checks of a signed-in account (password change,
   email change, profile PIN set/remove) 10 per account per 15 min; profile PINs 5 per profile per 15 min and
   20 per profile per 24 h (counted in the audit log, so it survives restarts; setting a new PIN starts afresh).
 - **TV sign-in**: device authorization flow (like "visit example.com/activate and enter code").
@@ -111,7 +132,7 @@ Shapes:
 | GET | `/profiles` | account | → `Profile[]` (ordered). |
 | POST | `/profiles` | account | `{ name, avatar?, isKids?, maturityLevel?, language? }` → `Profile`. 403 `forbidden` from a restricted session; 403 `profile_limit_reached` when count ≥ entitlement `maxProfiles`. Kids profiles default to maturity 7 and can never exceed 7. Names are unique per account (409 `conflict`). |
 | PATCH | `/profiles/{id}` | account | partial `{ name, avatar, isKids, maturityLevel, language, subtitleLanguage, audioLanguage, autoplayNextEpisode, autoplayPreviews }` → `Profile`. Restricted sessions: own profile only, no loosening (403). |
-| PUT | `/profiles/{id}/pin` | account | `{ pin: "1234" \| null, password }` → `{ ok: true }` (account password required to set/remove a lock; wrong password → 403 `invalid_credentials`, 429 after 10 in 15 min). Setting or changing a PIN sends the account's other sessions that have the profile selected back to "Who's watching?" (see "Profile selection"). Wrong PINs on `POST /auth/profile` are throttled: 5 per 15 min and 20 per 24 h per profile, then 429 `rate_limited` (also for the right PIN); a new PIN resets both. |
+| PUT | `/profiles/{id}/pin` | account | `{ pin: "1234" \| null, password }` → `{ ok: true }` (account password required to set/remove a lock; wrong password → 403 `invalid_credentials`, 429 after 10 in 15 min). Setting or changing a PIN sends the account's other sessions that have the profile selected back to "Who's watching?", or signs them out when it is a kids or teen profile (see "Profile selection"). Wrong PINs on `POST /auth/profile` are throttled: 5 per 15 min and 20 per 24 h per profile, then 429 `rate_limited` (also for the right PIN); a new PIN resets both. |
 | DELETE | `/profiles/{id}` | account | → `{ ok: true }`. Cannot delete the last profile (409 `conflict`); streams playing on it are stopped; sessions that have a restricted profile selected are signed out. 403 from a restricted session. |
 | GET | `/profiles/avatars` | public | → `{ avatars: { key, url, category, label }[] }` (built-in avatar set served as static SVG under `/api/v1/profiles/avatars/{key}.svg`; categories `clouds`, `creatures`, `space`, `bots`, `kids`). |
 
@@ -400,11 +421,13 @@ providers' hosts (`tmdb.org`, `themoviedb.org`, `thetvdb.com` and their subdomai
 
 Admin behaviour (schemas in `packages/contracts/src/admin.ts`; plans/grants, libraries and metadata matching are
 documented in their own sections):
-- Every route is **admin** (`authenticate` + `requireAdmin`). Lists `/admin/users`, `/admin/titles`, `/admin/audit` are
-  keyset-paginated (`?cursor&limit`, default 50, max 100; `/admin/users` also returns `total`); cursors are bound to
-  the listing and sort (a foreign/malformed cursor is `400`). Filters: users `q` (email / display name substring),
-  `role`, `disabled=true|false`; titles `q` (title / original title), `type`, `libraryId`,
-  `status=matched|unmatched|pending|failed|locked` (`locked` = `isLocked`), `hidden=true|false`,
+- Every route is **admin** (`authenticate` + `requireAdmin`), so a restricted profile session of a staff account gets
+  `403 forbidden` (`details.reason: 'restricted_profile'`) everywhere; staff sign in to the dashboard without a
+  profile or with an 18+ one. The check is one primary-key lookup of the session and its profiles per request.
+  Lists `/admin/users`, `/admin/titles`, `/admin/audit` are keyset-paginated (`?cursor&limit`, default 50, max 100;
+  `/admin/users` also returns `total`); cursors are bound to the listing and sort (a foreign/malformed cursor is
+  `400`). Filters: users `q` (email / display name substring), `role`, `disabled=true|false`; titles `q` (title /
+  original title), `type`, `libraryId`, `status=matched|unmatched|pending|failed|locked` (`locked` = `isLocked`), `hidden=true|false`,
   `sort=title|added|updated` (`q` also matches a TMDB/TVDB id or IMDb `tt…` id); audit `action` (exact or dotted prefix: `admin.user` → `admin.user.*`), `actorId`,
   `targetType`, `targetId`.
 - Staff rules: only the owner creates admins, grants/revokes admin and modifies or deletes other admins; the owner's

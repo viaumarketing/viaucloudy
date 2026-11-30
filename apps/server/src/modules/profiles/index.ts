@@ -60,18 +60,26 @@ const profilesModule: FastifyPluginAsyncZod = async (app) => {
   }
 
   /**
-   * Revokes the account's live sessions that have `profileId` selected (inside the deleting transaction).
-   * The profile row is locked first: a concurrent "select this profile" holds an FK key-share lock on it until
-   * it commits, so the lock waits for that switch and the revoke below sees it. Without it, a switch committing
-   * between the revoke and the delete would survive as an unrevoked, profile-less session. Take it only after
-   * the streams were stopped — stopping one writes rows referencing the profile from another connection.
+   * Revokes the account's live sessions that have `profileId` selected (inside the deleting / locking
+   * transaction), except `exceptSessionId`. The profile row is locked first: a concurrent "select this profile"
+   * holds an FK key-share lock on it until it commits, so the lock waits for that switch and the revoke below sees
+   * it. Without it, a switch committing between the revoke and the delete would survive as an unrevoked,
+   * profile-less session. Take it only after the streams were stopped — stopping one writes rows referencing the
+   * profile from another connection. Follow up with `settleRevokedSessions` once the transaction committed.
    */
-  async function revokeSessionsOnProfile(tx: DbOrTx, userId: string, profileId: string) {
+  async function revokeSessionsOnProfile(tx: DbOrTx, userId: string, profileId: string, exceptSessionId?: string) {
     await tx.select({ id: profiles.id }).from(profiles).where(eq(profiles.id, profileId)).for('update');
     return tx
       .update(sessions)
       .set({ revokedAt: new Date() })
-      .where(and(eq(sessions.userId, userId), eq(sessions.profileId, profileId), isNull(sessions.revokedAt)))
+      .where(
+        and(
+          eq(sessions.userId, userId),
+          eq(sessions.profileId, profileId),
+          isNull(sessions.revokedAt),
+          exceptSessionId ? ne(sessions.id, exceptSessionId) : undefined,
+        ),
+      )
       .returning({ id: sessions.id, deviceId: sessions.deviceId });
   }
 
@@ -226,17 +234,30 @@ const profilesModule: FastifyPluginAsyncZod = async (app) => {
       }
 
       const pinHash = pin === null ? null : await hashPassword(pin);
-      const unselected = await app.db.transaction(async (tx) => {
-        await tx
+      const { unselected, signedOut } = await app.db.transaction(async (tx) => {
+        // The row as it is now (locked until commit): kids mode or the level may have changed since the lookup.
+        const [current] = await tx
           .update(profiles)
           .set({ pinHash })
-          .where(and(eq(profiles.id, profile.id), eq(profiles.userId, auth.userId)));
-        if (pin === null) return [];
-        // A new or changed lock applies to devices that already have the profile selected too: they go back to
-        // "Who's watching?" (their next refresh carries no profile) and must enter the PIN. This session keeps
-        // its selection: it just proved the account password. Their outstanding access tokens stop working on
-        // profile routes at once (requireProfile checks the session's selection for PIN-locked profiles).
-        return tx
+          .where(and(eq(profiles.id, profile.id), eq(profiles.userId, auth.userId)))
+          .returning({ isKids: profiles.isKids, maturityLevel: profiles.maturityLevel });
+        if (!current) throw errors.notFound('Profile');
+        if (pin === null) return { unselected: [], signedOut: [] };
+        // A new or changed lock applies to devices that already have the profile selected too. This session keeps
+        // its selection: it just proved the account password.
+        if (isRestrictedProfile(current)) {
+          // A kids or teen profile: a device without a profile counts as a grown-up's fresh sign-in (admin rights
+          // on a staff account, adding 18+ profiles, approving TV codes), so dropping the selection would hand a
+          // child's device the run of the account on its next refresh. Sign those devices out instead, as
+          // deleting the profile does.
+          return { unselected: [], signedOut: await revokeSessionsOnProfile(tx, auth.userId, profile.id, auth.sessionId) };
+        }
+        // An 18+ profile: those devices go back to "Who's watching?" (their next refresh carries no profile) and
+        // must enter the PIN. Their outstanding access tokens stop working on profile routes at once
+        // (requireProfile checks the session's selection for PIN-locked profiles), and on account / admin routes
+        // (isRestrictedSession). Without a profile they keep the account's grown-up rights, staff rights included:
+        // the PIN locks the profile, not the device (SECURITY.md, "Staff accounts"); signing out does that.
+        const cleared = await tx
           .update(sessions)
           .set({ profileId: null })
           .where(
@@ -248,8 +269,11 @@ const profilesModule: FastifyPluginAsyncZod = async (app) => {
             ),
           )
           .returning({ id: sessions.id });
+        return { unselected: cleared, signedOut: [] };
       });
       for (const s of unselected) app.invalidateSessionCache(s.id);
+      // Drops their cached validity (outstanding access tokens answer 401 at once) and stops their streams.
+      if (signedOut.length) await settleRevokedSessions(app, auth.userId, signedOut, 'profile_pin_set');
       // The account holder (re)set the lock: earlier wrong guesses no longer count against it.
       authThrottles(app).pin.reset(profile.id);
       await app.services.audit.record({
@@ -259,6 +283,7 @@ const profilesModule: FastifyPluginAsyncZod = async (app) => {
         targetId: profile.id,
         ip: request.ip,
         ...(unselected.length ? { meta: { unselectedSessions: unselected.length } } : {}),
+        ...(signedOut.length ? { meta: { revokedSessions: signedOut.length } } : {}),
       });
       return { ok: true as const };
     },
@@ -280,7 +305,8 @@ const profilesModule: FastifyPluginAsyncZod = async (app) => {
         if (count <= 1) throw errors.conflict('An account needs at least one profile');
         // Its playback rows are about to cascade away: end the streams first so no transcoder is orphaned.
         await stopProfileStreams(tx, profile.id);
-        // Sessions that had it selected fall back to "no profile" (FK set null) — fine for an adult profile, but
+        // Sessions that had it selected fall back to "no profile" (FK set null), with the account's grown-up rights
+        // (their tokens naming the deleted profile are refused until refreshed) — fine for an adult profile, but
         // a device handed to a child would then refresh into the profile picker, outside the kids / teen limits.
         // Sign those devices out instead (before the delete: afterwards the selection is gone).
         const restrictedProfile = isRestrictedProfile(profile);

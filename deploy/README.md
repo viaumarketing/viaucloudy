@@ -368,7 +368,7 @@ your NAS app):
 | `HTTP_PORT` | `8080` | Port on the NAS for the website |
 | `PUID` / `PGID` | `1000` | User/group that owns the files ViauCloudy writes; must be able to read `MEDIA_PATH` |
 | `TZ` | `Etc/UTC` | Time zone, e.g. `Europe/Amsterdam` |
-| `DATA_PATH` / `TRANSCODE_PATH` | `./data` / `./data/transcode` | Where data and conversion scratch files go (an SSD is best) |
+| `DATA_PATH` / `TRANSCODE_PATH` | `./data` / `./data/transcode` | Where data and conversion scratch files go (an SSD is best). Put `TRANSCODE_PATH` on a **different volume** from `DATA_PATH` (or use the tmpfs add-on, `docker-compose.tmpfs.yml`): `DATA_PATH` holds the database, and conversions that fill a shared disk would stop it too |
 | `VIAUCLOUDY_VERSION` | `latest` | Version to run; with paying customers `stable` or a fixed release such as `1.2.3` ([Updates](#5-updates)) |
 | `COMPOSE_FILE` | `docker-compose.yml` | Add-ons for the command line, separated by `:`, e.g. `docker-compose.yml:docker-compose.vaapi.yml` |
 | `COMPOSE_PROFILES`, `TUNNEL_TOKEN` | not set | Cloudflare Tunnel ([remote-access.md](guides/remote-access.md)). In the Cloudflare dashboard the tunnel's public hostname points at the service **`http://caddy:8090`**, not 8080: that internal entrance (never published on the NAS) trusts the visitor address Cloudflare reports |
@@ -380,8 +380,9 @@ your NAS app):
 | `TMDB_API_KEY`, `TVDB_API_KEY`, `TVDB_PIN`, `STRIPE_*`, `SMTP_URL`, `MAIL_FROM` | not set | Normally entered in **Admin → Settings**; set here, they win and are read-only there |
 | `BACKUP_PATH` | `./backups` | Default destination of `backup.sh` |
 | `LOG_LEVEL` | `info` | `debug` for troubleshooting |
+| `API_DOCS` | on | The public API reference at `PUBLIC_URL/api/docs` (and `/api/docs/json`). `false` switches it off (404); the apps do not use it |
 
-API documentation: `PUBLIC_URL/api/docs`. Building the images yourself or developing: see
+API documentation: `PUBLIC_URL/api/docs` (unless `API_DOCS=false`). Building the images yourself or developing: see
 [docker/README-dev.md](https://github.com/viaumarketing/viaucloudy/blob/main/deploy/docker/README-dev.md) in the
 repository. ViauCloudy is the software; you are responsible for the content you serve
 ([Read this first](#installing-viaucloudy-on-a-nas)).

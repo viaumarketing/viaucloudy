@@ -198,6 +198,72 @@ describe('<ProfilesOverview>', () => {
     expect(screen.getByRole('button', { name: 'Add profile' })).toBeInTheDocument();
     expect(screen.queryByText('Profile settings need a grown-up')).not.toBeInTheDocument();
   });
+
+  describe('when the selected 18+ profile changed on another device meanwhile', () => {
+    // This tab's access token still names Robin (`token-<id>`, see makeTokens). The server refuses such a stale
+    // token on account routes (403 restricted_profile, failing closed); a refreshed token carries the session's
+    // current state.
+    const robinsToken = `Bearer token-${IDS.adult}`;
+    const restricted = () =>
+      new Reply(403, {
+        error: {
+          code: 'forbidden',
+          message: 'Editing other profiles is not available on a restricted profile. Switch to another profile first.',
+          details: { reason: 'restricted_profile' },
+        },
+      });
+
+    async function renameSky(app: ReturnType<typeof renderApp>, next: ReturnType<typeof makeMe>) {
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit Sky' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Edit profile' });
+      app.setMe(next); // what refresh and /auth/me answer from now on
+      const name = within(dialog).getByRole('textbox', { name: 'Name' });
+      await userEvent.clear(name);
+      await userEvent.type(name, 'Skylar');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+      return dialog;
+    }
+
+    it('deleted there: saves the edit with a refreshed token instead of calling this a restricted profile', async () => {
+      let robinDeleted = false;
+      const api = profilesApi()
+        .on('GET', '/profiles', () => (robinDeleted ? [teenProfile()] : [makeProfile(), teenProfile()]))
+        .on('PATCH', `/profiles/${IDS.teen}`, ({ body, authorization }) => {
+          if (authorization === robinsToken) throw restricted();
+          return { ...teenProfile(), ...(body as object) };
+        });
+      const app = renderApp(<ProfilesOverview />, { api, me: makeMe() });
+      expect(await screen.findByRole('button', { name: 'Edit Robin' })).toBeInTheDocument();
+      robinDeleted = true;
+      const dialog = await renameSky(app, makeMe({ profile: null }));
+
+      expect(await screen.findByText('Skylar is up to date.')).toBeInTheDocument();
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      expect(screen.queryByText(/not available on a restricted profile/)).not.toBeInTheDocument();
+      expect(api.calls.filter((c) => c.method === 'PATCH').map((c) => c.authorization)).toEqual([
+        robinsToken,
+        'Bearer token-none',
+      ]);
+      // The tab follows the server: no profile selected, the list without Robin, every profile still manageable.
+      expect(app.session.getSnapshot()).toMatchObject({ status: 'signedIn', me: { profile: null } });
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Edit Robin' })).not.toBeInTheDocument());
+      expect(screen.getByRole('button', { name: 'Add profile' })).toBeInTheDocument();
+    });
+
+    it('made a teen profile there: the refusal stands and the page shows the restricted view', async () => {
+      const robinAsTeen = makeProfile({ maturityLevel: 13 });
+      const api = profilesApi().on('PATCH', `/profiles/${IDS.teen}`, () => {
+        throw restricted();
+      });
+      const app = renderApp(<ProfilesOverview />, { api, me: makeMe() });
+      const dialog = await renameSky(app, makeMe({ profile: robinAsTeen }));
+
+      expect(await within(dialog).findByText(/not available on a restricted profile/)).toBeInTheDocument();
+      expect(api.calls.filter((c) => c.method === 'PATCH')).toHaveLength(1);
+      expect(await screen.findByText('Profile settings need a grown-up')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Add profile' })).not.toBeInTheDocument();
+    });
+  });
 });
 
 const device = (overrides: Partial<Device>): Device => ({

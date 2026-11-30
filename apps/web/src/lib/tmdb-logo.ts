@@ -5,8 +5,25 @@
  * time) is the fallback.
  */
 
-/** The web app's logo endpoint (app/attribution/tmdb-logo/route.ts): redirects to the logo, 404 without one. */
+/** The web app's logo endpoint (app/attribution/tmdb-logo/route.ts): redirects to the logo, 204 without one. */
 export const TMDB_LOGO_ENDPOINT = '/attribution/tmdb-logo';
+
+/**
+ * The endpoint's answer while no logo is configured: 204 No Content. A 404 would work too, but browsers report every
+ * 404 as a failed load in the console, on every page with the attribution.
+ */
+export const TMDB_LOGO_NONE_STATUS = 204;
+
+/**
+ * Reads the endpoint's answer to `fetch(TMDB_LOGO_ENDPOINT, { redirect: 'manual' })`: true when it points at a logo
+ * (the redirect, which a browser hands over as an `opaqueredirect` with status 0, or an image served directly);
+ * false for "no logo" (204) and for error answers.
+ */
+export function endpointHasTmdbLogo(response: { status: number; type?: string }): boolean {
+  if (response.type === 'opaqueredirect') return true;
+  if (response.status === TMDB_LOGO_NONE_STATUS) return false;
+  return response.status >= 200 && response.status < 400;
+}
 
 const LOCAL = 'http://site.invalid';
 

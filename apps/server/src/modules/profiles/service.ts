@@ -1,9 +1,18 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
-import { ADULT_MATURITY, isRestrictedProfile, KIDS_DEFAULT_MATURITY, PROFILE_NAME_MAX_LENGTH, type Profile } from '@viaucloudy/contracts';
+import { alias } from 'drizzle-orm/pg-core';
+import {
+  ADULT_MATURITY,
+  ErrorCodes,
+  isRestrictedProfile,
+  KIDS_DEFAULT_MATURITY,
+  PROFILE_NAME_MAX_LENGTH,
+  RESTRICTED_PROFILE_DETAILS,
+  type Profile,
+} from '@viaucloudy/contracts';
 import { API_PREFIX } from '../../app';
 import type { DbOrTx } from '../../db/client';
 import { profiles, sessions } from '../../db/schema';
-import { errors } from '../../lib/errors';
+import { AppError } from '../../lib/errors';
 import { DEFAULT_AVATAR_KEY, isAvatarKey, pickAvatar } from './avatars';
 
 type ProfileRow = typeof profiles.$inferSelect;
@@ -59,32 +68,62 @@ export { isRestrictedProfile };
  * would be trivial to sidestep: create a fresh 18+ profile, raise one's own level, or approve a TV code whose
  * new session starts without a profile.
  *
- * A token still naming a PIN-locked profile that its session no longer has selected (the PIN was set after the
- * selection, see PUT /profiles/{id}/pin) counts as restricted too, until it expires.
+ * Both the profile the access token names and the profile the session has selected **now** count: an access
+ * token lives up to 15 minutes, and the session may have moved on since it was issued. So a session is restricted
+ * when either of them is a restricted profile — an earlier token without a profile (or of an unlocked adult
+ * profile) stops counting as a grown-up's the moment the session switches to a kids profile. It fails closed: a
+ * token naming a profile that no longer exists, or a PIN-locked profile its session no longer has selected (the
+ * PIN was set after the selection, see PUT /profiles/{id}/pin), counts as restricted until it expires; the
+ * client's next refresh carries the session's current selection (app-core clients refresh on such a 403 by
+ * themselves and send the request again: `SessionStore.recoverRefusedProfile`).
+ *
+ * One primary-key lookup of the session (and the two profiles), never cached, so a switch, a PIN or a lowered
+ * maturity level applies at once.
  */
 export async function isRestrictedSession(
   db: DbOrTx,
   auth: { userId: string; profileId: string | null; sessionId: string },
 ): Promise<boolean> {
-  if (!auth.profileId) return false;
+  const selected = alias(profiles, 'selected_profile');
+  const named = alias(profiles, 'token_profile');
   const [row] = await db
     .select({
-      isKids: profiles.isKids,
-      maturityLevel: profiles.maturityLevel,
-      locked: sql<boolean>`${profiles.pinHash} is not null`,
-      selected: sessions.profileId,
+      selectedId: sessions.profileId,
+      selectedIsKids: selected.isKids,
+      selectedMaturity: selected.maturityLevel,
+      namedId: named.id,
+      namedIsKids: named.isKids,
+      namedMaturity: named.maturityLevel,
+      namedLocked: sql<boolean>`${named.pinHash} is not null`,
     })
-    .from(profiles)
-    .leftJoin(sessions, eq(sessions.id, auth.sessionId))
-    .where(and(eq(profiles.id, auth.profileId), eq(profiles.userId, auth.userId)))
+    .from(sessions)
+    .leftJoin(selected, and(eq(selected.id, sessions.profileId), eq(selected.userId, sessions.userId)))
+    .leftJoin(named, auth.profileId ? and(eq(named.id, auth.profileId), eq(named.userId, auth.userId)) : sql`false`)
+    .where(and(eq(sessions.id, auth.sessionId), eq(sessions.userId, auth.userId)))
     .limit(1);
-  if (!row) return false;
-  if (row.locked && row.selected !== auth.profileId) return true;
-  return isRestrictedProfile(row);
+  // The session is gone (signed out since the token was checked): grant nothing.
+  if (!row) return true;
+  // The session's current selection governs every token of it, also ones issued before the switch.
+  if (row.selectedId !== null) {
+    if (row.selectedIsKids === null || row.selectedMaturity === null) return true;
+    if (isRestrictedProfile({ isKids: row.selectedIsKids, maturityLevel: row.selectedMaturity })) return true;
+  }
+  if (!auth.profileId) return false;
+  // The token names a profile that was deleted since: nothing says it was a grown-up's.
+  if (row.namedId === null || row.namedIsKids === null || row.namedMaturity === null) return true;
+  if (isRestrictedProfile({ isKids: row.namedIsKids, maturityLevel: row.namedMaturity })) return true;
+  // PIN-locked after the token was issued, and no longer the session's selection.
+  return row.namedLocked && row.selectedId !== auth.profileId;
 }
 
+/** The 403 for a restricted profile session; `details.reason` is `restricted_profile` (contracts). */
 export const restrictedProfileForbidden = (what: string) =>
-  errors.forbidden(`${what} is not available on a restricted profile. Switch to another profile first.`);
+  new AppError(
+    403,
+    ErrorCodes.forbidden,
+    `${what} is not available on a restricted profile. Switch to another profile first.`,
+    { ...RESTRICTED_PROFILE_DETAILS },
+  );
 
 /** Name for the first profile of a new account: the display name, else the email's local part. */
 export function defaultProfileName(displayName: string | null | undefined, email: string): string {

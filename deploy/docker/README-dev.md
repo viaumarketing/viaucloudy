@@ -158,8 +158,8 @@ and the build default `http://server:4000` matches the compose service. Server-s
 
 **TMDB logo (`TMDB_LOGO_URL`)**: runtime environment of the web container, no build arg. The footer / About page
 attribution loads `/attribution/tmdb-logo`, a route handler that reads `TMDB_LOGO_URL` per request and redirects
-to it (only `https://` / `http://` URLs and paths on the site; 404 → labelled placeholder). Compose passes it from
-`.env` when set. `NEXT_PUBLIC_TMDB_LOGO_URL` still works as a build-time fallback for self-built images, but the
+to it (only `https://` / `http://` URLs and paths on the site; without one it answers 204 No Content and the
+labelled placeholder stays). Compose passes it from `.env` when set. `NEXT_PUBLIC_TMDB_LOGO_URL` still works as a build-time fallback for self-built images, but the
 Dockerfile does not declare it: use the runtime variable. See `apps/web/src/components/marketing/ATTRIBUTION.md`.
 
 **Proxy chain / client IP**: the media server rate-limits sign-in, registration and TV codes per client address,

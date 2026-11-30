@@ -80,16 +80,23 @@ export async function buildApp(opts: BuildAppOptions = {}) {
     // Cross-origin clients (the Tizen / webOS apps run from file://, Origin: null) also use PUT / PATCH / DELETE
     // (My List, ratings, profile settings); @fastify/cors only allows GET, HEAD and POST by default.
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
+    // `Retry-After` (on 429 rate limits) is not a CORS-safelisted response header: without this a cross-origin client
+    // (the Samsung / LG apps) cannot read how long to wait.
+    exposedHeaders: ['retry-after'],
   });
   await app.register(rateLimit, { global: false });
-  await app.register(swagger, {
-    openapi: {
-      info: { title: 'ViauCloudy API', version: APP_VERSION, description: 'Media server, catalog, playback and billing API' },
-      components: { securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } } },
-    },
-    transform: jsonSchemaTransform,
-  });
-  await app.register(swaggerUi, { routePrefix: '/api/docs' });
+  // The OpenAPI reference (/api/docs, /api/docs/json) is public by default; API_DOCS=false leaves both routes out
+  // (they answer 404 like any unknown route) and skips building the spec.
+  if (config.apiDocs) {
+    await app.register(swagger, {
+      openapi: {
+        info: { title: 'ViauCloudy API', version: APP_VERSION, description: 'Media server, catalog, playback and billing API' },
+        components: { securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } } },
+      },
+      transform: jsonSchemaTransform,
+    });
+    await app.register(swaggerUi, { routePrefix: '/api/docs' });
+  }
   await app.register(authPlugin);
 
   await app.register(

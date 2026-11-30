@@ -116,6 +116,8 @@ const EnvSchema = z.object({
   VAAPI_DEVICE: z.string().default('/dev/dri/renderD128'),
   /** Per-IP requests per minute for login / device-code (register & forgot-password get half). */
   AUTH_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).optional(),
+  /** Serve the OpenAPI reference at /api/docs and /api/docs/json (public). `false` switches both routes off. */
+  API_DOCS: bool.default(true),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
@@ -139,6 +141,8 @@ export interface AppConfig {
   vaapiDevice: string;
   /** Per-IP, per-minute limits for the public auth endpoints (very relaxed under NODE_ENV=test). */
   authRateLimits: AuthRateLimits;
+  /** Serve the public OpenAPI reference (`/api/docs`, `/api/docs/json`); `API_DOCS=false` turns it off. */
+  apiDocs: boolean;
   /** Raw env so the settings service can apply env overrides. */
   envOverrides: Pick<
     Env,
@@ -212,6 +216,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env, overrides: P
     jobsEnabled: env.JOBS_ENABLED,
     vaapiDevice: env.VAAPI_DEVICE,
     authRateLimits: authRateLimits(env),
+    apiDocs: env.API_DOCS,
     envOverrides: {
       TMDB_API_KEY: env.TMDB_API_KEY,
       TVDB_API_KEY: env.TVDB_API_KEY,

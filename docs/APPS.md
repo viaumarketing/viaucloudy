@@ -34,15 +34,22 @@ both apps identical; align native modules with the installed Expo's `bundledNati
   scheme-less key move over once for an https server (`withLegacyTokenStorage` from app-core); an http server never
   inherits them, so viewers of an `http://` server sign in once more after updating.
 - **Restricted profiles** (kids, or below 18+ such as a teen's 13+) are for watching: the server refuses profile
-  management, TV-code approval and billing changes from them (403). The apps offer none of these (profiles,
-  memberships and devices are managed on the website, which hides them for restricted profiles too).
+  management, TV-code approval, billing changes and the admin API from them (403 `forbidden` with
+  `details.reason: 'restricted_profile'`, `isRestrictedProfileError` in app-core). The apps offer none of these
+  (profiles, memberships and devices are managed on the website, which hides them for restricted profiles too; its
+  admin dashboard shows "Switch to a grown-up profile"). When only the server refuses the profile (its token names a
+  profile deleted or PIN-locked on another device since), every app re-reads the session first and sends the request
+  again (`createAppClient` wires `SessionStore.recoverRefusedProfile`): after such a change it continues without a
+  profile, and a profile made kids or teen elsewhere gets the restricted view.
 - **"Who's watching?" again** when a profile route answers 403 `profile_required` — a PIN was set on the profile
-  from another device, which clears its selection on every other device (`bindProfileRequired` and
-  `leaveProfileOnProfileRequired` from app-core, for the catalog and the player).
+  from another device, which clears an 18+ profile's selection on every other device (`bindProfileRequired` and
+  `leaveProfileOnProfileRequired` from app-core, for the catalog and the player). A device on a kids or teen profile
+  is signed out instead and shows the sign-in screen.
 - **Rate limits** (429 `rate_limited`): sign-in and PIN screens show the server's message — which limit, e.g. the
   daily PIN cap and how to reset the PIN — with the wait from `Retry-After` ("Try again in 12 minutes";
-  `withRetryAfterDetails` + `rateLimitMessage` from app-core). The Samsung / LG apps run cross-origin and only see
-  the wait when the server exposes the header to them.
+  `withRetryAfterDetails` + `rateLimitMessage` from app-core). The Samsung / LG apps run cross-origin: the server
+  exposes the header to the `CORS_ORIGINS` (`Access-Control-Expose-Headers: retry-after`), so they show the wait
+  too.
 
 ## Phone & tablet app (`apps/mobile`)
 
@@ -600,8 +607,9 @@ Installed TV apps load `index.html` from `file://` (the widget folder on Tizen, 
 
   The server's CORS registration (`apps/server/src/app.ts`) allows `GET, HEAD, POST, PUT, PATCH, DELETE` for these
   origins — the TV apps write too (My List, ratings, the autoplay setting); `@fastify/cors` alone would allow only
-  GET / HEAD / POST, and those requests failed from `file://` with "couldn't be updated" (fixed; covered by
-  `apps/server/src/plugins/cors.test.ts`).
+  GET / HEAD / POST, and those requests failed from `file://` with "couldn't be updated" (fixed). It also exposes
+  `Retry-After` (not a CORS-safelisted header), so a 429 on the TV says how long to wait. Both are covered by
+  `apps/server/src/plugins/cors.test.ts`.
 - The build has **no ES modules** (Chromium refuses module scripts from `file://`): one classic IIFE bundle, loaded
   with `<script defer>`, no `crossorigin` attributes, every asset path relative (`base: './'`).
 

@@ -115,8 +115,9 @@ describe('profiles module', () => {
     });
 
     it('caps maturity when switching to kids and never lets kids exceed 7', async () => {
-      // Account-level token (no profile selected): the grown-up managing profiles.
+      // Account-level token of a session without a profile selected: the grown-up managing profiles.
       const u = await t.createUser();
+      await t.db.update(sessions).set({ profileId: null }).where(eq(sessions.id, u.sessionId));
       const token = u.accountToken;
       const kid = (await req('PATCH', `/profiles/${u.profileId}`, token, { isKids: true })).json<Profile>();
       expect(kid).toMatchObject({ isKids: true, maturityLevel: 7 });

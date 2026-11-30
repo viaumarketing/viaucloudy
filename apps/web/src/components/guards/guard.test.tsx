@@ -1,8 +1,10 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useAdminStats } from '@viaucloudy/app-core';
+import type { Me } from '@viaucloudy/contracts';
 import { describe, expect, it } from 'vitest';
 import { FakeApi, Reply } from '../../../test/fake-api';
-import { kidsProfile, makeMe } from '../../../test/fixtures';
+import { kidsProfile, makeMe, teenProfile } from '../../../test/fixtures';
 import { navigation, setLocation } from '../../../test/navigation';
 import { renderApp } from '../../../test/render';
 import { Guard, GuestOnly } from './guard';
@@ -200,6 +202,129 @@ describe('<Guard>', () => {
       { me: makeMe({ role: 'owner', profile: kidsProfile() }) },
     );
     expect(await screen.findByRole('heading', { level: 1, name: 'Switch to a grown-up profile' })).toBeInTheDocument();
+    expect(screen.getByText(/not available on a kids or teen profile/)).toBeInTheDocument();
+    // Back to the dashboard once a grown-up profile is picked.
+    expect(screen.getByRole('link', { name: 'Switch profile' })).toHaveAttribute('href', '/profiles?next=%2Fadmin');
+  });
+
+  describe('when the admin API refuses the profile itself (403 restricted_profile)', () => {
+    /** A dashboard card that loads the stats like the real admin home page. */
+    function StatsCard() {
+      const stats = useAdminStats();
+      if (stats.isError) return <p>Stats failed</p>;
+      return <p>{stats.data ? `Users: ${stats.data.users.total}` : 'Loading stats'}</p>;
+    }
+    const restricted = () =>
+      new Reply(403, {
+        error: {
+          code: 'forbidden',
+          message: 'The admin dashboard is not available on a restricted profile. Switch to another profile first.',
+          details: { reason: 'restricted_profile' },
+        },
+      });
+
+    it('a PIN set on this profile elsewhere: re-reads the session and carries on without a profile', async () => {
+      setLocation('/admin');
+      // The page sees a grown-up profile; the server dropped it from this session when the PIN was set.
+      let serverProfileDropped = false;
+      let setServerMe: (me: Me | null) => void = () => undefined;
+      const api = new FakeApi().on('GET', '/admin/stats', () => {
+        if (!serverProfileDropped) {
+          serverProfileDropped = true;
+          setServerMe(makeMe({ role: 'owner', profile: null })); // what refresh and /auth/me answer from now on
+          throw restricted();
+        }
+        return { users: { total: 7 } };
+      });
+      const app = renderApp(
+        <Guard require="staff">
+          <StatsCard />
+        </Guard>,
+        { me: makeMe({ role: 'owner' }), api },
+      );
+      setServerMe = app.setMe;
+      expect(await screen.findByText('Users: 7')).toBeInTheDocument();
+      expect(app.session.getSnapshot()).toMatchObject({ status: 'signedIn', me: { profile: null } });
+      expect(app.api.calls.filter((c) => c.path === '/auth/refresh').length).toBeGreaterThanOrEqual(2); // bootstrap + re-read
+      expect(screen.queryByRole('heading', { name: 'Switch to a grown-up profile' })).not.toBeInTheDocument();
+    });
+
+    it('a profile made a teen profile elsewhere: the usual kids / teen notice', async () => {
+      setLocation('/admin');
+      let setServerMe: (me: Me | null) => void = () => undefined;
+      const api = new FakeApi().on('GET', '/admin/stats', () => {
+        setServerMe(makeMe({ role: 'owner', profile: teenProfile() }));
+        throw restricted();
+      });
+      const app = renderApp(
+        <Guard require="staff">
+          <StatsCard />
+        </Guard>,
+        { me: makeMe({ role: 'owner' }), api },
+      );
+      setServerMe = app.setMe;
+      expect(await screen.findByRole('heading', { level: 1, name: 'Switch to a grown-up profile' })).toBeInTheDocument();
+      expect(screen.getByText(/not available on a kids or teen profile/)).toBeInTheDocument();
+    });
+
+    it('still refused after re-reading the session: the switch-profile notice, without looping', async () => {
+      setLocation('/admin/users?q=a');
+      let refusals = 0;
+      const api = new FakeApi().on('GET', '/admin/stats', () => {
+        refusals += 1;
+        throw restricted();
+      });
+      const app = renderApp(
+        <Guard require="staff">
+          <StatsCard />
+        </Guard>,
+        { me: makeMe({ role: 'owner' }), api },
+      );
+      expect(await screen.findByRole('heading', { level: 1, name: 'Switch to a grown-up profile' })).toBeInTheDocument();
+      expect(screen.getByText(/locked or restricted on another device/)).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Switch profile' })).toHaveAttribute(
+        'href',
+        '/profiles?next=%2Fadmin%2Fusers%3Fq%3Da',
+      );
+      expect(screen.queryByText('Stats failed')).not.toBeInTheDocument();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(refusals).toBeLessThanOrEqual(2);
+      expect(app.api.calls.filter((c) => c.path === '/auth/refresh').length).toBeLessThanOrEqual(2);
+    });
+
+    it('lets the dashboard back in once another profile is selected', async () => {
+      setLocation('/admin');
+      let refuse = true;
+      const api = new FakeApi().on('GET', '/admin/stats', () => {
+        if (refuse) throw restricted();
+        return { users: { total: 7 } };
+      });
+      const { session } = renderApp(
+        <Guard require="staff">
+          <StatsCard />
+        </Guard>,
+        { me: makeMe({ role: 'owner' }), api },
+      );
+      await screen.findByRole('heading', { name: 'Switch to a grown-up profile' });
+      refuse = false;
+      act(() => session.patchMe((me) => ({ ...me, profile: null })));
+      expect(await screen.findByText('Users: 7')).toBeInTheDocument();
+    });
+
+    it('keeps other refusals as they are (no switch-profile notice for a plain 403)', async () => {
+      setLocation('/admin');
+      const api = new FakeApi().on('GET', '/admin/stats', () => {
+        throw Reply.error(403, 'forbidden', 'Admin access required');
+      });
+      renderApp(
+        <Guard require="staff">
+          <StatsCard />
+        </Guard>,
+        { me: makeMe({ role: 'owner' }), api },
+      );
+      expect(await screen.findByText('Stats failed')).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Switch to a grown-up profile' })).not.toBeInTheDocument();
+    });
   });
 
   it('gives a stand-alone status screen its own <main>', async () => {
