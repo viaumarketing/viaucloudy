@@ -37,3 +37,18 @@
 .server-back {
   margin-top: 28px;
 }
+.server-insecure {
+  max-width: 820px;
+  padding: 20px 28px;
+  border: 2px solid var(--vc-danger);
+  border-radius: 16px;
+}
+.server-insecure-title {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-gap: 12px;
+  align-items: center;
+}
+.server-insecure p {
+  margin: 12px 0 0;
+}

@@ -34,7 +34,7 @@ const initials = (name: string) =>
     .map((part) => part[0]?.toUpperCase() ?? '')
     .join('') || '?';
 
-/** Square-ish profile avatar (built-in avatar SVGs from the API), initials on the brand gradient as fallback. */
+/** Square-ish profile avatar (built-in avatar SVGs from the API), initials on the brand fill gradient as fallback. */
 export function Avatar({ src, name, size = 'md', decorative, className }: AvatarProps) {
   const api = useApi();
   const url = src ? api.absolute(src) : null;
@@ -50,7 +50,7 @@ export function Avatar({ src, name, size = 'md', decorative, className }: Avatar
       {url && <RadixAvatar.Image src={url} alt={decorative ? '' : name} className="size-full object-cover" />}
       <RadixAvatar.Fallback
         delayMs={url ? 400 : 0}
-        className="bg-brand-gradient flex size-full items-center justify-center font-display font-bold text-white"
+        className="flex size-full items-center justify-center bg-brand-fill-gradient font-display font-bold text-on-primary"
       >
         {decorative ? null : <span className="sr-only">{name}</span>}
         <span aria-hidden="true">{initials(name)}</span>

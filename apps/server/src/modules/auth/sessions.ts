@@ -10,7 +10,7 @@ import {
 } from '@viaucloudy/contracts';
 import { API_PREFIX } from '../../app';
 import type { DbOrTx } from '../../db/client';
-import { devices, playbackSessions, sessions, users } from '../../db/schema';
+import { deviceCodes, devices, playbackSessions, sessions, users } from '../../db/schema';
 import { randomToken, sha256 } from '../../lib/crypto';
 import { AppError, errors } from '../../lib/errors';
 import { ACCESS_TOKEN_TTL_SECONDS } from '../../lib/tokens';
@@ -180,7 +180,8 @@ export interface RefreshedSession extends IssuedSession {
  * A just-rotated-away refresh token presented again within this window is a benign race, not theft: two browser
  * tabs sharing the `vc_refresh` cookie refreshing at the same moment (typical when a laptop wakes up), or an app
  * retrying after the response carrying the new token was lost. Such a replay is rotated again instead of killing
- * the session. A replay after the window is treated as theft. Industry default (Okta/Auth0 "reuse interval").
+ * the session — but only when it comes from the client that did the rotation (see `sameClient`). A replay after the
+ * window, or from another client within it, is treated as theft. Industry default (Okta/Auth0 "reuse interval").
  */
 export const REFRESH_REUSE_GRACE_MS = 15_000;
 
@@ -234,7 +235,7 @@ export async function rotateRefreshToken(app: FastifyInstance, presented: string
   if (previous.user.disabledAt) throw new AppError(403, ErrorCodes.accountDisabled, 'This account has been disabled');
 
   const graceStart = new Date(now.getTime() - REFRESH_REUSE_GRACE_MS);
-  if (previous.session.lastUsedAt >= graceStart) {
+  if (previous.session.lastUsedAt >= graceStart && sameClient(previous.session, ctx)) {
     // Re-rotate without moving lastUsedAt / previousTokenHash, so the window cannot be stretched by replaying
     // the old token over and over. The token issued by the first rotation is superseded by this one.
     const rotated = await rotate(app, previous, ctx, now, {
@@ -254,6 +255,18 @@ export async function rotateRefreshToken(app: FastifyInstance, presented: string
     ip: ctx.ip,
   });
   throw errors.unauthorized('Invalid refresh token');
+}
+
+/**
+ * True when a grace-window replay comes from the client that performed the rotation it races with (rotate()
+ * stores that client's address and user agent on the session): two tabs of one browser, or an app retrying
+ * after a lost response. A copy of the token replayed from anywhere else is treated as theft — re-rotating it
+ * would hand the session to the replayer and silently strand the legitimate holder's newer token.
+ */
+function sameClient(session: SessionLookup['session'], ctx: ClientContext): boolean {
+  if (session.ip !== null && session.ip !== ctx.ip) return false;
+  if (session.userAgent !== null && ctx.userAgent !== null && session.userAgent !== ctx.userAgent) return false;
+  return true;
 }
 
 /** Issues the next refresh token for a session (guarded by `match`) and slides its expiry. Null when the guard fails. */
@@ -312,6 +325,9 @@ export async function revokeSessions(
   reason: string,
 ): Promise<{ sessionIds: string[]; deviceIds: string[] }> {
   const now = new Date();
+  // Before the sessions: a TV redeeming its code meanwhile either sees the denial or created its session
+  // before the update below (which then revokes it like every other session matching the filter).
+  await denyPendingDeviceCodes(app, filter.userId);
   const conds: SQL[] = [eq(sessions.userId, filter.userId), isNull(sessions.revokedAt)];
   if (filter.sessionId) conds.push(eq(sessions.id, filter.sessionId));
   if (filter.deviceId) conds.push(eq(sessions.deviceId, filter.deviceId));
@@ -341,6 +357,7 @@ export async function settleRevokedSessions(
 ): Promise<string[]> {
   const now = new Date();
   for (const s of revoked) app.invalidateSessionCache(s.id);
+  await denyPendingDeviceCodes(app, userId);
 
   const candidateDevices = [...new Set([...revoked.map((s) => s.deviceId), ...alsoDeviceIds])];
   let deviceIds: string[] = [];
@@ -366,6 +383,20 @@ export async function settleRevokedSessions(
 
   if (deviceIds.length) await stopDeviceStreams(app, deviceIds, reason);
   return deviceIds;
+}
+
+/**
+ * Denies the account's approved-but-not-yet-redeemed TV sign-in codes. Runs on every sign-out / revocation
+ * (logout, device sign-out, sign out everywhere, password reset or change, refresh-token reuse): an approval
+ * made earlier — possibly by a hijacked session, or by a victim tricked into approving an attacker's code — must
+ * not outlive the clean-up and hand out a fresh session afterwards. A real TV redeems its code within seconds
+ * of the approval, so this costs legitimate sign-ins nothing. The TV's next poll answers `forbidden`.
+ */
+export async function denyPendingDeviceCodes(app: FastifyInstance, userId: string): Promise<void> {
+  await app.db
+    .update(deviceCodes)
+    .set({ deniedAt: new Date() })
+    .where(and(eq(deviceCodes.approvedByUserId, userId), isNull(deviceCodes.consumedAt), isNull(deviceCodes.deniedAt)));
 }
 
 /** Stops active playback on signed-out devices. Best effort: sign-out must succeed even if this fails. */

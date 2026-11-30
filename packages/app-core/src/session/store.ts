@@ -1,4 +1,4 @@
-import type { ApiClient, StoredTokens } from '@viaucloudy/api-client';
+import type { ApiClient, ApiError, StoredTokens } from '@viaucloudy/api-client';
 import type { Me } from '@viaucloudy/contracts';
 import { ExternalStore } from '../lib/externalStore';
 import { isApiError, isTransientError } from '../lib/errors';
@@ -17,7 +17,10 @@ export interface SignUpInput extends SignInInput {
 
 export type ProfileSelectionFailure = 'pin_required' | 'invalid_pin' | 'rate_limited';
 
-export type SelectProfileResult = { ok: true; me: Me } | { ok: false; reason: ProfileSelectionFailure };
+export type SelectProfileResult =
+  | { ok: true; me: Me }
+  /** `error`: the API answer, e.g. for `rate_limited` its message (which limit) and wait — see `rateLimitMessage`. */
+  | { ok: false; reason: ProfileSelectionFailure; error?: ApiError };
 
 const noop = () => undefined;
 
@@ -109,7 +112,7 @@ export class SessionStore extends ExternalStore<SessionState> {
     } catch (err) {
       if (isApiError(err, 'profile_pin_required')) return { ok: false, reason: 'pin_required' };
       if (isApiError(err, 'invalid_pin')) return { ok: false, reason: 'invalid_pin' };
-      if (isApiError(err, 'rate_limited')) return { ok: false, reason: 'rate_limited' };
+      if (isApiError(err, 'rate_limited')) return { ok: false, reason: 'rate_limited', error: err };
       throw err;
     }
     try {

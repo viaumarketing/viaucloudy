@@ -1,8 +1,8 @@
 'use client';
 
-import { formatDate, useChangePlan } from '@viaucloudy/app-core';
+import { formatDate, isApiError, useChangePlan } from '@viaucloudy/app-core';
 import type { Plan, SubscriptionSummary } from '@viaucloudy/contracts';
-import { ArrowRight, TrendingDown, TrendingUp } from 'lucide-react';
+import { ArrowRight, CreditCard, TrendingDown, TrendingUp } from 'lucide-react';
 import { useState } from 'react';
 import {
   Alert,
@@ -19,10 +19,13 @@ import {
 import { cn } from '@/lib/cn';
 import { describeError } from '@/lib/errors';
 import { describePlanChange, isDowngrade, isFreePlan, priceDifferenceLabel, type PlanChangeLine } from './plan-logic';
+import { useBillingPortalFlow } from './use-checkout-flow';
 
 const CHANGE_ERRORS = {
   conflict: 'This change can’t be made online. Your plan stays as it is.',
-  forbidden: 'Plans can only be changed from a grown-up profile.',
+  forbidden: 'Changing the plan is not available on a restricted profile. Switch to another profile first.',
+  payment_required:
+    'The payment for the new plan did not go through, so your plan was not changed. Update your payment method and try again.',
   not_found: 'That plan is no longer available. Pick another one.',
   billing_not_configured: 'Online payments are switched off on this server right now, so paid plans can’t be changed.',
 };
@@ -69,8 +72,9 @@ export function ChangePlanReview({
   onDone: (summary: SubscriptionSummary) => void;
 }) {
   const change = useChangePlan();
+  const portal = useBillingPortalFlow();
   const { success } = useToast();
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ message: string; payment: boolean } | null>(null);
   const from = subscription.plan;
   const lines = describePlanChange(from, target);
   const downgrade = isDowngrade(lines);
@@ -84,7 +88,16 @@ export function ChangePlanReview({
         success(`You’re on ${summary.plan.name} now`, 'Your new plan applies right away on every device.');
         onDone(summary);
       },
-      onError: (error) => setFailure(describeError(error, CHANGE_ERRORS).message),
+      onError: (error) =>
+        setFailure({
+          // 402: the prorated charge was declined and nothing changed; 409: trial / unpaid invoice (see
+          // planChangeBlock). The server's message says what to do; the codes pick the fallback wording.
+          message:
+            isApiError(error, 'payment_required', 'conflict') && error.message
+              ? error.message
+              : describeError(error, CHANGE_ERRORS).message,
+          payment: isApiError(error, 'payment_required'),
+        }),
     });
   };
 
@@ -123,7 +136,26 @@ export function ChangePlanReview({
           working until you switch back.
         </Alert>
       )}
-      {failure && <Alert variant="danger">{failure}</Alert>}
+      {failure && (
+        <Alert
+          variant="danger"
+          action={
+            failure.payment && stripe ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={portal.open}
+                loading={portal.pending}
+                leftIcon={<CreditCard aria-hidden="true" />}
+              >
+                Update payment method
+              </Button>
+            ) : undefined
+          }
+        >
+          {failure.message}
+        </Alert>
+      )}
 
       <DialogFooter>
         <DialogClose asChild>

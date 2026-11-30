@@ -10,7 +10,7 @@ import {
   type WebhookAck,
 } from '@viaucloudy/contracts';
 import type { DbOrTx } from '../../db/client';
-import { plans, stripeEvents, subscriptions, users } from '../../db/schema';
+import { plans, stripeEvents, subscriptions, trialPaymentFingerprints, users } from '../../db/schema';
 import { AppError, errors } from '../../lib/errors';
 import type { Services } from '../../services';
 import type { AuditEntry } from '../../services/audit';
@@ -278,8 +278,18 @@ export class BillingModuleService implements BillingService {
     }
 
     let row: SubscriptionRow | null | undefined;
+    let pendingPayment = false;
     if (sub.provider === 'stripe') {
       if (target.priceCents === 0) throw errors.conflict('To switch to a free plan, cancel your current subscription first.');
+      // Only a subscription in good standing changes plan. A trial is a trial of the plan it was started on
+      // (switching would turn it into a free trial of any plan), and a past-due one has an unpaid invoice: an
+      // upgrade then would grant the bigger plan on credit.
+      if (sub.status === 'trialing') {
+        throw errors.conflict('You can change your plan once your free trial has ended.');
+      }
+      if (sub.status !== 'active') {
+        throw errors.conflict('Your last payment did not go through. Update your payment method in the billing portal first.');
+      }
       const gateway = await this.requireGateway();
       const stripeId = this.stripeIdOf(sub);
       const updated = await this.stripe('change subscription price', async () => {
@@ -293,7 +303,11 @@ export class BillingModuleService implements BillingService {
         const priceId = await this.plans.ensureStripePrice(target, gateway);
         return gateway.updateSubscription(stripeId, { priceId, metadata: { userId, planId: target.id } });
       });
-      row = await this.syncStripeSubscription(this.db, updated, { userId, planId: target.id });
+      // Paid first: when the proration invoice could not be charged the change is pending at Stripe and the
+      // subscription keeps its current plan (the mirror follows the price, not the request). Should the invoice
+      // be paid later (e.g. from the billing portal), Stripe applies the change and the webhook moves the plan.
+      pendingPayment = updated.pendingUpdate;
+      row = await this.syncStripeSubscription(this.db, updated, pendingPayment ? { userId } : { userId, planId: target.id });
     } else {
       // Complimentary/free subscriptions may only move between free plans; paid plans require checkout.
       if (target.priceCents > 0) throw errors.conflict('Subscribe to a paid plan through checkout.');
@@ -302,6 +316,22 @@ export class BillingModuleService implements BillingService {
     if (!row) throw errors.internal('Subscription could not be updated');
 
     await this.afterSubscriptionChange([userId]);
+    if (pendingPayment) {
+      await this.services.audit.record({
+        actorUserId: actor.userId,
+        action: 'subscription.change_plan_payment_failed',
+        targetType: 'subscription',
+        targetId: row.id,
+        ip: actor.ip,
+        meta: { fromPlanId: sub.planId, toPlanId: target.id },
+      });
+      throw new AppError(
+        402,
+        ErrorCodes.paymentRequired,
+        'The payment for the new plan did not go through, so your plan was not changed. Update your payment method in the billing portal and try again.',
+        { planId: row.planId },
+      );
+    }
     await this.services.audit.record({
       actorUserId: actor.userId,
       action: 'subscription.change_plan',
@@ -471,6 +501,7 @@ export class BillingModuleService implements BillingService {
       return result;
     }
 
+    let synced: SubscriptionRow | null = null;
     result.outcome = await this.db.transaction(async (tx) => {
       const inserted = await tx
         .insert(stripeEvents)
@@ -480,6 +511,7 @@ export class BillingModuleService implements BillingService {
       if (inserted.length === 0) return 'duplicate';
       const row = await this.syncStripeSubscription(tx, sub, target.hint);
       if (!row) return 'processed';
+      synced = row;
       result.affected.push(row.userId);
       if (target.detectDuplicates) {
         // Two Checkout tabs completed → two paid subscriptions. Never auto-refund; flag it for the admin.
@@ -494,7 +526,67 @@ export class BillingModuleService implements BillingService {
       }
       return 'processed';
     });
+    const row = synced as SubscriptionRow | null;
+    if (result.outcome === 'processed' && row) {
+      const finding = await this.vetTrialSafely(sub, row.userId, gateway);
+      if (finding) result.findings.push(finding);
+    }
     return result;
+  }
+
+  /**
+   * One free trial per payment method, across accounts: the trial is otherwise only limited per account, and
+   * anyone can open another account (registration is open by default, with no email verification). When a
+   * trialing subscription is paid by a card (fingerprint) that already started a trial on another account,
+   * the subscription is canceled at once; subscribing again then starts without a trial (the account now has
+   * a Stripe subscription on record) — see `checkout`. Returns an audit finding when a trial was refused.
+   *
+   * Runs after a webhook event of a trialing subscription was applied, and from the reconcile job. A failure
+   * (Stripe unreachable) is logged and retried with the subscription's next event or reconcile run.
+   */
+  private async vetTrialSafely(sub: GatewaySubscription, userId: string, gateway: StripeGateway): Promise<AuditEntry | null> {
+    if (sub.status !== 'trialing') return null;
+    try {
+      return await this.vetTrial(sub, userId, gateway);
+    } catch (err) {
+      this.log.error({ err, subscriptionId: sub.id }, 'could not check the payment method of a free trial');
+      return null;
+    }
+  }
+
+  private async vetTrial(sub: GatewaySubscription, userId: string, gateway: StripeGateway): Promise<AuditEntry | null> {
+    const [vetted] = await this.db
+      .select({ fingerprint: trialPaymentFingerprints.fingerprint })
+      .from(trialPaymentFingerprints)
+      .where(eq(trialPaymentFingerprints.stripeSubscriptionId, sub.id))
+      .limit(1);
+    if (vetted) return null;
+    const fingerprint = await gateway.paymentMethodFingerprint(sub.id);
+    if (!fingerprint) {
+      this.log.info({ subscriptionId: sub.id }, 'free trial paid by a payment method without a fingerprint; not checked for reuse');
+      return null;
+    }
+    const [first] = await this.db
+      .insert(trialPaymentFingerprints)
+      .values({ fingerprint, userId, stripeSubscriptionId: sub.id })
+      .onConflictDoNothing()
+      .returning({ fingerprint: trialPaymentFingerprints.fingerprint });
+    if (first) return null;
+
+    const [owner] = await this.db.select().from(trialPaymentFingerprints).where(eq(trialPaymentFingerprints.fingerprint, fingerprint));
+    // The same account (e.g. two checkouts completed at once) is flagged by the duplicate check instead.
+    if (!owner || owner.userId === userId || owner.stripeSubscriptionId === sub.id) return null;
+
+    const canceled = await gateway.cancelSubscriptionNow(sub.id);
+    if (canceled) await this.syncStripeSubscription(this.db, canceled, { userId });
+    this.log.warn({ userId, subscriptionId: sub.id }, 'canceled a free trial: its card already had a trial on another account');
+    return {
+      actorUserId: null,
+      action: 'billing.trial_reused',
+      targetType: 'user',
+      targetId: userId,
+      meta: { stripeSubscriptionId: sub.id, firstTrialUserId: owner.userId, firstTrialSubscriptionId: owner.stripeSubscriptionId },
+    };
   }
 
   /**
@@ -798,7 +890,11 @@ export class BillingModuleService implements BillingService {
         const sub = await gateway.retrieveSubscription(stripeId!);
         if (sub) {
           const row = await this.syncStripeSubscription(this.db, sub, {});
-          if (row) affected.push(row.userId);
+          if (row) {
+            affected.push(row.userId);
+            const finding = await this.vetTrialSafely(sub, row.userId, gateway);
+            if (finding) await this.services.audit.record(finding);
+          }
           continue;
         }
         if (isTerminalStatus(status)) continue; // ended earlier and still unknown

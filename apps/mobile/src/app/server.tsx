@@ -1,11 +1,16 @@
 import { router } from 'expo-router';
-import { ArrowRight, ChevronLeft, Server } from 'lucide-react-native';
+import { ArrowRight, ChevronLeft, LockOpen, Server } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { brand } from '../lib/brand';
 import { useAppLayout } from '../lib/layout';
-import { checkServerAddress, displayHost, ServerAddressProblem } from '../lib/serverAddress';
+import {
+  checkServerAddress,
+  displayHost,
+  isInsecureServerUrl,
+  ServerAddressProblem,
+} from '../lib/serverAddress';
 import { useServer } from '../lib/server';
 import { Button } from '../ui/Button';
 import { IconButton } from '../ui/IconButton';
@@ -26,6 +31,8 @@ export default function ServerScreen() {
   const [address, setAddress] = useState(current ? displayHost(current) : '');
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  // An explicit http:// address on a public name: shown as "not secure" and connected only on a second press.
+  const [insecure, setInsecure] = useState<{ address: string; url: string } | null>(null);
 
   // Leaving the screen (back) ends "Change server".
   useEffect(() => () => setChanging(false), [setChanging]);
@@ -37,14 +44,25 @@ export default function ServerScreen() {
     else router.replace('/sign-in');
   };
 
+  const use = async (url: string) => {
+    // Another server remounts the app for it (fresh session and cache); the same one just goes back.
+    if (url === current) backToSignIn();
+    else await choose(url);
+  };
+
   const submit = async () => {
+    if (insecure && insecure.address === address) {
+      setInsecure(null);
+      await use(insecure.url);
+      return;
+    }
     setError(null);
+    setInsecure(null);
     setChecking(true);
     try {
       const { url } = await checkServerAddress(address, (input, init) => fetch(input, init));
-      // Another server remounts the app for it (fresh session and cache); the same one just goes back.
-      if (url === current) backToSignIn();
-      else await choose(url);
+      if (isInsecureServerUrl(url) && url !== current) setInsecure({ address, url });
+      else await use(url);
     } catch (err) {
       setError(
         err instanceof ServerAddressProblem
@@ -95,6 +113,7 @@ export default function ServerScreen() {
               onChangeText={(text) => {
                 setAddress(text);
                 if (error) setError(null);
+                if (insecure) setInsecure(null);
               }}
               placeholder="watch.example.com"
               autoCapitalize="none"
@@ -107,8 +126,29 @@ export default function ServerScreen() {
               error={error}
               editable={!checking}
             />
+            {insecure ? (
+              <View
+                style={styles.warning}
+                accessibilityRole="alert"
+                accessibilityLiveRegion="assertive"
+                testID="insecure-warning"
+              >
+                <View style={styles.warningTitle}>
+                  <LockOpen size={18} color={colors.danger} />
+                  <Text variant="label" tone="danger" style={styles.shrink}>
+                    Not secure: your password would be sent unencrypted
+                  </Text>
+                </View>
+                <Text variant="caption" tone="muted">
+                  {displayHost(insecure.url)} does not use https. Anyone on the network between this device and the
+                  server could read your password and take over your account. Use an https:// address if the
+                  server has one.
+                </Text>
+              </View>
+            ) : null}
             <Button
-              label={checking ? 'Checking…' : 'Continue'}
+              label={checking ? 'Checking…' : insecure ? 'Connect anyway' : 'Continue'}
+              variant={insecure ? 'secondary' : 'primary'}
               icon={ArrowRight}
               loading={checking}
               disabled={!address.trim()}
@@ -140,6 +180,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
+  warning: {
+    gap: 6,
+    padding: 12,
+    borderRadius: radii.md,
+    backgroundColor: 'rgba(255,84,112,0.12)',
+    borderWidth: 1,
+    borderColor: colors.danger,
+  },
+  warningTitle: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  shrink: { flexShrink: 1 },
   iconWrap: {
     width: 52,
     height: 52,

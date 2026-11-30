@@ -1,12 +1,16 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import { cn } from '@/lib/cn';
+import { TMDB_LOGO_ENDPOINT, tmdbLogoTarget } from '@/lib/tmdb-logo';
 
 /**
  * Metadata providers' attribution (required by TMDB and TheTVDB, shown in the footer and on /about).
  *
  * The official TMDB logo is not bundled (it can't be fetched while building offline, and it must be used exactly
- * as TMDB publishes it). Until it is, `TmdbLogo` renders a clearly labelled slot of the right size. To drop in the
- * official asset see `ATTRIBUTION.md` next to this file: put the file under `apps/web/public/attribution/` and set
- * `NEXT_PUBLIC_TMDB_LOGO_URL` (or the default below) to its path.
+ * as TMDB publishes it). Until it is configured, `TmdbLogo` renders a clearly labelled slot of the right size. The
+ * operator points the web app at the official file with `TMDB_LOGO_URL` (runtime, no rebuild) or
+ * `NEXT_PUBLIC_TMDB_LOGO_URL` (build time): see `ATTRIBUTION.md` next to this file.
  */
 
 /** The exact notice TMDB requires next to its logo. */
@@ -18,19 +22,58 @@ export const TVDB_NOTICE =
 export const TMDB_URL = 'https://www.themoviedb.org/';
 export const TVDB_URL = 'https://thetvdb.com/';
 
-/** Path or URL of the official TMDB logo once it has been added; null renders the labelled slot. */
-export const TMDB_LOGO_SRC: string | null = process.env.NEXT_PUBLIC_TMDB_LOGO_URL?.trim() || null;
+/** Build-time logo (`NEXT_PUBLIC_TMDB_LOGO_URL`): with it the logo shows right away, without asking first. */
+export const TMDB_LOGO_SRC: string | null = tmdbLogoTarget(process.env.NEXT_PUBLIC_TMDB_LOGO_URL);
+
+let logoProbe: Promise<boolean> | null = null;
 
 /**
- * TMDB's logo (less prominent than the service's own brand, as TMDB asks), or — until the official file is added —
- * a neutral slot labelled "TMDB logo".
+ * Whether the logo endpoint has a logo (it answers 404 while `TMDB_LOGO_URL` is unset): loaded once per page load
+ * and shared by every attribution on the page; the browser keeps the answer for a few minutes.
+ */
+export function probeTmdbLogo(): Promise<boolean> {
+  logoProbe ??= new Promise<boolean>((resolve) => {
+    const image = new Image();
+    image.onload = () => resolve(true);
+    image.onerror = () => resolve(false);
+    image.src = TMDB_LOGO_ENDPOINT;
+  });
+  return logoProbe;
+}
+
+/** Forgets the probe (tests). */
+export function resetTmdbLogoProbe() {
+  logoProbe = null;
+}
+
+/** The logo's address, or null for the placeholder (the server render and first paint always agree). */
+function useTmdbLogoSrc(): string | null {
+  const [available, setAvailable] = useState(TMDB_LOGO_SRC !== null);
+  useEffect(() => {
+    if (available) return;
+    let alive = true;
+    void probeTmdbLogo().then((ok) => {
+      if (alive && ok) setAvailable(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [available]);
+  // Always the endpoint: it prefers the runtime setting over the build-time one.
+  return available ? TMDB_LOGO_ENDPOINT : null;
+}
+
+/**
+ * TMDB's logo (less prominent than the service's own brand, as TMDB asks), or — until the official file is
+ * configured — a neutral slot labelled "TMDB logo".
  */
 export function TmdbLogo({ size = 'sm', className }: { size?: 'sm' | 'md'; className?: string }) {
   const height = size === 'md' ? 'h-6' : 'h-4';
-  if (TMDB_LOGO_SRC) {
+  const src = useTmdbLogoSrc();
+  if (src) {
     return (
       // eslint-disable-next-line @next/next/no-img-element -- a fixed-size SVG/PNG brand asset, no optimisation wanted
-      <img src={TMDB_LOGO_SRC} alt="TMDB" className={cn(height, 'w-auto shrink-0', className)} />
+      <img src={src} alt="TMDB" className={cn(height, 'w-auto shrink-0', className)} />
     );
   }
   return (

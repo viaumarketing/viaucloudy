@@ -46,6 +46,11 @@ export const ErrorCodes = {
   billingNotConfigured: 'billing_not_configured',
   /** Stripe (or another payment provider) request failed; retry later. */
   paymentProviderError: 'payment_provider_error',
+  /**
+   * HTTP 402: a charge the request depends on was declined (e.g. the prorated invoice of a plan upgrade) and
+   * nothing was changed. Ask the customer to update the payment method (billing portal) and retry.
+   */
+  paymentRequired: 'payment_required',
   /** Stripe webhook: missing or invalid `Stripe-Signature` header — HTTP 400. */
   invalidSignature: 'invalid_signature',
   metadataNotConfigured: 'metadata_not_configured',

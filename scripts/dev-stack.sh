@@ -3,7 +3,7 @@
 # so several stacks (different names and ports) can run side by side. See docs/DEMO.md.
 #
 #   scripts/dev-stack.sh up                 create DB, seed when empty, start server + web, print URLs/credentials
-#   scripts/dev-stack.sh down [--purge]     stop this stack's processes (--purge also drops its DB and state dir)
+#   scripts/dev-stack.sh down [--purge]     stop this stack's processes (--purge also drops its DB, state and build dir)
 #   scripts/dev-stack.sh status             processes, health, URLs
 #   scripts/dev-stack.sh seed [--reset]     (re)seed the demo data (--reset wipes app data; restarts the server)
 #   scripts/dev-stack.sh check              end-to-end API checks against the running stack (exit 1 on failure)
@@ -225,15 +225,95 @@ start_server() {
   wait_for server "http://127.0.0.1:$SERVER_PORT/api/v1/health" 120 '^200$'
 }
 
+# The default stack uses apps/web/.next; every other stack gets its own build dir, so several `next dev` servers
+# can run side by side (Next allows one dev server per build dir).
+web_dist_dir() { if [ "$STACK_NAME" = dev ]; then echo .next; else echo ".next-stack-$STACK_NAME"; fi; }
+
+# ---- files Next.js rewrites ---------------------------------------------------------------------------------
+# `next dev` and `next build` rewrite apps/web/next-env.d.ts (it imports <build dir>/[dev/]types/…) and add their
+# build dir's type folders to the `include` of apps/web/tsconfig.json. Next 16 has no option against it (next-env.d.ts
+# is always written next to the config, for the configured distDir), so the stack undoes it instead: `up` keeps a
+# copy of both files before Next starts and `down` puts it back once Next has stopped, but only when the build
+# directory is the only difference (anything else changed meanwhile is left alone). Without a copy (a stack started
+# by an older version of this script) the committed files are the reference.
+WEB_FILES_DIR="$STATE_DIR/web-files"
+
+IFS= read -r -d '' RESTORE_WEB_FILES_JS <<'JS' || true
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const [webDir, copyDir, repoRoot] = process.argv.slice(1);
+// Type folders of a build dir other than the default .next (per-stack dev dirs, NEXT_DIST_DIR builds).
+const EXTRA_TYPES = /^\.next-[A-Za-z0-9._-]+\/(?:dev\/)?types\/\*\*\/\*\.ts$/;
+const read = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch { return null; } };
+const committed = (name) => {
+  try {
+    return execFileSync('git', ['-C', repoRoot, 'show', `HEAD:apps/web/${name}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  } catch { return null; }
+};
+const write = (file, content) => {
+  const tmp = `${file}.dev-stack-${process.pid}.tmp`;
+  fs.writeFileSync(tmp, content, { mode: fs.statSync(file).mode & 0o777 });
+  fs.renameSync(tmp, file);
+};
+const files = {
+  // Only the build dir differs: `./<dir>/types/…` or `./<dir>/dev/types/…`. Back to `.next`, as committed.
+  'next-env.d.ts': (current, reference) => {
+    const shape = (s) => s.replace(/\.\/\.next[A-Za-z0-9._-]*\/(?:dev\/)?types\//g, './<build dir>/types/');
+    if (shape(current) !== shape(reference)) return null;
+    return reference.replace(/\.\/\.next-[A-Za-z0-9._-]+\//g, './.next/');
+  },
+  // Only extra build dirs' type folders were added to `include`.
+  'tsconfig.json': (current, reference) => {
+    let cur, ref;
+    try { cur = JSON.parse(current); ref = JSON.parse(reference); } catch { return null; }
+    const strip = (cfg) => Array.isArray(cfg?.include) ? { ...cfg, include: cfg.include.filter((e) => !EXTRA_TYPES.test(e)) } : cfg;
+    if (JSON.stringify(strip(cur)) !== JSON.stringify(strip(ref))) return null;
+    return JSON.stringify(strip(ref)) === JSON.stringify(ref) ? reference : `${JSON.stringify(strip(ref), null, 2)}\n`;
+  },
+};
+for (const [name, restore] of Object.entries(files)) {
+  const file = path.join(webDir, name);
+  const current = read(file);
+  const reference = (copyDir && read(path.join(copyDir, name))) ?? committed(name);
+  if (current === null || reference === null) continue;
+  const restored = restore(current, reference);
+  if (restored === null) console.log(`kept apps/web/${name}: it has other changes than the build directory`);
+  else if (restored !== current) { write(file, restored); console.log(`restored apps/web/${name}`); }
+}
+JS
+
+restore_web_files() {
+  local out rc=0 line
+  out="$(node -e "$RESTORE_WEB_FILES_JS" "$ROOT/apps/web" "$WEB_FILES_DIR" "$ROOT" 2>&1)" || rc=$?
+  if [ "$rc" != 0 ]; then
+    info "WARNING: could not check apps/web/next-env.d.ts and tsconfig.json (copy kept in $WEB_FILES_DIR): $out"
+    return 0
+  fi
+  if [ -n "$out" ]; then
+    while IFS= read -r line; do info "$line"; done <<<"$out"
+  fi
+  rm -rf "$WEB_FILES_DIR"
+}
+
+snapshot_web_files() {
+  # A copy left by a stack that was not brought down first puts its files back.
+  [ -d "$WEB_FILES_DIR" ] && restore_web_files
+  (umask 077 && mkdir -p "$WEB_FILES_DIR")
+  local name
+  for name in next-env.d.ts tsconfig.json; do
+    [ -f "$ROOT/apps/web/$name" ] && cp "$ROOT/apps/web/$name" "$WEB_FILES_DIR/$name"
+  done
+  return 0
+}
+
 start_web() {
   [ "$WEB" = 1 ] || return 0
   pid_of web >/dev/null && return 0
   local web_dir="$ROOT/apps/web"
   [ -x "$NEXT" ] || die "next not found; run pnpm install first"
-  # The default stack uses apps/web/.next; every other stack gets its own build dir, so several `next dev` servers
-  # can run side by side (Next allows one dev server per build dir).
-  local dist_dir=".next"
-  [ "$STACK_NAME" = dev ] || dist_dir=".next-stack-$STACK_NAME"
+  local dist_dir
+  dist_dir="$(web_dist_dir)"
   if [ "$WEB_MODE" = dev ]; then
     local holder
     holder="$(node "$HELPERS" next-dev-lock "$web_dir" "$dist_dir" || true)"
@@ -245,6 +325,7 @@ start_web() {
     fi
   fi
   port_in_use "$WEB_PORT" && die "port $WEB_PORT is already in use (set WEB_PORT, or WEB=0 for a server-only stack)"
+  snapshot_web_files
   if [ "$WEB_MODE" = dev ]; then
     info "starting web (next dev) on $WEB_URL (log: $LOG_DIR/web.log)"
     start_group web "$web_dir" "$LOG_DIR/web.log" env "API_INTERNAL_URL=http://127.0.0.1:$SERVER_PORT" "NEXT_DIST_DIR=$dist_dir" NEXT_TELEMETRY_DISABLED=1 \
@@ -331,10 +412,22 @@ cmd_up() {
 cmd_down() {
   stop_group web
   stop_group server
+  # Next has stopped: undo its build-dir edits of next-env.d.ts / tsconfig.json (see "files Next.js rewrites").
+  if [ "$WEB" = 1 ] || [ -d "$WEB_FILES_DIR" ]; then restore_web_files; fi
   if [ "${1:-}" = --purge ]; then
     node "$HELPERS" drop-db "$PG_URL" "$DB_NAME" && info "dropped database $DB_NAME" || info "could not drop $DB_NAME"
     rm -rf "$STATE_DIR"
     info "removed $STATE_DIR"
+    local dist_dir
+    dist_dir="$(web_dist_dir)"
+    if [ "$dist_dir" != .next ] && [ -d "$ROOT/apps/web/$dist_dir" ]; then
+      if [ -n "$(node "$HELPERS" next-dev-lock "$ROOT/apps/web" "$dist_dir" || true)" ]; then
+        info "kept apps/web/$dist_dir: a 'next dev' outside this stack still uses it"
+      else
+        rm -rf "${ROOT:?}/apps/web/$dist_dir"
+        info "removed apps/web/$dist_dir"
+      fi
+    fi
   fi
 }
 

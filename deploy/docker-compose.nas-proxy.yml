@@ -1,0 +1,14 @@
+# Entrance for a reverse proxy that runs ON the NAS itself (Synology / QNAP reverse proxy, Nginx Proxy Manager
+# with host networking ...). Point that proxy at  http://127.0.0.1:8091  and leave TRUSTED_PROXIES empty.
+#
+# Port 8091 is published on the NAS's own 127.0.0.1 only, so nothing from the network can reach it. Caddy trusts
+# the visitor address the proxy reports there (X-Forwarded-For, from Docker's 172.16.0.0/12 networks). Do not
+# trust 172.16.0.0/12 on the public port (HTTP_PORT) instead: connections Docker's userland proxy forwards to it,
+# such as IPv6 visitors, arrive from that range as well and could fake their address.
+# A proxy that runs in a Docker container on a bridge network cannot reach 127.0.0.1: connect it to ViauCloudy's
+# network and use http://caddy:8091 (no add-on needed), see guides/remote-access.md.
+# NAS_PROXY_PORT in .env changes the port on the NAS (default 8091).
+services:
+  caddy:
+    ports:
+      - "127.0.0.1:${NAS_PROXY_PORT:-8091}:8091"

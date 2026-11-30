@@ -17,6 +17,7 @@ import {
   Input,
   PasswordInput,
 } from '@/components/ui';
+import { useBrandName } from '@/lib/brand';
 import { cn } from '@/lib/cn';
 import { describeError, fieldErrors } from '@/lib/errors';
 import { routes } from '@/lib/routes';
@@ -51,7 +52,7 @@ function Stepper({ current }: { current: Step }) {
               i < index
                 ? 'bg-success text-bg'
                 : i === index
-                  ? 'bg-brand-gradient text-white'
+                  ? 'bg-brand-fill-gradient text-on-primary'
                   : 'bg-white/8 text-muted',
             )}
           >
@@ -78,6 +79,7 @@ type Field = 'displayName' | 'email' | 'password' | 'confirm';
  */
 export function SetupWizard() {
   const system = useSystemInfo();
+  const brandName = useBrandName();
   const session = useSession();
   const signUp = useSignUp();
   const queryClient = useQueryClient();
@@ -313,7 +315,7 @@ export function SetupWizard() {
                 icon={<FolderOpen aria-hidden="true" />}
                 title="Add your media libraries"
               >
-                Point ViauCloudy at your movie and TV folders and run the first scan.
+                Point {brandName} at your movie and TV folders and run the first scan.
               </NextStep>
               <NextStep
                 href={routes.adminSettings}

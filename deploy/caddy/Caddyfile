@@ -11,8 +11,13 @@
 #   :8090 (internal, never published)  for proxies that run in Docker next to ViauCloudy, such as Cloudflare
 #        Tunnel (service URL http://caddy:8090). Only containers on the stack's network can reach it, so the
 #        visitor address they report is trusted.
+#   :8091 (published on the NAS's 127.0.0.1 only, by docker-compose.nas-proxy.yml)  for a reverse proxy running
+#        on the NAS itself (Synology / QNAP reverse proxy). It arrives through Docker's network gateway, so only
+#        Docker's 172.16.0.0/12 networks are trusted there: the visitor address the proxy appends (LAN or internet)
+#        is never skipped, whatever the visitor put in front of it.
 #   TRUSTED_PROXIES  extra proxies allowed to report the visitor address on SITE_ADDRESS (e.g. the address of a
-#        reverse proxy on your router or NAS). Default: none.
+#        reverse proxy on your router or another machine). Default: none. Never 172.16.0.0/12 or another Docker
+#        range: Docker's userland proxy hands Caddy IPv6 and 127.0.0.1 visitors from that range, too.
 # Why it matters: the media server limits sign-in attempts per visitor address. A trusted X-Forwarded-For from
 # anyone on the LAN would let them pick a new address for every attempt.
 # You normally do not need to edit this file.
@@ -28,6 +33,19 @@
 			read_header 30s
 			idle 5m
 			# No read_body / write limit: uploads and long movie downloads (direct play) may take hours.
+		}
+	}
+	servers :8091 {
+		name nas-proxy
+		# Docker's default networks: the gateway that connections to 127.0.0.1:8091 on the NAS come from, and
+		# containers on the stack's network (a proxy container joined to it). Not 10.x / 192.168.x: a LAN visitor
+		# address appended by the proxy must stop the walk below.
+		trusted_proxies static 172.16.0.0/12
+		trusted_proxies_strict
+		client_ip_headers X-Forwarded-For
+		timeouts {
+			read_header 30s
+			idle 5m
 		}
 	}
 	servers {
@@ -133,5 +151,10 @@
 
 # Internal entrance for Cloudflare Tunnel and other proxies in the same Docker network (not published).
 http://:8090 {
+	import viaucloudy
+}
+
+# Entrance for a reverse proxy on the NAS itself (127.0.0.1 only, docker-compose.nas-proxy.yml).
+http://:8091 {
 	import viaucloudy
 }

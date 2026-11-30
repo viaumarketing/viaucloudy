@@ -2,9 +2,9 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { AuthTokens } from '@viaucloudy/contracts';
 import { createTestContext, type TestContext } from '../../../test/helpers';
-import { profiles, sessions } from '../../db/schema';
+import { auditLog, profiles, sessions } from '../../db/schema';
 import { hashPassword } from '../../lib/passwords';
-import { PIN_MAX_FAILURES } from './routes';
+import { PIN_DAILY_MAX_FAILURES, PIN_DAILY_WINDOW_MS, PIN_MAX_FAILURES } from './routes';
 
 describe('POST /auth/profile (profile selection)', () => {
   let t: TestContext;
@@ -91,6 +91,64 @@ describe('POST /auth/profile (profile selection)', () => {
     expect(ok.json<AuthTokens>().profileId).toBe(u.profileId);
     // Counter was reset: another wrong guess is a plain invalid_pin, not 429.
     expect((await select(u.accountToken, { profileId: u.profileId, pin: '1111' })).json().error.code).toBe('invalid_pin');
+  });
+
+  describe('daily cap on wrong PINs (auth-5)', () => {
+    /** Wrong PINs logged over the last day, spread so the 15-minute window alone would allow more. */
+    const pastFailures = (userId: string, profileId: string, count: number, from = Date.now() - PIN_DAILY_WINDOW_MS + 60_000) =>
+      t.db.insert(auditLog).values(
+        Array.from({ length: count }, (_, i) => ({
+          actorUserId: userId,
+          action: 'profile.pin_failed',
+          targetType: 'profile',
+          targetId: profileId,
+          createdAt: new Date(from + i * 60_000),
+        })),
+      );
+
+    it('refuses wrong and right PINs once the day\'s budget is spent, also after a restart', async () => {
+      const u = await t.createUser();
+      await t.db.update(profiles).set({ pinHash: await hashPassword('2468') }).where(eq(profiles.id, u.profileId));
+      await pastFailures(u.user.id, u.profileId, PIN_DAILY_MAX_FAILURES);
+
+      const wrong = await select(u.accountToken, { profileId: u.profileId, pin: '1111' });
+      expect(wrong.statusCode).toBe(429);
+      expect(Number(wrong.headers['retry-after'])).toBeGreaterThan(0);
+      expect((await select(u.accountToken, { profileId: u.profileId, pin: '2468' })).statusCode).toBe(429);
+
+      // A fresh app instance (= server restart, in-memory counters gone) still refuses.
+      const restarted = await createTestContext();
+      try {
+        const res = await restarted.app.inject({
+          method: 'POST',
+          url: '/api/v1/auth/profile',
+          payload: { profileId: u.profileId, pin: '2468' },
+          headers: t.bearer(u.accountToken),
+        });
+        expect(res.statusCode).toBe(429);
+      } finally {
+        await restarted.close();
+      }
+    });
+
+    it('lets older failures age out, and a PIN reset by the account holder starts afresh', async () => {
+      const u = await t.createUser();
+      await t.db.update(profiles).set({ pinHash: await hashPassword('2468') }).where(eq(profiles.id, u.profileId));
+      // Older than 24 h: they no longer count.
+      await pastFailures(u.user.id, u.profileId, PIN_DAILY_MAX_FAILURES, Date.now() - 2 * PIN_DAILY_WINDOW_MS);
+      expect((await select(u.accountToken, { profileId: u.profileId, pin: '2468' })).statusCode).toBe(200);
+
+      await pastFailures(u.user.id, u.profileId, PIN_DAILY_MAX_FAILURES);
+      expect((await select(u.accountToken, { profileId: u.profileId, pin: '2468' })).statusCode).toBe(429);
+      const reset = await t.app.inject({
+        method: 'PUT',
+        url: `/api/v1/profiles/${u.profileId}/pin`,
+        payload: { pin: '1357', password: u.password },
+        headers: t.bearer(u.accountToken),
+      });
+      expect(reset.statusCode).toBe(200);
+      expect((await select(u.accountToken, { profileId: u.profileId, pin: '1357' })).statusCode).toBe(200);
+    });
   });
 
   it('requires authentication and a valid body', async () => {

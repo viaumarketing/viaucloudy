@@ -23,13 +23,19 @@ export interface GuardProps {
    * screens then render without a landmark of their own instead of nesting a second `<main id="main">`.
    */
   embedded?: boolean;
+  /**
+   * Heading level of the forbidden / offline notice. 1 (default): the notice stands in for the whole page (it
+   * replaces the account pages' frame, the admin dashboard, …), so it is the page's h1. 2 when the page renders its
+   * own h1 outside the guard (/activate).
+   */
+  headingLevel?: 1 | 2;
 }
 
 /**
  * Client-side route guard (the access token lives in memory, so the server cannot see the session). Renders
  * children only when `decide()` allows; otherwise redirects (replace), or shows a forbidden / offline state.
  */
-export function Guard({ require, children, fallback, embedded = false }: GuardProps) {
+export function Guard({ require, children, fallback, embedded = false, headingLevel = 1 }: GuardProps) {
   const session = useSession();
   const router = useRouter();
   const pathname = usePathname();
@@ -53,14 +59,14 @@ export function Guard({ require, children, fallback, embedded = false }: GuardPr
   if (decision.type === 'forbidden') {
     return (
       <StatusScreen embedded={embedded}>
-        <Forbidden reason={decision.reason} embedded={embedded} />
+        <Forbidden reason={decision.reason} headingLevel={headingLevel} />
       </StatusScreen>
     );
   }
   if (decision.type === 'unavailable') {
     return (
       <StatusScreen embedded={embedded}>
-        <ServerUnavailable error={decision.error} />
+        <ServerUnavailable error={decision.error} headingLevel={headingLevel} />
       </StatusScreen>
     );
   }
@@ -77,20 +83,18 @@ function StatusScreen({ embedded, children }: { embedded: boolean; children: Rea
   );
 }
 
-function Forbidden({ reason, embedded }: { reason: ForbiddenReason; embedded: boolean }) {
+function Forbidden({ reason, headingLevel }: { reason: ForbiddenReason; headingLevel: 1 | 2 }) {
   const { isKidsProfile } = useSession();
   const brandName = useBrandName();
-  // On its own the notice is the page's only heading; embedded, the page around it may have its own h1.
-  const headingLevel = embedded ? 2 : 1;
   return (
     <>
-      {reason === 'kids_profile' ? (
+      {reason === 'restricted_profile' ? (
         <EmptyState
           size="lg"
           headingLevel={headingLevel}
           icon={<UserRound aria-hidden="true" />}
           title="Switch to a grown-up profile"
-          description="The admin dashboard is not available from a kids profile."
+          description="The admin dashboard is not available on a kids or teen profile. Switch to another profile first."
           action={
             <Button asChild>
               <Link href={routes.profiles}>Switch profile</Link>
@@ -115,13 +119,14 @@ function Forbidden({ reason, embedded }: { reason: ForbiddenReason; embedded: bo
   );
 }
 
-function ServerUnavailable({ error }: { error: unknown }) {
+function ServerUnavailable({ error, headingLevel }: { error: unknown; headingLevel: 1 | 2 }) {
   const store = useSessionStore();
   const brandName = useBrandName();
   const [retrying, setRetrying] = useState(false);
   return (
     <ErrorState
         size="lg"
+        headingLevel={headingLevel}
         error={error}
         title="Can’t reach the server"
         description={`${brandName} could not restore your session because the server did not answer. Check your connection and try again.`}

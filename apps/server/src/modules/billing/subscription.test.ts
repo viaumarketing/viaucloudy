@@ -89,6 +89,60 @@ describe('billing: manage subscription', () => {
       expect((await post('change-plan', { planId: other.id })).statusCode).toBe(409);
     });
 
+    it('change-plan is refused while past due, with no call to Stripe (billing-1)', async () => {
+      const basic = await createPaidPlan(t, { slug: 'basic-pd', maxQuality: '720p', maxStreams: 1 });
+      const premium = await createPaidPlan(t, { slug: 'premium-pd', priceCents: 1999, maxQuality: '2160p', maxStreams: 4 });
+      const { subscriptionId } = await subscribeThroughStripe(t, fake, user, basic.id);
+      fake.patchSubscription(subscriptionId, { status: 'past_due' });
+      await t.db.update(subscriptions).set({ status: 'past_due' }).where(eq(subscriptions.userId, user.user.id));
+      const updatesBefore = fake.callsOf('updateSubscription').length;
+
+      const res = await post('change-plan', { planId: premium.id });
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error.code).toBe('conflict');
+      expect(fake.callsOf('updateSubscription')).toHaveLength(updatesBefore);
+      expect(await t.app.services.entitlements.getForUser(user.user.id)).toMatchObject({ planId: basic.id, maxQuality: '720p' });
+    });
+
+    it('an upgrade whose payment is declined stays on the old plan and answers 402 (billing-1)', async () => {
+      const basic = await createPaidPlan(t, { slug: 'basic-dec', maxQuality: '720p', maxStreams: 1 });
+      const premium = await createPaidPlan(t, { slug: 'premium-dec', priceCents: 1999, maxQuality: '2160p', maxStreams: 4 });
+      const { subscriptionId } = await subscribeThroughStripe(t, fake, user, basic.id);
+      const basicPriceId = fake.rawSubscription(subscriptionId).items.data[0]!.price.id;
+
+      fake.declineNextUpgradePayment();
+      const res = await post('change-plan', { planId: premium.id });
+      expect(res.statusCode).toBe(402);
+      expect(res.json().error).toMatchObject({ code: 'payment_required', details: { planId: basic.id } });
+      // Stripe keeps the change pending; nothing changed here.
+      expect(fake.rawSubscription(subscriptionId).items.data[0]!.price.id).toBe(basicPriceId);
+      expect(fake.rawSubscription(subscriptionId).metadata.planId).toBe(basic.id);
+      expect(await stripeRow()).toMatchObject({ planId: basic.id, status: 'active' });
+      expect(await t.app.services.entitlements.getForUser(user.user.id)).toMatchObject({ planId: basic.id, maxStreams: 1, maxQuality: '720p' });
+      const actions = (await t.db.select().from(auditLog).where(eq(auditLog.actorUserId, user.user.id))).map((a) => a.action);
+      expect(actions).toContain('subscription.change_plan_payment_failed');
+      expect(actions).not.toContain('subscription.change_plan');
+
+      // Paid on the second try: the plan changes.
+      const ok = await post('change-plan', { planId: premium.id });
+      expect(ok.statusCode).toBe(200);
+      expect(ok.json()).toMatchObject({ plan: { id: premium.id } });
+    });
+
+    it('change-plan during a free trial is refused: the trial belongs to its plan (billing-2)', async () => {
+      const trialPlan = await createPaidPlan(t, { slug: 'basic-trial', trialDays: 7, maxQuality: '720p', maxStreams: 1 });
+      const premium = await createPaidPlan(t, { slug: 'premium-notrial', priceCents: 1999, trialDays: 0, maxQuality: '2160p', maxStreams: 4 });
+      await subscribeThroughStripe(t, fake, user, trialPlan.id);
+      expect(await stripeRow()).toMatchObject({ status: 'trialing', planId: trialPlan.id });
+      const updatesBefore = fake.callsOf('updateSubscription').length;
+
+      const res = await post('change-plan', { planId: premium.id });
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error.message).toMatch(/trial/);
+      expect(fake.callsOf('updateSubscription')).toHaveLength(updatesBefore);
+      expect(await t.app.services.entitlements.getForUser(user.user.id)).toMatchObject({ planId: trialPlan.id, maxQuality: '720p' });
+    });
+
     it('cancel sets cancel_at_period_end (access continues) and resume undoes it', async () => {
       const plan = await createPaidPlan(t);
       const { subscriptionId } = await subscribeThroughStripe(t, fake, user, plan.id);

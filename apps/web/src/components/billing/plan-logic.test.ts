@@ -19,6 +19,7 @@ import {
   isDowngrade,
   planAction,
   planActionLabel,
+  planChangeBlock,
   plansForInterval,
   priceDifferenceLabel,
   signupHref,
@@ -28,7 +29,7 @@ import {
 
 const ctx = (overrides: Partial<PlanActionContext> = {}): PlanActionContext => ({
   signedIn: true,
-  isKidsProfile: false,
+  isRestrictedProfile: false,
   subscription: null,
   billingEnabled: true,
   ...overrides,
@@ -41,9 +42,11 @@ describe('planAction', () => {
     expect(signupHref({ slug: 'movies-only' })).toBe('/signup?plan=movies-only');
   });
 
-  it('never lets a kids profile change billing', () => {
-    expect(planAction(premiumPlan(), ctx({ isKidsProfile: true })).kind).toBe('switch_profile');
-    expect(planAction(freePlan(), ctx({ isKidsProfile: true, billingEnabled: false })).kind).toBe('switch_profile');
+  it('never lets a restricted (kids or teen) profile change billing', () => {
+    expect(planAction(premiumPlan(), ctx({ isRestrictedProfile: true })).kind).toBe('switch_profile');
+    expect(planAction(freePlan(), ctx({ isRestrictedProfile: true, billingEnabled: false })).kind).toBe(
+      'switch_profile',
+    );
   });
 
   it('starts checkout without a subscription, or explains that payments are off', () => {
@@ -79,6 +82,23 @@ describe('planAction', () => {
     expect(planAction(premiumPlan(), ctx({ subscription })).kind).toBe('manage_billing');
     // Even its own plan: it has to be repaired, not "current".
     expect(planAction(standardPlan(), ctx({ subscription })).kind).toBe('manage_billing');
+  });
+
+  it('does not offer a plan switch during a free trial or with an unpaid invoice (the API answers 409)', () => {
+    const trial = makeSubscription({ status: 'trialing' });
+    expect(planChangeBlock(trial)).toBe('trialing');
+    expect(planAction(premiumPlan(), ctx({ subscription: trial }))).toEqual({ kind: 'after_trial' });
+    expect(planActionLabel(premiumPlan(), { kind: 'after_trial' })).toBe('Available after your trial');
+    // Cancelling is still the way to a free plan.
+    expect(planAction(freePlan(), ctx({ subscription: trial }))).toEqual({ kind: 'cancel_first', reason: 'free_plan' });
+
+    const pastDue = makeSubscription({ status: 'past_due' });
+    expect(planChangeBlock(pastDue)).toBe('payment_due');
+    expect(planAction(premiumPlan(), ctx({ subscription: pastDue })).kind).toBe('manage_billing');
+
+    expect(planChangeBlock(makeSubscription())).toBeNull();
+    expect(planChangeBlock(makeSubscription({ provider: 'manual', status: 'trialing' }))).toBeNull();
+    expect(planChangeBlock(null)).toBeNull();
   });
 
   it('keeps complimentary plans with the operator, except moves to free plans', () => {

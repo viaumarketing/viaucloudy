@@ -17,8 +17,8 @@ set -euo pipefail
 REPO_RAW_BASE=${VIAUCLOUDY_RAW_BASE:-https://raw.githubusercontent.com/viaumarketing/viaucloudy}
 FILES=(
   docker-compose.yml docker-compose.vaapi.yml docker-compose.nvidia.yml docker-compose.tmpfs.yml
-  docker-compose.https.yml docker-compose.tunnel.yml .env.example caddy/Caddyfile
-  scripts/_common.sh scripts/install.sh scripts/backup.sh scripts/restore.sh scripts/update.sh
+  docker-compose.https.yml docker-compose.tunnel.yml docker-compose.nas-proxy.yml .env.example caddy/Caddyfile
+  db/healthcheck.sh scripts/_common.sh scripts/install.sh scripts/backup.sh scripts/restore.sh scripts/update.sh
 )
 # Guides, copied for reading offline; replaced without a .bak, and a missing one is not an error.
 DOC_FILES=(
@@ -47,7 +47,8 @@ Options:
   --tz ZONE            time zone, e.g. Europe/Amsterdam (default: the NAS time zone)
   --hw MODE            hardware transcoding: none | intel | amd | nvidia (default: detected)
   --tunnel-token TOKEN enable Cloudflare Tunnel with this token
-  --version TAG        image version (default: latest)
+  --version TAG        image version: latest (default, newest build of main), stable (newest release)
+                       or a release such as 1.2.3 (recommended once you have paying customers)
   --ref REF            git branch/tag to download the files from (default: main)
   --no-start           only write the files, do not start ViauCloudy
   -y, --yes            do not ask questions, use the options and defaults
@@ -275,7 +276,7 @@ fetch() { # fetch <relative path> <destination>
   fi
 }
 
-mkdir -p "$install_dir/caddy" "$install_dir/scripts" "$install_dir/guides"
+mkdir -p "$install_dir/caddy" "$install_dir/db" "$install_dir/scripts" "$install_dir/guides"
 if [[ -n $local_source && $local_source == "$install_dir" ]]; then
   log "Using the files in $install_dir"
 else
@@ -302,7 +303,7 @@ else
       warn "could not get $f (documentation only; read it at https://github.com/viaumarketing/viaucloudy/tree/main/deploy)"
     fi
   done
-  chmod 755 "$install_dir"/scripts/*.sh
+  chmod 755 "$install_dir"/scripts/*.sh "$install_dir/db/healthcheck.sh"
   chmod 644 "$install_dir"/docker-compose*.yml "$install_dir/.env.example" "$install_dir/caddy/Caddyfile"
 fi
 
@@ -347,6 +348,20 @@ if ((!existing_env)); then
 elif [[ -n $opt_version ]]; then
   set_env VIAUCLOUDY_VERSION "$opt_version"
 fi
+
+# Older guides suggested TRUSTED_PROXIES=172.16.0.0/12 for a reverse proxy on the NAS. On the public port that
+# also trusts what Docker's userland proxy forwards (IPv6 and 127.0.0.1 visitors arrive from that range).
+read -r -a trusted <<<"$(awk -F= '/^[[:space:]]*TRUSTED_PROXIES=/ { v = substr($0, index($0, "=") + 1) } END { print v }' "$env_file" | tr -d '"'"'")"
+for entry in ${trusted[@]+"${trusted[@]}"}; do
+  if [[ $entry =~ ^172\.(1[6-9]|2[0-9]|3[01])\. ]]; then
+    warn "TRUSTED_PROXIES in $env_file contains $entry, a range Docker uses for its own networks. Docker's userland" \
+      "proxy hands Caddy IPv6 and 127.0.0.1 visitors from there too, so they could fake their address. For a" \
+      "reverse proxy on this NAS use the docker-compose.nas-proxy.yml entrance and leave TRUSTED_PROXIES empty" \
+      "(guides/remote-access.md). Ignore this only if your home network itself uses 172.16-172.31 addresses and" \
+      "$entry is a proxy machine there."
+    break
+  fi
+done
 
 # Data folders, owned by the PUID user so the server can write without fixing permissions first.
 data_path=$(awk -F= '/^DATA_PATH=/ { v = $2 } END { print v }' "$env_file")

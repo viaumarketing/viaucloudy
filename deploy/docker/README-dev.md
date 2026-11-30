@@ -9,10 +9,11 @@ For NAS owners: [../README.md](../README.md). This page is for developers, CI an
 deploy/
 ├── README.md, guides/           the NAS guides (shipped in the release bundle; README.md is downloaded by install.sh)
 ├── docker-compose.yml           the stack (db, server, web, caddy, cloudflared[profile tunnel])
-├── docker-compose.{vaapi,nvidia,tmpfs,https,tunnel,build}.yml   add-ons: COMPOSE_FILE in .env on the command
-│                                line, an `include:` wrapper in NAS container apps
+├── docker-compose.{vaapi,nvidia,tmpfs,https,tunnel,nas-proxy,build}.yml   add-ons: COMPOSE_FILE in .env on the
+│                                command line, an `include:` wrapper in NAS container apps
 ├── .env.example                 every variable, documented
 ├── caddy/Caddyfile              reverse proxy (env driven: SITE_ADDRESS, TRUSTED_PROXIES)
+├── db/healthcheck.sh            db healthcheck; creates / checks the server's non-superuser database user
 ├── scripts/                     install.sh, backup.sh, restore.sh, update.sh (+ _common.sh)
 └── docker/
     ├── server.Dockerfile        ghcr.io/viaumarketing/viaucloudy-server
@@ -155,22 +156,55 @@ change the rewrite. In the stack Caddy sends `/api/*` straight to the server, so
 and the build default `http://server:4000` matches the compose service. Server-side code that reads
 `process.env.API_INTERNAL_URL` at request time does get the runtime value (set in the image and in compose).
 
+**TMDB logo (`TMDB_LOGO_URL`)**: runtime environment of the web container, no build arg. The footer / About page
+attribution loads `/attribution/tmdb-logo`, a route handler that reads `TMDB_LOGO_URL` per request and redirects
+to it (only `https://` / `http://` URLs and paths on the site; 404 → labelled placeholder). Compose passes it from
+`.env` when set. `NEXT_PUBLIC_TMDB_LOGO_URL` still works as a build-time fallback for self-built images, but the
+Dockerfile does not declare it: use the runtime variable. See `apps/web/src/components/marketing/ATTRIBUTION.md`.
+
 **Proxy chain / client IP**: the media server rate-limits sign-in, registration and TV codes per client address,
-so that address must not be forgeable. Caddy has two entrances:
+so that address must not be forgeable. Caddy has three entrances:
 
 | Listener | Published | Trusts `X-Forwarded-For` from | Used by |
 |---|---|---|---|
 | `SITE_ADDRESS` (default `:8080`, or `:443` + `:80` with a domain) | yes (`HTTP_PORT`, https add-on) | `TRUSTED_PROXIES` only (default: nobody) | LAN, Tailscale, port forwarding, another reverse proxy |
 | `:8090` | never | `private_ranges` = containers on the stack network | cloudflared (`http://caddy:8090`), sidecar proxies |
+| `:8091` | `127.0.0.1` only (`docker-compose.nas-proxy.yml`, `NAS_PROXY_PORT`) | `172.16.0.0/12` = Docker's gateway / stack containers | a reverse proxy on the NAS itself (DSM: `http://127.0.0.1:8091`), a proxy container joined to the network (`http://caddy:8091`) |
 
 Both use `trusted_proxies_strict` and `client_ip_headers X-Forwarded-For`, and send exactly one value upstream
-(`X-Forwarded-For: {client_ip}`, `X-Real-IP`). The server runs with `TRUST_PROXY=1` (boolean true today; with a
-hop-count parser it means "trust only Caddy"): the server port is not published, only containers of the stack reach
-it, and Caddy overwrites the header. The previous default (`private_ranges 100.64.0.0/10` on the published port)
+(`X-Forwarded-For: {client_ip}`, `X-Real-IP`). The server runs with `TRUST_PROXY=1`, a hop count
+(`apps/server/src/config.ts`: `true` trusts every hop, `false` / `0` none, a comma-separated list trusts proxies at
+those IPs / CIDRs): only the nearest hop, Caddy, is trusted, so the client address is the one `X-Forwarded-For`
+value Caddy sends and anything a client put further left is ignored. Fastify 5 would treat a bare number as "trust
+nobody", so `app.ts` passes it as a function (`hop < 1`). The server port is not published, only containers of the
+stack reach it, and Caddy overwrites the header. The previous default (`private_ranges 100.64.0.0/10` on the published port)
 let any LAN or tailnet client choose a new address per request and escape the limit; the smoke test checks this.
 HSTS is sent for TLS terminated by Caddy, or when a *trusted* proxy says `X-Forwarded-Proto: https`
-(`vars trusted_proxy true`), never for plain HTTP. Behind Docker's userland proxy (connections to 127.0.0.1, some
-rootless setups) every client appears as the network gateway: safe, but all visitors then share one limit.
+(`vars trusted_proxy true`), never for plain HTTP. Behind Docker's userland proxy (connections to 127.0.0.1, IPv6
+clients when the network has no IPv6, some rootless setups) every client appears as the network gateway: safe, but
+all visitors then share one limit. That is also why a proxy on the NAS must not be handled by trusting
+`172.16.0.0/12` on the published port (the advice of older guides): the gateway address then covers every
+userland-proxied client, so IPv6 / loopback clients could forge `X-Forwarded-For`. `:8091` trusts that range on a
+listener only the NAS's loopback (and stack containers) can reach; it does not trust 10/8 or 192.168/16, so the
+LAN address a proxy like DSM appends always ends the strict right-to-left walk. `install.sh` (re-run) and
+`update.sh` warn when `TRUSTED_PROXIES` still holds a 172.16.0.0/12 address.
+
+**Database users**: the image's `POSTGRES_USER` (`viaucloudy`) is the cluster's bootstrap superuser and keeps no
+password, so it only works over the container's local socket (`docker exec`, the helper scripts; `pg_hba` trusts
+local connections). The server connects as `viaucloudy_app` (`DATABASE_URL`, password `POSTGRES_PASSWORD`), which
+owns the database and its objects but is `NOSUPERUSER NOCREATEDB NOCREATEROLE`: no `COPY ... PROGRAM`, no server
+files, only trusted extensions (`pg_trgm` is one). `db/healthcheck.sh` (the db healthcheck, mounted read-only)
+creates it on a fresh install and moves existing installs over in one transaction: `ALTER DATABASE ... OWNER`,
+then `ALTER ... OWNER` for every schema, table/view/sequence, type and routine the superuser owned outside the
+system schemas (`REASSIGN OWNED` refuses the bootstrap superuser; extension members stay), then
+`ALTER ROLE viaucloudy PASSWORD NULL`. Its sessions run with `search_path=pg_catalog` (objects the app user
+creates can never run as superuser there), `lock_timeout=3s` (retried on the next check while the old server
+still holds locks) and terse error logging (the password is never logged). Later checks are a single catalog
+query. `restore.sh` creates the new database `OWNER viaucloudy_app` and runs `pg_restore` as that user, so a
+crafted archive (e.g. a materialized view whose `REFRESH` calls `COPY ... TO PROGRAM`) fails instead of running
+commands in the db container; it refuses to restore while the user does not exist yet (containers created from
+older files). `backup.sh` still dumps as the superuser (read only) and writes `SHA256SUMS`, which `restore.sh`
+verifies; it warns when a backup comes from outside `BACKUP_PATH`.
 
 **Hardening (compose)**: `cap_drop: [ALL]` everywhere, with only `db: CHOWN DAC_READ_SEARCH FOWNER SETGID SETUID`
 (postgres entrypoint chown + gosu), `server: CHOWN DAC_READ_SEARCH KILL SETGID SETUID` (see entrypoint),
@@ -195,11 +229,11 @@ the command line enables its profile, so a cloudflared started via `docker-compo
 ## Smoke test (reviewer)
 
 ```bash
-# 0. lint + compose matrix (all 64 add-on combinations x tunnel profile)
-shellcheck -x deploy/scripts/*.sh deploy/docker/server/entrypoint.sh deploy/docker/smoke-stack.sh
+# 0. lint + compose matrix (all 128 add-on combinations x tunnel profile)
+shellcheck -x deploy/scripts/*.sh deploy/db/healthcheck.sh deploy/docker/server/entrypoint.sh deploy/docker/smoke-stack.sh
 cd deploy && sed -e 's/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=x1/' -e 's|^MEDIA_PATH=$|MEDIA_PATH=/srv|' \
   -e 's|^PUBLIC_URL=$|PUBLIC_URL=http://h:8080|' .env.example > /tmp/vc.env
-for m in $(seq 0 63); do f=(-f docker-compose.yml); i=0; for o in vaapi nvidia tmpfs https build tunnel; do
+for m in $(seq 0 127); do f=(-f docker-compose.yml); i=0; for o in vaapi nvidia tmpfs https build tunnel nas-proxy; do
   (( m >> i & 1 )) && f+=(-f docker-compose.$o.yml); i=$((i+1)); done
   for p in "" tunnel; do COMPOSE_PROFILES=$p docker compose --env-file /tmp/vc.env "${f[@]}" config -q || echo "FAIL $m $p"; done
 done
@@ -216,16 +250,27 @@ sudo PORT=18080 deploy/docker/smoke-stack.sh
 ```
 
 `smoke-stack.sh` installs with `install.sh --no-start` into a temporary folder (PUID 1234 / PGID 2345,
-`TZ=Europe/Amsterdam`), points the stack at the given images with a small compose override, generates a 20 s
+`TZ=Europe/Amsterdam`), points the stack at the given images with a small compose override (plus the nas-proxy
+add-on, `NAS_PROXY_PORT=0` = any free loopback port), generates a 20 s
 H.264/AAC test movie with the server image's ffmpeg, and checks through Caddy: health, `setupRequired`, web root and
 security headers (no HSTS on plain HTTP even with a forged `X-Forwarded-Proto`), owner registration, library
 creation + scan + catalog lookup, a forced HLS transcode (master, variant, first `.ts` segment), direct play with
 `Range: bytes=1000-1999` (206, bytes equal to the file, not compressed), 12 sign-in attempts with forged
 `X-Forwarded-For` (must hit 429), the tunnel entrance from a container on the stack network (client address = the
-right-most `X-Forwarded-For` entry, HSTS), 8090 not reachable from the host, only Caddy publishing ports, the node
-process uid / `CapEff` 0 / `NoNewPrivs`, `secret.key` mode 600 owned by PUID, `/media` read-only, no error lines in
-the server log, graceful `docker compose stop` (< 15 s), restart and down/up persistence, `backup.sh` +
-`restore.sh --yes latest`, the second-database guard (the same install started from a copy of the files in
+right-most `X-Forwarded-For` entry, HSTS), 8090 not reachable from the host, only Caddy publishing ports and 8091 only
+on `127.0.0.1`, the nas-proxy entrance (`X-Forwarded-For: 6.6.6.6, 203.0.113.9` → 203.0.113.9, and a LAN address
+`192.168.1.20` on the right is not skipped either), the node process uid / `CapEff` 0 / `NoNewPrivs`, `secret.key`
+mode 600 owned by PUID, `/media` read-only, no error lines in the server log, the database users (`DATABASE_URL`
+names `viaucloudy_app`; over the backend network it is no superuser, `COPY ... TO PROGRAM` is refused with
+`pg_execute_server_program`, the superuser's `POSTGRES_PASSWORD` login fails, `viaucloudy_app` owns the database
+and every table; then the install is turned back into the pre-`viaucloudy_app` layout - everything owned by the
+superuser, which has the password again - and the db healthcheck must move it over again, after which the owner
+signs in), graceful `docker compose stop` (< 15 s), restart and down/up persistence, `backup.sh` (with
+`SHA256SUMS`) + `restore.sh --yes latest` (tables owned by `viaucloudy_app` afterwards), a damaged copy of the
+backup (refused before anything is stopped), a crafted "backup" from outside `BACKUP_PATH` whose dump refreshes a
+materialized view that runs `COPY ... TO PROGRAM 'touch ...'` (warning, restore fails with
+`pg_execute_server_program`, the file is not created in the db container; the good backup is restored again),
+the second-database guard (the same install started from a copy of the files in
 another folder under the project `<PROJECT>-nasui`, as TrueNAS / Portainer do: `backup.sh`, `restore.sh`,
 `update.sh` and a re-run of `install.sh` must refuse without creating a container, `backup.sh --project` and
 `COMPOSE_PROJECT_NAME` in `.env` must work - also with that database stopped, which is started for the dump and

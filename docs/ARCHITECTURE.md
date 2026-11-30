@@ -88,8 +88,21 @@ original ViauCloudy visual identity (`packages/design-tokens`).
 
 ## Security notes
 
-- Passwords: argon2id. Refresh tokens: random, hashed at rest, rotated, reuse detection.
-- Rate limits on login/register/forgot/device-code.
-- File-system access is confined to `MEDIA_ROOTS` (library paths, folder browser, streaming by DB id only).
-- Stripe webhooks verified with the signing secret; idempotent processing.
+The operator-facing summary, the review of November 2026 and the accepted limits are in
+[SECURITY.md](../SECURITY.md). Where the rules live in the code:
+
+- Passwords: argon2id (`src/lib/passwords.ts`). Per-address rate limits (`@fastify/rate-limit`) plus per-account
+  throttles for sign-in, current-password checks, sign-up conflicts, reset mails and profile PINs
+  (`src/modules/auth/throttle.ts`).
+- Tokens: HS256 access and stream tokens with pinned algorithm, issuer and `typ` (`src/lib/tokens.ts`); every access
+  token is checked against its session row, the account's state and role (`src/plugins/auth.ts`). Refresh tokens:
+  random, hashed at rest, rotated, reuse detection (`src/modules/auth/sessions.ts`).
+- Restricted profile sessions (kids, below 18+) cannot manage profiles, approve TV codes or change billing
+  (`isRestrictedSession` in `src/modules/profiles/service.ts`).
+- File-system access is confined to `MEDIA_ROOTS` by normalised path and realpath (library paths, folder browser,
+  streaming by DB id only: `src/modules/library/paths.ts`, `src/modules/playback/media-paths.ts`); ffmpeg / ffprobe
+  open only local files in whitelisted container formats (`src/lib/media-input.ts`).
+- Stripe webhooks verified with the signing secret on the raw body; idempotent processing; access only from
+  Stripe's state, never from the checkout return URL.
+- In Docker the server connects as `viaucloudy_app`, a database owner without superuser rights.
 - Admin actions are audit-logged.

@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Link from 'next/link';
@@ -605,5 +607,40 @@ describe('Avatar', () => {
     renderApp(<Avatar src="/api/v1/profiles/avatars/cloud-03.svg" name="Robin Ash" />);
     expect(await screen.findByText('RA', {}, { timeout: 2000 })).toBeInTheDocument();
     expect(screen.getByText('Robin Ash')).toHaveClass('sr-only');
+  });
+
+  it('draws the initials on the AA-safe brand fill', async () => {
+    renderApp(<Avatar name="Robin Ash" />);
+    const fallback = (await screen.findByText('RA')).parentElement;
+    expect(fallback).toHaveClass('bg-brand-fill-gradient', 'text-on-primary');
+    expect(fallback).not.toHaveClass('bg-brand-gradient');
+  });
+});
+
+describe('labels on the brand gradient', () => {
+  it('puts brand badges on the deeper fill gradient', () => {
+    renderUi(<Badge variant="brand">Premium</Badge>);
+    expect(screen.getByText('Premium')).toHaveClass('bg-brand-fill-gradient', 'text-on-primary');
+    expect(screen.getByText('Premium')).not.toHaveClass('bg-brand-gradient');
+  });
+
+  it('never sets text on the signature gradient (white on it is only 3.2:1)', () => {
+    // Every class string in the app's sources: `bg-brand-gradient` may only paint marks, rings and art, never sit
+    // behind a label (`bg-brand-fill-gradient` is the ≥ 4.8:1 variant for those).
+    const root = path.resolve(__dirname, '../..');
+    const offenders: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const file = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(file);
+        else if (/\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)) {
+          for (const [literal] of readFileSync(file, 'utf8').matchAll(/(['"`])(?:(?!\1).)*\bbg-brand-gradient\b(?:(?!\1).)*\1/g)) {
+            if (/\btext-(?!brand-gradient)/.test(literal)) offenders.push(`${path.relative(root, file)}: ${literal}`);
+          }
+        }
+      }
+    };
+    walk(root);
+    expect(offenders).toEqual([]);
   });
 });

@@ -17,6 +17,8 @@ export interface ErrorStateProps {
   /** Extra actions next to "Try again". */
   action?: ReactNode;
   size?: 'sm' | 'md' | 'lg';
+  /** 1 when the error is the whole page (its only heading); 2 (default) inside a page section. */
+  headingLevel?: 1 | 2 | 3;
   className?: string;
 }
 
@@ -29,6 +31,7 @@ export function ErrorState({
   retrying,
   action,
   size,
+  headingLevel,
   className,
 }: ErrorStateProps) {
   const message = description ?? describeError(error).message;
@@ -36,6 +39,7 @@ export function ErrorState({
     <div role="alert" className={className}>
       <EmptyState
         size={size}
+        headingLevel={headingLevel}
         icon={<CloudOff aria-hidden="true" />}
         title={title}
         description={message}

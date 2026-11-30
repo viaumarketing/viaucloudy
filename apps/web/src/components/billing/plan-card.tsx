@@ -202,6 +202,12 @@ function PlanCardAction({
           <Link href={`${routes.account}#membership`}>Manage your plan</Link>
         </Button>
       );
+    case 'after_trial':
+      return (
+        <Button size="lg" fullWidth variant="outline" disabled title="You can change your plan once your free trial has ended.">
+          {label}
+        </Button>
+      );
     default:
       return (
         <Button

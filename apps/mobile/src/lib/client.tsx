@@ -1,5 +1,11 @@
 import { focusManager, onlineManager, QueryClient } from '@tanstack/react-query';
-import { createAppClient, isApiError, ViauCloudyProvider } from '@viaucloudy/app-core';
+import {
+  bindProfileRequired,
+  createAppClient,
+  isApiError,
+  ViauCloudyProvider,
+  withRetryAfterDetails,
+} from '@viaucloudy/app-core';
 import * as Network from 'expo-network';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
@@ -17,6 +23,8 @@ function createClients(serverUrl: string) {
     baseUrl: serverUrl,
     identity: clientIdentity(),
     storage: createTokenStorage(serverUrl),
+    // 429s carry their Retry-After into the error, so the sign-in and PIN screens can say how long to wait.
+    fetch: withRetryAfterDetails((...args) => globalThis.fetch(...args)),
   });
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -52,6 +60,9 @@ function bindAppLifecycle() {
 export function ClientProvider({ serverUrl, children }: { serverUrl: string; children: ReactNode }) {
   const [clients] = useState(() => createClients(serverUrl));
   useEffect(bindAppLifecycle, []);
+  // A profile route answering 403 `profile_required` (a PIN was set on the profile from another device) sends the
+  // session back to "Who's watching?" instead of failing every row.
+  useEffect(() => bindProfileRequired(clients.session, clients.queryClient), [clients]);
   return (
     <ViauCloudyProvider api={clients.api} session={clients.session} queryClient={clients.queryClient}>
       {children}

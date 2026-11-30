@@ -1,6 +1,6 @@
 'use client';
 
-import { deriveSession, useProfiles, useSelectProfile, useSession } from '@viaucloudy/app-core';
+import { deriveSession, rateLimitMessage, useProfiles, useSelectProfile, useSession } from '@viaucloudy/app-core';
 import type { Profile } from '@viaucloudy/contracts';
 import { Lock, Pencil, Plus } from 'lucide-react';
 import Link from 'next/link';
@@ -13,7 +13,7 @@ import { useBrandName } from '@/lib/brand';
 import { cn } from '@/lib/cn';
 import { describeError } from '@/lib/errors';
 import { routes } from '@/lib/routes';
-import { PinDialog, type PinOutcome } from './pin-dialog';
+import { PinDialog, type PinFailure, type PinOutcome } from './pin-dialog';
 import { ProfileEditorDialog, type ProfileEditorTarget } from './profile-editor-dialog';
 
 export interface ProfilesScreenProps {
@@ -43,20 +43,23 @@ export function ProfilesScreen({ next, manage: initialManage = false, selectId }
 
   const list = profiles.data ?? [];
   const maxProfiles = session.me?.entitlements.maxProfiles ?? 1;
-  const kidsSession = session.isKidsProfile;
-  // A kids profile session may not add, edit or delete profiles (the API answers 403): never offer it, not
-  // even through `?manage=1`.
-  const manage = manageRequested && !kidsSession;
-  const canAdd = !kidsSession && list.length < maxProfiles;
+  // A restricted session (kids, or below 18+) may not add, delete or edit other profiles, nor loosen its own
+  // limits (the API answers 403): never offer the profile manager, not even through `?manage=1`. Its own name and
+  // picture can be changed under Account → Profiles.
+  const restrictedSession = session.isRestrictedProfile;
+  const manage = manageRequested && !restrictedSession;
+  const canAdd = !restrictedSession && list.length < maxProfiles;
 
-  const choose = async (profile: Profile, pin?: string): Promise<PinOutcome> => {
+  const choose = async (profile: Profile, pin?: string): Promise<PinOutcome | PinFailure> => {
     selecting.current = true;
     setChoosing(profile.id);
     try {
       const result = await select.mutateAsync({ profileId: profile.id, pin });
       if (!result.ok) {
         if (result.reason === 'pin_required' && !pin) setPinFor(profile);
-        return result.reason;
+        // 429: the 15-minute window or the daily cap (the server's message says which, and how to reset it).
+        const limited = result.reason === 'rate_limited' ? rateLimitMessage(result.error, 'Too many wrong PINs. Try again later.') : null;
+        return limited ? { outcome: 'rate_limited', message: limited } : result.reason;
       }
       router.replace(postAuthDestination(deriveSession({ status: 'signedIn', me: result.me }), next));
       return 'ok';
@@ -134,7 +137,7 @@ export function ProfilesScreen({ next, manage: initialManage = false, selectId }
                     />
                   </li>
                 ))}
-            {!profiles.isPending && !kidsSession && (
+            {!profiles.isPending && !restrictedSession && (
               <li>
                 <AddProfileTile
                   canAdd={canAdd}
@@ -147,7 +150,7 @@ export function ProfilesScreen({ next, manage: initialManage = false, selectId }
         )}
 
         <div className="mt-12 flex flex-wrap items-center justify-center gap-3">
-          {!kidsSession && list.length > 0 && (
+          {!restrictedSession && list.length > 0 && (
             <Button variant={manage ? 'primary' : 'outline'} size="lg" onClick={() => setManage((m) => !m)}>
               {manage ? 'Done' : 'Manage profiles'}
             </Button>

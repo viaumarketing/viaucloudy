@@ -1,4 +1,9 @@
-import type { Me, MeUser, Profile } from '@viaucloudy/contracts';
+import {
+  isRestrictedProfile as profileIsRestricted,
+  type Me,
+  type MeUser,
+  type Profile,
+} from '@viaucloudy/contracts';
 
 /** Why the session is signed out — lets UIs say "Your session expired" instead of a bare sign-in form. */
 export type SignedOutReason = 'initial' | 'signed_out' | 'expired';
@@ -36,6 +41,12 @@ export interface SessionView {
   isStaff: boolean;
   isOwner: boolean;
   isKidsProfile: boolean;
+  /**
+   * A restricted profile is selected — a kids profile or one below 18+ (e.g. a teen's 13+). The server refuses
+   * adding/deleting/editing other profiles, loosening the own restrictions, approving TV sign-in codes and
+   * billing changes from such sessions (403 `forbidden`): hide those controls.
+   */
+  isRestrictedProfile: boolean;
 }
 
 export const getMe = (state: SessionState): Me | null => (state.status === 'signedIn' ? state.me : null);
@@ -54,6 +65,12 @@ export const isEntitled = (state: SessionState): boolean => {
 };
 
 export const isKidsProfile = (state: SessionState): boolean => getMe(state)?.profile?.isKids === true;
+
+/** See `SessionView.isRestrictedProfile`. False without a selected profile (an account-level session). */
+export const isRestrictedProfile = (state: SessionState): boolean => {
+  const profile = getMe(state)?.profile;
+  return !!profile && profileIsRestricted(profile);
+};
 
 const views = new WeakMap<SessionState, SessionView>();
 
@@ -76,6 +93,7 @@ export function deriveSession(state: SessionState): SessionView {
     isStaff: isStaff(state),
     isOwner: me?.user.role === 'owner',
     isKidsProfile: isKidsProfile(state),
+    isRestrictedProfile: isRestrictedProfile(state),
   };
   views.set(state, view);
   return view;

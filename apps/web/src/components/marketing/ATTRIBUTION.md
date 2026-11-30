@@ -11,16 +11,25 @@ The storefront footer and the About page show the attribution both metadata prov
 ## Adding the official TMDB logo
 
 The official logo file is not bundled: it has to be used exactly as TMDB publishes it, and the build runs
-offline. Until it is added, `TmdbLogo` renders a dashed slot labelled "TMDB" (accessible name "TMDB logo") of
-the same size, so the layout does not change when the real file arrives.
+offline. Until it is configured, `TmdbLogo` renders a dashed slot labelled "TMDB" (accessible name "TMDB logo")
+of the same size, so the layout does not change when the real file arrives.
 
-1. Download one of the approved logos (the compact blue "short" logo suits the footer) from TMDB's
-   logos & attribution page: <https://www.themoviedb.org/about/logos-attribution>.
-2. Save it as `apps/web/public/attribution/tmdb.svg` (PNG works too). Do not recolour, crop or redraw it.
-3. Point the web app at it, either:
-   - permanently (recommended, also for the published Docker image): change the fallback of `TMDB_LOGO_SRC` in
-     `attribution.tsx` from `null` to `'/attribution/tmdb.svg'` and commit the file, or
-   - for one build: `NEXT_PUBLIC_TMDB_LOGO_URL=/attribution/tmdb.svg pnpm --filter @viaucloudy/web build` (the
-     value is read at build time; the Docker build only forwards the build arguments its Dockerfile declares).
+The page asks the web app's own endpoint `/attribution/tmdb-logo` (`app/attribution/tmdb-logo/route.ts`) for the
+logo. It answers with a redirect to the configured file, read **at request time**, or 404 (then the placeholder
+stays). Browsers keep the answer for five minutes.
 
-The logo renders 16 px high in the footer and 24 px on the About page; the notice text stays next to it.
+1. Pick one of the approved logos (the compact blue "short" logo suits the footer) on TMDB's logos &
+   attribution page: <https://www.themoviedb.org/about/logos-attribution>. Do not recolour, crop or redraw it.
+2. Point the web app at it, either:
+   - **at runtime** (NAS operators, the published Docker image): set `TMDB_LOGO_URL` for the web container to the
+     file's `https://` address, e.g. a copy on your own website. In the Compose stack: `TMDB_LOGO_URL=...` in
+     `deploy/.env`, then `docker compose up -d` (no rebuild). A path on the site (`/attribution/tmdb.svg`) works
+     for files that were in `apps/web/public/` when the image was built.
+   - **at build time** (fallback, used when `TMDB_LOGO_URL` is unset): save the file as
+     `apps/web/public/attribution/tmdb.svg` (PNG works too) and build with
+     `NEXT_PUBLIC_TMDB_LOGO_URL=/attribution/tmdb.svg pnpm --filter @viaucloudy/web build`. With a build-time
+     value the logo shows on first paint; a runtime-only value replaces the placeholder once the browser has
+     loaded it.
+
+Only `https://` / `http://` addresses and paths on the site are accepted; anything else is ignored. The logo
+renders 16 px high in the footer and 24 px on the About page; the notice text stays next to it.

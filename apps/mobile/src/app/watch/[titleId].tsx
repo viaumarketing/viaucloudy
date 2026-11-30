@@ -1,4 +1,12 @@
-import { useApi, usePlayback, useSession, useTitle, type PlaybackError } from '@viaucloudy/app-core';
+import {
+  leaveProfileOnProfileRequired,
+  useApi,
+  usePlayback,
+  useSession,
+  useSessionStore,
+  useTitle,
+  type PlaybackError,
+} from '@viaucloudy/app-core';
 import type { Quality } from '@viaucloudy/contracts';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -74,6 +82,12 @@ export default function WatchScreen() {
     visibility: appStateVisibility,
     onEpisodeChange: (episode) => router.setParams({ episode: episode.episodeId, t: undefined }),
   });
+
+  // The profile lost its selection on the server (a PIN was set on it elsewhere): back to "Who's watching?".
+  const sessionStore = useSessionStore();
+  useEffect(() => {
+    if (state.status === 'error' && state.error) leaveProfileOnProfileRequired(sessionStore, state.error);
+  }, [state.status, state.error, sessionStore]);
 
   useEffect(() => {
     if (!titleId) return;

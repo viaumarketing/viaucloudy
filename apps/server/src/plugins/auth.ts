@@ -1,4 +1,4 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
 import { ErrorCodes } from '@viaucloudy/contracts';
@@ -97,11 +97,20 @@ export default fp(
           isKids: profiles.isKids,
           maturityLevel: profiles.maturityLevel,
           language: profiles.language,
+          locked: sql<boolean>`${profiles.pinHash} is not null`,
+          selected: sessions.profileId,
         })
         .from(profiles)
+        .leftJoin(sessions, eq(sessions.id, request.auth.sessionId))
         .where(and(eq(profiles.id, request.auth.profileId), eq(profiles.userId, request.auth.userId)));
       if (!profile) throw new AppError(403, ErrorCodes.profileRequired, 'Select a profile first');
-      request.profile = profile;
+      // A PIN-locked profile is only honoured while the session still has it selected: setting a PIN clears the
+      // selection on the account's other devices, and their access tokens must stop at once, not in 15 minutes.
+      if (profile.locked && profile.selected !== profile.id) {
+        throw new AppError(403, ErrorCodes.profileRequired, 'Select a profile first');
+      }
+      const { locked: _locked, selected: _selected, ...rest } = profile;
+      request.profile = rest;
     });
 
     app.decorate('requireEntitlement', async (request: FastifyRequest) => {

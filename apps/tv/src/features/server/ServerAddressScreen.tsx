@@ -1,17 +1,23 @@
-import { Globe, PlugZap } from 'lucide-react-native';
+import { Globe, LockOpen, PlugZap } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { brand } from '../../lib/brand';
-import { checkServerAddress, ServerAddressProblem } from '../../lib/serverAddress';
+import { checkServerAddress, displayHost, isInsecureServerUrl, ServerAddressProblem } from '../../lib/serverAddress';
 import { useServer } from '../../lib/server';
 import { Button } from '../../ui/Button';
+import { Icon } from '../../ui/Icon';
 import { Logo } from '../../ui/Logo';
 import { Text } from '../../ui/Text';
 import { colors, safe, u } from '../../ui/theme';
 import { OnScreenKeyboard } from '../keyboard/OnScreenKeyboard';
 import { TextDisplay } from '../keyboard/TextDisplay';
 
-type Status = { kind: 'idle' } | { kind: 'checking' } | { kind: 'error'; message: string };
+type Status =
+  | { kind: 'idle' }
+  | { kind: 'checking' }
+  | { kind: 'error'; message: string }
+  /** An explicit http:// address on a public name: connected only when the viewer confirms (Connect again). */
+  | { kind: 'insecure'; value: string; url: string };
 
 /**
  * First launch of a build without a server baked in: the viewer types the address of their media server with
@@ -25,10 +31,15 @@ export function ServerAddressScreen() {
 
   const connect = async () => {
     if (status.kind === 'checking') return;
+    if (status.kind === 'insecure' && status.value === value) {
+      await server.choose(status.url);
+      return;
+    }
     setStatus({ kind: 'checking' });
     try {
       const checked = await checkServerAddress(value, (input, init) => fetch(input, init));
-      await server.choose(checked.url);
+      if (isInsecureServerUrl(checked.url)) setStatus({ kind: 'insecure', value, url: checked.url });
+      else await server.choose(checked.url);
     } catch (error) {
       const message =
         error instanceof ServerAddressProblem
@@ -40,7 +51,7 @@ export function ServerAddressScreen() {
 
   const onChange = (next: string) => {
     setValue(next);
-    if (status.kind === 'error') setStatus({ kind: 'idle' });
+    if (status.kind === 'error' || status.kind === 'insecure') setStatus({ kind: 'idle' });
   };
 
   return (
@@ -60,7 +71,7 @@ export function ServerAddressScreen() {
             placeholder="watch.example.com"
             icon={Globe}
             active
-            error={status.kind === 'error'}
+            error={status.kind === 'error' || status.kind === 'insecure'}
             testID="server-address"
           />
           <View style={styles.message} accessibilityLiveRegion="polite">
@@ -68,6 +79,18 @@ export function ServerAddressScreen() {
               <Text variant="body" tone="danger">
                 {status.message}
               </Text>
+            ) : status.kind === 'insecure' ? (
+              <View testID="insecure-warning">
+                <View style={styles.warningTitle}>
+                  <Icon icon={LockOpen} size={28} color={colors.danger} />
+                  <Text variant="bodyLarge" tone="danger" weight="bold">
+                    Not secure: your password would be sent unencrypted
+                  </Text>
+                </View>
+                <Text variant="body" tone="muted" style={{ marginTop: u(8), maxWidth: u(820) }}>
+                  {`${displayHost(status.url)} does not use https: anyone on the network between this TV and the server could read your password and take over your account. Use an https:// address if the server has one, or choose Connect again to continue.`}
+                </Text>
+              </View>
             ) : (
               <Text variant="body" tone="subtle">
                 For a server at home you can also use its network address, like 192.168.1.20:8080.
@@ -75,7 +98,7 @@ export function ServerAddressScreen() {
             )}
           </View>
           <Button
-            label={status.kind === 'checking' ? 'Connecting…' : 'Connect'}
+            label={status.kind === 'checking' ? 'Connecting…' : status.kind === 'insecure' ? 'Connect anyway' : 'Connect'}
             icon={PlugZap}
             variant="primary"
             size="lg"
@@ -119,6 +142,7 @@ const styles = StyleSheet.create({
   },
   intro: { flex: 1 },
   message: { marginTop: u(16), minHeight: u(40) },
+  warningTitle: { flexDirection: 'row', alignItems: 'center', gap: u(12) },
   keyboard: {
     padding: u(32),
     borderRadius: u(24),

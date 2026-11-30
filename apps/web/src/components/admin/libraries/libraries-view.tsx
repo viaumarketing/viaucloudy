@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Badge, Button, EmptyState, ErrorState, Skeleton, useToast } from '@/components/ui';
+import { useBrandName } from '@/lib/brand';
 import { cn } from '@/lib/cn';
 import { describeError } from '@/lib/errors';
 import { routes } from '@/lib/routes';
@@ -26,6 +27,7 @@ import { MediaFilesTable } from './media-files-table';
 /** Admin → Libraries: every library with counts and live scan status, Add library, Scan all, unmatched files. */
 export function LibrariesView() {
   const libraries = useLibraries();
+  const brandName = useBrandName();
   const scanAll = useScanAllLibraries();
   const { success, error } = useToast();
   const pathname = usePathname();
@@ -58,7 +60,7 @@ export function LibrariesView() {
   return (
     <AdminPage
       title="Libraries"
-      description="The movie and TV folders ViauCloudy scans. New files are picked up automatically when Watch for changes is on."
+      description={`The movie and TV folders ${brandName} scans. New files are picked up automatically when Watch for changes is on.`}
       actions={
         <>
           <Button
@@ -94,7 +96,7 @@ export function LibrariesView() {
           <EmptyState
             icon={<Folder aria-hidden="true" />}
             title="No libraries yet"
-            description="Add a library for your movies and one for your TV shows. Inside ViauCloudy your NAS media folder is /media."
+            description={`Add a library for your movies and one for your TV shows. Inside ${brandName} your NAS media folder is /media.`}
             action={
               <Button leftIcon={<Plus aria-hidden="true" />} onClick={() => setDialog({ library: null })}>
                 Add library

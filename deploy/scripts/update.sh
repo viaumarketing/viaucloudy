@@ -121,5 +121,6 @@ if ((prune)) && ((${#old_images[@]})); then
   done
 fi
 
+warn_docker_trusted_proxies
 log "Update finished:"
 docker ps --filter "label=com.docker.compose.project=$PROJECT" --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'

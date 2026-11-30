@@ -155,8 +155,9 @@ Only for models with an Intel processor ([step 1](#1-check-your-model)).
 5. **Test it:** play a movie, choose a lower quality in the player (for example 720p), and open
    **Admin → Now playing**. It should show the stream as a transcode with hardware acceleration `vaapi`.
 
-You added the lines to `docker-compose.yml` yourself, so keep a note of them. `update.sh` never changes
-this file. Running the installer again replaces it, keeping your version as `docker-compose.yml.bak`.
+You added the lines to `docker-compose.yml` yourself, so keep a note of them (also the `8091` line from
+[step 8](#8-access-from-the-internet), if you use it). `update.sh` never changes this file. Running the installer
+again replaces it, keeping your version as `docker-compose.yml.bak`.
 
 ## 7. Backups and updates
 
@@ -210,13 +211,26 @@ All options are explained in [remote-access.md](remote-access.md). Synology spec
      Encrypt**, domain `watch.example.com`.
   3. **Control Panel → Login Portal → Advanced → Reverse Proxy → Create**:
      Source: protocol **HTTPS**, hostname `watch.example.com`, port **443**. Destination: protocol **HTTP**,
-     hostname `localhost`, port **8080**. On the **Advanced Settings** tab set **Proxy read timeout** to `300`
+     hostname `127.0.0.1`, port **8091**. On the **Advanced Settings** tab set **Proxy read timeout** to `300`
      seconds (the first piece of a converted 4K video can take a while). Save.
   4. **Control Panel → Security → Certificate → Settings**: choose the new certificate for `watch.example.com`.
-  5. In `.env`: `PUBLIC_URL=https://watch.example.com` and `TRUSTED_PROXIES=172.16.0.0/12` (so ViauCloudy sees
-     each visitor's own address; only if your home network does not use `172.16.x`–`172.31.x` addresses).
-     Apply with **Action → Build**.
-  6. **Protect DSM itself**: with 80 and 443 forwarded, the internet may also reach DSM's sign-in page. Turn on
+  5. **Open the entrance for DSM's proxy.** Port 8091 is where ViauCloudy accepts the visitor address DSM passes
+     on, so the sign-in attempt limit counts each visitor separately. It listens only on the NAS's own
+     `127.0.0.1`, never on the network. Like the Quick Sync lines in [step 6](#6-hardware-transcoding-intel-quick-sync),
+     add it to `docker-compose.yml` (Container Manager skips the add-on files): **Action → Stop**, open the YAML
+     editor or the file, and in the `caddy:` section add one line below `      - "${HTTP_PORT:-8080}:8080"`,
+     indented exactly like it:
+
+     ```yaml
+         ports:
+           - "${HTTP_PORT:-8080}:8080"
+           - "127.0.0.1:8091:8091"
+     ```
+
+  6. In `.env`: `PUBLIC_URL=https://watch.example.com`. Leave `TRUSTED_PROXIES` empty. If an earlier version of
+     this guide made you add `TRUSTED_PROXIES=172.16.0.0/12`, delete that line: it also trusted visitors that
+     Docker forwards over IPv6, who could then fake their address. Apply with **Action → Build**.
+  7. **Protect DSM itself**: with 80 and 443 forwarded, the internet may also reach DSM's sign-in page. Turn on
      **Control Panel → Security → Protection → Auto Block**, and 2-factor authentication for every administrator
      (**Personal → Security → Sign-in Method**). Never forward 5000/5001.
 

@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import type { AudioStreamInfo, SubtitleStreamInfo } from '../../db/schema';
+import { SAFE_INPUT_ARGS } from '../../lib/media-input';
 import { normalizeLanguageTag } from './languages';
 
 /** Media facts stored on `media_files` (subset of ffprobe's output). */
@@ -203,9 +204,10 @@ export class FfprobeProber implements Prober {
 
   probe(file: string): Promise<ProbeResult> {
     // Paths are always absolute (start with "/"), so they can never be mistaken for ffprobe options or URLs.
-    // `-protocol_whitelist file`: a downloaded file that is really a playlist/reference file (HLS, mov drefs …)
-    // must not make ffprobe open network URLs (SSRF) — local files are all a library scan ever needs.
-    const args = ['-v', 'error', '-hide_banner', '-protocol_whitelist', 'file', '-show_format', '-show_streams', '-of', 'json', file];
+    // A downloaded file that is really a manifest or reference file (DASH, HLS, concat script, mov drefs …) must
+    // not make ffprobe open network URLs (SSRF). `-protocol_whitelist file` alone is not enough — the dash demuxer
+    // opens its fragments outside it — so only the demuxers of real video files are allowed (SAFE_INPUT_ARGS).
+    const args = ['-v', 'error', '-hide_banner', ...SAFE_INPUT_ARGS, '-show_format', '-show_streams', '-of', 'json', file];
     return new Promise((resolve, reject) => {
       execFile(
         this.bin,

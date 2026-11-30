@@ -1,4 +1,12 @@
-import { useApi, useProfiles, useSelectProfile, useSession, useSignOut, type SelectProfileResult } from '@viaucloudy/app-core';
+import {
+  rateLimitMessage,
+  useApi,
+  useProfiles,
+  useSelectProfile,
+  useSession,
+  useSignOut,
+  type SelectProfileResult,
+} from '@viaucloudy/app-core';
 import type { Profile } from '@viaucloudy/contracts';
 import { Lock, LogOut, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
@@ -112,7 +120,7 @@ export function ProfilesScreen() {
 
 function failureMessage(result: Extract<SelectProfileResult, { ok: false }>): string {
   return result.reason === 'rate_limited'
-    ? 'Too many tries. Wait a minute, then try again.'
+    ? (rateLimitMessage(result.error, 'Too many tries. Wait a minute, then try again.') ?? 'Too many tries. Wait a minute, then try again.')
     : 'That PIN isn’t right.';
 }
 

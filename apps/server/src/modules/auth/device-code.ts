@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull, lt, or } from 'drizzle-orm';
+import { and, eq, exists, gt, isNull, lt, or } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import {
   AuthTokens,
@@ -14,10 +14,10 @@ import {
   OkResponse,
   Platform,
 } from '@viaucloudy/contracts';
-import { deviceCodes, users } from '../../db/schema';
+import { deviceCodes, sessions, users } from '../../db/schema';
 import { humanCode, normalizeHumanCode, randomToken, sha256 } from '../../lib/crypto';
 import { AppError, errors } from '../../lib/errors';
-import { isKidsSession, kidsProfileForbidden } from '../profiles/service';
+import { isRestrictedSession, restrictedProfileForbidden } from '../profiles/service';
 import { buildAuthTokens, clientContext, createSession } from './sessions';
 import { isUniqueViolation } from './util';
 
@@ -42,12 +42,15 @@ const deviceCodeRoutes: FastifyPluginAsyncZod = async (app) => {
   const limits = app.config.authRateLimits;
 
   /**
-   * A code the signed-in user may still look at / act on (not expired, consumed, denied or taken). A kids-profile
-   * session may not sign in other devices: the new session would start without a profile and so escape the PIN
-   * locks on the grown-ups' profiles.
+   * A code the signed-in user may still look at / act on (not expired, consumed, denied or taken). A restricted
+   * (kids or teen) profile session may not sign in other devices: the new session would start without a profile
+   * and so escape the restrictions and the PIN locks on the grown-ups' profiles.
    */
-  async function findActionableCode(userCodeInput: string, auth: { userId: string; profileId: string | null }) {
-    if (await isKidsSession(app.db, auth)) throw kidsProfileForbidden('Signing in other devices');
+  async function findActionableCode(
+    userCodeInput: string,
+    auth: { userId: string; profileId: string | null; sessionId: string },
+  ) {
+    if (await isRestrictedSession(app.db, auth)) throw restrictedProfileForbidden('Signing in other devices');
     const userId = auth.userId;
     const userCode = normalizeHumanCode(userCodeInput);
     const [code] = await app.db
@@ -136,10 +139,11 @@ const deviceCodeRoutes: FastifyPluginAsyncZod = async (app) => {
       const approvedBy = code.approvedByUserId;
       const result = await app.db.transaction(async (tx) => {
         // Exactly-once hand-out: only the poll that flips consumedAt receives tokens.
+        // Re-checks the denial too: a sign-out of the approving account may have voided the approval since the read.
         const [claimed] = await tx
           .update(deviceCodes)
           .set({ consumedAt: now })
-          .where(and(eq(deviceCodes.id, code.id), isNull(deviceCodes.consumedAt)))
+          .where(and(eq(deviceCodes.id, code.id), isNull(deviceCodes.consumedAt), isNull(deviceCodes.deniedAt)))
           .returning({ id: deviceCodes.id });
         if (!claimed) throw expired();
         const [user] = await tx.select().from(users).where(eq(users.id, approvedBy)).limit(1);
@@ -216,10 +220,18 @@ const deviceCodeRoutes: FastifyPluginAsyncZod = async (app) => {
         isNull(deviceCodes.deniedAt),
         or(isNull(deviceCodes.approvedByUserId), eq(deviceCodes.approvedByUserId, auth.userId)),
       );
+      // The approving session must still be live when the approval is written: a sign-out racing this request
+      // either commits first (no approval) or denies the approval right after (denyPendingDeviceCodes).
+      const sessionLive = exists(
+        app.db
+          .select({ id: sessions.id })
+          .from(sessions)
+          .where(and(eq(sessions.id, auth.sessionId), eq(sessions.userId, auth.userId), isNull(sessions.revokedAt))),
+      );
       const [updated] = await app.db
         .update(deviceCodes)
         .set(request.body.approve ? { approvedByUserId: auth.userId, approvedAt: now } : { deniedAt: now })
-        .where(stillOpen)
+        .where(request.body.approve ? and(stillOpen, sessionLive) : stillOpen)
         .returning({ id: deviceCodes.id });
       if (!updated) throw errors.notFound('Sign-in code');
 

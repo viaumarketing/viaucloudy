@@ -157,16 +157,32 @@ On Synology you can also use DSM's own reverse proxy and certificate instead:
 ## Another reverse proxy in front
 
 If Nginx Proxy Manager, Traefik, the Synology/QNAP reverse proxy or your router's proxy should stay the front
-door, point it at `http://NAS-IP:8080` (no special buffering or WebSocket settings needed; allow long read
-timeouts, 300 seconds or more). Then tell Caddy which address that proxy connects from, so ViauCloudy sees each
-visitor's own address. In `.env`:
+door, ViauCloudy must be able to tell that proxy's connections apart, so it sees each visitor's own address (the
+sign-in attempt limit counts per address). No special buffering or WebSocket settings are needed; allow long read
+timeouts in the proxy (300 seconds or more). Set `PUBLIC_URL` to the proxy's public address. Then, depending on
+where the proxy runs:
 
-- a proxy on another machine: `TRUSTED_PROXIES=192.168.1.5` (its IP address, several separated by spaces);
-- a proxy running on the NAS itself: `TRUSTED_PROXIES=172.16.0.0/12` (Docker's internal network; only if your
-  home network does not use `172.16.x`–`172.31.x` addresses).
+- **On the NAS itself** (Synology **Login Portal → Reverse Proxy**, QNAP's reverse proxy, a proxy container with
+  host networking): switch on the add-on `docker-compose.nas-proxy.yml` (in `.env`:
+  `COMPOSE_FILE=docker-compose.yml:docker-compose.nas-proxy.yml`, plus your other add-ons; NAS apps: its line in
+  the project file; Synology: [synology.md](synology.md#8-access-from-the-internet)) and run
+  `sudo docker compose up -d`. Point the proxy at **`http://127.0.0.1:8091`**. Port 8091 listens only on the
+  NAS's own `127.0.0.1` (`NAS_PROXY_PORT` in `.env` changes the number), so nobody on the network can reach it.
+  `TRUSTED_PROXIES` stays empty.
+- **In a Docker container on the NAS** (Nginx Proxy Manager, Traefik on a bridge network): connect the proxy's
+  container to ViauCloudy's network, for example
+  `sudo docker network connect viaucloudy_frontend <proxy-container>` (or add the network `viaucloudy_frontend` as
+  `external: true` to the proxy's compose file; `sudo docker network ls` shows its name if your NAS app named the
+  project differently), and point it at **`http://caddy:8091`**. No add-on needed, `TRUSTED_PROXIES` stays empty.
+- **On another machine** (router, second server): point it at `http://NAS-IP:8080` and put that machine's IP
+  address in `.env`: `TRUSTED_PROXIES=192.168.1.5` (several separated by spaces).
 
-Never list your whole home network: anyone in it could then pretend to be someone else and get around the
-sign-in attempt limit. Set `PUBLIC_URL` to the proxy's public address.
+Never list your whole home network in `TRUSTED_PROXIES`, and never `172.16.0.0/12` or another Docker address
+range: Docker hands some visitors of port 8080 (those on IPv6, or on the NAS itself) to Caddy from its own network,
+so they could pretend to be someone else and get around the sign-in attempt limit. Older instructions suggested
+`TRUSTED_PROXIES=172.16.0.0/12` for a proxy on the NAS: remove that line and use port 8091 as described above
+(`update.sh` and the installer warn while it is set). If your home network itself uses `172.16.x`–`172.31.x`
+addresses, port 8091 cannot tell visitors from that network apart from Docker's own; such networks are rare.
 
 ## PUBLIC_URL, TRUST_PROXY and TRUSTED_PROXIES
 
@@ -176,12 +192,13 @@ sign-in attempt limit. Set `PUBLIC_URL` to the proxy's public address.
 - **`TRUST_PROXY`**: already set in `docker-compose.yml`, so the media server uses the visitor address that
   Caddy passes on. This is safe because only Caddy can reach the media server and Caddy always replaces that
   address with the one it checked itself. You do not need to change it.
-- **`TRUSTED_PROXIES`**: which proxies *in front of Caddy* may report the visitor's address on port 8080 / the
-  HTTPS port. Leave it empty unless you use [another reverse proxy](#another-reverse-proxy-in-front). Cloudflare
-  Tunnel (through `caddy:8090`) and Tailscale need nothing here.
+- **`TRUSTED_PROXIES`**: which proxies *on another machine* may report the visitor's address on port 8080 / the
+  HTTPS port. Leave it empty unless you use [such a proxy](#another-reverse-proxy-in-front). Cloudflare Tunnel
+  (through `caddy:8090`), a reverse proxy on the NAS (through port 8091) and Tailscale need nothing here.
 
 **Sign-in says "too many attempts" for everyone?** All visitors arrive from one address: the tunnel points to
-`caddy:8080` instead of `caddy:8090`, or another proxy is missing from `TRUSTED_PROXIES`. With neither, run
+`caddy:8080` instead of `caddy:8090`, a proxy on the NAS uses port 8080 instead of 8091, or a proxy on another
+machine is missing from `TRUSTED_PROXIES`. With none of these, run
 `sudo docker compose logs server | grep remoteAddress`: when every request shows a `172.x.0.1` address, Docker's
 userland proxy hands Caddy the connections instead of the visitors' own addresses (typical for visitors on IPv6).
 Set `"userland-proxy": false` in Docker's `daemon.json` (usually `/etc/docker/daemon.json`) and restart Docker,

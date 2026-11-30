@@ -27,6 +27,11 @@ export interface GatewaySubscription {
   canceledAt: Date | null;
   trialEnd: Date | null;
   metadata: Record<string, string>;
+  /**
+   * A price change is waiting for its invoice to be paid (`pending_update`, see `updateSubscription`): the
+   * subscription still has the old price until then, and Stripe drops the change if it is not paid in time.
+   */
+  pendingUpdate: boolean;
 }
 
 export interface GatewayInvoice {
@@ -64,8 +69,12 @@ export interface StripeGateway {
   /** Null when the subscription does not exist (deleted test data, wrong account). */
   retrieveSubscription(id: string): Promise<GatewaySubscription | null>;
   /**
-   * Swap the price of the (single) subscription item with proration and/or toggle cancel_at_period_end.
+   * Swap the price of the (single) subscription item and/or toggle cancel_at_period_end.
    * `cancelAtPeriodEnd: false` also clears a cancellation scheduled through `cancel_at`.
+   *
+   * A price change is **paid first**: the proration is invoiced and charged at once, and when that payment does
+   * not succeed Stripe keeps the change pending (`pendingUpdate: true`, old price still in place) instead of
+   * applying it. `metadata` is only written once the change is applied.
    */
   updateSubscription(
     id: string,
@@ -73,6 +82,12 @@ export interface StripeGateway {
   ): Promise<GatewaySubscription>;
   /** Cancel immediately. Already-ended subscriptions are returned as-is; null when it does not exist. */
   cancelSubscriptionNow(id: string): Promise<GatewaySubscription | null>;
+  /**
+   * Stripe's fingerprint of the payment method that pays for a subscription (the card, or bank account, entered
+   * in Checkout): the same card has the same fingerprint in every customer. Null when there is none (yet), or
+   * the method has no fingerprint (e.g. wallets without an underlying card).
+   */
+  paymentMethodFingerprint(subscriptionId: string): Promise<string | null>;
   /** Newest first. */
   listInvoices(customerId: string, opts?: { limit?: number }): Promise<GatewayInvoice[]>;
   createProduct(input: { name: string; description?: string | null; metadata: Record<string, string> }): Promise<{ id: string }>;
@@ -135,7 +150,15 @@ export function normalizeSubscription(raw: Stripe.Subscription): GatewaySubscrip
     canceledAt: fromUnix(raw.canceled_at),
     trialEnd: fromUnix(raw.trial_end),
     metadata,
+    pendingUpdate: raw.pending_update != null,
   };
+}
+
+/** The fingerprint of a (possibly expanded) PaymentMethod, whatever its type (`card.fingerprint`, `sepa_debit.fingerprint` …). */
+export function paymentMethodFingerprintOf(pm: string | Stripe.PaymentMethod | null | undefined): string | null {
+  if (!pm || typeof pm === 'string') return null;
+  const details = (pm as unknown as Record<string, unknown>)[pm.type] as { fingerprint?: unknown } | null | undefined;
+  return typeof details?.fingerprint === 'string' && details.fingerprint ? details.fingerprint : null;
 }
 
 /** Legacy API versions had `invoice.subscription`; newer ones `invoice.parent.subscription_details.subscription`. */

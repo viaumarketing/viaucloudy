@@ -1,5 +1,8 @@
 import path from 'node:path';
+import { SAFE_INPUT_ARGS } from '../../lib/media-input';
 import type { AudioPlan, HlsSegmentFormat, VideoPlan } from './decision';
+
+export { isSafeContainer, SAFE_DEMUXERS, SAFE_INPUT_ARGS } from '../../lib/media-input';
 
 /**
  * Pure ffmpeg argument builders for the HLS pipelines. Everything here is deterministic and unit-tested;
@@ -61,12 +64,12 @@ const COMMON_PREFIX = ['-hide_banner', '-nostdin', '-loglevel', 'error', '-nosta
 
 /** Seeks for a (re)start at `startSec`: accurate input seek, or pre-roll + output seek for unindexed containers. */
 function seekArgs(startSec: number, container: string, input: string): string[] {
-  if (startSec <= 0) return ['-i', fileInput(input)];
+  if (startSec <= 0) return [...SAFE_INPUT_ARGS, '-i', fileInput(input)];
   if (UNINDEXED_CONTAINERS.has(container)) {
     const inSS = Math.max(0, startSec - PREROLL_SEC);
-    return [...(inSS > 0 ? ['-ss', fmt(inSS)] : []), '-i', fileInput(input), '-ss', fmt(startSec - inSS)];
+    return [...SAFE_INPUT_ARGS, ...(inSS > 0 ? ['-ss', fmt(inSS)] : []), '-i', fileInput(input), '-ss', fmt(startSec - inSS)];
   }
-  return ['-ss', fmt(startSec), '-i', fileInput(input)];
+  return [...SAFE_INPUT_ARGS, '-ss', fmt(startSec), '-i', fileInput(input)];
 }
 
 function audioArgs(audio: AudioPlan | null): { map: string[]; codec: string[] } {
@@ -364,10 +367,11 @@ export function buildRemuxArgs(spec: RemuxJobSpec): string[] {
   if (k > 0) {
     origin = startSec - REMUX_CUT_MARGIN_SEC;
     const inSS = Math.max(0, startSec - REMUX_PRESEEK_SEC);
+    args.push(...SAFE_INPUT_ARGS);
     if (inSS > 0) args.push('-ss', fmt(inSS));
     args.push('-i', fileInput(spec.input), '-ss', fmt(origin - inSS));
   } else {
-    args.push('-i', fileInput(spec.input));
+    args.push(...SAFE_INPUT_ARGS, '-i', fileInput(spec.input));
   }
   const audio = audioArgs(spec.audio);
   args.push('-map', '0:V:0', ...audio.map, '-sn', '-dn', '-map_metadata', '-1', '-map_chapters', '-1');
@@ -388,14 +392,14 @@ export function buildRemuxArgs(spec: RemuxJobSpec): string[] {
 
 /** Extract one embedded text subtitle stream as WebVTT. */
 export function buildSubtitleExtractArgs(input: string, streamIndex: number, output: string): string[] {
-  return ['-hide_banner', '-nostdin', '-loglevel', 'error', '-y', '-i', fileInput(input), '-map', `0:${streamIndex}`, '-c:s', 'webvtt', '-f', 'webvtt', output];
+  return ['-hide_banner', '-nostdin', '-loglevel', 'error', '-y', ...SAFE_INPUT_ARGS, '-i', fileInput(input), '-map', `0:${streamIndex}`, '-c:s', 'webvtt', '-f', 'webvtt', output];
 }
 
 /** Video keyframe timestamps (demux only, no decoding): csv lines `pts_time,flags`. */
 export function buildKeyframeProbeArgs(input: string): string[] {
-  return ['-v', 'error', '-select_streams', 'V:0', '-show_entries', 'packet=pts_time,dts_time,flags', '-of', 'csv=p=0', fileInput(input)];
+  return ['-v', 'error', ...SAFE_INPUT_ARGS, '-select_streams', 'V:0', '-show_entries', 'packet=pts_time,dts_time,flags', '-of', 'csv=p=0', fileInput(input)];
 }
 
 export function buildStartTimeProbeArgs(input: string): string[] {
-  return ['-v', 'error', '-show_entries', 'format=start_time,duration', '-of', 'json', fileInput(input)];
+  return ['-v', 'error', ...SAFE_INPUT_ARGS, '-show_entries', 'format=start_time,duration', '-of', 'json', fileInput(input)];
 }

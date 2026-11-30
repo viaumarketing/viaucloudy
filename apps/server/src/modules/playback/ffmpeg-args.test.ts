@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { AudioPlan, VideoPlan } from './decision';
 import {
+  buildKeyframeProbeArgs,
   buildRemuxArgs,
+  buildStartTimeProbeArgs,
   buildSubtitleExtractArgs,
   buildTranscodeArgs,
   buildVideoPipeline,
   INIT_SEGMENT_FILE,
+  isSafeContainer,
   outputCodec,
+  SAFE_INPUT_ARGS,
   segmentFileName,
   toneMapChain,
   TS_BASE_OFFSET_SEC,
@@ -305,7 +309,38 @@ describe('ffmpeg argument builders', () => {
 
   it('subtitle extraction maps one stream to WebVTT', () => {
     expect(buildSubtitleExtractArgs('/m/a.mkv', 3, '/t/out.vtt')).toEqual([
-      '-hide_banner', '-nostdin', '-loglevel', 'error', '-y', '-i', 'file:/m/a.mkv', '-map', '0:3', '-c:s', 'webvtt', '-f', 'webvtt', '/t/out.vtt',
+      '-hide_banner', '-nostdin', '-loglevel', 'error', '-y', ...SAFE_INPUT_ARGS, '-i', 'file:/m/a.mkv', '-map', '0:3', '-c:s', 'webvtt', '-f', 'webvtt', '/t/out.vtt',
     ]);
+  });
+
+  it('every builder restricts how the media input may be opened (media-2: no manifests, no network)', () => {
+    expect(SAFE_INPUT_ARGS).toEqual(['-protocol_whitelist', 'file', '-format_whitelist', 'matroska,mov,avi,mpegts,asf,flv,mpeg,mpegvideo,ogg']);
+    const guarded = (args: string[], input = 'file:/m/a.mkv') => {
+      const at = args.indexOf(input);
+      expect(at, 'input present').toBeGreaterThan(0);
+      const before = args.slice(0, at);
+      const p = before.lastIndexOf('-protocol_whitelist');
+      const f = before.lastIndexOf('-format_whitelist');
+      expect(p, args.join(' ')).toBeGreaterThanOrEqual(0);
+      expect(f, args.join(' ')).toBeGreaterThanOrEqual(0);
+      expect(before[p + 1]).toBe('file');
+      expect(before[f + 1]).toBe(SAFE_INPUT_ARGS[3]);
+    };
+    const starts = [0, 6.214, 12.5, 18.208];
+    const input = 'file:/media/movies/A: B.mkv';
+    guarded(buildTranscodeArgs(spec()).args, input);
+    guarded(buildTranscodeArgs(spec({ startSegment: 3 })).args, input);
+    guarded(buildTranscodeArgs(spec({ startSegment: 30, sourceContainer: 'ts' })).args, input);
+    guarded(buildTranscodeArgs(spec({ hwAccel: 'vaapi' })).args, input);
+    guarded(buildRemuxArgs({ input: '/m/a.mkv', outputDir: '/t/j1', startSegment: 0, segmentStarts: starts, audio, listFile: 'l.csv' }));
+    guarded(buildRemuxArgs({ input: '/m/a.mkv', outputDir: '/t/j1', startSegment: 2, segmentStarts: starts, audio, listFile: 'l.csv' }));
+    guarded(buildSubtitleExtractArgs('/m/a.mkv', 3, '/t/out.vtt'));
+    guarded(buildKeyframeProbeArgs('/m/a.mkv'));
+    guarded(buildStartTimeProbeArgs('/m/a.mkv'));
+  });
+
+  it('knows which stored containers are real video files', () => {
+    for (const ok of ['matroska,webm', 'mov,mp4,m4a,3gp,3g2,mj2', 'mpegts', 'avi', 'asf', 'mpeg', 'ogg', 'flv', null]) expect(isSafeContainer(ok), String(ok)).toBe(true);
+    for (const bad of ['dash', 'hls', 'concat', 'image2', 'tty']) expect(isSafeContainer(bad), bad).toBe(false);
   });
 });

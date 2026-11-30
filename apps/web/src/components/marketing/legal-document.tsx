@@ -85,7 +85,7 @@ export function LegalDocument({ kind }: { kind: LegalKind }) {
 }
 
 function NotPublished({ kind }: { kind: LegalKind }) {
-  const { isStaff, isKidsProfile } = useSession();
+  const { isStaff, isRestrictedProfile } = useSession();
   const operator = useOperatorName();
   const what = LEGAL_TITLES[kind].toLowerCase();
   return (
@@ -100,7 +100,7 @@ function NotPublished({ kind }: { kind: LegalKind }) {
           </>
         }
         action={
-          isStaff && !isKidsProfile ? (
+          isStaff && !isRestrictedProfile ? (
             <Button asChild variant="secondary">
               <Link href={`${routes.adminSettings}#legal`}>
                 <Settings aria-hidden="true" />

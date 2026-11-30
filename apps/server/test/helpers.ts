@@ -10,6 +10,8 @@ import { createDb, type DbHandle } from '../src/db/client';
 import { devices, plans, profiles, sessions, subscriptions, users } from '../src/db/schema';
 import { randomToken, sha256 } from '../src/lib/crypto';
 import { hashPassword } from '../src/lib/passwords';
+import { settlePasswordResetWork } from '../src/modules/auth/password';
+import { authThrottles } from '../src/modules/auth/throttle';
 import type { InlineJobQueue } from '../src/services/jobs';
 
 /**
@@ -96,6 +98,8 @@ export async function createTestContext(opts: { config?: Partial<AppConfig> } = 
     config,
     jobs,
     async reset() {
+      // Detached work of an earlier test (password-reset mails) must not race the truncation below.
+      await settlePasswordResetWork(app);
       const rows = await db.execute<{ tablename: string }>(
         sql`select tablename from pg_tables where schemaname = 'public'`,
       );
@@ -103,6 +107,7 @@ export async function createTestContext(opts: { config?: Partial<AppConfig> } = 
       if (tables) await db.execute(sql.raw(`TRUNCATE ${tables} RESTART IDENTITY CASCADE`));
       app.services.entitlements.invalidate();
       app.invalidateSessionCache();
+      authThrottles(app).clear();
       await app.services.settings.load();
     },
     async close() {

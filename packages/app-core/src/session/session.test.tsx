@@ -455,9 +455,11 @@ describe('profile selection', () => {
       ok: false,
       reason: 'invalid_pin',
     });
-    await expect(session.selectProfile(IDS.kids, { pin: '0001' })).resolves.toEqual({
+    // A 429 also carries the API error: its message says which limit (and the wait, see rateLimitMessage).
+    await expect(session.selectProfile(IDS.kids, { pin: '0001' })).resolves.toMatchObject({
       ok: false,
       reason: 'rate_limited',
+      error: { status: 429, code: 'rate_limited' },
     });
     expect(server.callsTo('POST', '/auth/profile').map((c) => c.body)).toEqual([
       { profileId: IDS.kids },
@@ -618,6 +620,22 @@ describe('derived helpers', () => {
 
     expect(deriveSession({ status: 'signedIn', me: makeMe({ profile: kidsProfile() }) }).isKidsProfile).toBe(
       true,
+    );
+    // Restricted = kids, or any profile below 18+ (a teen's 13+); an account-level session is not.
+    expect(
+      deriveSession({ status: 'signedIn', me: makeMe({ profile: kidsProfile() }) }).isRestrictedProfile,
+    ).toBe(true);
+    const teen = { ...kidsProfile(), isKids: false, maturityLevel: 13 as const };
+    expect(deriveSession({ status: 'signedIn', me: makeMe({ profile: teen }) })).toMatchObject({
+      isKidsProfile: false,
+      isRestrictedProfile: true,
+    });
+    const grownUp = { ...kidsProfile(), isKids: false, maturityLevel: 18 as const };
+    expect(deriveSession({ status: 'signedIn', me: makeMe({ profile: grownUp }) }).isRestrictedProfile).toBe(
+      false,
+    );
+    expect(deriveSession({ status: 'signedIn', me: makeMe({ profile: null }) }).isRestrictedProfile).toBe(
+      false,
     );
     expect(deriveSession({ status: 'signedOut', reason: 'initial' })).toMatchObject({
       isSignedIn: false,

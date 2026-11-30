@@ -178,7 +178,13 @@ describe('display helpers', () => {
 
   it('explains sign-in failures', () => {
     expect(signInErrorMessage(new ApiError(401, 'invalid_credentials', 'x'))).toMatch(/don’t match/);
-    expect(signInErrorMessage(new ApiError(429, 'rate_limited', 'x'))).toMatch(/Too many/);
+    expect(signInErrorMessage(new ApiError(429, 'rate_limited', 'HTTP 429'))).toMatch(/Too many attempts/);
+    // The server's reason, with the wait from Retry-After.
+    expect(
+      signInErrorMessage(
+        new ApiError(429, 'rate_limited', 'Too many failed sign-in attempts. Try again later.', { retryAfterSeconds: 300 }),
+      ),
+    ).toBe('Too many failed sign-in attempts. Try again in 5 minutes.');
     expect(signInErrorMessage(new TypeError('Failed to fetch'))).toMatch(/Can’t reach/);
   });
 

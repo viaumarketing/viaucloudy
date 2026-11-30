@@ -17,15 +17,42 @@ both apps identical; align native modules with the installed Expo's `bundledNati
 (`npx expo install --check` in the app folder). The Samsung / LG app is a Vite + React web app (see
 [Samsung Tizen & LG webOS app](#samsung-tizen--lg-webos-app-appstv-web)).
 
+## Shared rules of the apps
+
+- **Server address: https, plain http only at home.** An address typed without a scheme is tried with
+  `https://` only — except for a host on the home network, where `http://` is tried next (a NAS without a
+  certificate): private, loopback, link-local and CGNAT/Tailscale IPv4 (`10/8`, `172.16/12`, `192.168/16`,
+  `127/8`, `169.254/16`, `100.64/10`), IPv6 loopback / unique-local / link-local, single-label names (`nas`) and
+  `.local`, `.lan`, `.home.arpa`, `.internal`, `.localhost` (`isLocalNetworkHost` in each app's
+  `src/lib/serverAddress.ts`). A public name never falls back to http on its own: someone on the network path could
+  otherwise block https and collect the password over http. An explicit `http://` address on a public name still
+  works, after a "Not secure: your password would be sent unencrypted" step (the viewer chooses Connect again),
+  and the sign-in screens and Settings then show a **Not secure** badge. `.ts.net` names count as public (use the
+  `100.x` address, or https, which Tailscale provides for them).
+- **Sessions are kept per exact server URL, scheme included** (`serverStorageKey`: `https_watch.example.com`), so a
+  session issued over https is never sent to `http://` of the same host. Sessions stored by older versions under the
+  scheme-less key move over once for an https server (`withLegacyTokenStorage` from app-core); an http server never
+  inherits them, so viewers of an `http://` server sign in once more after updating.
+- **Restricted profiles** (kids, or below 18+ such as a teen's 13+) are for watching: the server refuses profile
+  management, TV-code approval and billing changes from them (403). The apps offer none of these (profiles,
+  memberships and devices are managed on the website, which hides them for restricted profiles too).
+- **"Who's watching?" again** when a profile route answers 403 `profile_required` — a PIN was set on the profile
+  from another device, which clears its selection on every other device (`bindProfileRequired` and
+  `leaveProfileOnProfileRequired` from app-core, for the catalog and the player).
+- **Rate limits** (429 `rate_limited`): sign-in and PIN screens show the server's message — which limit, e.g. the
+  daily PIN cap and how to reset the PIN — with the wait from `Retry-After` ("Try again in 12 minutes";
+  `withRetryAfterDetails` + `rateLimitMessage` from app-core). The Samsung / LG apps run cross-origin and only see
+  the wait when the server exposes the header to them.
+
 ## Phone & tablet app (`apps/mobile`)
 
 ### What it does
 
 - **Server address.** A build with a server baked in (`EXPO_PUBLIC_SERVER_URL`) goes straight to sign-in.
   Otherwise the first launch asks for the server address (`watch.example.com`, `192.168.1.20:8080`, a pasted web
-  page or `/api/v1` URL), checks it with `GET /api/v1/system/info` (https first, then http for addresses without a
-  scheme) and remembers it. "Change server" on the sign-in screen and in Settings switches servers; sessions are
-  stored per server.
+  page or `/api/v1` URL), checks it with `GET /api/v1/system/info` (https; http as well only for a home-network
+  address, see [Shared rules](#shared-rules-of-the-apps)) and remembers it. "Change server" on the sign-in screen
+  and in Settings switches servers; sessions are stored per server URL.
 - **Sign in** with email and password. "Forgot password?" opens the web app's `/forgot-password` page in the
   in-app browser. There is no sign-up and no purchase flow (see [Store rules](#store-rules-reader-app)).
 - **No membership.** A signed-in account without an active subscription sees a neutral "Your account has no
@@ -139,7 +166,7 @@ Everything that names or colours the app comes from `brands/$APP_BRAND/` (defaul
    | `colors` | `background` (splash + app), `primary`, `primaryFill` (fills behind white labels: keep ≥ 4.5:1 with white), `secondary` (gradient), `adaptiveIconBackground` |
    | `assets` | Paths, relative to the brand folder: `icon` (1024 × 1024 PNG, no transparency), `adaptiveForeground` / `adaptiveBackground` / `adaptiveMonochrome` (1024 × 1024, logo inside the central 66 %), `splash` (square, transparent), `favicon` (web) |
    | `server.url` | Optional server to bake in (`EXPO_PUBLIC_SERVER_URL` overrides it); null asks on first launch |
-   | `server.allowCleartextHttp` | Android: allow `http://` servers (a NAS on the home network). Set false for an https-only build |
+   | `server.allowCleartextHttp` | Android: allow `http://` servers (a NAS on the home network). Set false for an https-only build (recommended for a brand whose server is only reached over the internet) |
    | `links.support` | Optional help page shown in About (never a purchase page) |
 
 3. Put the in-app logo PNGs in the brand folder and point `index.ts` at them (`logo` horizontal, for dark
@@ -226,7 +253,9 @@ remote (D-pad, Select, Back / Menu, Play-Pause). It is designed at 1920 × 1080 
 
 - **First launch** without a server baked into the build: "Connect to your server", typed with the on-screen
   keyboard (`https://`, `.local`, `:8080` shortcut keys). The address is checked against `GET /system/info`
-  (https first, then http for a NAS on the home network).
+  (https; http as well only for a home-network address such as a NAS, see
+  [Shared rules](#shared-rules-of-the-apps)). An explicit `http://` address on a public name asks first and then
+  shows a **Not secure** badge on the sign-in screens and in Settings → This TV.
 - **Sign in with a code** (default): the activation address (`activationUrl` from `/system/info`, i.e.
   `PUBLIC_URL/activate`), the code in large tiles and a QR code of `verificationUrlComplete` (opens the page with
   the code filled in). `DeviceCodeSignIn` (app-core) polls at the server's interval and backs off on `slow_down`;
@@ -419,7 +448,8 @@ eas submit --profile production --platform android      # Google Play, internal 
 
 ### Sessions and secure storage
 
-The refresh token (90-day sliding session for TV platforms) is stored per server with expo-secure-store: the
+The refresh token (90-day sliding session for TV platforms) is stored per server URL (scheme included) with
+expo-secure-store: the
 tvOS keychain on Apple TV, the Android Keystore on Android TV / Fire TV. Some TV boxes ship a broken Keystore
 (`isAvailableAsync()` false, or key generation throwing): `src/lib/tokenStorage.ts` probes once and then falls
 back to the app's private AsyncStorage (still sandboxed to the app, not hardware-backed). The browser preview
@@ -462,8 +492,10 @@ a Vite + React web app operated entirely with the remote. Same screens and behav
 
 - **First launch** without a server baked into the build (`VITE_SERVER_URL`): "Connect to your server", typed with
   the on-screen keyboard (`https://`, `.local`, `:8080` keys) or a USB / Bluetooth keyboard, checked against
-  `GET /system/info` (https first, then http). "Change server" (sign-in screen, Settings → This TV) opens it again
-  with "Back to <server>" (Back returns there, still signed in); Back on the very first launch asks to leave the app.
+  `GET /system/info` (https; http as well only for a home-network address, see
+  [Shared rules](#shared-rules-of-the-apps)). "Change server" (sign-in screen, Settings → This TV) opens it again
+  with "Back to <server>" (Back returns there, still signed in: the session stays stored under that exact server URL
+  and is never sent to another address); Back on the very first launch asks to leave the app.
 - **Sign in with a code** (activation address, the code in large tiles, a QR code of `verificationUrlComplete`;
   expired codes are replaced three times, then "Get a new code"; declined codes say so) or **with email** (on-screen
   keyboard with a password layer, show / hide password).
@@ -548,7 +580,8 @@ Installed TV apps load `index.html` from `file://` (the widget folder on Tizen, 
 
 - **The server URL is always absolute** — `VITE_SERVER_URL` at build time, or the first-run screen.
 - **Token mode**: there are no cookies for `file://` pages (webOS keeps none for packaged apps), so the refresh token
-  is kept in localStorage per server (`createLocalStorageTokenStorage`, key `viaucloudy.session.<server>`; Tizen and
+  is kept in localStorage per server URL (`createLocalStorageTokenStorage`, key `viaucloudy.session.<server>` with the
+  scheme in `<server>`, e.g. `viaucloudy.session.https_watch.example.com`; Tizen and
   webOS persist it per app) and the access token is sent as a bearer header. Sessions are the 90-day TV sessions
   (`platform: tizen | webos`); "Sign out of this TV" revokes it.
 - **CORS**: requests from the installed apps carry **`Origin: null`** (file:// documents have an opaque origin; some

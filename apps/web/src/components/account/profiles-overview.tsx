@@ -14,15 +14,19 @@ export function profileAllowance(max: number, entitled: boolean): string {
   return max > 0 ? ` Your plan allows ${max} ${max === 1 ? 'profile' : 'profiles'}.` : '';
 }
 
-/** The account's profiles with their parental controls; edit one in place or open "Who's watching?". */
+/**
+ * The account's profiles with their parental controls; edit one in place or open "Who's watching?". A restricted
+ * session (kids, or below 18+) may only personalise its own profile: the API refuses everything else (403).
+ */
 export function ProfilesOverview() {
   const session = useSession();
   const profiles = useProfiles();
   const [editor, setEditor] = useState<ProfileEditorTarget | null>(null);
-  const kids = session.isKidsProfile;
+  const restricted = session.isRestrictedProfile;
   const list = profiles.data ?? [];
   const max = session.me?.entitlements.maxProfiles ?? list.length;
-  const canAdd = !kids && list.length < max;
+  const canAdd = !restricted && list.length < max;
+  const canEdit = (profile: { id: string }) => !restricted || profile.id === session.profileId;
 
   return (
     <section aria-labelledby="profiles-title" className="grid gap-6">
@@ -44,17 +48,18 @@ export function ProfilesOverview() {
             </Button>
           )}
           <Button asChild size="sm" variant="outline">
-            <Link href={kids ? routes.profiles : routes.manageProfiles}>
+            <Link href={restricted ? routes.profiles : routes.manageProfiles}>
               <Users aria-hidden="true" />
-              {kids ? 'Switch profile' : 'Open profile manager'}
+              {restricted ? 'Switch profile' : 'Open profile manager'}
             </Link>
           </Button>
         </div>
       </div>
 
-      {kids && (
+      {restricted && (
         <Alert variant="info" title="Profile settings need a grown-up">
-          Switch to a grown-up’s profile to add profiles or change their ratings and locks.
+          Adding profiles and changing ratings and locks is not available on a restricted profile. Switch to an 18+
+          profile first. You can still change this profile’s name and picture.
         </Alert>
       )}
 
@@ -112,7 +117,7 @@ export function ProfilesOverview() {
                   )}
                 </p>
               </div>
-              {!kids && (
+              {canEdit(profile) && (
                 <Button
                   size="sm"
                   variant="secondary"
@@ -127,13 +132,12 @@ export function ProfilesOverview() {
         </ul>
       )}
 
-      {!kids && (
-        <ProfileEditorDialog
-          target={editor}
-          onOpenChange={(open) => !open && setEditor(null)}
-          canDelete={list.length > 1}
-        />
-      )}
+      <ProfileEditorDialog
+        target={editor}
+        onOpenChange={(open) => !open && setEditor(null)}
+        canDelete={list.length > 1}
+        restricted={restricted}
+      />
     </section>
   );
 }

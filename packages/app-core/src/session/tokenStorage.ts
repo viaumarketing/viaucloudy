@@ -92,6 +92,39 @@ export function createSecureStoreTokenStorage<Options = unknown>(
 }
 
 /**
+ * Moves a session that an older app version kept under another key (`legacy`) to `storage`, once: when `storage`
+ * holds no tokens, the legacy entry is copied over and removed. Saving and the rest go to `storage`; clearing
+ * (sign-out) clears both. With no `legacy` (null), `storage` is returned as is — e.g. an http server must never
+ * inherit a session that may have been issued over https (see the apps' `legacyServerStorageKey`).
+ */
+export function withLegacyTokenStorage(storage: TokenStorage, legacy: TokenStorage | null | undefined): TokenStorage {
+  if (!legacy) return storage;
+  const migrated: TokenStorage = {
+    async load() {
+      const current = await storage.load();
+      if (current) return current;
+      const old = await legacy.load().catch(() => null);
+      if (!old) return null;
+      try {
+        await storage.save(old);
+        await legacy.clear().catch(() => undefined);
+      } catch {
+        // Keep the legacy entry when the new one cannot be written (the next launch tries again).
+      }
+      return old;
+    },
+    save: (tokens) => storage.save(tokens),
+    async clear() {
+      await storage.clear();
+      await legacy.clear().catch(() => undefined);
+    },
+  };
+  if (storage.subscribe) migrated.subscribe = storage.subscribe.bind(storage);
+  if (storage.mayHaveSession) migrated.mayHaveSession = storage.mayHaveSession.bind(storage);
+  return migrated;
+}
+
+/**
  * The api-client `TokenStore` used by `createAppClient`: answers synchronously from memory and writes through
  * to a `TokenStorage`. The first `get()` waits for the persisted tokens to load. Writes are serialised so the
  * storage always ends up holding the newest tokens, even when a refresh and a profile switch overlap.

@@ -70,7 +70,7 @@ export function PlansView({ notice = null, next = null, preselect = null, autoCo
     ready
       ? planAction(plan, {
           signedIn,
-          isKidsProfile: session.isKidsProfile,
+          isRestrictedProfile: session.isRestrictedProfile,
           subscription: currentSubscription,
           billingEnabled,
         })
@@ -128,7 +128,7 @@ export function PlansView({ notice = null, next = null, preselect = null, autoCo
 
       <div className="mx-auto mt-8 grid max-w-3xl gap-3 empty:hidden">
         <NoticeBanner notice={notice} />
-        {signedIn && session.isKidsProfile && (
+        {signedIn && session.isRestrictedProfile && (
           <Alert
             variant="info"
             title="Plans are managed from a grown-up profile"
@@ -144,7 +144,7 @@ export function PlansView({ notice = null, next = null, preselect = null, autoCo
             Ask a grown-up to change the plan, or switch to their profile.
           </Alert>
         )}
-        {system.isSuccess && !billingEnabled && paidPlans && (!signedIn || !session.isKidsProfile) && (
+        {system.isSuccess && !billingEnabled && paidPlans && (!signedIn || !session.isRestrictedProfile) && (
           <PaymentsUnavailableBanner hasFreePlan={all.some(isFreePlan)} />
         )}
       </div>
@@ -213,13 +213,21 @@ export function PlansView({ notice = null, next = null, preselect = null, autoCo
         </section>
       )}
 
-      <ul className="mx-auto mt-16 grid max-w-5xl gap-6 sm:grid-cols-3">
+      <ul
+        className={cn(
+          'mx-auto mt-16 grid gap-6',
+          billingEnabled ? 'max-w-5xl sm:grid-cols-3' : 'max-w-3xl sm:grid-cols-2',
+        )}
+      >
         <Assurance icon={<RefreshCcw aria-hidden="true" />} title="Change anytime">
           Move to another plan from your account whenever your household changes.
         </Assurance>
-        <Assurance icon={<ShieldCheck aria-hidden="true" />} title="No commitment">
-          Cancel online and keep watching until the end of the period you paid for.
-        </Assurance>
+        {/* Online cancellation needs online payments: without them the operator adds and ends plans by hand. */}
+        {billingEnabled && (
+          <Assurance icon={<ShieldCheck aria-hidden="true" />} title="No commitment">
+            Cancel online and keep watching until the end of the period you paid for.
+          </Assurance>
+        )}
         <Assurance icon={<CreditCard aria-hidden="true" />} title="Questions about billing?">
           Read the <Link href={`${routes.help}#billing`}>billing answers</Link> in our help centre.
         </Assurance>

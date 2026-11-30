@@ -1,7 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
-import { createSecureStoreTokenStorage, type SecureStoreLike, type TokenStorage } from '@viaucloudy/app-core';
-import { serverStorageKey } from './serverAddress';
+import {
+  createSecureStoreTokenStorage,
+  withLegacyTokenStorage,
+  type SecureStoreLike,
+  type TokenStorage,
+} from '@viaucloudy/app-core';
+import { legacyServerStorageKey, serverStorageKey } from './serverAddress';
 
 /**
  * Where the refresh token lives on the TV:
@@ -13,7 +18,9 @@ import { serverStorageKey } from './serverAddress';
  *   The session then lives in the app's private AsyncStorage instead: still sandboxed to the app, but not
  *   hardware-backed. `createTokenStorage` decides on the first read and keeps that choice for the launch.
  *
- * One entry per server, so the sessions of different servers never mix.
+ * One entry per server (its exact URL, scheme included), so the sessions of different servers — or of
+ * `https://` and `http://` of one host — never mix. A session stored by an older version under the scheme-less
+ * key moves over for an https server only.
  */
 export function createTokenStorage(serverUrl: string): TokenStorage {
   const key = `viaucloudy.tv.session.${serverStorageKey(serverUrl)}`;
@@ -36,7 +43,11 @@ export function createTokenStorage(serverUrl: string): TokenStorage {
     setItemAsync: async (k, v, o) => (await choose()).setItemAsync(k, v, o),
     deleteItemAsync: async (k, o) => (await choose()).deleteItemAsync(k, o),
   };
-  return createSecureStoreTokenStorage(lazy, { key, options });
+  const legacyKey = legacyServerStorageKey(serverUrl);
+  return withLegacyTokenStorage(
+    createSecureStoreTokenStorage(lazy, { key, options }),
+    legacyKey ? createSecureStoreTokenStorage(lazy, { key: `viaucloudy.tv.session.${legacyKey}`, options }) : null,
+  );
 }
 
 /** App-private AsyncStorage with the SecureStore call shape (fallback only). */

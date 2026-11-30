@@ -16,6 +16,7 @@ import { brand } from '../../lib/brand';
 import { displayUrl, languageName } from '../../lib/format';
 import { appVersion, buildNumber, clientIdentity, tvPlatform } from '../../lib/identity';
 import { displayHost } from '../../lib/serverAddress';
+import { NotSecureBadge } from '../../ui/NotSecureBadge';
 import { useServer } from '../../lib/server';
 import { Focusable } from '../../tv/Focusable';
 import { FocusMemoryScope } from '../../tv/focusMemory';
@@ -205,6 +206,7 @@ function DeviceSection() {
       <InfoRow label="Platform" value={tvPlatform === 'web' ? 'Browser preview' : formatPlatform(tvPlatform)} />
       <InfoRow label="App version" value={buildNumber ? `${appVersion} (${buildNumber})` : appVersion} />
       <InfoRow label="Server" value={displayHost(url)} />
+      <NotSecureBadge />
       {fixed ? null : (
         <>
           <Button label="Change server" icon={Server} onPress={() => setConfirm(true)} style={{ alignSelf: 'flex-start', marginTop: u(16) }} />

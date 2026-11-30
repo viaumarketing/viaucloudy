@@ -11,7 +11,7 @@ import {
   SubscriptionSummary,
 } from '@viaucloudy/contracts';
 import { errors } from '../../lib/errors';
-import { isKidsSession, kidsProfileForbidden } from '../profiles/service';
+import { isRestrictedSession, restrictedProfileForbidden } from '../profiles/service';
 import type { Actor } from './plans';
 import type { BillingModuleService } from './service';
 
@@ -29,13 +29,13 @@ const secured = [{ bearerAuth: [] }];
 
 /** Pricing page + account billing routes (`/plans`, `/billing/*` except the webhook). */
 export const billingRoutes: FastifyPluginAsyncZod<BillingRouteOptions> = async (app, { service }) => {
-  /** Kids profile sessions may see the subscription but never buy, change, cancel or manage it. */
-  const notOnKidsProfile = async (request: FastifyRequest) => {
+  /** Restricted (kids / teen) profile sessions may see the subscription but never buy, change, cancel or manage it. */
+  const notOnRestrictedProfile = async (request: FastifyRequest) => {
     if (!request.auth) throw errors.unauthorized();
-    if (await isKidsSession(app.db, request.auth)) throw kidsProfileForbidden('Managing the subscription');
+    if (await isRestrictedSession(app.db, request.auth)) throw restrictedProfileForbidden('Managing the subscription');
   };
   /** Account auth for billing mutations. */
-  const manage = [app.authenticate, notOnKidsProfile];
+  const manage = [app.authenticate, notOnRestrictedProfile];
 
   app.get(
     '/plans',

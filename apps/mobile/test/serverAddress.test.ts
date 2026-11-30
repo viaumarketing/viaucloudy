@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   checkServerAddress,
   displayHost,
+  isInsecureServerUrl,
+  isLocalNetworkHost,
+  legacyServerStorageKey,
   serverCandidates,
   ServerAddressProblem,
   serverStorageKey,
@@ -54,6 +57,37 @@ describe('serverCandidates', () => {
     ]);
   });
 
+  it('tries a public name with https only: no silent fallback to http', () => {
+    expect(serverCandidates('watch.example.com')).toEqual(['https://watch.example.com']);
+    expect(serverCandidates('watch.example.com:8443/browse')).toEqual([
+      'https://watch.example.com:8443/browse',
+      'https://watch.example.com:8443',
+    ]);
+    expect(serverCandidates('203.0.113.7:8080')).toEqual(['https://203.0.113.7:8080']);
+    expect(serverCandidates('nas.tailnet.ts.net')).toEqual(['https://nas.tailnet.ts.net']);
+  });
+
+  it('still falls back to http for hosts on the home network', () => {
+    for (const host of [
+      '10.0.0.5',
+      '172.20.1.2:8080',
+      '127.0.0.1:8080',
+      '169.254.10.1',
+      '100.101.102.103:8080',
+      'nas:8080',
+      'nas.local:8080',
+      'media.lan',
+      'nas.home.arpa',
+      'nas.internal',
+      '[fd12:3456::1]:8080',
+      '[fe80::1]',
+      '[::1]:8080',
+    ]) {
+      expect(serverCandidates(host), host).toHaveLength(2);
+      expect(serverCandidates(host)[1], host).toMatch(/^http:\/\//);
+    }
+  });
+
   it('keeps an explicit scheme and falls back from a page path to the origin', () => {
     expect(serverCandidates(' https://Watch.Example.com/browse ')).toEqual([
       'https://watch.example.com/browse',
@@ -91,6 +125,26 @@ describe('checkServerAddress', () => {
     });
   });
 
+  it('does not fall back to http for a public name when https does not answer', async () => {
+    // An attacker on the network path drops port 443 and answers on port 80 with a relayed server.
+    const { fetch, calls } = fakeFetch({
+      'http://watch.example.com/api/v1/system/info': { status: 200, body: systemInfo },
+    });
+    await expect(checkServerAddress('watch.example.com', fetch)).rejects.toMatchObject({
+      reason: 'unreachable',
+    });
+    expect(calls).toEqual(['https://watch.example.com/api/v1/system/info']);
+  });
+
+  it('honours an explicit http:// address (the screens confirm it as not secure)', async () => {
+    const { fetch } = fakeFetch({
+      'http://watch.example.com/api/v1/system/info': { status: 200, body: systemInfo },
+    });
+    const result = await checkServerAddress('http://watch.example.com', fetch);
+    expect(result.url).toBe('http://watch.example.com');
+    expect(isInsecureServerUrl(result.url)).toBe(true);
+  });
+
   it('reports an unreachable server', async () => {
     const { fetch } = fakeFetch({});
     await expect(checkServerAddress('offline.example', fetch)).rejects.toMatchObject({
@@ -117,8 +171,45 @@ describe('labels and keys', () => {
   });
 
   it('derives a SecureStore-safe key per server', () => {
-    expect(serverStorageKey('https://Watch.Example.com:8443/vc')).toBe('watch.example.com_8443_vc');
+    expect(serverStorageKey('https://Watch.Example.com:8443/vc')).toBe('https_watch.example.com_3a8443_2fvc');
     expect(serverStorageKey('https://a.example')).not.toBe(serverStorageKey('https://b.example'));
-    expect(serverStorageKey('http://nas.local:8080')).toMatch(/^[a-z0-9._-]+$/);
+    expect(serverStorageKey('http://nas.local:8080')).toMatch(/^[\w.-]+$/);
+  });
+
+  it('keys tokens by the exact origin: https and http of one host never share a session', () => {
+    expect(serverStorageKey('https://watch.example.com')).not.toBe(serverStorageKey('http://watch.example.com'));
+    expect(serverStorageKey('https://nas.local:8080')).not.toBe(serverStorageKey('http://nas.local:8080'));
+    // Port vs path, and long addresses (no truncation) stay distinct too.
+    expect(serverStorageKey('https://a.example:8443')).not.toBe(serverStorageKey('https://a.example/8443'));
+    const long = `https://${'a'.repeat(90)}.example`;
+    expect(serverStorageKey(`${long}/one`)).not.toBe(serverStorageKey(`${long}/two`));
+  });
+
+  it('lets only an https server take over a session stored by older versions (scheme-less key)', () => {
+    expect(legacyServerStorageKey('https://Watch.Example.com:8443/vc')).toBe('watch.example.com_8443_vc');
+    expect(legacyServerStorageKey('http://watch.example.com')).toBeNull();
+    expect(legacyServerStorageKey('http://192.168.1.20:8080')).toBeNull();
+  });
+});
+
+describe('insecure servers', () => {
+  it('classifies home-network hosts', () => {
+    expect(isLocalNetworkHost('192.168.1.20')).toBe(true);
+    expect(isLocalNetworkHost('172.32.0.1')).toBe(false);
+    expect(isLocalNetworkHost('100.128.0.1')).toBe(false);
+    expect(isLocalNetworkHost('[2001:db8::1]')).toBe(false);
+    expect(isLocalNetworkHost(new URL('http://[::ffff:192.168.1.20]').hostname)).toBe(true);
+    expect(isLocalNetworkHost(new URL('http://[::ffff:8.8.8.8]').hostname)).toBe(false);
+    expect(isLocalNetworkHost('watch.example.com')).toBe(false);
+    expect(isLocalNetworkHost('local.example.com')).toBe(false);
+  });
+
+  it('flags http on a public name or address, not https or http at home', () => {
+    expect(isInsecureServerUrl('http://watch.example.com')).toBe(true);
+    expect(isInsecureServerUrl('http://203.0.113.7:8080')).toBe(true);
+    expect(isInsecureServerUrl('https://watch.example.com')).toBe(false);
+    expect(isInsecureServerUrl('http://192.168.1.20:8080')).toBe(false);
+    expect(isInsecureServerUrl('http://nas.local:8080/vc')).toBe(false);
+    expect(isInsecureServerUrl('')).toBe(false);
   });
 });

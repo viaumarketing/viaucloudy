@@ -11,6 +11,7 @@ import {
   CircleCheck,
   Circle,
   Info,
+  LockOpen,
   LogOut,
   MonitorSmartphone,
   RefreshCcw,
@@ -24,7 +25,7 @@ import { useAppLayout } from '../../lib/layout';
 import { CELLULAR_QUALITY_OPTIONS } from '../../lib/playbackPrefs';
 import { routes } from '../../lib/routes';
 import { useServer } from '../../lib/server';
-import { displayHost } from '../../lib/serverAddress';
+import { displayHost, isInsecureServerUrl } from '../../lib/serverAddress';
 import { useAppSettings } from '../../lib/settings';
 import { Button } from '../../ui/Button';
 import { ListRow, ListSection } from '../../ui/ListRow';
@@ -169,6 +170,14 @@ export default function SettingsScreen() {
                 ) : undefined
               }
             />
+            {isInsecureServerUrl(serverUrl) ? (
+              <ListRow
+                icon={LockOpen}
+                title="Not secure"
+                subtitle="This server doesn’t use https: your password and session are sent unencrypted. Ask the person who runs it for an https:// address."
+                destructive
+              />
+            ) : null}
             <ListRow icon={Info} title="About" onPress={() => router.push(routes.about)} />
             <ListRow icon={RefreshCcw} title="Switch profile" onPress={() => router.push(routes.profiles)} />
           </ListSection>

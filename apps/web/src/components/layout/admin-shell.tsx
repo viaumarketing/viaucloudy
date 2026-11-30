@@ -21,6 +21,7 @@ import { usePathname } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { Logo } from '@/components/brand/logo';
 import { Badge, Button, IconButton, Sheet, SheetContent, SheetTrigger, Skeleton } from '@/components/ui';
+import { useBrandName } from '@/lib/brand';
 import { cn } from '@/lib/cn';
 import { routes } from '@/lib/routes';
 import { AccountMenu } from './account-menu';
@@ -79,6 +80,7 @@ function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
 /** Admin dashboard chrome: sidebar navigation (sheet on small screens) and a topbar with the server name. */
 export function AdminShell({ children }: { children: ReactNode }) {
   const system = useSystemInfo();
+  const brandName = useBrandName();
   const [navOpen, setNavOpen] = useState(false);
 
   return (
@@ -96,7 +98,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <Button asChild variant="ghost" size="sm" fullWidth className="justify-start">
             <Link href={routes.browse}>
               <ArrowLeft aria-hidden="true" />
-              Back to ViauCloudy
+              Back to {brandName}
             </Link>
           </Button>
         </div>

@@ -1,4 +1,4 @@
-import { errorCode, useSession, useSignIn, useSystemInfo } from '@viaucloudy/app-core';
+import { errorCode, rateLimitMessage, useSession, useSignIn, useSystemInfo } from '@viaucloudy/app-core';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { LogIn } from 'lucide-react-native';
@@ -17,9 +17,10 @@ import { brand } from '../lib/brand';
 import { useAppLayout } from '../lib/layout';
 import { routes, safeHttpUrl } from '../lib/routes';
 import { useServer } from '../lib/server';
-import { displayHost } from '../lib/serverAddress';
+import { displayHost, isInsecureServerUrl } from '../lib/serverAddress';
 import { Button } from '../ui/Button';
 import { Logo } from '../ui/Logo';
+import { NotSecureBadge } from '../ui/NotSecureBadge';
 import { Text } from '../ui/Text';
 import { TextField } from '../ui/TextField';
 import { colors, radii } from '../ui/theme';
@@ -31,7 +32,8 @@ function signInError(error: unknown): string {
     case 'account_disabled':
       return 'This account has been disabled. Contact the person who runs this server.';
     case 'rate_limited':
-      return 'Too many attempts. Wait a minute, then try again.';
+      // The server's message, with the wait when the answer carried Retry-After.
+      return rateLimitMessage(error, 'Too many attempts. Wait a minute, then try again.') ?? 'Too many attempts. Wait a minute, then try again.';
     case 'validation_failed':
       return 'Enter your email address and password.';
     case null:
@@ -159,6 +161,7 @@ export default function SignInScreen() {
             <Text variant="caption" tone="subtle" numberOfLines={1} style={styles.serverText}>
               {serverName} · {displayHost(serverUrl)}
             </Text>
+            {isInsecureServerUrl(serverUrl) ? <NotSecureBadge style={styles.notSecure} /> : null}
             {server.status === 'ready' && !server.fixed ? (
               <Pressable
                 accessibilityRole="button"
@@ -203,4 +206,5 @@ const styles = StyleSheet.create({
   },
   serverRow: { flexDirection: 'row', alignItems: 'center', gap: 12, maxWidth: '100%' },
   serverText: { flexShrink: 1 },
+  notSecure: { alignSelf: 'center' },
 });

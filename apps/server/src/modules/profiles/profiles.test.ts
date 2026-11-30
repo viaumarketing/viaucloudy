@@ -158,7 +158,13 @@ describe('profiles module', () => {
       const u = await t.createUser({ profile: { name: 'Parent' } });
       await req('PUT', `/profiles/${u.profileId}/pin`, u.accountToken, { pin: '4321', password: u.password });
       const kid = (await req('POST', '/profiles', u.accountToken, { name: 'Kid', isKids: true })).json<Profile>();
-      const selected = await req('POST', '/auth/profile', u.accountToken, { profileId: kid.id });
+      // The child's own device (its own session), next to the parent's session that keeps "Parent" selected.
+      const tablet = await req('POST', '/auth/login', undefined, {
+        email: u.user.email,
+        password: u.password,
+        device: { name: 'Kids tablet', platform: 'ipados' },
+      });
+      const selected = await req('POST', '/auth/profile', tablet.json<{ accessToken: string }>().accessToken, { profileId: kid.id });
       expect(selected.statusCode).toBe(200);
       return { u, kid, token: selected.json<{ accessToken: string }>().accessToken };
     }
@@ -203,6 +209,128 @@ describe('profiles module', () => {
       expect((await req('PATCH', `/profiles/${kid.id}`, u.token, { isKids: false, maturityLevel: 13 })).statusCode).toBe(200);
       expect((await req('POST', '/profiles', u.token, { name: 'Guest' })).statusCode).toBe(200);
       expect((await req('DELETE', `/profiles/${kid.id}`, u.accountToken)).statusCode).toBe(200);
+    });
+  });
+
+  describe('restricted (teen) sessions (authz-1)', () => {
+    /**
+     * A household: the parent's session (adult profile, PIN-locked) and the teen's own device with the teen's
+     * 13+ (not kids) profile selected — the default way a teen profile is set up.
+     */
+    async function household() {
+      const u = await t.createUser({ profile: { name: 'Parent' } });
+      await req('PUT', `/profiles/${u.profileId}/pin`, u.accountToken, { pin: '4321', password: u.password });
+      const teen = (await req('POST', '/profiles', u.token, { name: 'Teen', maturityLevel: 13 })).json<Profile>();
+      const kid = (await req('POST', '/profiles', u.token, { name: 'Kid', isKids: true })).json<Profile>();
+      const login = async (name: string) =>
+        (
+          await req('POST', '/auth/login', undefined, { email: u.user.email, password: u.password, device: { name, platform: 'ipados' } })
+        ).json<{ accessToken: string }>().accessToken;
+      const select = async (token: string, profileId: string) => {
+        const res = await req('POST', '/auth/profile', token, { profileId });
+        expect(res.statusCode).toBe(200);
+        return res.json<{ accessToken: string }>().accessToken;
+      };
+      const teenToken = await select(await login('Teen phone'), teen.id);
+      return { u, teen, kid, teenToken, login, select };
+    }
+
+    it('cannot raise its own level, add, delete or edit other profiles', async () => {
+      const { u, teen, kid, teenToken } = await household();
+      expect((await req('PATCH', `/profiles/${teen.id}`, teenToken, { maturityLevel: 18 })).statusCode).toBe(403);
+      expect((await req('POST', '/profiles', teenToken, { name: 'Grown-up', maturityLevel: 18 })).statusCode).toBe(403);
+      expect((await req('DELETE', `/profiles/${kid.id}`, teenToken)).statusCode).toBe(403);
+      expect((await req('PATCH', `/profiles/${kid.id}`, teenToken, { isKids: false, maturityLevel: 18 })).statusCode).toBe(403);
+      expect((await req('PATCH', `/profiles/${u.profileId}`, teenToken, { name: 'Renamed' })).statusCode).toBe(403);
+      const rows = await t.db.select().from(profiles).where(eq(profiles.userId, u.user.id));
+      expect(rows).toHaveLength(3);
+      expect(rows.find((p) => p.id === teen.id)).toMatchObject({ maturityLevel: 13, isKids: false });
+      expect(rows.find((p) => p.id === kid.id)).toMatchObject({ maturityLevel: 7, isKids: true });
+      expect(rows.find((p) => p.id === u.profileId)!.name).toBe('Parent');
+    });
+
+    it('may personalise itself and tighten its own restrictions', async () => {
+      const { teen, teenToken } = await household();
+      expect((await req('PATCH', `/profiles/${teen.id}`, teenToken, { name: 'T-Rex', isKids: false })).statusCode).toBe(200);
+      expect((await req('PATCH', `/profiles/${teen.id}`, teenToken, { maturityLevel: 7 })).json<Profile>().maturityLevel).toBe(7);
+      // …and once tightened it stays tight.
+      expect((await req('PATCH', `/profiles/${teen.id}`, teenToken, { maturityLevel: 13 })).statusCode).toBe(403);
+    });
+
+    it('a kids session that switches to the unlocked teen profile is still restricted', async () => {
+      const { kid, teen, login, select } = await household();
+      const kidsToken = await select(await login('Kids tablet'), kid.id);
+      const teenToken = await select(kidsToken, teen.id);
+      expect((await req('POST', '/profiles', teenToken, { name: 'Escape', maturityLevel: 18 })).statusCode).toBe(403);
+    });
+
+    it('cannot look up or approve TV sign-in codes', async () => {
+      const { teenToken } = await household();
+      const code = (await req('POST', '/auth/device-code', undefined, { device: { name: 'TV', platform: 'tizen' } })).json<{ userCode: string }>();
+      expect((await req('GET', `/auth/device-code/${code.userCode}`, teenToken)).statusCode).toBe(403);
+      expect((await req('POST', '/auth/device-code/approve', teenToken, { userCode: code.userCode, approve: true })).statusCode).toBe(403);
+    });
+
+    it('an 18+ profile session and a profile-less session still manage everything', async () => {
+      const { u, teen, kid } = await household();
+      expect((await req('PATCH', `/profiles/${teen.id}`, u.token, { maturityLevel: 16 })).statusCode).toBe(200);
+      expect((await req('POST', '/profiles', u.token, { name: 'Guest' })).statusCode).toBe(200);
+      expect((await req('PATCH', `/profiles/${kid.id}`, u.accountToken, { isKids: false, maturityLevel: 13 })).statusCode).toBe(200);
+      expect((await req('DELETE', `/profiles/${kid.id}`, u.token)).statusCode).toBe(200);
+      const code = (await req('POST', '/auth/device-code', undefined, { device: { name: 'TV', platform: 'tizen' } })).json<{ userCode: string }>();
+      expect((await req('POST', '/auth/device-code/approve', u.token, { userCode: code.userCode, approve: true })).statusCode).toBe(200);
+    });
+
+    it('deleting a teen profile signs out the devices that have it selected', async () => {
+      const { u, teen, teenToken } = await household();
+      expect((await req('DELETE', `/profiles/${teen.id}`, u.token)).statusCode).toBe(200);
+      expect((await req('GET', '/auth/me', teenToken)).statusCode).toBe(401);
+    });
+  });
+
+  describe('PIN lock on a profile other devices have selected (auth-4, authz-2)', () => {
+    it('sends those devices back to the profile picker and stops their access tokens', async () => {
+      const u = await t.createUser({ profile: { name: 'Marco' } });
+      // The teen's tablet has Marco selected (no PIN yet).
+      const tablet = (
+        await req('POST', '/auth/login', undefined, { email: u.user.email, password: u.password, device: { name: 'Tablet', platform: 'ipados' } })
+      ).json<{ accessToken: string; refreshToken: string }>();
+      const tabletToken = (await req('POST', '/auth/profile', tablet.accessToken, { profileId: u.profileId })).json<{ accessToken: string }>().accessToken;
+      expect((await req('GET', '/catalog/browse', tabletToken)).statusCode).not.toBe(403);
+
+      // The parent locks Marco from their own session.
+      expect((await req('PUT', `/profiles/${u.profileId}/pin`, u.token, { pin: '4321', password: u.password })).statusCode).toBe(200);
+
+      // (b) The tablet's outstanding access token no longer passes profile routes.
+      const stale = await req('GET', '/catalog/browse', tabletToken);
+      expect(stale.statusCode).toBe(403);
+      expect(stale.json().error.code).toBe('profile_required');
+      // …nor counts as an unrestricted session for account changes.
+      expect((await req('POST', '/profiles', tabletToken, { name: 'Escape hatch' })).statusCode).toBe(403);
+      // (a) Its next refresh carries no profile: back to "Who's watching?", where Marco needs the PIN.
+      const refreshed = await req('POST', '/auth/refresh', undefined, { refreshToken: tablet.refreshToken });
+      expect(refreshed.statusCode).toBe(200);
+      expect(refreshed.json<{ profileId: string | null }>().profileId).toBeNull();
+      const again = await req('POST', '/auth/profile', refreshed.json<{ accessToken: string }>().accessToken, { profileId: u.profileId });
+      expect(again.json().error.code).toBe('profile_pin_required');
+
+      // (c) The parent's own session keeps Marco.
+      expect((await req('GET', '/catalog/browse', u.token)).statusCode).not.toBe(403);
+      const [own] = await t.db.select().from(sessions).where(eq(sessions.id, u.sessionId));
+      expect(own!.profileId).toBe(u.profileId);
+    });
+
+    it('removing a PIN clears no selection', async () => {
+      const u = await t.createUser();
+      const tablet = (
+        await req('POST', '/auth/login', undefined, { email: u.user.email, password: u.password, device: { name: 'Tablet', platform: 'ipados' } })
+      ).json<{ accessToken: string; refreshToken: string }>();
+      await req('PUT', `/profiles/${u.profileId}/pin`, u.token, { pin: '1234', password: u.password });
+      const selected = await req('POST', '/auth/profile', tablet.accessToken, { profileId: u.profileId, pin: '1234' });
+      expect(selected.statusCode).toBe(200);
+      expect((await req('PUT', `/profiles/${u.profileId}/pin`, u.token, { pin: null, password: u.password })).statusCode).toBe(200);
+      const refreshed = await req('POST', '/auth/refresh', undefined, { refreshToken: tablet.refreshToken });
+      expect(refreshed.json<{ profileId: string | null }>().profileId).toBe(u.profileId);
     });
   });
 

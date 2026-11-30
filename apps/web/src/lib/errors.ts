@@ -1,5 +1,5 @@
 import { ApiError } from '@viaucloudy/api-client';
-import { isTransientError } from '@viaucloudy/app-core';
+import { isTransientError, rateLimitMessage } from '@viaucloudy/app-core';
 
 /** User-facing wording for API error codes. Clients branch on `code`, never on server message text. */
 const MESSAGES: Record<string, string> = {
@@ -47,7 +47,14 @@ export function describeError(
 ): DescribedError {
   if (error instanceof ApiError) {
     // Own keys only: a code such as `constructor` must not pick up an Object.prototype member.
+    // 429: the server says what was limited (and the wait, when the answer carried Retry-After); the override /
+    // default copy is the fallback for a bare answer.
+    const limited =
+      error.code === 'rate_limited'
+        ? rateLimitMessage(error, ownString(overrides, error.code) ?? MESSAGES.rate_limited)
+        : null;
     const message =
+      limited ??
       ownString(overrides, error.code) ??
       ownString(MESSAGES, error.code) ??
       (error.status >= 500

@@ -12,9 +12,10 @@ import {
   systemInfo,
 } from '../../../test/billing-fixtures';
 import { FakeApi, Reply } from '../../../test/fake-api';
-import { kidsProfile, makeMe } from '../../../test/fixtures';
+import { kidsProfile, makeMe, teenProfile } from '../../../test/fixtures';
 import { navigation, setLocation } from '../../../test/navigation';
 import { renderApp } from '../../../test/render';
+import { ChangePlanDialog } from './change-plan-dialog';
 import { CheckoutSuccess } from './checkout-result';
 import { MembershipCard } from './membership-card';
 import * as navigate from './navigate';
@@ -57,6 +58,20 @@ describe('<PlansView>', () => {
       'mailto:help@cloudnine.test?subject=Premium%20plan',
     );
     expect(api.calls.some((c) => c.path === '/billing/checkout')).toBe(false);
+  });
+
+  it('only promises online cancellation while online payments are on', async () => {
+    renderApp(<PlansView />, { api: storefrontApi() });
+    expect(await screen.findByRole('heading', { name: 'Change anytime', level: 3 })).toBeInTheDocument();
+    await screen.findByText('Online payment isn’t available yet', { selector: 'p, h2, div, span' });
+    expect(screen.queryByRole('heading', { name: 'No commitment' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Cancel online/)).not.toBeInTheDocument();
+  });
+
+  it('reassures that plans can be cancelled online when payments are on', async () => {
+    renderApp(<PlansView />, { api: storefrontApi({ billingEnabled: true }) });
+    expect(await screen.findByRole('heading', { name: 'No commitment', level: 3 })).toBeInTheDocument();
+    expect(screen.getByText(/Cancel online and keep watching/)).toBeInTheDocument();
   });
 
   it('shows owners where to set up payments', async () => {
@@ -150,6 +165,21 @@ describe('<PlansView>', () => {
     expect(screen.queryByRole('button', { name: /^Choose / })).not.toBeInTheDocument();
   });
 
+  it('keeps teen (below 18+) profiles away from plan changes too', async () => {
+    renderApp(<PlansView />, { api: storefrontApi({ billingEnabled: true }), me: makeMe({ profile: teenProfile() }) });
+    expect(await screen.findByText('Plans are managed from a grown-up profile')).toBeInTheDocument();
+    expect((await screen.findAllByRole('link', { name: 'Switch profile to choose' })).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /^Choose / })).not.toBeInTheDocument();
+  });
+
+  it('does not offer a plan switch during a free trial', async () => {
+    const subscription = makeSubscription({ status: 'trialing', plan: standardPlan() });
+    renderApp(<PlansView />, { api: storefrontApi({ billingEnabled: true, subscription }), me: makeMe() });
+    const buttons = await screen.findAllByRole('button', { name: 'Available after your trial' });
+    for (const button of buttons) expect(button).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Switch to Premium' })).not.toBeInTheDocument();
+  });
+
   it('offers a retry when the plans fail to load', async () => {
     let fail = true;
     const api = storefrontApi().on('GET', '/plans', () => {
@@ -173,6 +203,16 @@ describe('<MembershipCard>', () => {
     // A payment is an amount, not a price with an interval ("$13.99/mo on …" read oddly).
     expect(screen.getByText('Next payment of $13.99 on Dec 24, 2026.')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Manage billing' })).toBeInTheDocument();
+  });
+
+  it('lists the three plan facts one per row on phones, as three tiles from sm up', async () => {
+    renderApp(<MembershipCard />, { api: storefrontApi({ billingEnabled: true, subscription: makeSubscription() }), me: makeMe() });
+    const label = await screen.findByText('Screens at a time');
+    const list = label.closest('dl')!;
+    expect(list.children).toHaveLength(3);
+    // A 2-column grid on phones left an empty cell next to the third fact.
+    expect(list.className).not.toMatch(/(^|\s)grid-cols-2/);
+    expect(list).toHaveClass('sm:grid-cols-3');
   });
 
   it('cancels at period end after confirmation, then offers to resume', async () => {
@@ -247,6 +287,38 @@ describe('<MembershipCard>', () => {
     expect(screen.queryByRole('button', { name: 'Manage billing' })).not.toBeInTheDocument();
   });
 
+  it('shows teen (below 18+) profiles the plan without billing actions', async () => {
+    renderApp(<MembershipCard />, {
+      api: storefrontApi({ billingEnabled: true, subscription: makeSubscription() }),
+      me: makeMe({ profile: teenProfile() }),
+    });
+    expect(await screen.findByText('Plan changes need a grown-up')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Change plan' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel plan' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Manage billing' })).not.toBeInTheDocument();
+  });
+
+  it('disables "Change plan" during a free trial and while a payment is overdue', async () => {
+    const trial = makeSubscription({ status: 'trialing', trialEnd: '2026-12-10T00:00:00.000Z' });
+    const { unmount } = renderApp(<MembershipCard />, {
+      api: storefrontApi({ billingEnabled: true, subscription: trial }),
+      me: makeMe(),
+    });
+    expect(await screen.findByRole('button', { name: 'Change plan' })).toBeDisabled();
+    expect(screen.getByText('Changing your plan is available once your free trial ends.')).toBeInTheDocument();
+    // Cancelling the trial stays possible.
+    expect(screen.getByRole('button', { name: 'Cancel plan' })).toBeEnabled();
+    unmount();
+
+    renderApp(<MembershipCard />, {
+      api: storefrontApi({ billingEnabled: true, subscription: makeSubscription({ status: 'past_due' }) }),
+      me: makeMe(),
+    });
+    expect(await screen.findByRole('button', { name: 'Change plan' })).toBeDisabled();
+    expect(screen.getByText('You can change your plan once the missed payment has gone through.')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Manage billing' })).toBeEnabled();
+  });
+
   it('describes a trial with the first payment amount', async () => {
     const subscription = makeSubscription({ status: 'trialing', trialEnd: '2026-12-10T00:00:00.000Z' });
     renderApp(<MembershipCard />, { api: storefrontApi({ billingEnabled: true, subscription }), me: makeMe() });
@@ -280,6 +352,46 @@ describe('<MembershipCard>', () => {
     renderApp(<MembershipCard />, { api: storefrontApi(), me: makeMe({ entitlements: { active: false } }) });
     expect(await screen.findByText('No active plan')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Choose a plan' })).toHaveAttribute('href', '/plans');
+  });
+});
+
+describe('<ChangePlanDialog>', () => {
+  it('explains a declined upgrade payment (402) and offers to update the payment method', async () => {
+    const go = vi.spyOn(navigate, 'navigateExternal').mockImplementation(() => undefined);
+    const message =
+      'The payment for the new plan did not go through, so your plan was not changed. Update your payment method in the billing portal and try again.';
+    const api = storefrontApi({ billingEnabled: true, subscription: makeSubscription() })
+      .on('POST', '/billing/change-plan', () => {
+        throw Reply.error(402, 'payment_required', message);
+      })
+      .on('POST', '/billing/portal', () => ({ url: 'https://billing.stripe.test/p/session_9' }));
+    renderApp(
+      <ChangePlanDialog subscription={makeSubscription()} target={premiumPlan()} onOpenChange={() => undefined} />,
+      { api, me: makeMe() },
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Switch from Standard to Premium?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Switch to Premium' }));
+    expect(await within(dialog).findByText(message)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Update payment method' }));
+    await waitFor(() => expect(go).toHaveBeenCalledWith('https://billing.stripe.test/p/session_9'));
+  });
+
+  it('shows why the server refused a change (409), without a payment action', async () => {
+    const api = storefrontApi({ billingEnabled: true, subscription: makeSubscription() }).on(
+      'POST',
+      '/billing/change-plan',
+      () => {
+        throw Reply.error(409, 'conflict', 'You can change your plan once your free trial has ended.');
+      },
+    );
+    renderApp(
+      <ChangePlanDialog subscription={makeSubscription()} target={premiumPlan()} onOpenChange={() => undefined} />,
+      { api, me: makeMe() },
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Switch from Standard to Premium?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Switch to Premium' }));
+    expect(await within(dialog).findByText('You can change your plan once your free trial has ended.')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Update payment method' })).not.toBeInTheDocument();
   });
 });
 

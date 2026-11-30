@@ -134,7 +134,7 @@ Each stack is identified by `STACK_NAME` and keeps everything separate:
 STACK_NAME=qa1 SERVER_PORT=4101 WEB_PORT=3101 WEB_MODE=prod scripts/dev-stack.sh up
 STACK_NAME=qa2 SERVER_PORT=4102 WEB_PORT=3102 WEB_MODE=prod scripts/dev-stack.sh up
 source /tmp/viaucloudy-stack-qa1/stack.env   # SERVER_URL, WEB_URL, API_URL, DATABASE_URL, CONFIG_DIR …
-STACK_NAME=qa1 scripts/dev-stack.sh down --purge   # stop, drop the database, delete the state dir
+STACK_NAME=qa1 scripts/dev-stack.sh down --purge   # stop, drop the database, delete the state and build dir
 ```
 
 `down`, `status`, `seed` and `check` only need `STACK_NAME`: the other settings are remembered in `stack.env`.
@@ -144,8 +144,8 @@ The state dir is private to your user (mode 700); the script refuses a state dir
 someone else or writable by others, because it sources `stack.env`.
 
 **Web app and parallel stacks.** Next.js allows one `next dev` per build directory, so each dev-mode stack gets its
-own: the `dev` stack uses `apps/web/.next`, every other stack `apps/web/.next-stack-<STACK_NAME>` (delete it when you
-no longer need that stack). Several `WEB_MODE=dev` stacks can therefore run side by side. `WEB_MODE=prod` stacks
+own: the `dev` stack uses `apps/web/.next`, every other stack `apps/web/.next-stack-<STACK_NAME>` (`down --purge`
+deletes it). Several `WEB_MODE=dev` stacks can therefore run side by side. `WEB_MODE=prod` stacks
 share one `next build` of `apps/web` (built on first use; `WEB_BUILD=1` forces a rebuild, which briefly affects other
 running prod stacks) and each serves it through `scripts/dev-stack/web-server.mjs`, which sends `/api/*` to its own
 media server at runtime. An existing build is reused as it is (`up` prints its date): pass `WEB_BUILD=1` after
@@ -155,7 +155,7 @@ changing `apps/web`. `WEB=0` runs a server-only stack.
 
 ```
 scripts/dev-stack.sh up                 create the DB, seed it when empty, start server + web, print URLs
-scripts/dev-stack.sh down [--purge]     stop the stack's processes (--purge: also drop its DB and state dir)
+scripts/dev-stack.sh down [--purge]     stop the stack's processes (--purge: also drop its DB, state and build dir)
 scripts/dev-stack.sh status             processes, health, URLs (exit code 3 when not running)
 scripts/dev-stack.sh seed [--reset]     seed again; --reset wipes app data first and restarts the server
 scripts/dev-stack.sh check              end-to-end API checks (below); exit code 1 when one fails
@@ -246,12 +246,17 @@ curl -s "$API/catalog/home" -H "authorization: Bearer $TOKEN" | jq '.rows[] | {t
 - **`stack '…' already has a 'next dev' server`**: a `next dev` (another start of the same stack, or a manual
   `pnpm dev:web` for the `dev` stack) already uses that stack's build directory. Stop it, or use another
   `STACK_NAME`.
-- **`next dev` changes files in `apps/web`**: Next.js 16 writes `apps/web/AGENTS.md`, rewrites
-  `apps/web/next-env.d.ts` when the dev server starts (it imports `<build dir>/dev/types/…`; `next build`, also the
-  `WEB_MODE=prod` build, switches it to `.next/types/…`) and adds the build directory's type folders to
-  `apps/web/tsconfig.json`. That is standard Next.js behaviour, not the stack. The committed files are the `next dev`
-  variants for `.next`: restore them (`git checkout apps/web/next-env.d.ts apps/web/tsconfig.json`) before you
-  commit.
+- **`next dev` changes files in `apps/web`**: Next.js 16 rewrites `apps/web/next-env.d.ts` when the dev server
+  starts (it imports `<build dir>/dev/types/…`; `next build`, also the `WEB_MODE=prod` build, switches it to
+  `<build dir>/types/…`) and adds the build directory's type folders to `apps/web/tsconfig.json` (and writes
+  `apps/web/AGENTS.md`). Next has no option against it: `next-env.d.ts` is always written for the configured build
+  dir. The stack undoes it: `up` keeps a copy of both files (in the state dir) before Next starts, and `down` puts
+  the copy back once Next has stopped, **when the build directory is the only difference** (it says
+  `restored apps/web/…`; a file with other changes is kept as it is and named). The result is the committed
+  variant for `.next`, even when other stacks rewrote the files meanwhile. A stack started by an older version of
+  the script is compared with the committed files instead. `down --purge` also deletes `apps/web/.next-stack-<name>`.
+  After a manual `next dev` / `next build` (e.g. with `NEXT_DIST_DIR`), restore the files yourself
+  (`git show HEAD:apps/web/next-env.d.ts > apps/web/next-env.d.ts`, same for `tsconfig.json`).
 - **Seed says the database is not a demo database**: it holds accounts but no `owner@viaucloudy.test`. Use
   another `STACK_NAME`, or wipe it with `pnpm seed:demo --reset --force` (pointed at that database).
 - **`"next start" does not work with "output: standalone"`** in `web.log` (WEB_MODE=prod): harmless. The stack

@@ -78,7 +78,7 @@ describe('profiles: delete a profile that other devices have selected', () => {
       .select()
       .from(auditLog)
       .where(and(eq(auditLog.action, 'profile.delete'), eq(auditLog.targetId, kid.id)));
-    expect(JSON.parse(entry!.meta!)).toEqual({ isKids: true, revokedSessions: 1 });
+    expect(JSON.parse(entry!.meta!)).toEqual({ isKids: true, restricted: true, revokedSessions: 1 });
   });
 
   it('also signs out a device that switches to the kids profile while the delete is running', async () => {

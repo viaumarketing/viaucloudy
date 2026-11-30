@@ -2,6 +2,7 @@ import Stripe from 'stripe';
 import {
   normalizeInvoice,
   normalizeSubscription,
+  paymentMethodFingerprintOf,
   type CheckoutSessionInput,
   type GatewayInvoice,
   type GatewaySubscription,
@@ -53,6 +54,9 @@ export class StripeApiGateway implements StripeGateway {
       success_url: input.successUrl,
       cancel_url: input.cancelUrl,
       allow_promotion_codes: true,
+      // Explicit (it is the default): a card is collected even for a free trial, which is what lets a trial be
+      // tied to the card (see paymentMethodFingerprint) and the first invoice be charged when the trial ends.
+      payment_method_collection: 'always',
       metadata: input.metadata,
       subscription_data: {
         metadata: input.metadata,
@@ -94,8 +98,17 @@ export class StripeApiGateway implements StripeGateway {
     if (input.priceId) {
       const item = current!.items.data[0];
       if (!item) throw new Error(`Stripe subscription ${id} has no items`);
-      params.items = [{ id: item.id, price: input.priceId }];
-      params.proration_behavior = 'create_prorations';
+      // Paid first: the proration is invoiced and charged right away (always_invoice), and if that payment
+      // fails Stripe keeps the change in `pending_update` (old price stays) instead of granting the new plan on
+      // credit (create_prorations / the default allow_incomplete would switch at once and bill later).
+      // A pending update only accepts a few parameters, so it is sent alone; metadata follows once applied.
+      const updated = await this.stripe.subscriptions.update(id, {
+        items: [{ id: item.id, price: input.priceId }],
+        proration_behavior: 'always_invoice',
+        payment_behavior: 'pending_if_incomplete',
+      });
+      if (updated.pending_update) return normalizeSubscription(updated);
+      if (input.cancelAtPeriodEnd === undefined && !input.metadata) return normalizeSubscription(updated);
     }
     if (input.cancelAtPeriodEnd === true) {
       params.cancel_at_period_end = true;
@@ -113,6 +126,17 @@ export class StripeApiGateway implements StripeGateway {
     const current = await this.retrieveSubscription(id);
     if (!current || ENDED_STATUSES.has(current.status)) return current;
     return normalizeSubscription(await this.stripe.subscriptions.cancel(id));
+  }
+
+  async paymentMethodFingerprint(subscriptionId: string): Promise<string | null> {
+    const sub = await this.stripe.subscriptions.retrieve(subscriptionId, {
+      expand: ['default_payment_method', 'customer.invoice_settings.default_payment_method'],
+    });
+    const own = paymentMethodFingerprintOf(sub.default_payment_method);
+    if (own) return own;
+    // Fallback: the customer's default (Checkout normally sets the subscription's own default).
+    const customer = typeof sub.customer === 'object' && !('deleted' in sub.customer && sub.customer.deleted) ? sub.customer : null;
+    return paymentMethodFingerprintOf((customer as Stripe.Customer | null)?.invoice_settings?.default_payment_method);
   }
 
   async listInvoices(customerId: string, opts: { limit?: number } = {}): Promise<GatewayInvoice[]> {

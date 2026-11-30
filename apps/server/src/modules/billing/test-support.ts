@@ -83,6 +83,7 @@ export async function subscribeThroughStripe(
   fake: FakeStripeGateway,
   user: TestUser,
   planId: string,
+  opts: { cardFingerprint?: string } = {},
 ): Promise<{ subscriptionId: string; customerId: string }> {
   const res = await t.app.inject({
     method: 'POST',
@@ -93,7 +94,7 @@ export async function subscribeThroughStripe(
   expect(res.statusCode, res.body).toBe(200);
   const session = [...fake.checkoutSessions.values()].at(-1)!;
   expect(res.json().url).toBe(session.url);
-  const { subscription, session: completed } = fake.completeCheckout(session.id);
+  const { subscription, session: completed } = fake.completeCheckout(session.id, opts);
   const event = loadFixture('checkout.session.completed', {
     USER_ID: user.user.id,
     PLAN_ID: planId,

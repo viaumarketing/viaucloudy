@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { App } from '../../app';
 import { createTestContext, type TestContext } from '../../../test/helpers';
 import { deviceCodes } from '../../db/schema';
+import { settlePasswordResetWork } from './password';
 // The typed client ships TypeScript source; import just the pieces this module owns (no workspace dep needed).
 import { AuthApi } from '../../../../../packages/api-client/src/auth';
 import { DevicesApi } from '../../../../../packages/api-client/src/devices';
@@ -178,6 +179,7 @@ describe('api-client ↔ server (system, auth, profiles, devices)', () => {
 
     const anon = makeClient(t.app, { platform: 'web', deviceName: 'Browser' });
     expect(await anon.auth.forgotPassword({ email: 'reset@example.com' })).toEqual({ ok: true });
+    await settlePasswordResetWork(t.app); // the link is mailed after the response
     const token = decodeURIComponent(/token=([\w-]+)/.exec(t.app.services.mailer.outbox.at(-1)!.text)![1]!);
     await anon.auth.resetPassword({ token, password: 'a whole new password' });
     await expect(a.auth.me()).rejects.toMatchObject({ status: 401 });

@@ -5,6 +5,7 @@ import { createTestContext, type TestContext } from '../../../test/helpers';
 import { auditLog, devices, passwordResetTokens, profiles, sessions, users } from '../../db/schema';
 import { sha256 } from '../../lib/crypto';
 import { verifyPassword } from '../../lib/passwords';
+import { PASSWORD_RESET_RESEND_COOLDOWN_MS, settlePasswordResetWork } from './password';
 import { REFRESH_REUSE_GRACE_MS } from './sessions';
 
 const PASSWORD = 'correct horse battery';
@@ -19,8 +20,12 @@ describe('auth module', () => {
   afterAll(() => t.close());
   beforeEach(() => t.reset());
 
-  const post = (url: string, payload?: unknown, headers: Record<string, string> = {}) =>
-    t.app.inject({ method: 'POST', url: `/api/v1${url}`, payload: payload as object, headers });
+  const post = async (url: string, payload?: unknown, headers: Record<string, string> = {}) => {
+    const res = await t.app.inject({ method: 'POST', url: `/api/v1${url}`, payload: payload as object, headers });
+    // The reset link is issued and mailed after the response (constant-time answer): wait for it.
+    if (url === '/auth/password/forgot') await settlePasswordResetWork(t.app);
+    return res;
+  };
   const get = (url: string, token?: string) =>
     t.app.inject({ method: 'GET', url: `/api/v1${url}`, headers: token ? t.bearer(token) : {} });
 
@@ -232,6 +237,43 @@ describe('auth module', () => {
       expect((await post('/auth/refresh', { refreshToken: second.refreshToken })).statusCode).toBe(401);
       expect((await get('/auth/me', second.accessToken)).statusCode).toBe(401);
       expect(await t.db.select().from(auditLog).where(eq(auditLog.action, 'session.token_reuse'))).toHaveLength(1);
+    });
+
+    it('treats a grace-window replay from another client as theft (no silent take-over of the session)', async () => {
+      const reg = (await register()).json<AuthTokens>();
+      const refreshAs = (token: string, ua: string, ip: string) =>
+        t.app.inject({
+          method: 'POST',
+          url: '/api/v1/auth/refresh',
+          payload: { refreshToken: token },
+          headers: { 'user-agent': ua },
+          remoteAddress: ip,
+        });
+      // The victim rotates T0 → T1.
+      const victim = await refreshAs(reg.refreshToken!, 'VictimApp/1.0', '198.51.100.10');
+      expect(victim.statusCode).toBe(200);
+      const t1 = victim.json<AuthTokens>();
+
+      // An attacker holding a copy of T0 replays it within the window, from another client.
+      const otherUa = await refreshAs(reg.refreshToken!, 'curl/8.5', '198.51.100.10');
+      expect(otherUa.statusCode).toBe(401);
+      const [session] = await t.db.select().from(sessions).where(eq(sessions.userId, reg.user.id));
+      expect(session!.revokedAt).not.toBeNull();
+      expect(await t.db.select().from(auditLog).where(eq(auditLog.action, 'session.token_reuse'))).toHaveLength(1);
+      // The session is dead for both holders.
+      expect((await post('/auth/refresh', { refreshToken: t1.refreshToken })).statusCode).toBe(401);
+      expect((await get('/auth/me', t1.accessToken)).statusCode).toBe(401);
+
+      // Same rule for another address with the same user agent.
+      const reg2 = (await login('alice@example.com')).json<AuthTokens>();
+      expect((await refreshAs(reg2.refreshToken!, 'VictimApp/1.0', '198.51.100.10')).statusCode).toBe(200);
+      expect((await refreshAs(reg2.refreshToken!, 'VictimApp/1.0', '203.0.113.99')).statusCode).toBe(401);
+      expect(await t.db.select().from(auditLog).where(eq(auditLog.action, 'session.token_reuse'))).toHaveLength(2);
+
+      // The client that rotated may still retry within the window (lost response / second tab).
+      const reg3 = (await login('alice@example.com')).json<AuthTokens>();
+      expect((await refreshAs(reg3.refreshToken!, 'VictimApp/1.0', '198.51.100.10')).statusCode).toBe(200);
+      expect((await refreshAs(reg3.refreshToken!, 'VictimApp/1.0', '198.51.100.10')).statusCode).toBe(200);
     });
 
     it('lets concurrent refreshes with the same token all succeed and keeps exactly one live token', async () => {
@@ -478,6 +520,11 @@ describe('auth module', () => {
       await register('alice@example.com');
       await post('/auth/password/forgot', { email: 'alice@example.com' });
       const first = decodeURIComponent(/token=([\w-]+)/.exec(t.app.services.mailer.outbox.at(-1)!.text)![1]!);
+      // A request after the resend cooldown replaces the link.
+      await t.db
+        .update(passwordResetTokens)
+        .set({ createdAt: new Date(Date.now() - PASSWORD_RESET_RESEND_COOLDOWN_MS - 1000) })
+        .where(eq(passwordResetTokens.tokenHash, sha256(first)));
       await post('/auth/password/forgot', { email: 'alice@example.com' });
       const second = decodeURIComponent(/token=([\w-]+)/.exec(t.app.services.mailer.outbox.at(-1)!.text)![1]!);
       expect((await post('/auth/password/reset', { token: first, password: 'new password 123' })).statusCode).toBe(400);

@@ -9,13 +9,14 @@
 #   config.tar.gz      DATA_PATH/config without caches - secret key, downloaded/uploaded artwork
 #   settings.tar.gz    .env, compose files and caddy/ (keep backups private: .env holds passwords)
 #   caddy-data.tar.gz  HTTPS certificates (only when Caddy has some)
+#   SHA256SUMS         checksums of the files above; restore.sh refuses a backup that no longer matches them
 #   MANIFEST.txt       what was backed up and with which image versions
 # The stack keeps running. Schedule it daily, e.g. with Synology Task Scheduler, Unraid User Scripts or cron.
 # Media files are NOT backed up (they are only read by ViauCloudy).
 set -euo pipefail
 
 usage() {
-  sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
   cat <<'EOF'
 
 Options:
@@ -91,6 +92,15 @@ done
 tar -C "$INSTALL_DIR" -czf "$work/settings.tar.gz" "${settings[@]}"
 if [[ -d $data_dir/caddy/data ]]; then
   tar -C "$data_dir/caddy" -czf "$work/caddy-data.tar.gz" data
+fi
+
+# Checksums detect a damaged or changed copy (e.g. one kept off the NAS) before restore.sh uses it.
+if command -v sha256sum >/dev/null 2>&1; then
+  (cd "$work" && for f in database.dump config.tar.gz settings.tar.gz caddy-data.tar.gz; do
+    if [[ -f $f ]]; then sha256sum "$f"; fi
+  done) >"$work/SHA256SUMS"
+else
+  warn "sha256sum is not installed - the backup has no SHA256SUMS"
 fi
 
 {

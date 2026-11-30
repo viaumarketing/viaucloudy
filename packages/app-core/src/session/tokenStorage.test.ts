@@ -8,6 +8,7 @@ import {
   PersistentTokenStore,
   type SecureStoreLike,
   type TokenStorage,
+  withLegacyTokenStorage,
 } from './tokenStorage';
 
 function fakeSecureStore() {
@@ -121,6 +122,50 @@ describe('token storages', () => {
     // Delivery is asynchronous; the earlier save may arrive first.
     expect(events.filter((e) => e === 'cleared')).toEqual(['cleared']);
     expect(events.every((e) => e === 'cleared' || e === 'updated')).toBe(true);
+  });
+});
+
+describe('withLegacyTokenStorage', () => {
+  it('moves a session stored under the old key once, then reads the new key', async () => {
+    const secure = fakeSecureStore();
+    secure.items.set('old', '{"accessToken":"a","refreshToken":"r"}');
+    const storage = withLegacyTokenStorage(
+      createSecureStoreTokenStorage(secure, { key: 'new' }),
+      createSecureStoreTokenStorage(secure, { key: 'old' }),
+    );
+    await expect(storage.load()).resolves.toEqual({ accessToken: 'a', refreshToken: 'r' });
+    expect([...secure.items.keys()]).toEqual(['new']);
+    await expect(storage.load()).resolves.toEqual({ accessToken: 'a', refreshToken: 'r' });
+  });
+
+  it('prefers the new key, and sign-out clears both', async () => {
+    const secure = fakeSecureStore();
+    secure.items.set('old', '{"accessToken":"stale","refreshToken":"stale"}');
+    secure.items.set('new', '{"accessToken":"a","refreshToken":"r"}');
+    const storage = withLegacyTokenStorage(
+      createSecureStoreTokenStorage(secure, { key: 'new' }),
+      createSecureStoreTokenStorage(secure, { key: 'old' }),
+    );
+    await expect(storage.load()).resolves.toEqual({ accessToken: 'a', refreshToken: 'r' });
+    await storage.clear();
+    expect(secure.items.size).toBe(0);
+  });
+
+  it('keeps the legacy entry when the new one cannot be written', async () => {
+    const secure = fakeSecureStore();
+    secure.items.set('old', '{"accessToken":"a","refreshToken":"r"}');
+    const target = createSecureStoreTokenStorage(secure, { key: 'new' });
+    const storage = withLegacyTokenStorage(
+      { ...target, save: async () => Promise.reject(new Error('keychain locked')) },
+      createSecureStoreTokenStorage(secure, { key: 'old' }),
+    );
+    await expect(storage.load()).resolves.toEqual({ accessToken: 'a', refreshToken: 'r' });
+    expect(secure.items.has('old')).toBe(true);
+  });
+
+  it('returns the storage itself without a legacy entry to migrate', () => {
+    const storage = createMemoryTokenStorage();
+    expect(withLegacyTokenStorage(storage, null)).toBe(storage);
   });
 });
 

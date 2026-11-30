@@ -1,4 +1,4 @@
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, ne, sql } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import {
   AuthTokens,
@@ -13,7 +13,7 @@ import {
   SelectProfileRequest,
   UpdateAccountRequest,
 } from '@viaucloudy/contracts';
-import { passwordResetTokens, profiles, sessions, users } from '../../db/schema';
+import { auditLog, passwordResetTokens, profiles, sessions, users } from '../../db/schema';
 import { randomToken } from '../../lib/crypto';
 import { AppError, errors } from '../../lib/errors';
 import { hashPassword, verifyPassword } from '../../lib/passwords';
@@ -29,7 +29,7 @@ import {
   rotateRefreshToken,
   toMeUser,
 } from './sessions';
-import { FailureThrottle } from './throttle';
+import { authThrottles, checkAccountPassword, clientAddressKey, throwIfThrottled } from './throttle';
 import {
   accountDisabled,
   invalidCredentials,
@@ -42,15 +42,21 @@ import {
 /** Advisory-lock key serialising registrations, so exactly one account can become owner of a fresh server. */
 const REGISTRATION_LOCK_KEY = 0x7663_7267; // "vcrg"
 
-/** Wrong profile PINs: 5 per 15 minutes per profile, then 429. */
-export const PIN_MAX_FAILURES = 5;
-export const PIN_WINDOW_MS = 15 * 60_000;
+export { PIN_MAX_FAILURES, PIN_WINDOW_MS } from './throttle';
+
+/**
+ * Wrong profile PINs per profile and 24 hours, counted in the audit log so the cap survives restarts: without it
+ * the 15-minute in-memory window still allows ~480 guesses a day, enough to find a 4-digit PIN in about 10 days.
+ * Setting or removing the profile's PIN (account password required) starts the count afresh.
+ */
+export const PIN_DAILY_MAX_FAILURES = 20;
+export const PIN_DAILY_WINDOW_MS = 24 * 60 * 60_000;
 
 const perMinute = (max: number) => ({ rateLimit: { max, timeWindow: '1 minute' } });
 
 const accountRoutes: FastifyPluginAsyncZod = async (app) => {
   const limits = app.config.authRateLimits;
-  const pinThrottle = new FailureThrottle(PIN_MAX_FAILURES, PIN_WINDOW_MS);
+  const throttles = authThrottles(app);
   // Verified against when the email is unknown so a miss costs the same argon2 time as a wrong password.
   // Computed eagerly at start-up: a lazily created hash would make the first unknown-email login measurably slower.
   const dummyHash = hashPassword(randomToken());
@@ -60,6 +66,27 @@ const accountRoutes: FastifyPluginAsyncZod = async (app) => {
     const [user] = await app.db.select().from(users).where(eq(users.id, userId)).limit(1);
     if (!user) throw errors.unauthorized();
     return user;
+  }
+
+  /** Seconds until the profile's daily wrong-PIN cap frees up again, or 0 when it is not reached. */
+  async function pinDailyCapWait(profileId: string): Promise<number> {
+    const now = Date.now();
+    const rows = await app.db
+      .select({ at: auditLog.createdAt })
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.action, 'profile.pin_failed'),
+          eq(auditLog.targetId, profileId),
+          gt(auditLog.createdAt, new Date(now - PIN_DAILY_WINDOW_MS)),
+          sql`${auditLog.createdAt} > coalesce((select max(a.created_at) from audit_log a where a.target_id = ${profileId} and a.action in ('profile.pin_set', 'profile.pin_removed')), '-infinity'::timestamptz)`,
+        ),
+      )
+      .orderBy(desc(auditLog.createdAt))
+      .limit(PIN_DAILY_MAX_FAILURES);
+    if (rows.length < PIN_DAILY_MAX_FAILURES) return 0;
+    const oldestCounted = rows[rows.length - 1]!.at.getTime();
+    return Math.max(1, Math.ceil((oldestCounted + PIN_DAILY_WINDOW_MS - now) / 1000));
   }
 
   app.post(
@@ -77,6 +104,19 @@ const accountRoutes: FastifyPluginAsyncZod = async (app) => {
       if (anyUser && !(await app.services.settings.get('registration.open'))) {
         throw errors.forbidden('Registration is closed on this server');
       }
+      // "Already registered" (409) tells whether an address has an account. The storefront needs that answer
+      // ("sign in instead"), so it is not hidden, but a client address gets only a few of them per hour: after
+      // that every sign-up from it answers 429 (also for new addresses, or 200 vs 429 would be the oracle).
+      const addressKey = clientAddressKey(request.ip);
+      throwIfThrottled(
+        reply,
+        throttles.registerConflict.retryAfterSeconds(addressKey),
+        'Too many sign-up attempts for existing accounts. Try again later or sign in.',
+      );
+      const conflict = () => {
+        throttles.registerConflict.fail(addressKey);
+        return errors.conflict('An account with this email address already exists');
+      };
       const [passwordHash, language] = await Promise.all([
         hashPassword(password),
         app.services.settings.get('metadata.language'),
@@ -92,7 +132,7 @@ const accountRoutes: FastifyPluginAsyncZod = async (app) => {
             throw errors.forbidden('Registration is closed on this server');
           }
           const [dup] = await tx.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
-          if (dup) throw errors.conflict('An account with this email address already exists');
+          if (dup) throw conflict();
 
           const [user] = await tx
             .insert(users)
@@ -110,7 +150,7 @@ const accountRoutes: FastifyPluginAsyncZod = async (app) => {
           return { user: user!, session };
         });
       } catch (err) {
-        if (isUniqueViolation(err)) throw errors.conflict('An account with this email address already exists');
+        if (isUniqueViolation(err)) throw conflict();
         throw err;
       }
 
@@ -142,6 +182,10 @@ const accountRoutes: FastifyPluginAsyncZod = async (app) => {
     async (request, reply) => {
       const { email, password, device } = request.body;
       const ctx = clientContext(request);
+      // Per account, on top of the per-address limit: a botnet (or an IPv6 range) gets no more guesses than one
+      // client. Keyed by the address as typed, known or not, so the answer reveals nothing. Counted up front so
+      // parallel guesses cannot slip past it; a correct password clears it. Sessions already signed in keep working.
+      throwIfThrottled(reply, throttles.login.begin(email), 'Too many failed sign-in attempts. Try again later.');
       const [user] = await app.db.select().from(users).where(eq(users.email, email)).limit(1);
       if (!user) {
         await verifyPassword(await dummyHash, password);
@@ -157,6 +201,7 @@ const accountRoutes: FastifyPluginAsyncZod = async (app) => {
         });
         throw invalidCredentials();
       }
+      throttles.login.reset(email);
       // Only revealed to someone who knows the password.
       if (user.disabledAt) throw accountDisabled();
 
@@ -273,12 +318,13 @@ const accountRoutes: FastifyPluginAsyncZod = async (app) => {
 
       if (profile.pinHash) {
         if (!pin) throw new AppError(403, ErrorCodes.profilePinRequired, 'This profile is locked with a PIN');
+        throwIfThrottled(
+          reply,
+          await pinDailyCapWait(profile.id),
+          'Too many incorrect PIN attempts today. Try again later, or reset the PIN with the account password.',
+        );
         // Checked and counted before the argon2 verification, so parallel guesses cannot slip past the limit.
-        const wait = pinThrottle.begin(profile.id);
-        if (wait > 0) {
-          reply.header('retry-after', String(wait));
-          throw errors.rateLimited('Too many incorrect PIN attempts. Try again later.');
-        }
+        throwIfThrottled(reply, throttles.pin.begin(profile.id), 'Too many incorrect PIN attempts. Try again later.');
         const ok = /^\d{4}$/.test(pin) && (await verifyPassword(profile.pinHash, pin));
         if (!ok) {
           await app.services.audit.record({
@@ -290,15 +336,28 @@ const accountRoutes: FastifyPluginAsyncZod = async (app) => {
           });
           throw new AppError(403, ErrorCodes.invalidPin, 'Incorrect PIN');
         }
-        pinThrottle.reset(profile.id);
+        throttles.pin.reset(profile.id);
       }
 
       const user = await loadUser(auth.userId);
       try {
-        await app.db
-          .update(sessions)
-          .set({ profileId: profile.id })
-          .where(and(eq(sessions.id, auth.sessionId), eq(sessions.userId, auth.userId)));
+        await app.db.transaction(async (tx) => {
+          // Share-locks the profile until the selection is stored, so a PIN set meanwhile (which clears the
+          // selection on other sessions, see PUT /profiles/{id}/pin) cannot slip in between the check and the write.
+          const [current] = await tx
+            .select({ pinHash: profiles.pinHash })
+            .from(profiles)
+            .where(and(eq(profiles.id, profile.id), eq(profiles.userId, auth.userId)))
+            .for('share');
+          if (!current) throw errors.notFound('Profile');
+          if (current.pinHash && current.pinHash !== profile.pinHash) {
+            throw new AppError(403, ErrorCodes.profilePinRequired, 'This profile is locked with a PIN');
+          }
+          await tx
+            .update(sessions)
+            .set({ profileId: profile.id })
+            .where(and(eq(sessions.id, auth.sessionId), eq(sessions.userId, auth.userId)));
+        });
       } catch (err) {
         // The profile was deleted after the lookup above (another device): same answer as an unknown profile.
         if (isForeignKeyViolation(err)) throw errors.notFound('Profile');
@@ -320,7 +379,7 @@ const accountRoutes: FastifyPluginAsyncZod = async (app) => {
       onRequest: [app.authenticate],
       config: perMinute(limits.login),
     },
-    async (request) => {
+    async (request, reply) => {
       const auth = request.auth!;
       const { displayName, email, currentPassword } = request.body;
       const user = await loadUser(auth.userId);
@@ -330,13 +389,25 @@ const accountRoutes: FastifyPluginAsyncZod = async (app) => {
       const emailChanged = email !== undefined && email !== user.email;
       if (emailChanged) {
         if (!currentPassword) throw errors.badRequest('currentPassword is required to change the email address');
-        if (!(await verifyPassword(user.passwordHash, currentPassword))) throw wrongCurrentPassword();
+        // Like sign-up, "address taken" (409) answers are limited per account, so an account cannot be used to
+        // probe which addresses are registered.
+        throwIfThrottled(
+          reply,
+          throttles.emailChangeConflict.retryAfterSeconds(user.id),
+          'Too many attempts with addresses that are already in use. Try again later.',
+        );
+        if (!(await checkAccountPassword(app, reply, user.id, () => verifyPassword(user.passwordHash, currentPassword)))) {
+          throw wrongCurrentPassword();
+        }
         const [dup] = await app.db
           .select({ id: users.id })
           .from(users)
           .where(and(eq(users.email, email), ne(users.id, user.id)))
           .limit(1);
-        if (dup) throw errors.conflict('An account with this email address already exists');
+        if (dup) {
+          throttles.emailChangeConflict.fail(user.id);
+          throw errors.conflict('An account with this email address already exists');
+        }
         patch.email = email;
         patch.emailVerifiedAt = null;
       }
@@ -351,7 +422,10 @@ const accountRoutes: FastifyPluginAsyncZod = async (app) => {
           return row!;
         });
       } catch (err) {
-        if (isUniqueViolation(err)) throw errors.conflict('An account with this email address already exists');
+        if (isUniqueViolation(err)) {
+          throttles.emailChangeConflict.fail(user.id);
+          throw errors.conflict('An account with this email address already exists');
+        }
         throw err;
       }
       if (emailChanged) {

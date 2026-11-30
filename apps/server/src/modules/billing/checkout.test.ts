@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestContext, type TestContext } from '../../../test/helpers';
-import { plans, subscriptions, users } from '../../db/schema';
-import { billingOf, createPaidPlan, useFakeStripe } from './test-support';
+import { auditLog, plans, subscriptions, users } from '../../db/schema';
+import { billingOf, createPaidPlan, postWebhook, subscribeThroughStripe, subscriptionEvent, useFakeStripe } from './test-support';
 
 describe('billing: checkout & current subscription', () => {
   let t: TestContext;
@@ -139,6 +139,43 @@ describe('billing: checkout & current subscription', () => {
       .values({ userId: user.id, planId: plan.id, provider: 'stripe', status: 'canceled', stripeSubscriptionId: 'sub_old' });
     expect((await checkout(accountToken, plan.id)).statusCode).toBe(200);
     expect([...fake.checkoutSessions.values()][0]!.trialPeriodDays).toBeUndefined();
+  });
+
+  it('one free trial per card: a new account paying with a card that already had a trial loses it (billing-3)', async () => {
+    const fake = await useFakeStripe(t);
+    vi.spyOn(t.app.services.playback, 'stopUserSessions').mockResolvedValue(undefined);
+    const plan = await createPaidPlan(t, { slug: 'trial-plan', trialDays: 7 });
+    const first = await t.createUser({ plan: null });
+    const second = await t.createUser({ plan: null });
+    const other = await t.createUser({ plan: null });
+    const stripeRowOf = async (userId: string) =>
+      (await t.db.select().from(subscriptions).where(eq(subscriptions.userId, userId))).find((r) => r.provider === 'stripe');
+
+    const a = await subscribeThroughStripe(t, fake, first, plan.id, { cardFingerprint: 'fp_same_card' });
+    expect(await stripeRowOf(first.user.id)).toMatchObject({ status: 'trialing' });
+
+    // Same card, new account: Checkout still offered the trial (the card is unknown until paid) …
+    const b = await subscribeThroughStripe(t, fake, second, plan.id, { cardFingerprint: 'fp_same_card' });
+    expect([...fake.checkoutSessions.values()].at(-1)!.trialPeriodDays).toBe(7);
+    // … but the trial is canceled as soon as Stripe reports the subscription, and flagged for the admin.
+    expect(fake.rawSubscription(b.subscriptionId).status).toBe('canceled');
+    expect(await stripeRowOf(second.user.id)).toMatchObject({ status: 'canceled' });
+    expect((await t.app.services.entitlements.getForUser(second.user.id)).active).toBe(false);
+    const [finding] = await t.db.select().from(auditLog).where(eq(auditLog.action, 'billing.trial_reused'));
+    expect(finding).toMatchObject({ targetId: second.user.id });
+    expect(JSON.parse(finding!.meta!)).toMatchObject({ stripeSubscriptionId: b.subscriptionId, firstTrialUserId: first.user.id });
+    // The first account keeps its trial; subscribing again from the second account starts without one.
+    expect(fake.rawSubscription(a.subscriptionId).status).toBe('trialing');
+    expect((await checkout(second.accountToken, plan.id)).statusCode).toBe(200);
+    expect([...fake.checkoutSessions.values()].at(-1)!.trialPeriodDays).toBeUndefined();
+
+    // Another card is another trial; later events of a vetted trial cost no further lookups.
+    const c = await subscribeThroughStripe(t, fake, other, plan.id, { cardFingerprint: 'fp_other_card' });
+    expect(await stripeRowOf(other.user.id)).toMatchObject({ status: 'trialing' });
+    const lookups = fake.callsOf('paymentMethodFingerprint').length;
+    await postWebhook(t, subscriptionEvent('customer.subscription.updated', fake.rawSubscription(c.subscriptionId)));
+    expect(fake.callsOf('paymentMethodFingerprint')).toHaveLength(lookups);
+    expect(fake.rawSubscription(c.subscriptionId).status).toBe('trialing');
   });
 
   it('409 when the account already has an entitled or Stripe subscription', async () => {

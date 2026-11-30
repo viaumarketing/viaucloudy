@@ -15,11 +15,12 @@ import {
   DialogTitle,
   Skeleton,
 } from '@/components/ui';
+import { useBrandName } from '@/lib/brand';
 import { describeError } from '@/lib/errors';
 import { PathText } from '../admin-ui';
 
 const BROWSE_ERRORS = {
-  forbidden: 'That folder is outside the media folders ViauCloudy may read.',
+  forbidden: 'That folder is outside the media folders the server may read (MEDIA_ROOTS).',
   not_found: 'That folder does not exist any more.',
   validation_failed: 'That is not a folder.',
 };
@@ -53,6 +54,7 @@ export function FolderBrowserDialog({
   /** Folders already chosen (shown as such, cannot be chosen twice). */
   exclude?: readonly string[];
 }) {
+  const brandName = useBrandName();
   const [path, setPath] = useState<string | null>(initialPath);
   useEffect(() => {
     if (open) setPath(initialPath);
@@ -70,8 +72,8 @@ export function FolderBrowserDialog({
         <DialogHeader>
           <DialogTitle>Choose a folder</DialogTitle>
           <DialogDescription>
-            Your NAS media folder is called <code className="font-mono text-fg">/media</code> inside ViauCloudy. Open
-            the folder that holds your movies or shows, then choose it.
+            Your NAS media folder is called <code className="font-mono text-fg">/media</code> inside {brandName}.
+            Open the folder that holds your movies or shows, then choose it.
           </DialogDescription>
         </DialogHeader>
 

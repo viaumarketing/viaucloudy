@@ -1,4 +1,4 @@
-import { isApiError, useSignIn } from '@viaucloudy/app-core';
+import { isApiError, rateLimitMessage, useSignIn } from '@viaucloudy/app-core';
 import { useRouter } from 'expo-router';
 import { Eye, EyeOff, LogIn, Mail, QrCode, KeyRound } from 'lucide-react-native';
 import { useState } from 'react';
@@ -7,6 +7,7 @@ import { brand } from '../../lib/brand';
 import { useBackHandler } from '../../tv/back';
 import { Button } from '../../ui/Button';
 import { Logo } from '../../ui/Logo';
+import { NotSecureBadge } from '../../ui/NotSecureBadge';
 import { Text } from '../../ui/Text';
 import { colors, safe, u } from '../../ui/theme';
 import { OnScreenKeyboard } from '../keyboard/OnScreenKeyboard';
@@ -18,7 +19,7 @@ type Field = 'email' | 'password';
 export function signInErrorMessage(error: unknown): string {
   if (isApiError(error, 'invalid_credentials')) return 'That email and password don’t match. Check both and try again.';
   if (isApiError(error, 'account_disabled')) return 'This account has been disabled. Contact the service’s support.';
-  if (isApiError(error, 'rate_limited')) return 'Too many attempts. Wait a minute, then try again.';
+  if (isApiError(error, 'rate_limited')) return rateLimitMessage(error, 'Too many attempts. Wait a minute, then try again.') ?? 'Too many attempts. Wait a minute, then try again.';
   if (isApiError(error, 'validation_failed')) return 'Enter a valid email address and your password.';
   if (!isApiError(error)) return 'Can’t reach the server. Check the connection and try again.';
   return 'Couldn’t sign in. Try again in a moment.';
@@ -80,6 +81,7 @@ export function EmailSignInScreen() {
         <Text variant="bodyLarge" tone="muted" style={{ marginTop: u(12), maxWidth: u(780) }}>
           {`Use the email and password of your ${brand.name} account.`}
         </Text>
+        <NotSecureBadge style={{ marginTop: u(20) }} />
 
         <View style={{ gap: u(24), marginTop: u(44) }}>
           <TextDisplay

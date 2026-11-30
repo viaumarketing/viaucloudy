@@ -1,10 +1,10 @@
-import { ArrowLeft, Server } from 'lucide-react';
+import { ArrowLeft, LockOpen, Server } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ExitDialog, useExitOnBack } from '../../app/ExitDialog';
 import { useScreenFocusStandalone } from '../../focus/standalone';
 import { FocusGroup } from '../../focus/Focusable';
 import { useServer } from '../../lib/server';
-import { checkServerAddress, displayHost, ServerAddressProblem } from '../../lib/serverAddress';
+import { checkServerAddress, displayHost, isInsecureServerUrl, ServerAddressProblem } from '../../lib/serverAddress';
 import { Button } from '../../ui/Button';
 import { Spinner } from '../../ui/Feedback';
 import { Logo } from '../../ui/Logo';
@@ -22,6 +22,8 @@ export function ServerScreen() {
   const server = useServer();
   const [value, setValue] = useState('');
   const [status, setStatus] = useState<{ checking: boolean; error: string | null }>({ checking: false, error: null });
+  // An explicit http:// address on a public name: connected only when the viewer confirms (Connect again).
+  const [insecure, setInsecure] = useState<{ value: string; url: string } | null>(null);
   const attempt = useRef(0);
   useScreenFocusStandalone('server-kb');
   const previous = server.previous;
@@ -36,18 +38,26 @@ export function ServerScreen() {
 
   useEffect(() => {
     if (status.error) setStatus((s) => ({ ...s, error: null }));
+    if (insecure && insecure.value !== value) setInsecure(null);
     // Typing again clears the last error.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
 
   const connect = async () => {
     if (status.checking) return;
+    if (insecure && insecure.value === value) {
+      server.setServer(insecure.url);
+      return;
+    }
     const id = ++attempt.current;
     setStatus({ checking: true, error: null });
     try {
       const checked = await checkServerAddress(value, (input, init) => fetch(input, init));
       if (id !== attempt.current) return;
-      server.setServer(checked.url);
+      if (isInsecureServerUrl(checked.url)) {
+        setInsecure({ value, url: checked.url });
+        setStatus({ checking: false, error: null });
+      } else server.setServer(checked.url);
     } catch (error) {
       if (id !== attempt.current) return;
       const message =
@@ -76,6 +86,19 @@ export function ServerScreen() {
           testId="server-address"
         />
         <div className="server-status" aria-live="polite">
+          {insecure && !status.checking ? (
+            <div className="server-insecure" data-testid="insecure-warning">
+              <div className="server-insecure-title t-body-lg t-danger">
+                <LockOpen aria-hidden="true" size={30} />
+                <strong>Not secure: your password would be sent unencrypted</strong>
+              </div>
+              <p className="t-body t-muted">
+                {displayHost(insecure.url)} does not use https: anyone on the network between this TV and the server
+                could read your password and take over your account. Use an https:// address if the server has one, or
+                choose Connect again to continue.
+              </p>
+            </div>
+          ) : null}
           {status.checking ? (
             <div className="row row-tight">
               <Spinner small />
@@ -93,7 +116,10 @@ export function ServerScreen() {
               <li key={e}>{e}</li>
             ))}
           </ul>
-          <p className="t-small t-subtle">Addresses without https:// are tried with https first, then http.</p>
+          <p className="t-small t-subtle">
+            Addresses without https:// use https. Only home-network addresses (like 192.168.1.20 or nas.local) also try
+            http.
+          </p>
         </div>
       </div>
       <FocusGroup className="server-right" focusKey="server-form">

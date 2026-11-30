@@ -105,7 +105,7 @@ export function toUpdateLibraryRequest(library: Library, values: LibraryFormValu
 const PATH_REASONS: Record<string, string> = {
   not_absolute: 'is not a full path.',
   traversal: 'may not contain “..”.',
-  outside_roots: 'is outside the media folders ViauCloudy may read (MEDIA_ROOTS).',
+  outside_roots: 'is outside the media folders the server may read (MEDIA_ROOTS).',
   not_found: 'does not exist (any more).',
   not_directory: 'is a file, not a folder.',
   nested: 'is inside another folder of this library.',

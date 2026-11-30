@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import type { Me, Profile } from '@viaucloudy/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { FakeApi, Reply } from '../../../test/fake-api';
-import { IDS, kidsProfile, lockedProfile, makeMe, makeProfile, makeTokens } from '../../../test/fixtures';
+import { IDS, kidsProfile, lockedProfile, makeMe, makeProfile, makeTokens, teenProfile } from '../../../test/fixtures';
 import { navigation } from '../../../test/navigation';
 import { renderApp } from '../../../test/render';
 import { ProfilesScreen } from './profiles-screen';
@@ -86,6 +86,18 @@ describe('ProfilesScreen', () => {
       { profileId: IDS.locked, pin: '1111' },
       { profileId: IDS.locked, pin: '2468' },
     ]);
+  });
+
+  it('shows the server’s reason when PIN attempts are limited (e.g. the daily cap)', async () => {
+    const { api } = setup();
+    const daily = 'Too many incorrect PIN attempts today. Try again later, or reset the PIN with the account password.';
+    api.on('POST', '/auth/profile', () => {
+      throw Reply.error(429, 'rate_limited', daily);
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Quinn, locked' }));
+    const dialog = await screen.findByRole('dialog', { name: /profile lock is on/i });
+    await userEvent.type(within(dialog).getByLabelText(/4-digit pin for quinn/i), '1111');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(daily);
   });
 
   it('adds a profile with an avatar, kids mode and a capped maturity rating', async () => {
@@ -196,6 +208,17 @@ describe('ProfilesScreen', () => {
     const profiles = [makeProfile(), kidsProfile()];
     const api = new FakeApi().on('GET', '/profiles', () => profiles);
     renderApp(<ProfilesScreen next={null} manage />, { me: makeMe({ profile: kidsProfile() }), api });
+    expect(await screen.findByRole('heading', { name: 'Who’s watching?' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Robin' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Edit / })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /add profile/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Manage profiles' })).not.toBeInTheDocument();
+  });
+
+  it('never offers profile management to a teen (below 18+) profile either', async () => {
+    const profiles = [makeProfile(), teenProfile()];
+    const api = new FakeApi().on('GET', '/profiles', () => profiles);
+    renderApp(<ProfilesScreen next={null} manage />, { me: makeMe({ profile: teenProfile() }), api });
     expect(await screen.findByRole('heading', { name: 'Who’s watching?' })).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Robin' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Edit / })).not.toBeInTheDocument();

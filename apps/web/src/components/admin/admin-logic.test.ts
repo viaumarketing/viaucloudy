@@ -1,4 +1,5 @@
 import { ApiError } from '@viaucloudy/api-client';
+import type { SystemInfo } from '@viaucloudy/contracts';
 import { describe, expect, it } from 'vitest';
 import { ADMIN_IDS, makeAdminPlan, makeAdminTitleDetail, makeLibrary } from './admin.fixtures';
 import { auditTargetHref } from './audit/audit-view';
@@ -166,7 +167,7 @@ describe('library form', () => {
   it('explains folder errors from the server', () => {
     expect(libraryServerError(new ApiError(409, 'conflict', 'x'))?.paths).toMatch(/another library/);
     expect(libraryServerError(new ApiError(400, 'validation_failed', 'x', { path: '/etc', reason: 'outside_roots' }))?.paths).toBe(
-      '/etc is outside the media folders ViauCloudy may read (MEDIA_ROOTS).',
+      '/etc is outside the media folders the server may read (MEDIA_ROOTS).',
     );
     expect(libraryServerError(new ApiError(500, 'internal_error', 'x'))).toBeNull();
   });
@@ -270,5 +271,9 @@ describe('needs attention', () => {
     expect(items.map((i) => i.id)).toEqual(['failed-titles', `scan-errors-${ADMIN_IDS.movies}`, 'failed-jobs', 'metadata-keys', 'payments']);
     expect(items.find((i) => i.id === 'payments')?.href).toBe('/admin/settings?section=payments');
     expect(attentionItems({ libraries: [] })[0]).toMatchObject({ id: 'no-libraries', href: '/admin/libraries?add=1' });
+    // The operator's server name, not the software's.
+    expect(attentionItems({ libraries: [], system: system as SystemInfo })[0]?.description).toBe(
+      'Point Cloud Nine at your movie and TV folders. The first scan starts right away.',
+    );
   });
 });

@@ -12,7 +12,7 @@ import { makeMe } from '../../../test/fixtures';
 import { navigation } from '../../../test/navigation';
 import { renderApp } from '../../../test/render';
 import { AboutView } from './about-view';
-import { TMDB_NOTICE } from './attribution';
+import { MetadataAttribution, resetTmdbLogoProbe, TMDB_NOTICE } from './attribution';
 import { EmailCapture, signupWithEmailHref } from './email-capture';
 import { HelpView } from './help-view';
 import { LandingFaq } from './landing-faq';
@@ -157,6 +157,54 @@ describe('runtime brand name', () => {
     expect(await within(footer).findByText(/© \d{4} Cloud Nine Media\. All rights reserved\. Powered by ViauCloudy\./)).toBeInTheDocument();
     expect(footer).toHaveTextContent(TMDB_NOTICE);
     expect(within(footer).getByRole('img', { name: 'TMDB logo' })).toBeInTheDocument();
+  });
+});
+
+describe('TMDB logo', () => {
+  /** jsdom never loads images: stand in for the browser's answer to the logo endpoint. */
+  const fakeImage = (outcome: 'load' | 'error') => {
+    const requested: string[] = [];
+    class FakeImage {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      set src(value: string) {
+        requested.push(value);
+        setTimeout(() => (outcome === 'load' ? this.onload?.() : this.onerror?.()), 0);
+      }
+    }
+    vi.stubGlobal('Image', FakeImage);
+    resetTmdbLogoProbe();
+    return requested;
+  };
+
+  it('shows the operator’s logo (TMDB_LOGO_URL, read by the web app at runtime) once the endpoint has one', async () => {
+    const requested = fakeImage('load');
+    try {
+      renderApp(<MetadataAttribution />, { api: api() });
+      // First paint (and the server render) is the placeholder, then the logo from the endpoint.
+      expect(screen.getByRole('img', { name: 'TMDB logo' })).toBeInTheDocument();
+      const logo = await screen.findByRole('img', { name: 'TMDB' });
+      expect(logo).toHaveAttribute('src', '/attribution/tmdb-logo');
+      expect(screen.queryByRole('img', { name: 'TMDB logo' })).not.toBeInTheDocument();
+      expect(requested).toEqual(['/attribution/tmdb-logo']);
+    } finally {
+      vi.unstubAllGlobals();
+      resetTmdbLogoProbe();
+    }
+  });
+
+  it('keeps the labelled placeholder while no logo is configured (the endpoint answers 404)', async () => {
+    const requested = fakeImage('error');
+    try {
+      renderApp(<MetadataAttribution />, { api: api() });
+      await waitFor(() => expect(requested).toHaveLength(1));
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(screen.getByRole('img', { name: 'TMDB logo' })).toBeInTheDocument();
+      expect(screen.queryByRole('img', { name: 'TMDB' })).not.toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+      resetTmdbLogoProbe();
+    }
   });
 });
 

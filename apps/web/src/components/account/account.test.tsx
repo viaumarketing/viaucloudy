@@ -4,12 +4,12 @@ import type { Device, DeviceCodeInfo } from '@viaucloudy/contracts';
 import { describe, expect, it } from 'vitest';
 import { emptyLegal, systemInfo } from '../../../test/billing-fixtures';
 import { FakeApi, Reply } from '../../../test/fake-api';
-import { IDS, kidsProfile, makeMe } from '../../../test/fixtures';
+import { IDS, kidsProfile, makeMe, makeProfile, teenProfile } from '../../../test/fixtures';
 import { setLocation } from '../../../test/navigation';
 import { renderApp } from '../../../test/render';
 import { AccountDetails, AccountSecurity } from './account-details';
 import { ActivateFlow } from './activate-flow';
-import { profileAllowance } from './profiles-overview';
+import { profileAllowance, ProfilesOverview } from './profiles-overview';
 import { deviceActivity, DevicesView } from './devices-view';
 
 const baseApi = () =>
@@ -142,6 +142,61 @@ describe('<ActivateFlow>', () => {
       '/profiles?next=%2Factivate%3Fcode%3DBCDF-GH23',
     );
     expect(api.calls.some((c) => c.path.startsWith('/auth/device-code'))).toBe(false);
+  });
+
+  it('needs an 18+ profile: a teen profile cannot approve TV codes either', async () => {
+    const api = baseApi();
+    renderApp(<ActivateFlow initialCode="BCDF-GH23" />, { api, me: makeMe({ profile: teenProfile() }) });
+    expect(await screen.findByText('Switch to a grown-up profile')).toBeInTheDocument();
+    expect(screen.getByText(/isn’t available on a kids or teen profile/)).toBeInTheDocument();
+    expect(api.calls.some((c) => c.path.startsWith('/auth/device-code'))).toBe(false);
+  });
+});
+
+describe('<ProfilesOverview>', () => {
+  const profilesApi = () =>
+    baseApi()
+      .on('GET', '/profiles', () => [makeProfile(), teenProfile()])
+      .on('GET', '/profiles/avatars', () => ({ avatars: [] }));
+
+  it('lets a teen (below 18+) session edit only its own profile, without loosening its limits', async () => {
+    const api = profilesApi().on('PATCH', `/profiles/${IDS.teen}`, ({ body }) => ({ ...teenProfile(), ...(body as object) }));
+    renderApp(<ProfilesOverview />, { api, me: makeMe({ profile: teenProfile() }) });
+    expect(await screen.findByText('Profile settings need a grown-up')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Edit Sky' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit Robin' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add profile' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Switch profile' })).toHaveAttribute('href', '/profiles');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Sky' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit profile' });
+    // No lock, no delete; the rating can only go down.
+    expect(within(dialog).queryByText('Profile lock')).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Delete profile' })).not.toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('combobox'));
+    expect(await screen.findByRole('option', { name: /\(18\+\)/ })).toHaveAttribute('data-disabled');
+    expect(screen.getByRole('option', { name: /\(7\+\)/ })).not.toHaveAttribute('data-disabled');
+    await userEvent.keyboard('{Escape}');
+
+    const name = within(dialog).getByRole('textbox', { name: 'Name' });
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Skylar');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(api.calls.find((c) => c.method === 'PATCH')?.body).toMatchObject({
+        name: 'Skylar',
+        isKids: false,
+        maturityLevel: 13,
+      }),
+    );
+  });
+
+  it('keeps every profile editable from an 18+ profile', async () => {
+    renderApp(<ProfilesOverview />, { api: profilesApi(), me: makeMe() });
+    expect(await screen.findByRole('button', { name: 'Edit Sky' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit Robin' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add profile' })).toBeInTheDocument();
+    expect(screen.queryByText('Profile settings need a grown-up')).not.toBeInTheDocument();
   });
 });
 

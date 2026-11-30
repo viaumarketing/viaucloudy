@@ -8,6 +8,7 @@ import { useServer } from '../../lib/server';
 import { Button } from '../../ui/Button';
 import { Skeleton, Spinner } from '../../ui/Feedback';
 import { Logo } from '../../ui/Logo';
+import { NotSecureBadge } from '../../ui/NotSecureBadge';
 import { QRCode } from '../../ui/QRCode';
 import './auth.css';
 
@@ -54,6 +55,7 @@ export function DeviceCodeScreen() {
         <div className="code-steps">
           <h1 className="t-display">{`Sign in to ${info.data?.name ?? 'ViauCloudy'}`}</h1>
           <p className="t-body-lg t-muted code-lead">Use your phone or computer — no typing on the TV.</p>
+          <NotSecureBadge />
 
           <Step number={1} label="On your phone or computer, go to">
             {activationUrl ? (

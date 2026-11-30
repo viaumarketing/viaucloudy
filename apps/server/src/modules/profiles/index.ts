@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import {
@@ -18,9 +18,18 @@ import { playbackSessions, profiles, sessions, users } from '../../db/schema';
 import { AppError, errors } from '../../lib/errors';
 import { hashPassword, verifyPassword } from '../../lib/passwords';
 import { settleRevokedSessions } from '../auth/sessions';
+import { authThrottles, checkAccountPassword } from '../auth/throttle';
 import { wrongCurrentPassword } from '../auth/util';
 import { AVATARS, getRenderedAvatar, isAvatarKey, pickAvatar } from './avatars';
-import { avatarUrl, effectiveMaturity, isKidsSession, kidsProfileForbidden, listProfiles, serializeProfile } from './service';
+import {
+  avatarUrl,
+  effectiveMaturity,
+  isRestrictedProfile,
+  isRestrictedSession,
+  listProfiles,
+  restrictedProfileForbidden,
+  serializeProfile,
+} from './service';
 
 /** Avatar images are immutable per key in practice; cache them for a month and revalidate via ETag. */
 const AVATAR_CACHE_CONTROL = 'public, max-age=2592000, stale-while-revalidate=86400';
@@ -95,12 +104,12 @@ const profilesModule: FastifyPluginAsyncZod = async (app) => {
       const auth = request.auth!;
       const body = request.body;
       assertAvatar(body.avatar);
-      const [kids, entitlements, defaultLanguage] = await Promise.all([
-        isKidsSession(app.db, auth),
+      const [restricted, entitlements, defaultLanguage] = await Promise.all([
+        isRestrictedSession(app.db, auth),
         app.services.entitlements.getForUser(auth.userId),
         app.services.settings.get('metadata.language'),
       ]);
-      if (kids) throw kidsProfileForbidden('Adding profiles');
+      if (restricted) throw restrictedProfileForbidden('Adding profiles');
       const isKids = body.isKids ?? false;
 
       const row = await app.db.transaction(async (tx) => {
@@ -148,16 +157,20 @@ const profilesModule: FastifyPluginAsyncZod = async (app) => {
       const auth = request.auth!;
       const body = request.body;
       assertAvatar(body.avatar);
-      const kids = await isKidsSession(app.db, auth);
+      const restricted = await isRestrictedSession(app.db, auth);
 
       const updated = await app.db.transaction(async (tx) => {
         await lockAccount(tx, auth.userId);
         const profile = await findOwnedProfile(tx, request.params.id, auth.userId);
-        if (kids) {
-          // A kids session may only personalise itself, and never loosen its own restrictions.
-          if (profile.id !== auth.profileId) throw kidsProfileForbidden('Editing other profiles');
-          if (body.isKids === false || (body.maturityLevel !== undefined && body.maturityLevel > profile.maturityLevel)) {
-            throw kidsProfileForbidden('Changing parental controls');
+        if (restricted) {
+          // A restricted session may only personalise itself, and never loosen its own restrictions (turning a
+          // profile into a kids profile, or lowering its level, is fine).
+          if (profile.id !== auth.profileId) throw restrictedProfileForbidden('Editing other profiles');
+          if (
+            (body.isKids === false && profile.isKids) ||
+            (body.maturityLevel !== undefined && body.maturityLevel > profile.maturityLevel)
+          ) {
+            throw restrictedProfileForbidden('Changing parental controls');
           }
         }
 
@@ -201,26 +214,51 @@ const profilesModule: FastifyPluginAsyncZod = async (app) => {
       onRequest: [app.authenticate],
       config: { rateLimit: { max: limits.login, timeWindow: '1 minute' } },
     },
-    async (request) => {
+    async (request, reply) => {
       const auth = request.auth!;
       const { pin, password } = request.body;
       const profile = await findOwnedProfile(app.db, request.params.id, auth.userId);
       const [user] = await app.db.select({ passwordHash: users.passwordHash }).from(users).where(eq(users.id, auth.userId)).limit(1);
       if (!user) throw errors.unauthorized();
       // Setting or removing a lock always needs the account password, so a kid cannot unlock a parent profile.
-      if (!(await verifyPassword(user.passwordHash, password))) throw wrongCurrentPassword();
+      if (!(await checkAccountPassword(app, reply, auth.userId, () => verifyPassword(user.passwordHash, password)))) {
+        throw wrongCurrentPassword();
+      }
 
       const pinHash = pin === null ? null : await hashPassword(pin);
-      await app.db
-        .update(profiles)
-        .set({ pinHash })
-        .where(and(eq(profiles.id, profile.id), eq(profiles.userId, auth.userId)));
+      const unselected = await app.db.transaction(async (tx) => {
+        await tx
+          .update(profiles)
+          .set({ pinHash })
+          .where(and(eq(profiles.id, profile.id), eq(profiles.userId, auth.userId)));
+        if (pin === null) return [];
+        // A new or changed lock applies to devices that already have the profile selected too: they go back to
+        // "Who's watching?" (their next refresh carries no profile) and must enter the PIN. This session keeps
+        // its selection: it just proved the account password. Their outstanding access tokens stop working on
+        // profile routes at once (requireProfile checks the session's selection for PIN-locked profiles).
+        return tx
+          .update(sessions)
+          .set({ profileId: null })
+          .where(
+            and(
+              eq(sessions.userId, auth.userId),
+              eq(sessions.profileId, profile.id),
+              ne(sessions.id, auth.sessionId),
+              isNull(sessions.revokedAt),
+            ),
+          )
+          .returning({ id: sessions.id });
+      });
+      for (const s of unselected) app.invalidateSessionCache(s.id);
+      // The account holder (re)set the lock: earlier wrong guesses no longer count against it.
+      authThrottles(app).pin.reset(profile.id);
       await app.services.audit.record({
         actorUserId: auth.userId,
         action: pin === null ? 'profile.pin_removed' : 'profile.pin_set',
         targetType: 'profile',
         targetId: profile.id,
         ip: request.ip,
+        ...(unselected.length ? { meta: { unselectedSessions: unselected.length } } : {}),
       });
       return { ok: true as const };
     },
@@ -231,8 +269,8 @@ const profilesModule: FastifyPluginAsyncZod = async (app) => {
     { schema: { params: ProfileParams, response: { 200: OkResponse } }, onRequest: [app.authenticate] },
     async (request) => {
       const auth = request.auth!;
-      if (await isKidsSession(app.db, auth)) throw kidsProfileForbidden('Deleting profiles');
-      const { isKids, signedOut } = await app.db.transaction(async (tx) => {
+      if (await isRestrictedSession(app.db, auth)) throw restrictedProfileForbidden('Deleting profiles');
+      const { isKids, restricted, signedOut } = await app.db.transaction(async (tx) => {
         await lockAccount(tx, auth.userId);
         const profile = await findOwnedProfile(tx, request.params.id, auth.userId);
         const [{ count } = { count: 0 }] = await tx
@@ -243,12 +281,13 @@ const profilesModule: FastifyPluginAsyncZod = async (app) => {
         // Its playback rows are about to cascade away: end the streams first so no transcoder is orphaned.
         await stopProfileStreams(tx, profile.id);
         // Sessions that had it selected fall back to "no profile" (FK set null) — fine for an adult profile, but
-        // a device handed to a child would then refresh into the profile picker, outside the kids limits. Sign
-        // those devices out instead (before the delete: afterwards the selection is gone).
-        const signedOut = profile.isKids ? await revokeSessionsOnProfile(tx, auth.userId, profile.id) : [];
+        // a device handed to a child would then refresh into the profile picker, outside the kids / teen limits.
+        // Sign those devices out instead (before the delete: afterwards the selection is gone).
+        const restrictedProfile = isRestrictedProfile(profile);
+        const signedOut = restrictedProfile ? await revokeSessionsOnProfile(tx, auth.userId, profile.id) : [];
         // Watch history, My List, ratings cascade.
         await tx.delete(profiles).where(and(eq(profiles.id, profile.id), eq(profiles.userId, auth.userId)));
-        return { isKids: profile.isKids, signedOut };
+        return { isKids: profile.isKids, restricted: restrictedProfile, signedOut };
       });
       if (signedOut.length) await settleRevokedSessions(app, auth.userId, signedOut, 'profile_deleted');
       await app.services.audit.record({
@@ -257,7 +296,7 @@ const profilesModule: FastifyPluginAsyncZod = async (app) => {
         targetType: 'profile',
         targetId: request.params.id,
         ip: request.ip,
-        ...(isKids ? { meta: { isKids, revokedSessions: signedOut.length } } : {}),
+        ...(restricted ? { meta: { isKids, restricted, revokedSessions: signedOut.length } } : {}),
       });
       return { ok: true as const };
     },

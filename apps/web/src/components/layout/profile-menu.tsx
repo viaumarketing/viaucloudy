@@ -32,7 +32,7 @@ const QUICK_SWITCH_LIMIT = 4;
 
 /** Watch-app profile menu: quick profile switch, manage profiles, account, admin (staff), help, sign out. */
 export function ProfileMenu() {
-  const { profile, user, isStaff, isKidsProfile } = useSession();
+  const { profile, user, isStaff, isKidsProfile, isRestrictedProfile } = useSession();
   const brandName = useBrandName();
   const profiles = useProfiles();
   const select = useSelectProfile();
@@ -110,17 +110,18 @@ export function ProfileMenu() {
         <DropdownMenuItem asChild icon={<Users />}>
           <Link href={routes.profiles}>All profiles</Link>
         </DropdownMenuItem>
-        {!isKidsProfile && (
-          <>
-            <DropdownMenuItem asChild icon={<Pencil />}>
-              <Link href={routes.manageProfiles}>Manage profiles</Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild icon={<Settings />}>
-              <Link href={routes.account}>Account</Link>
-            </DropdownMenuItem>
-          </>
+        {/* Restricted (kids, below 18+) profiles cannot manage profiles; kids profiles stay out of the account area. */}
+        {!isRestrictedProfile && (
+          <DropdownMenuItem asChild icon={<Pencil />}>
+            <Link href={routes.manageProfiles}>Manage profiles</Link>
+          </DropdownMenuItem>
         )}
-        {isStaff && !isKidsProfile && (
+        {!isKidsProfile && (
+          <DropdownMenuItem asChild icon={<Settings />}>
+            <Link href={routes.account}>Account</Link>
+          </DropdownMenuItem>
+        )}
+        {isStaff && !isRestrictedProfile && (
           <DropdownMenuItem asChild icon={<LayoutDashboard />}>
             <Link href={routes.admin}>Admin dashboard</Link>
           </DropdownMenuItem>

@@ -36,20 +36,38 @@ Each domain section names its owning server module (`apps/server/src/modules/<mo
 - **Refresh token**: opaque, 30-day sliding TTL (90 days for TV platforms), **rotated on every use**. Reuse of
   an already-rotated token revokes the whole session (theft detection). Exception: the token rotated away last is
   accepted again for 15 s after its rotation (and rotated once more) — two tabs refreshing with the same cookie,
-  or a retry after a lost response, are races, not theft. The window is anchored to the first rotation.
+  or a retry after a lost response, are races, not theft. The window is anchored to the first rotation, and only
+  applies to the client that performed it (same address and `User-Agent`): a replay from anywhere else within the
+  window is treated as theft too (session revoked, `session.token_reuse` audited).
   - Native apps store it in secure storage and send it in the body of `POST /auth/refresh`.
   - The web app sends header `X-Client: web`; the server then sets the refresh token as an httpOnly,
     `SameSite=Lax`, `Secure` (when PUBLIC_URL is https) cookie `vc_refresh` scoped to path `/api/v1/auth`,
     and omits it from JSON bodies. `POST /auth/refresh` reads the cookie when the body has no token.
 - **Profile selection**: `POST /auth/profile` returns a new access token whose `pid` is the selected profile.
-  The session remembers the profile so refreshed tokens keep it.
-- **Kids profile sessions** (`pid` is a kids profile) are for watching: they may edit their own profile's
-  name/avatar/languages/autoplay and tighten (never loosen) its restrictions, but answer `403 forbidden` for adding
-  or deleting profiles, editing other profiles, turning kids mode off / raising the maturity level, looking up
-  or approving TV sign-in codes, and billing changes (checkout, change plan, cancel, resume, billing portal).
-  Otherwise PIN locks on grown-up profiles could be sidestepped. Deleting a kids profile signs out every session
-  that has it selected (its tokens answer 401 at once), so that device cannot refresh into a profile-less session;
-  sessions on a deleted adult profile just fall back to "no profile selected".
+  The session remembers the profile so refreshed tokens keep it. Setting or changing a profile's PIN
+  (`PUT /profiles/{id}/pin`) clears that selection on the account's other sessions: their next refresh carries
+  `profileId: null` ("Who's watching?", where the PIN is asked), and their outstanding access tokens answer
+  `403 profile_required` on profile routes at once (a token naming a PIN-locked profile is only honoured while its
+  session still has that profile selected).
+- **Restricted profile sessions** (`pid` is a *restricted* profile: a kids profile, or any profile below 18+ — e.g. a
+  teen's 13+; `isRestrictedProfile()` in contracts) are for watching: they may edit their own profile's
+  name/avatar/languages/autoplay and tighten (never loosen) its restrictions (lower the level, turn kids mode on),
+  but answer `403 forbidden` for adding or deleting profiles, editing other profiles, turning kids mode off /
+  raising the maturity level, looking up or approving TV sign-in codes, and billing changes (checkout, change plan,
+  cancel, resume, billing portal). Otherwise the restrictions — and the PIN locks on grown-up profiles — could be
+  sidestepped (a 13+ profile creating an 18+ one, or approving a TV code whose new session has no profile). A token
+  still naming a PIN-locked profile its session no longer has selected counts as restricted too. Deleting a
+  restricted profile signs out every session that has it selected (its tokens answer 401 at once), so that device
+  cannot refresh into a profile-less session; sessions on a deleted 18+ profile just fall back to "no profile
+  selected". Clients hide the management controls when `SessionView.isRestrictedProfile` (app-core) is true.
+- **Sign-out clean-up**: every revocation of an account's sessions (logout, `DELETE /devices/{id}`,
+  `POST /devices/sign-out-all`, password reset or change, refresh-token reuse) also voids the account's approved but
+  not yet redeemed TV sign-in codes: such a TV's next poll answers `400 forbidden`.
+- **Brute-force limits** (on top of the per-address rate limits; in memory unless noted, answer `429 rate_limited`
+  with `retry-after`): sign-in 10 wrong passwords per account (email address as typed, known or not) per 15 min —
+  then even the right password waits; the "current password" checks of a signed-in account (password change,
+  email change, profile PIN set/remove) 10 per account per 15 min; profile PINs 5 per profile per 15 min and
+  20 per profile per 24 h (counted in the audit log, so it survives restarts; setting a new PIN starts afresh).
 - **TV sign-in**: device authorization flow (like "visit example.com/activate and enter code").
 
 ## system (module: `system`) — owned by the auth/account agent
@@ -64,20 +82,20 @@ Each domain section names its owning server module (`apps/server/src/modules/<mo
 
 | Method | Path | Auth | Body → Response |
 |---|---|---|---|
-| POST | `/auth/register` | public (rate-limited) | `{ email, password (min 8), displayName?, device: DeviceInfo }` → `AuthTokens`. 403 `forbidden` when registration closed (except first user). 409 `conflict` on duplicate email. Creates a default profile named after `displayName` (or the email local part). |
-| POST | `/auth/login` | public (rate-limited 10/min/ip) | `{ email, password, device: DeviceInfo }` → `AuthTokens`. 401 `invalid_credentials`, 403 `account_disabled`. |
+| POST | `/auth/register` | public (rate-limited) | `{ email, password (min 8), displayName?, device: DeviceInfo }` → `AuthTokens`. 403 `forbidden` when registration closed (except first user). 409 `conflict` on duplicate email — at most 5 per client address (IPv6: per /64) and hour, after which every sign-up from that address answers 429 `rate_limited` for the rest of the hour (limits probing which addresses have an account). Creates a default profile named after `displayName` (or the email local part). |
+| POST | `/auth/login` | public (rate-limited 10/min/ip) | `{ email, password, device: DeviceInfo }` → `AuthTokens`. 401 `invalid_credentials`, 403 `account_disabled`. 429 `rate_limited` (`retry-after`) after 10 wrong passwords for the address within 15 min, whatever the client address (also for unknown addresses). |
 | POST | `/auth/refresh` | public | `{ refreshToken? }` (or `vc_refresh` cookie — only honoured together with `X-Client: web`) → `AuthTokens` (rotated). 401 `unauthorized` if invalid/expired/revoked/reused; 403 `account_disabled`. |
 | POST | `/auth/logout` | account | `{}` → `{ ok: true }`; revokes current session; clears cookie. |
 | GET | `/auth/me` | account | → `Me` |
 | POST | `/auth/profile` | account | `{ profileId, pin? }` → `AuthTokens` with `pid`. 403 `profile_pin_required` / `invalid_pin`. 404 for another account's profile, or one deleted (e.g. from another device) while the request ran. |
-| POST | `/auth/password/forgot` | public (rate-limited) | `{ email }` → `{ ok: true }` always (no enumeration). Emails a link `${PUBLIC_URL}/reset-password?token=…` (1h TTL). |
+| POST | `/auth/password/forgot` | public (rate-limited) | `{ email }` → `{ ok: true }` always (no enumeration; answered before the account-specific work runs, so the response time does not tell either). Emails a link `${PUBLIC_URL}/reset-password?token=…` (1h TTL). A link younger than 5 min is kept (no new mail), and at most 3 mails per account and hour are sent, so repeated requests can neither flood the inbox nor void the link already sent. |
 | POST | `/auth/password/reset` | public (rate-limited) | `{ token, password }` → `{ ok: true }`; revokes all sessions. 400 `invalid_token` if unknown/expired/used. |
-| POST | `/auth/password/change` | account | `{ currentPassword, newPassword }` → `{ ok: true }`; revokes other sessions. Wrong current password → 403 `invalid_credentials` (never 401, which clients treat as an expired token). |
-| PATCH | `/auth/account` | account | `{ displayName?, email?, currentPassword (required when changing email) }` → `Me['user']`. 403 `invalid_credentials`, 409 `conflict` (email taken). An email change voids pending reset links, notifies the old address and updates the email of the account's Stripe customer (best effort: a Stripe failure never fails the request; it is logged and audit-logged as `billing.customer_email_sync_failed`). |
+| POST | `/auth/password/change` | account | `{ currentPassword, newPassword }` → `{ ok: true }`; revokes other sessions. Wrong current password → 403 `invalid_credentials` (never 401, which clients treat as an expired token); 429 `rate_limited` after 10 wrong current passwords per account in 15 min. |
+| PATCH | `/auth/account` | account | `{ displayName?, email?, currentPassword (required when changing email) }` → `Me['user']`. 403 `invalid_credentials`, 409 `conflict` (email taken; at most 5 per account and hour, then 429 `rate_limited` for email changes), 429 after 10 wrong current passwords in 15 min. An email change voids pending reset links, notifies the old address and updates the email of the account's Stripe customer (best effort: a Stripe failure never fails the request; it is logged and audit-logged as `billing.customer_email_sync_failed`). |
 | POST | `/auth/device-code` | public (rate-limited) | `{ device: DeviceInfo }` → `{ deviceCode, userCode: "BCDF-GH23", verificationUrl, verificationUrlComplete, expiresIn: 900, interval: 5 }` |
 | POST | `/auth/device-code/poll` | public | `{ deviceCode }` → `AuthTokens` once approved; otherwise 400 with code `authorization_pending`, `slow_down` (polled faster than `interval`), `expired_token` (also for unknown codes and codes already redeemed), or `forbidden` (denied). |
-| GET | `/auth/device-code/{userCode}` | account | → `{ userCode, deviceName, platform, expiresAt }` (for the confirmation screen). 404 if unknown/expired. 403 from a kids profile session. |
-| POST | `/auth/device-code/approve` | account | `{ userCode, approve: boolean }` → `{ ok: true }`. 404 if unknown/expired/redeemed or approved by another account; 403 from a kids profile session. |
+| GET | `/auth/device-code/{userCode}` | account | → `{ userCode, deviceName, platform, expiresAt }` (for the confirmation screen). 404 if unknown/expired. 403 from a restricted profile session. |
+| POST | `/auth/device-code/approve` | account | `{ userCode, approve: boolean }` → `{ ok: true }`. 404 if unknown/expired/redeemed or approved by another account; 403 from a restricted profile session. An approval the TV has not redeemed yet is voided by any sign-out of the account (see "Sign-out clean-up"). |
 
 Shapes:
 - `DeviceInfo = { name: string, platform: Platform, appVersion?: string }`
@@ -91,10 +109,10 @@ Shapes:
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | GET | `/profiles` | account | → `Profile[]` (ordered). |
-| POST | `/profiles` | account | `{ name, avatar?, isKids?, maturityLevel?, language? }` → `Profile`. 403 `profile_limit_reached` when count ≥ entitlement `maxProfiles`. Kids profiles default to maturity 7 and can never exceed 7. Names are unique per account (409 `conflict`). |
-| PATCH | `/profiles/{id}` | account | partial `{ name, avatar, isKids, maturityLevel, language, subtitleLanguage, audioLanguage, autoplayNextEpisode, autoplayPreviews }` → `Profile`. Kids sessions: own profile only, no loosening (403). |
-| PUT | `/profiles/{id}/pin` | account | `{ pin: "1234" \| null, password }` → `{ ok: true }` (account password required to set/remove a lock; wrong password → 403 `invalid_credentials`). Wrong PINs on `POST /auth/profile` are throttled: 5 per 15 min per profile, then 429 `rate_limited`. |
-| DELETE | `/profiles/{id}` | account | → `{ ok: true }`. Cannot delete the last profile (409 `conflict`); streams playing on it are stopped. |
+| POST | `/profiles` | account | `{ name, avatar?, isKids?, maturityLevel?, language? }` → `Profile`. 403 `forbidden` from a restricted session; 403 `profile_limit_reached` when count ≥ entitlement `maxProfiles`. Kids profiles default to maturity 7 and can never exceed 7. Names are unique per account (409 `conflict`). |
+| PATCH | `/profiles/{id}` | account | partial `{ name, avatar, isKids, maturityLevel, language, subtitleLanguage, audioLanguage, autoplayNextEpisode, autoplayPreviews }` → `Profile`. Restricted sessions: own profile only, no loosening (403). |
+| PUT | `/profiles/{id}/pin` | account | `{ pin: "1234" \| null, password }` → `{ ok: true }` (account password required to set/remove a lock; wrong password → 403 `invalid_credentials`, 429 after 10 in 15 min). Setting or changing a PIN sends the account's other sessions that have the profile selected back to "Who's watching?" (see "Profile selection"). Wrong PINs on `POST /auth/profile` are throttled: 5 per 15 min and 20 per 24 h per profile, then 429 `rate_limited` (also for the right PIN); a new PIN resets both. |
+| DELETE | `/profiles/{id}` | account | → `{ ok: true }`. Cannot delete the last profile (409 `conflict`); streams playing on it are stopped; sessions that have a restricted profile selected are signed out. 403 from a restricted session. |
 | GET | `/profiles/avatars` | public | → `{ avatars: { key, url, category, label }[] }` (built-in avatar set served as static SVG under `/api/v1/profiles/avatars/{key}.svg`; categories `clouds`, `creatures`, `space`, `bots`, `kids`). |
 
 `Profile = { id, name, avatar, avatarUrl, isKids, maturityLevel, hasPin, language, subtitleLanguage, audioLanguage, autoplayNextEpisode, autoplayPreviews }`
@@ -104,8 +122,8 @@ Shapes:
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | GET | `/devices` | account | → `{ id, name, platform, appVersion, lastSeenAt, lastIp, current: boolean, createdAt }[]` — devices that are not revoked and still have a live (unrevoked, unexpired) session; the current device first, then most recently seen. |
-| DELETE | `/devices/{id}` | account | → `{ ok: true }`; signs the device out (revokes its sessions — its access tokens answer 401 at once — and stops its streams). 404 for unknown, already revoked or another account's device. |
-| POST | `/devices/sign-out-all` | account | → `{ ok: true }`; revokes every session except the current one (and stops streams on those devices). |
+| DELETE | `/devices/{id}` | account | → `{ ok: true }`; signs the device out (revokes its sessions — its access tokens answer 401 at once — and stops its streams). Also voids approved, unredeemed TV sign-in codes of the account. 404 for unknown, already revoked or another account's device. |
+| POST | `/devices/sign-out-all` | account | → `{ ok: true }`; revokes every session except the current one (and stops streams on those devices), and voids approved, unredeemed TV sign-in codes. |
 
 ## billing (module: `billing`)
 
@@ -114,7 +132,7 @@ Shapes:
 | GET | `/plans` | public | → `Plan[]` active plans ordered by `sortOrder` (what the pricing page renders). |
 | GET | `/billing/subscription` | account | → `SubscriptionSummary \| null` |
 | POST | `/billing/checkout` | account | `{ planId }` → `{ url }` Stripe Checkout URL (mode=subscription, trial if plan.trialDays; with the admin setting `billing.automaticTax` Stripe Tax adds sales tax / VAT and Checkout requires the billing address). Free plans (price 0) activate immediately and return `{ url: "${PUBLIC_URL}/account?subscribed=1" }`. 409 if already subscribed (use portal / change-plan). 503 `billing_not_configured` when Stripe keys missing and plan is paid. |
-| POST | `/billing/change-plan` | account | `{ planId }` → `SubscriptionSummary` (Stripe proration / swap price; manual→plan swap for free/manual). |
+| POST | `/billing/change-plan` | account | `{ planId }` → `SubscriptionSummary` (Stripe: swap the price, the proration is invoiced and charged at once; manual→plan swap for free/manual). 409 during a free trial or while the subscription is not `active` (e.g. `past_due`); 402 `payment_required` when the charge for the change was declined — nothing changed (`details.planId` = the current plan). |
 | POST | `/billing/cancel` | account | `{}` → `SubscriptionSummary` (cancel at period end). |
 | POST | `/billing/resume` | account | `{}` → `SubscriptionSummary` (undo cancel at period end). |
 | POST | `/billing/portal` | account | → `{ url }` Stripe Billing Portal (payment methods, invoices). |
@@ -126,18 +144,25 @@ Shapes:
 
 Billing behaviour (schemas in `packages/contracts/src/billing.ts`, incl. the admin `/admin/plans` and
 `/admin/users/{id}/subscription` routes, which the billing module implements):
-- `checkout`, `change-plan`, `cancel`, `resume` and `portal` answer `403 forbidden` from a kids profile session
-  (reading `/billing/subscription` and `/billing/invoices` is allowed); profile-less and adult-profile sessions of the
-  account may manage billing. When the account's email changes (`PATCH /auth/account`) the Stripe customer's email
+- `checkout`, `change-plan`, `cancel`, `resume` and `portal` answer `403 forbidden` from a restricted (kids or below
+  18+) profile session (reading `/billing/subscription` and `/billing/invoices` is allowed); profile-less and 18+
+  profile sessions of the account may manage billing. When the account's email changes (`PATCH /auth/account`) the Stripe customer's email
   follows; without Stripe keys or a Stripe customer nothing is sent.
 - Current subscription (`/billing/subscription`, `/auth/me`): the newest non-ended subscription, preferring one that
   grants access; manual/free grants past `currentPeriodEnd` count as ended. `cancelAtPeriodEnd` is also true when a
   cancellation is scheduled for a date at Stripe (`cancel_at`); `resume` clears either.
 - Checkout `409 conflict` while the account has any Stripe subscription (even unpaid — use portal/change-plan) or a
   valid manual grant; a free subscription does not block (upgrade path; it ends when the paid one starts). The free
-  trial (`plan.trialDays`) is offered on the first paid subscription only. Stripe failures → `502 payment_provider_error`.
-- `change-plan`: Stripe → paid plans in the currency the subscription is billed in (else `409`); manual/free → free
-  plans only (paid plans go through checkout, `409`). `cancel`: Stripe → at period end; manual/free → ends now.
+  trial (`plan.trialDays`) is offered on the first paid subscription only, and once per payment method across all
+  accounts: Checkout always collects a card, and a trialing subscription whose card (Stripe fingerprint) already
+  started a trial on another account is canceled as soon as its webhook arrives (audit `billing.trial_reused`;
+  subscribing again then starts without a trial). Stripe failures → `502 payment_provider_error`.
+- `change-plan`: Stripe → paid plans in the currency the subscription is billed in (else `409`), only while the
+  subscription is `active` (`409` during a trial — a trial belongs to the plan it started on — and while `past_due` /
+  unpaid). The change is paid first (`proration_behavior: always_invoice`, `payment_behavior: pending_if_incomplete`):
+  when the charge fails Stripe keeps it pending, the plan stays as it was and the answer is `402 payment_required`
+  (audit `subscription.change_plan_payment_failed`); paying that invoice later applies the change (webhook).
+  Manual/free → free plans only (paid plans go through checkout, `409`). `cancel`: Stripe → at period end; manual/free → ends now.
   `portal`: `409` when the account has no Stripe customer. `invoices?limit=` 1–100 (default 24), newest first, `[]`
   for non-Stripe accounts.
 - Webhook → `{ received: true, duplicate?: true, ignored?: true }`; `400 invalid_signature`; `503
@@ -212,7 +237,7 @@ Catalog behaviour (schemas in `packages/contracts/src/catalog.ts`):
 
 | Method | Path | Description |
 |---|---|---|
-| POST | `/playback/start` | `{ titleId, episodeId?, mediaFileId?, startPositionMs?, audioStreamIndex?, subtitle?: { kind: 'embedded'\|'external', id: string } \| null, maxQuality?, capabilities: ClientCapabilities }` → `PlaybackInfo`. Enforces subscription, maturity, plan libraries, plan `maxQuality`, and `maxStreams` (409 `stream_limit_reached` with `details.activeSessions`). 503 `transcode_limit_reached` (`details.maxConcurrent`) when a transcode is needed and every transcoder slot is busy; 415 `unsupported_media` when the file cannot be played directly and the client does not support HLS (`details.reasons`), or an HLS stream would be needed for a file of unknown duration; 404 when no playable file is left (or the title / file was deleted while the start ran); 401 when the device, profile or account was deleted while the start ran (the client refreshes and finds out which). |
+| POST | `/playback/start` | `{ titleId, episodeId?, mediaFileId?, startPositionMs?, audioStreamIndex?, subtitle?: { kind: 'embedded'\|'external', id: string } \| null, maxQuality?, capabilities: ClientCapabilities }` → `PlaybackInfo`. Enforces subscription, maturity (403 `maturity_restricted`), plan libraries (403 `content_not_in_plan`), plan `maxQuality`, and `maxStreams` (409 `stream_limit_reached` with `details.activeSessions`). 503 `transcode_limit_reached` (`details.maxConcurrent`) when a transcode is needed and every transcoder slot is busy; 415 `unsupported_media` when the file cannot be played directly and the client does not support HLS (`details.reasons`), or an HLS stream would be needed for a file of unknown duration, or the stored file is not one of the accepted video containers (a manifest such as DASH / HLS found in a library is never opened); 404 when no playable file is left (or the title / file was deleted while the start ran); 401 when the device, profile or account was deleted while the start ran (the client refreshes and finds out which). |
 | POST | `/playback/{sessionId}/progress` | **account** (no profile / subscription check) + the session must belong to the account (404 otherwise; also when its profile / title was deleted while the request ran — the session goes with it). `{ positionMs, state: 'playing'\|'paused'\|'buffering', bandwidthKbps? }` → `{ ok: true, stop?: { reason } }` — heartbeat every 10s; persists resume point; `stop` instructs the client to halt (see stop reasons below). A heartbeat for an ended session answers `stop` with the reason it ended. |
 | POST | `/playback/{sessionId}/stop` | **account** + session ownership only (so a lapsed subscription or a killed stream still saves its final position; 404 as for `progress`). `{ positionMs }` → `{ ok: true, nextEpisode: NextEpisode \| null }`; saves the final resume point (also when the session had already ended — unless it was `replaced` by a newer stream on the device, whose resume point wins) and ends the session (history). |
 | POST | `/playback/{sessionId}/switch` | **entitled**; visibility is judged by the session's own profile. `{ audioStreamIndex?, subtitle?, maxQuality?, positionMs }` → `PlaybackInfo` (new stream URL; reuses the session slot). 410 `stream_ended` for an ended session; when the session cannot keep its slot (409 `stream_limit_reached`) or a switch into transcoding finds no free transcoder (503 `transcode_limit_reached`) the session is stopped. |
@@ -220,10 +245,9 @@ Catalog behaviour (schemas in `packages/contracts/src/catalog.ts`):
 | PUT | `/playback/progress` | offline sync: `{ items: { titleId, episodeId?, positionMs, durationMs, watchedAt }[] }` → `{ ok: true }` |
 | GET | `/stream/{sessionId}/master.m3u8?token=` | HLS master playlist (stream token) |
 | GET | `/stream/{sessionId}/{variant}/index.m3u8?token=` | HLS media playlist (full VOD playlist, seekable) |
-| GET | `/stream/{sessionId}/{variant}/{segment}?token=` | HLS segment (`.ts` or `.m4s`/`init.mp4`) — transcoded on demand; seeking restarts the encoder at the requested segment |
+| GET | `/stream/{sessionId}/{variant}/{segment}?token=` | HLS segment (`.ts` or `.m4s`/`init.mp4`) — transcoded on demand; seeking restarts the encoder at the requested segment. Disk use per stream stays bounded: only a window of segments around the playhead is kept, at most 30 encoder (re)starts per stream and minute are accepted (`503 segment_not_ready` beyond that), and no encoder starts while the transcode folder's disk is nearly full (`503 transcode_limit_reached`) |
 | GET | `/stream/{sessionId}/file?token=` | direct play of the original file with HTTP Range support |
 | GET | `/stream/{sessionId}/subtitles/{trackId}.vtt?token=` | WebVTT (converted from SRT/ASS/embedded text subs) |
-| GET | `/stream/{sessionId}/trickplay.vtt?token=` (optional) | thumbnail sprite track for scrubbing previews |
 
 - Transcodes are H.264 (High, 8-bit) + AAC. With the admin setting `transcoding.allowHevcOutput` and a hardware
   accelerator (`transcoding.hwAccel` vaapi / qsv / nvenc / videotoolbox; HEVC is never encoded in software), clients
@@ -249,10 +273,10 @@ Playback errors (besides the auth / entitlement ones):
 | Status | Code | When |
 |---|---|---|
 | 410 | `stream_ended` | any `/stream/...` URL or `switch` of a session that has ended (stopped, replaced, timed out, killed ...) — start a new one |
-| 503 | `transcode_limit_reached` | every transcoder slot (`transcoding.maxConcurrent`) is busy: `start` (retry later) or a `switch` into transcoding (the session is stopped) |
+| 503 | `transcode_limit_reached` | every transcoder slot (`transcoding.maxConcurrent`) is busy: `start` (retry later) or a `switch` into transcoding (the session is stopped); segments: the transcode folder's disk is nearly full (less than 1 GiB, or 5% of it, free) |
 | 500 | `transcode_failed` | ffmpeg could not produce an HLS segment (after one retry, and after falling back to software when a hardware encoder failed), the hardware HEVC encoder failed after the stream had delivered HEVC (start a new session), or subtitles could not be converted to WebVTT |
-| 503 | `segment_not_ready` | an HLS segment was not produced in time, the encoder was repositioned by a newer request (seek / switch), or the server is shutting down — players retry the segment |
-| 415 | `unsupported_media` | `start` / `switch`: no direct play and the client has no HLS (`details.reasons`); `start`: HLS needed for a file of unknown duration; subtitles: a sidecar file too large to convert |
+| 503 | `segment_not_ready` | an HLS segment was not produced in time, the encoder was repositioned by a newer request (seek / switch), more than 30 seeks in a minute restarted the encoder, or the server is shutting down — players retry the segment |
+| 415 | `unsupported_media` | `start` / `switch`: no direct play and the client has no HLS (`details.reasons`); `start`: HLS needed for a file of unknown duration, or the file is not a video container (e.g. a DASH/HLS manifest saved as `.mkv`: ffmpeg/ffprobe only ever open files with the demuxers of real video files, see `lib/media-input.ts`); subtitles: a sidecar file too large to convert |
 | 416 | `range_not_satisfiable` | direct play: the `Range` is outside the file (`Content-Range: bytes */<size>`) |
 
 Stop reasons (`progress` → `stop.reason`; also stored as the session's end reason): `stopped` (the client's own
@@ -261,7 +285,7 @@ Stop reasons (`progress` → `stop.reason`; also stored as the session's end rea
 longer covers this stream, or a stale stream could not win its slot back), `transcode_limit_reached` (a stale transcode
 could not get a transcoder back), `profile_deleted`, `library_deleted`, `account_disabled`, `account_deleted`.
 Signing a device out (`logout`, `device_revoked`, `sign_out_all`, `password_change`, `password_reset`,
-`refresh_token_reuse`, `profile_deleted` for a deleted kids profile) ends its streams with that reason too, but that
+`refresh_token_reuse`, `profile_deleted` for a deleted restricted (kids / teen) profile) ends its streams with that reason too, but that
 device's heartbeat then answers 401 because its token is no longer valid.
 
 Playback rules:

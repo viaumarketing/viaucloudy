@@ -299,6 +299,11 @@ export interface FieldState {
   readOnlyReason: string | null;
 }
 
+/** The sender example uses the service's own name (`server.name`), as customers see it in their inbox. */
+export function fieldWithBrand(field: SettingField, brandName: string): SettingField {
+  return field.key === 'mail.from' ? { ...field, placeholder: `${brandName} <no-reply@example.com>` } : field;
+}
+
 export function fieldState(field: SettingField, settings: AdminSettings, isOwner: boolean): FieldState {
   const meta = settings.fields.find((f) => f.key === field.key);
   const secret = field.kind === 'secret' || !!meta?.secret;
@@ -306,7 +311,7 @@ export function fieldState(field: SettingField, settings: AdminSettings, isOwner
   const envVar = meta?.envVar ?? null;
   let readOnlyReason: string | null = null;
   if (envOverridden) {
-    readOnlyReason = `Set by the environment variable ${envVar ?? 'on the server'}, which wins over this page. Change it in the .env file and restart ViauCloudy.`;
+    readOnlyReason = `Set by the environment variable ${envVar ?? 'on the server'}, which wins over this page. Change it in the .env file and restart the server.`;
   } else if (secret && !isOwner) {
     readOnlyReason = 'Only the owner can change secret keys.';
   }

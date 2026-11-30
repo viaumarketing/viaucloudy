@@ -157,6 +157,51 @@ describe('<Guard>', () => {
     expect(container.querySelectorAll('main')).toHaveLength(1);
   });
 
+  it('makes an embedded notice that replaces the whole page (account area) its h1', async () => {
+    setLocation('/account');
+    const api = new FakeApi().on('POST', '/auth/refresh', () => {
+      throw Reply.error(503, 'internal_error');
+    });
+    renderApp(
+      <main id="main">
+        <Guard require="account" embedded>
+          <h1>Account</h1>
+        </Guard>
+      </main>,
+      { api },
+    );
+    expect(await screen.findByRole('heading', { level: 1, name: 'Can’t reach the server' })).toBeInTheDocument();
+  });
+
+  it('keeps the notice a section when the page has its own h1 (/activate)', async () => {
+    setLocation('/activate');
+    const api = new FakeApi().on('POST', '/auth/refresh', () => {
+      throw Reply.error(503, 'internal_error');
+    });
+    renderApp(
+      <main id="main">
+        <h1>Sign in on your TV</h1>
+        <Guard require="account" embedded headingLevel={2}>
+          <Secret />
+        </Guard>
+      </main>,
+      { api },
+    );
+    expect(await screen.findByRole('heading', { level: 2, name: 'Can’t reach the server' })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+  });
+
+  it('shows a kids profile of a staff account the grown-up notice as the page heading', async () => {
+    setLocation('/admin');
+    renderApp(
+      <Guard require="staff">
+        <p>Dashboard</p>
+      </Guard>,
+      { me: makeMe({ role: 'owner', profile: kidsProfile() }) },
+    );
+    expect(await screen.findByRole('heading', { level: 1, name: 'Switch to a grown-up profile' })).toBeInTheDocument();
+  });
+
   it('gives a stand-alone status screen its own <main>', async () => {
     setLocation('/admin');
     renderApp(

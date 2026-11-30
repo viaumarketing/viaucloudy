@@ -57,6 +57,17 @@ describe('playback API', () => {
   }
 
   describe('start', () => {
+    it('refuses files the library stored with a manifest container (dash / hls), before any tool opens them (media-2)', async () => {
+      const u = await t.createUser();
+      const lib = await seedLibrary(t, 'movies');
+      for (const container of ['dash', 'hls']) {
+        const { title } = await seedMovie(t, { libraryId: lib.id, files: [{ path: mp4, media: { container } }] });
+        const res = await start(u.token, { titleId: title.id });
+        expect(res.statusCode, container).toBe(415);
+        expect(res.json().error.code).toBe('unsupported_media');
+      }
+    });
+
     it('direct plays a browser-compatible movie and streams it with HTTP Range', async () => {
       const u = await t.createUser();
       const { title, file } = await movie();

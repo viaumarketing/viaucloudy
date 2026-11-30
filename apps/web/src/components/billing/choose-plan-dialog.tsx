@@ -63,7 +63,7 @@ function ChoosePlanSteps({ subscription, onDone }: { subscription: SubscriptionS
     if (!plan) return;
     const action = planAction(plan, {
       signedIn: true,
-      isKidsProfile: false,
+      isRestrictedProfile: false,
       subscription,
       billingEnabled: system.data?.billing.enabled ?? false,
     });

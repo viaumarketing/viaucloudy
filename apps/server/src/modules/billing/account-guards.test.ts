@@ -54,9 +54,36 @@ describe('billing: account integration', () => {
       ] as const) {
         const res = await post(path, kidsToken, body);
         expect(res.statusCode, path).toBe(403);
-        expect(res.json().error).toMatchObject({ code: 'forbidden', message: expect.stringContaining('kids profile') });
+        expect(res.json().error).toMatchObject({ code: 'forbidden', message: expect.stringContaining('restricted profile') });
       }
       // Nothing reached Stripe and the subscription is untouched.
+      expect(fake.calls.length).toBe(before);
+      const summary = await t.app.inject({ method: 'GET', url: '/api/v1/billing/subscription', headers: t.bearer(parent.token) });
+      expect(summary.json()).toMatchObject({ status: 'active', cancelAtPeriodEnd: false });
+    });
+
+    it('a teen (13+, not kids) profile session is restricted the same way (authz-1)', async () => {
+      const { parent, otherPlanId } = await household();
+      const [teen] = await t.db.insert(profiles).values({ userId: parent.user.id, name: 'Teen', isKids: false, maturityLevel: 13 }).returning();
+      const teenToken = await t.app.services.tokens.signAccess({
+        sub: parent.user.id,
+        role: parent.user.role,
+        sid: parent.sessionId,
+        did: parent.deviceId,
+        pid: teen!.id,
+      });
+      const before = fake.calls.length;
+      for (const [path, body] of [
+        ['checkout', { planId: otherPlanId }],
+        ['change-plan', { planId: otherPlanId }],
+        ['cancel', {}],
+        ['resume', {}],
+        ['portal', {}],
+      ] as const) {
+        const res = await post(path, teenToken, body);
+        expect(res.statusCode, path).toBe(403);
+        expect(res.json().error.code).toBe('forbidden');
+      }
       expect(fake.calls.length).toBe(before);
       const summary = await t.app.inject({ method: 'GET', url: '/api/v1/billing/subscription', headers: t.bearer(parent.token) });
       expect(summary.json()).toMatchObject({ status: 'active', cancelAtPeriodEnd: false });

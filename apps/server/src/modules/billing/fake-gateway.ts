@@ -3,6 +3,7 @@ import Stripe from 'stripe';
 import {
   normalizeInvoice,
   normalizeSubscription,
+  paymentMethodFingerprintOf,
   type CheckoutSessionInput,
   type GatewayInvoice,
   type GatewaySubscription,
@@ -60,6 +61,7 @@ export class FakeStripeGateway implements StripeGateway {
   /** Raw Stripe invoices by customer id (any order; listInvoices sorts newest first). */
   readonly invoices = new Map<string, Stripe.Invoice[]>();
   private readonly failures = new Map<Method, Error>();
+  private declineUpgrade = false;
   private seq = 0;
 
   /** Webhook signature header for a payload (what Stripe sends as `Stripe-Signature`). */
@@ -70,6 +72,14 @@ export class FakeStripeGateway implements StripeGateway {
   /** Make the next call of `method` throw `error` (e.g. a Stripe outage). */
   failNext(method: Method, error: Error = Object.assign(new Error('Stripe is unavailable'), { type: 'StripeConnectionError' })): void {
     this.failures.set(method, error);
+  }
+
+  /**
+   * The next price change's payment fails (card declined): like Stripe with `payment_behavior:
+   * pending_if_incomplete`, the subscription keeps its old price and the change waits in `pending_update`.
+   */
+  declineNextUpgradePayment(): void {
+    this.declineUpgrade = true;
   }
 
   callsOf(method: Method): unknown[][] {
@@ -146,7 +156,20 @@ export class FakeStripeGateway implements StripeGateway {
       const price = this.prices.get(input.priceId);
       if (!price) throw notFound('price', input.priceId);
       const item = raw.items.data[0]!;
+      if (this.declineUpgrade) {
+        this.declineUpgrade = false;
+        raw.pending_update = {
+          billing_cycle_anchor: null,
+          expires_at: nowSeconds() + 23 * 3600,
+          subscription_items: [{ ...item, price: this.rawPrice(price) }],
+          trial_end: null,
+          trial_from_plan: null,
+        } as unknown as Stripe.Subscription.PendingUpdate;
+        // Nothing else is applied (metadata is only written once the change applies, see the real gateway).
+        return normalizeSubscription(clone(raw));
+      }
       item.price = this.rawPrice(price);
+      raw.pending_update = null;
     }
     if (input.cancelAtPeriodEnd !== undefined) {
       // Like Stripe: cancel_at_period_end also fills cancel_at with the period end; resuming clears both.
@@ -168,6 +191,13 @@ export class FakeStripeGateway implements StripeGateway {
       raw.ended_at = nowSeconds();
     }
     return normalizeSubscription(clone(raw));
+  }
+
+  async paymentMethodFingerprint(subscriptionId: string): Promise<string | null> {
+    this.record('paymentMethodFingerprint', [subscriptionId]);
+    const raw = this.subscriptions.get(subscriptionId);
+    if (!raw) throw notFound('subscription', subscriptionId);
+    return paymentMethodFingerprintOf(raw.default_payment_method);
   }
 
   async listInvoices(customerId: string, opts: { limit?: number } = {}): Promise<GatewayInvoice[]> {
@@ -249,9 +279,13 @@ export class FakeStripeGateway implements StripeGateway {
 
   /**
    * Simulate the customer finishing Stripe Checkout: creates the subscription (trialing when the session had
-   * a trial, else active) and returns the raw subscription + the completed Checkout Session object.
+   * a trial, else active) paid by a card with `cardFingerprint` (a fresh one by default), and returns the raw
+   * subscription + the completed Checkout Session object.
    */
-  completeCheckout(sessionId: string): { subscription: Stripe.Subscription; session: Record<string, unknown> } {
+  completeCheckout(
+    sessionId: string,
+    opts: { cardFingerprint?: string } = {},
+  ): { subscription: Stripe.Subscription; session: Record<string, unknown> } {
     const session = this.checkoutSessions.get(sessionId);
     if (!session) throw notFound('checkout.session', sessionId);
     const price = this.prices.get(session.priceId)!;
@@ -270,6 +304,13 @@ export class FakeStripeGateway implements StripeGateway {
       created: now,
       currency: price.currency,
       customer: session.customerId,
+      default_payment_method: {
+        id: this.id('pm'),
+        object: 'payment_method',
+        type: 'card',
+        card: { brand: 'visa', last4: '4242', fingerprint: opts.cardFingerprint ?? `fp_${randomBytes(8).toString('hex')}` },
+        customer: session.customerId,
+      },
       ended_at: null,
       items: {
         object: 'list',

@@ -77,6 +77,9 @@ export interface ActivateFlowProps {
   initialCode?: string | null;
 }
 
+const ACTIVATE_FORBIDDEN =
+  'Signing in other devices is not available on a restricted profile. Switch to another profile first.';
+
 /** TV sign-in: enter the code shown on the TV, check which device asks, then approve or deny it. */
 export function ActivateFlow({ initialCode = null }: ActivateFlowProps) {
   const session = useSession();
@@ -92,8 +95,9 @@ export function ActivateFlow({ initialCode = null }: ActivateFlowProps) {
   const inputId = useId();
   const helpId = useId();
 
-  const kids = session.isKidsProfile;
-  const info = useDeviceCodeInfo(submitted, { enabled: !kids && !outcome });
+  // Kids and teen (below 18+) profiles cannot sign other devices in (the API answers 403).
+  const restricted = session.isRestrictedProfile;
+  const info = useDeviceCodeInfo(submitted, { enabled: !restricted && !outcome });
   const secondsLeft = useSecondsLeft(info.data?.expiresAt ?? null, !!info.data && !outcome);
   const expired = secondsLeft === 0;
 
@@ -162,14 +166,14 @@ export function ActivateFlow({ initialCode = null }: ActivateFlowProps) {
     );
   };
 
-  if (kids) {
+  if (restricted) {
     const next = withParams(routes.activate, { code: submitted ?? (code || null) });
     return (
       <Panel>
         <EmptyState
           icon={<UserRound aria-hidden="true" />}
           title="Switch to a grown-up profile"
-          description="Signing in a TV adds a device to the whole account, so it can’t be done from a kids profile."
+          description="Signing in a TV adds a device to the whole account, so it isn’t available on a kids or teen profile. Switch to another profile first."
           action={
             <Button asChild>
               <Link href={withParams(routes.profiles, { next })}>Switch profile</Link>
@@ -254,7 +258,10 @@ export function ActivateFlow({ initialCode = null }: ActivateFlowProps) {
 
   if (submitted && info.data) {
     const device = info.data;
-    const failure = approve.error && !isGoneError(approve.error) ? describeError(approve.error).message : null;
+    const failure =
+      approve.error && !isGoneError(approve.error)
+        ? describeError(approve.error, { forbidden: ACTIVATE_FORBIDDEN }).message
+        : null;
     return (
       <Panel>
         <div className="flex flex-col gap-6">

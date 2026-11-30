@@ -175,6 +175,32 @@ describe('first-run server screen', () => {
     expect(localStorage.getItem('viaucloudy.tv.server')).toBe('https://watch.example.com');
   });
 
+  it('typing on a hardware keyboard does not reach the address field behind the exit prompt', async () => {
+    mount();
+    await screen.findByTestId('server-screen');
+    await act(async () => {
+      await setFocus('server-kb');
+    });
+    await key('a');
+    await waitFor(() => expect(screen.getByTestId('server-address').textContent).toContain('a'));
+    // Back with something typed deletes it first; on the empty field it opens the exit prompt.
+    await key('Backspace');
+    await key('Escape');
+    expect(await screen.findByTestId('exit-dialog')).toBeTruthy();
+    const typed = () => screen.getByTestId('server-address').querySelector('.text-field-value')?.textContent ?? '';
+    expect(typed()).toBe('');
+    await key('x');
+    await key('y');
+    await key(' ');
+    expect(typed()).toBe('');
+    expect(screen.getByTestId('exit-dialog')).toBeTruthy();
+    // Closed again, the keyboard types as before.
+    await key('Escape');
+    await waitFor(() => expect(screen.queryByTestId('exit-dialog')).toBeNull());
+    await key('z');
+    await waitFor(() => expect(typed()).toBe('z'));
+  });
+
   it('Backspace deletes what was typed before it goes Back', async () => {
     mount();
     await screen.findByTestId('server-screen');

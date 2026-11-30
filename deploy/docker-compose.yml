@@ -12,6 +12,7 @@
 #   docker-compose.tmpfs.yml    transcode scratch space in RAM
 #   docker-compose.https.yml    ports 80 + 443 for automatic HTTPS with your own domain
 #   docker-compose.tunnel.yml   Cloudflare Tunnel for NAS container apps (same as COMPOSE_PROFILES=tunnel)
+#   docker-compose.nas-proxy.yml  entrance on 127.0.0.1 for a reverse proxy running on the NAS itself
 # Building the images from source (instead of downloading them) needs a full copy of the repository:
 # https://github.com/viaumarketing/viaucloudy/blob/main/deploy/docker/README-dev.md
 # Remote access with Cloudflare Tunnel: set TUNNEL_TOKEN and COMPOSE_PROFILES=tunnel (or the tunnel add-on).
@@ -21,6 +22,7 @@
 #
 # Hardening: every container drops all Linux capabilities except the few it needs (listed per service) and
 # may not gain new privileges. Only Caddy is published; the database has no network route to the outside.
+# The media server uses its own database user, viaucloudy_app, which is no superuser (see db/healthcheck.sh).
 
 name: viaucloudy
 
@@ -44,6 +46,7 @@ services:
       TZ: ${TZ:-Etc/UTC}
     volumes:
       - ${DATA_PATH:-./data}/postgres:/var/lib/postgresql/data
+      - ./db/healthcheck.sh:/usr/local/bin/viaucloudy-healthcheck:ro
     shm_size: 256mb
     networks: [backend]
     # The image's entrypoint fixes the data folder owner, then switches to the postgres user.
@@ -51,10 +54,13 @@ services:
     cap_add: [CHOWN, DAC_READ_SEARCH, FOWNER, SETGID, SETUID]
     security_opt: *no-new-privileges
     healthcheck:
-      # TCP check: only true once the first-start initialisation has finished.
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "viaucloudy", "-d", "viaucloudy"]
+      # Healthy once the first-start initialisation has finished (TCP check) and the media server's own database
+      # user viaucloudy_app (no superuser) is set up. POSTGRES_USER stays the superuser, without a password: it
+      # only works inside this container (docker exec, the helper scripts). Existing installs are moved over by
+      # the first check after an update.
+      test: ["CMD", "sh", "/usr/local/bin/viaucloudy-healthcheck"]
       interval: 10s
-      timeout: 5s
+      timeout: 30s
       retries: 6
       start_period: 60s
     stop_grace_period: 60s
@@ -71,8 +77,9 @@ services:
       - PGID=${PGID:-1000}
       - TZ=${TZ:-Etc/UTC}
       - PUBLIC_URL=${PUBLIC_URL:?PUBLIC_URL is not set - the address people open, e.g. http://192.168.1.10:8080}
-      # The password travels in PGPASSWORD, so it never needs URL-encoding.
-      - DATABASE_URL=${DATABASE_URL:-postgres://viaucloudy@db:5432/viaucloudy}
+      # viaucloudy_app owns the database but is no superuser (set up by db/healthcheck.sh). The password travels in
+      # PGPASSWORD, so it never needs URL-encoding.
+      - DATABASE_URL=${DATABASE_URL:-postgres://viaucloudy_app@db:5432/viaucloudy}
       - PGPASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set - copy .env.example to .env and choose a database password}
       # Caddy is the only hop in front of the server and sends one, already verified, client address.
       - TRUST_PROXY=1
@@ -115,6 +122,8 @@ services:
     environment:
       - TZ=${TZ:-Etc/UTC}
       - API_INTERNAL_URL=http://server:4000
+      # Optional: the official TMDB logo for the website's attribution (read at runtime, no rebuild).
+      - TMDB_LOGO_URL
     networks: [frontend]
     user: "1000:1000"
     cap_drop: [ALL]
@@ -129,6 +138,7 @@ services:
       - web
     # 8080 = SITE_ADDRESS (published as HTTP_PORT). 8090 = internal entrance for Cloudflare Tunnel: it trusts
     # the visitor address reported by containers on this network and is deliberately NOT published.
+    # 8091 = entrance for a reverse proxy on the NAS itself, published on 127.0.0.1 only by docker-compose.nas-proxy.yml.
     ports:
       - "${HTTP_PORT:-8080}:8080"
     environment:

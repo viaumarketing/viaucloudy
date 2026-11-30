@@ -80,6 +80,7 @@ describe('server address (first launch)', () => {
   });
 
   it('keeps one token entry per server', () => {
-    expect(serverStorageKey('https://Watch.Example.com:8443')).toBe('watch.example.com_8443');
+    expect(serverStorageKey('https://Watch.Example.com:8443')).toBe('https_watch.example.com_3a8443');
+    expect(serverStorageKey('http://watch.example.com')).not.toBe(serverStorageKey('https://watch.example.com'));
   });
 });

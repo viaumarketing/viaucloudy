@@ -20,18 +20,20 @@ export const PIN_LENGTH = 4;
 
 /** `error`: the request failed for another reason (network, server) — the caller has reported it. */
 export type PinOutcome = 'ok' | 'invalid_pin' | 'rate_limited' | 'pin_required' | 'error';
+/** A failed outcome with the text to show (e.g. the server's 429: which limit, and how long to wait). */
+export type PinFailure = { outcome: Exclude<PinOutcome, 'ok'>; message: string };
 
 export interface PinDialogProps {
   profile: Profile | null;
   onOpenChange: (open: boolean) => void;
   /** Tries the PIN; resolves the outcome (`ok` closes the dialog via navigation by the caller). */
-  onSubmit: (pin: string) => Promise<PinOutcome>;
+  onSubmit: (pin: string) => Promise<PinOutcome | PinFailure>;
 }
 
 const MESSAGES: Record<Exclude<PinOutcome, 'ok'>, string> = {
   invalid_pin: 'That PIN is not right. Try again.',
   pin_required: 'Enter the 4-digit PIN.',
-  rate_limited: 'Too many wrong PINs. This profile is locked for 15 minutes.',
+  rate_limited: 'Too many wrong PINs. Try again later.',
   error: 'Something went wrong. Try again.',
 };
 
@@ -56,9 +58,9 @@ export function PinDialog({ profile, onOpenChange, onSubmit }: PinDialogProps) {
     setBusy(true);
     setError(null);
     try {
-      const outcome = await onSubmit(value);
-      if (outcome !== 'ok') {
-        setError(MESSAGES[outcome]);
+      const result = await onSubmit(value);
+      if (result !== 'ok') {
+        setError(typeof result === 'string' ? MESSAGES[result] : result.message);
         setPin('');
         inputRef.current?.focus();
       }

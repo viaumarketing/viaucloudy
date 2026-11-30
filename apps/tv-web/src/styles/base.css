@@ -513,3 +513,13 @@ img {
   position: absolute;
   top: 0;
 }
+
+/* "Not secure" badge (http server on a public address, see ui/NotSecureBadge.tsx). */
+.not-secure {
+  grid-template-columns: auto minmax(0, 1fr);
+  justify-self: start;
+  align-self: start;
+  padding: 8px 18px;
+  border: 2px solid var(--vc-danger);
+  border-radius: 12px;
+}

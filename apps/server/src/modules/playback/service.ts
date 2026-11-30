@@ -51,7 +51,7 @@ import {
   type PlaybackDecision,
 } from './decision';
 import { nextEpisodeAfter, nextUpEpisode, toNextEpisode, type EpisodeRow } from './episodes';
-import type { HwAccel } from './ffmpeg-args';
+import { isSafeContainer, type HwAccel } from './ffmpeg-args';
 import { mimeForContainer } from './file-stream';
 import { keyframeSegments, uniformSegments, type Segment } from './hls';
 import type { KeyframeIndexer } from './keyframes';
@@ -944,6 +944,11 @@ export class PlaybackModuleService implements PlaybackService {
       hevcOutput: boolean;
     },
   ) {
+    // A file probed before the demuxer whitelist existed may be a manifest (container "dash", "hls" …): its
+    // URLs must not be fetched by the tools, nor handed to a player for direct play.
+    if (!isSafeContainer(file.container)) {
+      throw new AppError(415, ErrorCodes.unsupportedMedia, 'This file is not a supported video file');
+    }
     const media = this.mediaFacts(file);
     const tracks = subtitleTracks(media.subtitleStreams, externals, o.prefs.uiLanguage);
     const audio = selectAudio(media.audioStreams, o.audioStreamIndex, o.prefs.audioLanguage);

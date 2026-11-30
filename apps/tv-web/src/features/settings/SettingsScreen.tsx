@@ -22,6 +22,7 @@ import { displayHost } from '../../lib/serverAddress';
 import { deviceName, platformVersion, runtime } from '../../platform/runtime';
 import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
+import { NotSecureBadge } from '../../ui/NotSecureBadge';
 import { useToast } from '../../ui/Toast';
 import './settings.css';
 
@@ -249,6 +250,7 @@ function TvSection() {
           testId="settings-change-server"
         />
       )}
+      <NotSecureBadge />
       <SettingRow
         label="Use the TV’s built-in video player"
         value={engine === 'native' ? 'On' : 'Off (recommended)'}

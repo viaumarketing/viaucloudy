@@ -6,7 +6,8 @@ export type BadgeVariant =
 
 const VARIANTS: Record<BadgeVariant, string> = {
   neutral: 'bg-white/10 text-fg',
-  brand: 'bg-brand-gradient text-white',
+  // The deeper fill gradient: white on the signature gradient is only 3.2:1.
+  brand: 'bg-brand-fill-gradient text-on-primary',
   success: 'bg-success/15 text-success',
   warning: 'bg-warning/15 text-warning',
   danger: 'bg-danger/15 text-danger',

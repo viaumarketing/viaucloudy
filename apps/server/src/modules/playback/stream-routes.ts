@@ -2,8 +2,8 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { StreamTokenQuery } from '@viaucloudy/contracts';
-import { errors } from '../../lib/errors';
+import { ErrorCodes, StreamTokenQuery } from '@viaucloudy/contracts';
+import { AppError, errors } from '../../lib/errors';
 import { mimeForContainer, sendFileWithRanges } from './file-stream';
 import { codecsAttribute, masterPlaylist, mediaPlaylist } from './hls';
 import { variantName, type PlaybackModuleService } from './service';
@@ -83,7 +83,9 @@ const streamRoutes: FastifyPluginAsyncZod<{ service: PlaybackModuleService; subt
       const file =
         name === 'init.mp4' ? await service.manager.getInitSegment(plan) : await service.manager.getSegment(plan, Number.parseInt(name, 10));
       const st = await stat(file).catch(() => null);
-      if (!st) throw errors.notFound('Segment');
+      // Pruned in the meantime (the player seeked far away, or a replaced encoder's copy was cleaned up):
+      // players retry a 503, and the retry produces the segment again.
+      if (!st) throw new AppError(503, ErrorCodes.segmentNotReady, 'The segment is not ready yet, retry shortly');
       reply
         .header('content-length', String(st.size))
         .header('cache-control', 'private, max-age=3600')

@@ -6,6 +6,7 @@ import type {
   Library,
   SystemInfo,
 } from '@viaucloudy/contracts';
+import { resolveBrandName } from '@/lib/brand';
 import { routes } from '@/lib/routes';
 import { adminSettingsHref, adminTitlesHref } from '../links';
 
@@ -47,7 +48,7 @@ export function attentionItems(input: AttentionInput): AttentionItem[] {
       id: 'no-libraries',
       kind: 'setup',
       title: 'Add your first library',
-      description: 'Point ViauCloudy at your movie and TV folders. The first scan starts right away.',
+      description: `Point ${resolveBrandName(system?.name)} at your movie and TV folders. The first scan starts right away.`,
       href: `${routes.adminLibraries}?add=1`,
       actionLabel: 'Add library',
     });

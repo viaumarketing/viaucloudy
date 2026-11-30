@@ -42,11 +42,12 @@ import { AvatarPicker } from './avatar-picker';
 const KIDS_MAX: MaturityLevel = 7;
 const DEFAULT_ADULT: MaturityLevel = 18;
 
-const maturityOptions = (isKids: boolean) =>
+/** Levels above `ceiling` are disabled (a restricted session may only lower its own level). */
+const maturityOptions = (isKids: boolean, ceiling: number = DEFAULT_ADULT) =>
   MATURITY_LEVELS.map((level) => ({
     value: String(level),
     label: formatMaturityLevel(level),
-    disabled: isKids && level > KIDS_MAX,
+    disabled: (isKids && level > KIDS_MAX) || level > ceiling,
   }));
 
 export type ProfileEditorTarget = { mode: 'create' } | { mode: 'edit'; profile: Profile };
@@ -56,6 +57,12 @@ export interface ProfileEditorDialogProps {
   onOpenChange: (open: boolean) => void;
   /** Deleting is offered when the account has more than one profile. */
   canDelete: boolean;
+  /**
+   * The session is on a restricted profile (kids, or below 18+), editing itself: the API only lets it personalise
+   * the profile (name, avatar) and tighten its limits, so turning kids mode off, raising the rating, the PIN lock
+   * and deleting are not offered.
+   */
+  restricted?: boolean;
 }
 
 interface Draft {
@@ -78,7 +85,7 @@ const draftFor = (target: ProfileEditorTarget | null): Draft =>
     : { name: '', avatar: undefined, isKids: false, maturityLevel: DEFAULT_ADULT };
 
 /** Add or edit a profile: name, avatar, kids mode, maturity rating, PIN lock; delete (with confirmation). */
-export function ProfileEditorDialog({ target, onOpenChange, canDelete }: ProfileEditorDialogProps) {
+export function ProfileEditorDialog({ target, onOpenChange, canDelete, restricted = false }: ProfileEditorDialogProps) {
   const create = useCreateProfile();
   const update = useUpdateProfile();
   const remove = useDeleteProfile();
@@ -176,7 +183,7 @@ export function ProfileEditorDialog({ target, onOpenChange, canDelete }: Profile
     ? describeError(failure, {
         conflict: 'Another profile already uses that name.',
         profile_limit_reached: 'Your plan does not allow more profiles. Upgrade your plan to add one.',
-        forbidden: 'Profiles cannot be changed from a kids profile. Switch to a grown-up profile first.',
+        forbidden: 'This change is not available on a restricted profile. Switch to another profile first.',
       }).message
     : null;
 
@@ -188,7 +195,9 @@ export function ProfileEditorDialog({ target, onOpenChange, canDelete }: Profile
             <DialogTitle>{editing ? 'Edit profile' : 'Add a profile'}</DialogTitle>
             <DialogDescription>
               {editing
-                ? 'Change how this profile looks and what it can watch.'
+                ? restricted
+                  ? 'Change how this profile looks. Its rating can only go down from here: anything else is changed from an 18+ profile.'
+                  : 'Change how this profile looks and what it can watch.'
                 : 'Add a profile for another person watching on this account.'}
             </DialogDescription>
           </DialogHeader>
@@ -231,6 +240,8 @@ export function ProfileEditorDialog({ target, onOpenChange, canDelete }: Profile
             <Switch
               checked={draft.isKids}
               onCheckedChange={setKids}
+              // A restricted profile may become a kids profile, never stop being one.
+              disabled={restricted && !!editing?.isKids}
               label="Kids profile"
               description="A simpler home with titles rated for children (7+ and under) only."
             />
@@ -241,12 +252,12 @@ export function ProfileEditorDialog({ target, onOpenChange, canDelete }: Profile
               <Select
                 value={String(draft.maturityLevel)}
                 onValueChange={(v) => setDraft((d) => ({ ...d, maturityLevel: Number(v) as MaturityLevel }))}
-                options={maturityOptions(draft.isKids)}
+                options={maturityOptions(draft.isKids, restricted && editing ? editing.maturityLevel : DEFAULT_ADULT)}
               />
             </FormField>
-            {editing && !editing.isKids && <PinSection key={editing.id} profile={editing} />}
+            {editing && !editing.isKids && !restricted && <PinSection key={editing.id} profile={editing} />}
             <DialogFooter className="items-center sm:justify-between">
-              {editing && canDelete ? (
+              {editing && canDelete && !restricted ? (
                 <Button
                   variant="ghost"
                   className="text-danger hover:bg-danger/10"

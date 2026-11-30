@@ -78,6 +78,8 @@ describe('billing: StripeApiGateway (mocked Stripe API)', () => {
       success_url: input.successUrl,
       cancel_url: input.cancelUrl,
       allow_promotion_codes: 'true',
+      // A card is collected even for a trial: one trial per card (billing-3) and the first charge need it.
+      payment_method_collection: 'always',
       'metadata[userId]': vars.USER_ID,
       'metadata[planId]': vars.PLAN_ID,
       'subscription_data[metadata][userId]': vars.USER_ID,
@@ -161,17 +163,54 @@ describe('billing: StripeApiGateway (mocked Stripe API)', () => {
     expect(isStripeNotFound(err)).toBe(false);
   });
 
-  it('swaps the price of the subscription item with proration', async () => {
+  it('swaps the price of the subscription item, paid first (always_invoice + pending_if_incomplete)', async () => {
     on('GET', '/v1/subscriptions/sub_live1', () => ({ body: subscription() }));
     on('POST', '/v1/subscriptions/sub_live1', () => ({ body: subscription() }));
-    await gateway.updateSubscription('sub_live1', { priceId: 'price_premium', metadata: { planId: vars.PLAN_ID } });
-    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['GET /v1/subscriptions/sub_live1', 'POST /v1/subscriptions/sub_live1']);
+    const updated = await gateway.updateSubscription('sub_live1', { priceId: 'price_premium', metadata: { planId: vars.PLAN_ID } });
+    expect(updated.pendingUpdate).toBe(false);
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+      'GET /v1/subscriptions/sub_live1',
+      'POST /v1/subscriptions/sub_live1',
+      'POST /v1/subscriptions/sub_live1',
+    ]);
+    // The upgrade is invoiced and charged at once; an unpaid change stays pending instead of applying on credit.
     expect(calls[1]!.params).toEqual({
       'items[0][id]': 'si_TUa2cmQbQ1Yh3x',
       'items[0][price]': 'price_premium',
-      proration_behavior: 'create_prorations',
-      'metadata[planId]': vars.PLAN_ID,
+      proration_behavior: 'always_invoice',
+      payment_behavior: 'pending_if_incomplete',
     });
+    // Metadata follows once the change has applied (a pending update accepts only a few parameters).
+    expect(calls[2]!.params).toEqual({ 'metadata[planId]': vars.PLAN_ID });
+  });
+
+  it('reports a price change whose payment failed as pending and writes nothing else', async () => {
+    on('GET', '/v1/subscriptions/sub_live1', () => ({ body: subscription() }));
+    on('POST', '/v1/subscriptions/sub_live1', () => ({
+      body: subscription({ pending_update: { expires_at: 1767398518, subscription_items: [], billing_cycle_anchor: null, trial_end: null } }),
+    }));
+    const updated = await gateway.updateSubscription('sub_live1', { priceId: 'price_premium', metadata: { planId: vars.PLAN_ID } });
+    expect(updated).toMatchObject({ pendingUpdate: true, priceId: 'price_live1' });
+    expect(calls.map((c) => c.method)).toEqual(['GET', 'POST']);
+  });
+
+  it('reads the fingerprint of the payment method paying a subscription', async () => {
+    on('GET', '/v1/subscriptions/sub_live1', () => ({
+      body: subscription({ default_payment_method: { id: 'pm_1', object: 'payment_method', type: 'card', card: { fingerprint: 'fp_card_1' } } }),
+    }));
+    expect(await gateway.paymentMethodFingerprint('sub_live1')).toBe('fp_card_1');
+    expect(calls[0]!.query).toEqual({ 'expand[0]': 'default_payment_method', 'expand[1]': 'customer.invoice_settings.default_payment_method' });
+
+    // No own default: the customer's default payment method; a SEPA debit has a fingerprint too.
+    on('GET', '/v1/subscriptions/sub_live1', () => ({
+      body: subscription({
+        default_payment_method: null,
+        customer: { id: 'cus_1', object: 'customer', invoice_settings: { default_payment_method: { id: 'pm_2', type: 'sepa_debit', sepa_debit: { fingerprint: 'fp_iban' } } } },
+      }),
+    }));
+    expect(await gateway.paymentMethodFingerprint('sub_live1')).toBe('fp_iban');
+    on('GET', '/v1/subscriptions/sub_live1', () => ({ body: subscription({ default_payment_method: null }) }));
+    expect(await gateway.paymentMethodFingerprint('sub_live1')).toBeNull();
   });
 
   it('cancel/resume: cancel_at_period_end, and clears a cancellation scheduled through cancel_at', async () => {

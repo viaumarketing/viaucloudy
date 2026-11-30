@@ -21,6 +21,7 @@ import {
   Textarea,
   useToast,
 } from '@/components/ui';
+import { useBrandName } from '@/lib/brand';
 import { describeError, fieldErrors } from '@/lib/errors';
 import {
   changesStripePrice,
@@ -64,6 +65,7 @@ export function PlanDialog({
   nextSortOrder?: number;
 }) {
   const system = useSystemInfo();
+  const brandName = useBrandName();
   const libraries = useLibraries({ enabled: open });
   const create = useAdminCreatePlan();
   const update = useAdminUpdatePlan();
@@ -232,7 +234,7 @@ export function PlanDialog({
             <div className="grid gap-4 sm:grid-cols-[1fr_12rem] sm:items-start">
               <Switch
                 label="Downloads"
-                description="For offline viewing in apps that support it. No ViauCloudy app downloads titles yet, so customers do not see this setting."
+                description={`For offline viewing in apps that support it. No ${brandName} app downloads titles yet, so customers do not see this setting.`}
                 checked={values.downloadsEnabled}
                 onCheckedChange={(checked) => {
                   set('downloadsEnabled', checked);

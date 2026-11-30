@@ -26,7 +26,7 @@ import { useSignOutAction } from './use-sign-out';
 
 /** Storefront account menu (signed in): account pages, admin for staff, sign out. */
 export function AccountMenu() {
-  const { user, profile, isStaff, isKidsProfile } = useSession();
+  const { user, profile, isStaff, isRestrictedProfile } = useSession();
   const signOut = useSignOutAction();
   if (!user) return null;
   const name = profile?.name ?? user.displayName ?? user.email;
@@ -53,7 +53,7 @@ export function AccountMenu() {
         <DropdownMenuItem asChild icon={<Settings />}>
           <Link href={routes.account}>Account</Link>
         </DropdownMenuItem>
-        {!isKidsProfile && (
+        {!isRestrictedProfile && (
           <DropdownMenuItem asChild icon={<Users />}>
             <Link href={routes.manageProfiles}>Profiles</Link>
           </DropdownMenuItem>
@@ -64,7 +64,7 @@ export function AccountMenu() {
         <DropdownMenuItem asChild icon={<CreditCard />}>
           <Link href={routes.accountBilling}>Billing</Link>
         </DropdownMenuItem>
-        {isStaff && !isKidsProfile && (
+        {isStaff && !isRestrictedProfile && (
           <DropdownMenuItem asChild icon={<LayoutDashboard />}>
             <Link href={routes.admin}>Admin dashboard</Link>
           </DropdownMenuItem>

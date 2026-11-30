@@ -19,6 +19,7 @@ export {
   getMe,
   isEntitled,
   isKidsProfile,
+  isRestrictedProfile,
   isStaff,
   LOADING_SESSION,
   needsProfile,
@@ -36,6 +37,11 @@ export {
 } from './session/store';
 export { DeviceCodeSignIn, SLOW_DOWN_STEP_MS, type DeviceCodeState } from './session/deviceCode';
 export { bindQueryClient } from './session/queryBinding';
+export {
+  bindProfileRequired,
+  isProfileRequiredError,
+  leaveProfileOnProfileRequired,
+} from './session/profileRequired';
 export { readAccessTokenIdentity, type AccessTokenIdentity } from './session/tokenClaims';
 export {
   createMemoryTokenStorage,
@@ -48,6 +54,7 @@ export {
   type SecureStoreTokenStorageOptions,
   type TokenStorage,
   type TokenStorageEvent,
+  withLegacyTokenStorage,
 } from './session/tokenStorage';
 export {
   useDeviceCodeSignIn,
@@ -123,4 +130,11 @@ export * from './format/money';
 
 // Utilities
 export { errorCode, isAbortError, isApiError, isTransientError } from './lib/errors';
+export {
+  formatWait,
+  parseRetryAfter,
+  rateLimitMessage,
+  retryAfterSeconds,
+  withRetryAfterDetails,
+} from './lib/rateLimit';
 export { useDebouncedValue } from './lib/useDebouncedValue';

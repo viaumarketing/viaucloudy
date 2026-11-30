@@ -1,8 +1,8 @@
 'use client';
 
-import { createAppClient, ViauCloudyProvider } from '@viaucloudy/app-core';
+import { bindProfileRequired, createAppClient, ViauCloudyProvider, withRetryAfterDetails } from '@viaucloudy/app-core';
 import { createWebTokenStorage } from '@viaucloudy/app-core/web';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { SessionEvents } from '@/components/guards/session-events';
 import { ToastProvider, TooltipProvider } from '@/components/ui';
 import { webIdentity } from '@/lib/device-identity';
@@ -14,6 +14,8 @@ function createRuntime() {
     identity: webIdentity(),
     cookieRefresh: true, // refresh token in the httpOnly vc_refresh cookie, access token in memory only
     storage: createWebTokenStorage(), // sign-in / sign-out follow across tabs
+    // 429s carry their Retry-After into the error, so forms can say how long to wait.
+    fetch: withRetryAfterDetails((...args) => globalThis.fetch(...args)),
   });
   return { api, session, queryClient: createQueryClient() };
 }
@@ -21,6 +23,9 @@ function createRuntime() {
 /** App-wide client providers: api-client + session (bootstrapped on mount) + TanStack Query, tooltips, toasts. */
 export function Providers({ children }: { children: ReactNode }) {
   const [{ api, session, queryClient }] = useState(createRuntime);
+  // A profile route answering 403 `profile_required` (a PIN was set on the profile from another device) sends the
+  // session back to "Who's watching?" (the guards redirect there) instead of failing every row.
+  useEffect(() => bindProfileRequired(session, queryClient), [session, queryClient]);
   return (
     <ViauCloudyProvider api={api} session={session} queryClient={queryClient}>
       <TooltipProvider>

@@ -29,7 +29,7 @@ import {
 import { describeError } from '@/lib/errors';
 import { routes, withParams } from '@/lib/routes';
 import { ChoosePlanDialog } from './choose-plan-dialog';
-import { isFreePlan, liveSubscription } from './plan-logic';
+import { isFreePlan, liveSubscription, planChangeBlock } from './plan-logic';
 import { useOperatorContact } from './plan-notices';
 import { useBillingPortalFlow } from './use-checkout-flow';
 
@@ -89,9 +89,9 @@ export function MembershipCard({ id = 'membership' }: { id?: string }) {
           <div className="grid gap-4" aria-busy="true">
             <Skeleton className="h-8 w-40" />
             <Skeleton className="h-4 w-72 max-w-full" />
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {Array.from({ length: 4 }, (_, i) => (
-                <Skeleton key={i} className="h-16 rounded-xl" />
+            <div className="grid gap-2 sm:grid-cols-3 sm:gap-3">
+              {Array.from({ length: 3 }, (_, i) => (
+                <Skeleton key={i} className="h-12 rounded-xl sm:h-16" />
               ))}
             </div>
           </div>
@@ -104,16 +104,20 @@ export function MembershipCard({ id = 'membership' }: { id?: string }) {
             retrying={subscription.isFetching}
           />
         ) : subscription.data && liveSubscription(subscription.data) ? (
-          <LiveMembership subscription={subscription.data} kids={session.isKidsProfile} />
+          <LiveMembership subscription={subscription.data} restricted={session.isRestrictedProfile} />
         ) : (
-          <NoMembership subscription={subscription.data ?? null} staff={session.isStaff} kids={session.isKidsProfile} />
+          <NoMembership
+            subscription={subscription.data ?? null}
+            staff={session.isStaff}
+            restricted={session.isRestrictedProfile}
+          />
         )}
       </div>
     </section>
   );
 }
 
-function LiveMembership({ subscription: sub, kids }: { subscription: SubscriptionSummary; kids: boolean }) {
+function LiveMembership({ subscription: sub, restricted }: { subscription: SubscriptionSummary; restricted: boolean }) {
   const { plan } = sub;
   const badge = statusBadge(sub);
   const renewal = renewalSummary(sub);
@@ -138,31 +142,32 @@ function LiveMembership({ subscription: sub, kids }: { subscription: Subscriptio
         )}
       </div>
 
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      {/* One row per fact on phones (three facts would leave a 2-column grid with an empty cell), three tiles above. */}
+      <dl className="grid gap-2 sm:grid-cols-3 sm:gap-3">
         <Fact icon={<MonitorPlay aria-hidden="true" />} label="Screens at a time" value={String(plan.maxStreams)} />
         <Fact icon={<Sparkles aria-hidden="true" />} label="Best quality" value={formatQuality(plan.maxQuality)} />
         <Fact icon={<Users aria-hidden="true" />} label="Profiles" value={String(plan.maxProfiles)} />
       </dl>
 
-      {kids ? <KidsBillingNotice /> : <MembershipActions subscription={sub} />}
+      {restricted ? <RestrictedBillingNotice /> : <MembershipActions subscription={sub} />}
     </div>
   );
 }
 
 function Fact({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
   return (
-    <div className="flex flex-col gap-1 rounded-xl bg-white/[0.04] p-3 ring-1 ring-border">
+    <div className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.04] px-3 py-2.5 ring-1 ring-border sm:flex-col sm:items-start sm:justify-start sm:gap-1 sm:p-3">
       <dt className="flex items-center gap-1.5 text-xs text-subtle [&_svg]:size-3.5">
         {icon}
         {label}
       </dt>
-      <dd className="font-display text-lg font-bold text-fg">{value}</dd>
+      <dd className="font-display text-base font-bold text-fg sm:text-lg">{value}</dd>
     </div>
   );
 }
 
-/** Kids profiles can see the plan but not change it (the API answers 403). */
-function KidsBillingNotice() {
+/** Restricted profiles (kids, or below 18+) can see the plan but not change it (the API answers 403). */
+function RestrictedBillingNotice() {
   return (
     <Alert
       variant="info"
@@ -182,7 +187,7 @@ function KidsBillingNotice() {
 }
 
 const CANCEL_ERRORS = {
-  forbidden: 'Plans can only be cancelled from a grown-up profile.',
+  forbidden: 'Managing the plan is not available on a restricted profile. Switch to another profile first.',
   not_found: 'There is no plan to cancel on this account any more.',
   billing_not_configured: 'Online payments are switched off on this server right now. Contact the operator to cancel.',
 };
@@ -199,6 +204,8 @@ function MembershipActions({ subscription: sub }: { subscription: SubscriptionSu
   const stripe = sub.provider === 'stripe';
   const billingEnabled = system.data?.billing.enabled ?? false;
   const end = sub.currentPeriodEnd ? formatDate(sub.currentPeriodEnd) : null;
+  // A trial keeps its plan until it ends, and a past-due plan is settled before it changes (the API answers 409).
+  const changeBlock = planChangeBlock(sub);
 
   const doCancel = () =>
     cancel.mutate(undefined, {
@@ -235,7 +242,13 @@ function MembershipActions({ subscription: sub }: { subscription: SubscriptionSu
             Keep my plan
           </Button>
         ) : (
-          <Button onClick={() => setChoosing(true)}>Change plan</Button>
+          <Button
+            onClick={() => setChoosing(true)}
+            disabled={changeBlock !== null}
+            aria-describedby={changeBlock ? 'membership-change-blocked' : undefined}
+          >
+            Change plan
+          </Button>
         )}
         {stripe && billingEnabled && (
           <Button variant="secondary" onClick={portal.open} loading={portal.pending} leftIcon={<CreditCard aria-hidden="true" />}>
@@ -248,6 +261,13 @@ function MembershipActions({ subscription: sub }: { subscription: SubscriptionSu
           </Button>
         )}
       </div>
+      {changeBlock && !sub.cancelAtPeriodEnd && (
+        <p id="membership-change-blocked" className="text-sm text-muted">
+          {changeBlock === 'trialing'
+            ? 'Changing your plan is available once your free trial ends.'
+            : 'You can change your plan once the missed payment has gone through.'}
+        </p>
+      )}
       {sub.provider === 'manual' && (
         <p className="text-sm text-muted">
           {displayName.charAt(0).toUpperCase() + displayName.slice(1)} set this plan up for you.{' '}
@@ -290,11 +310,11 @@ function MembershipActions({ subscription: sub }: { subscription: SubscriptionSu
 function NoMembership({
   subscription,
   staff,
-  kids,
+  restricted,
 }: {
   subscription: SubscriptionSummary | null;
   staff: boolean;
-  kids: boolean;
+  restricted: boolean;
 }) {
   const portal = useBillingPortalFlow();
   const system = useSystemInfo();
@@ -312,7 +332,7 @@ function NoMembership({
           Your plan is on hold until the payment goes through. Update your payment details to start watching
           again.
         </p>
-        {!kids && system.data?.billing.enabled && (
+        {!restricted && system.data?.billing.enabled && (
           <Button className="w-fit" onClick={portal.open} loading={portal.pending} leftIcon={<CreditCard aria-hidden="true" />}>
             Update payment details
           </Button>
@@ -328,7 +348,7 @@ function NoMembership({
         <p className="max-w-xl text-sm text-muted">
           Owners and admins can watch everything without a plan. Plans are what your members subscribe to.
         </p>
-        {!kids && (
+        {!restricted && (
           <div className="flex flex-wrap gap-2">
             <Button asChild>
               <Link href={routes.adminPlans}>Manage plans</Link>
@@ -352,8 +372,8 @@ function NoMembership({
           ? `Your ${subscription.plan.name} plan is no longer active. Choose a plan to start watching again — your profiles, lists and history are still here.`
           : 'Choose a plan to start watching. Your profiles are ready and waiting.'}
       </p>
-      {kids ? (
-        <KidsBillingNotice />
+      {restricted ? (
+        <RestrictedBillingNotice />
       ) : (
         <Button asChild className="w-fit">
           <Link href={routes.plans}>Choose a plan</Link>

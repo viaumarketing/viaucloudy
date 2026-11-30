@@ -1,4 +1,11 @@
-import { useProfiles, useSelectProfile, useSession, useSignOut, type SelectProfileResult } from '@viaucloudy/app-core';
+import {
+  rateLimitMessage,
+  useProfiles,
+  useSelectProfile,
+  useSession,
+  useSignOut,
+  type SelectProfileResult,
+} from '@viaucloudy/app-core';
 import type { Profile } from '@viaucloudy/contracts';
 import { useRouter } from 'expo-router';
 import { Delete, Lock, LogOut } from 'lucide-react-native';
@@ -201,7 +208,7 @@ function PinDialog({
         setPin('');
         setMessage(
           result.reason === 'rate_limited'
-            ? 'Too many wrong PINs. Wait a few minutes, then try again.'
+            ? (rateLimitMessage(result.error, 'Too many wrong PINs. Wait a few minutes, then try again.') ?? 'Too many wrong PINs. Wait a few minutes, then try again.')
             : 'That PIN isn’t right. Try again.',
         );
         Animated.sequence(

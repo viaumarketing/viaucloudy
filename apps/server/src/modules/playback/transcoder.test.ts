@@ -282,6 +282,74 @@ describe('TranscodeManager', () => {
     }, 30_000);
   });
 
+  describe('disk use under a seek storm (media-1)', () => {
+    let longClip: string;
+    beforeAll(async () => {
+      longClip = await createSampleVideo(path.join(dir, 'long.mkv'), { durationSec: 120, width: 320, height: 180 });
+    }, 60_000);
+
+    /** Every segment-like file below a session folder, by job folder. */
+    async function filesOf(sessionId: string): Promise<{ total: number; jobs: Record<string, number> }> {
+      const root = path.join(dir, 'transcode', sessionId, 'v0');
+      const jobs: Record<string, number> = {};
+      let total = 0;
+      for (const job of await readdir(root).catch(() => [] as string[])) {
+        const n = (await readdir(path.join(root, job)).catch(() => [] as string[])).filter((f) => /\.(ts|m4s)(\.tmp)?$/.test(f)).length;
+        jobs[job] = n;
+        total += n;
+      }
+      return { total, jobs };
+    }
+
+    it('a fast remux seeked back and forth keeps only a window of segments on disk', async () => {
+      const behind = 3;
+      const ahead = 3;
+      const window = 3;
+      // Plain ffmpeg (no -re): the remux runs far ahead of real time, as on a real server.
+      const m = manager({
+        ffmpegPath: process.env.FFMPEG_PATH ?? 'ffmpeg',
+        throttleAheadSegments: ahead,
+        keepBehindSegments: behind,
+        waitWindowSegments: window,
+      });
+      const p = plan({ mode: 'remux', input: longClip, sourceContainer: 'matroska', segments: uniformSegments(120, 2), video: { ...plan().video, action: 'copy' } });
+      // The bound: the window around the playhead (kept segments of the replaced encoder, plus the new one's
+      // copies until they are recognised as duplicates) and what an encoder completes between two 200 ms checks.
+      // Without the clean-up every seek leaves a whole run behind: hundreds of files after these 12 seeks.
+      const bound = (behind + ahead + window + 1) * 2 + 12;
+      let peak = 0;
+      const targets = [58, 2, 50, 10, 44, 16, 38, 22, 33, 27, 59, 0];
+      for (const index of targets) {
+        expect(await m.getSegment(p, index)).toContain(`${String(index).padStart(5, '0')}.ts`);
+        for (let i = 0; i < 6; i++) {
+          await new Promise((r) => setTimeout(r, 250));
+          peak = Math.max(peak, (await filesOf(p.sessionId)).total);
+        }
+      }
+      expect(peak).toBeLessThanOrEqual(bound);
+      // Replaced encoders' folders are gone once nothing in them is needed any more.
+      const { jobs } = await filesOf(p.sessionId);
+      expect(Object.keys(jobs).length).toBeLessThanOrEqual(2);
+      await m.stopSession(p.sessionId);
+    }, 60_000);
+
+    it('caps encoder restarts per minute and refuses to start encoders on a full disk', async () => {
+      const m = manager({ maxRestartsPerMinute: 2 });
+      const p = plan();
+      await m.getSegment(p, 0); // start
+      await m.getSegment(p, 5); // seek: restart
+      // A third (re)start within the minute (a segment before the running encoder) is refused.
+      const err = await m.getSegment(p, 2).catch((e: unknown) => e);
+      expect(err).toMatchObject({ statusCode: 503, code: 'segment_not_ready' });
+      await m.stopSession(p.sessionId);
+
+      const full = manager({ minFreeBytes: Number.MAX_SAFE_INTEGER, minFreeRatio: 1 });
+      const q = plan();
+      await mkdir(path.join(dir, 'transcode'), { recursive: true });
+      await expect(full.getSegment(q, 0)).rejects.toMatchObject({ statusCode: 503, code: 'transcode_limit_reached' });
+    }, 30_000);
+  });
+
   it('detects zscale support of the ffmpeg build', async () => {
     const m = manager({ ffmpegPath: process.env.FFMPEG_PATH ?? 'ffmpeg' });
     expect(await m.features()).toEqual({ zscale: true });

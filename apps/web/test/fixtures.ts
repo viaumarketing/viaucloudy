@@ -8,6 +8,7 @@ export const IDS = {
   adult: '33333333-3333-4333-8333-333333333331',
   kids: '33333333-3333-4333-8333-333333333332',
   locked: '33333333-3333-4333-8333-333333333333',
+  teen: '33333333-3333-4333-8333-333333333334',
 } as const;
 
 export function makeProfile(overrides: Partial<Profile> = {}): Profile {
@@ -32,6 +33,8 @@ export const kidsProfile = () =>
   makeProfile({ id: IDS.kids, name: 'Pip', isKids: true, maturityLevel: 7, avatar: 'kids-01' });
 export const lockedProfile = () =>
   makeProfile({ id: IDS.locked, name: 'Quinn', hasPin: true, avatar: 'space-02' });
+/** A teen's 13+ profile: not a kids profile, but restricted (below 18+) like one. */
+export const teenProfile = () => makeProfile({ id: IDS.teen, name: 'Sky', maturityLevel: 13, avatar: 'space-02' });
 
 export function makeEntitlements(overrides: Partial<EntitlementsSummary> = {}): EntitlementsSummary {
   return {

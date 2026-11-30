@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdir, readdir, readFile, rm, rmdir, stat } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, rmdir, stat, statfs } from 'node:fs/promises';
 import path from 'node:path';
 import type { FastifyBaseLogger } from 'fastify';
 import { ErrorCodes } from '@viaucloudy/contracts';
@@ -19,6 +19,11 @@ import { runTool } from './process';
  *    ffmpeg-args timeline contract makes restarted output line up exactly with the playlist.
  *  - Encoders running far ahead of the player are paused (SIGSTOP) and resumed when the player catches up;
  *    idle encoders (paused playback, closed player) are killed; old segments behind the playhead are pruned.
+ *  - Disk use per stream stays bounded however the player seeks: a replaced encoder's folder keeps only the
+ *    segments around the new playhead (everything else is deleted), duplicates a new encoder writes of segments
+ *    that are already on disk are deleted at once, leftovers far ahead of the playhead are pruned, encoders are
+ *    re-checked against the throttle every 200 ms (a fast remux would otherwise run 100+ segments ahead
+ *    between checks), restarts are capped per minute, and no encoder starts while the disk is nearly full.
  *  - A hardware-accelerated job that dies before producing anything is retried in software, and that
  *    (accelerator, output codec, source codec, pipeline) combination is remembered as broken for the lifetime of
  *    the process. HEVC is never encoded in software: an HEVC stream falls back to H.264, which is only possible
@@ -93,6 +98,8 @@ interface StreamState {
   init: string | null;
   /** A segment or the init segment was handed to the player: the output codec may no longer change. */
   delivered: boolean;
+  /** Start times of the recent encoder (re)starts (restart rate cap). */
+  restarts: number[];
 }
 
 export interface TranscodeManagerOptions {
@@ -111,9 +118,22 @@ export interface TranscodeManagerOptions {
   /** Kill an encoder that has not been asked for a segment for this long. */
   idleKillMs?: number;
   pollMs?: number;
+  /** Encoder (re)starts allowed per stream and minute (seeks); more answer 503 `segment_not_ready`. */
+  maxRestartsPerMinute?: number;
+  /**
+   * Refuse to start an encoder (503 `transcode_limit_reached`) when the transcode folder's filesystem has less
+   * free space than this, or than `minFreeRatio` of its size if that is smaller. 0 disables the check.
+   */
+  minFreeBytes?: number;
+  /** See `minFreeBytes` (default 5%). */
+  minFreeRatio?: number;
 }
 
 const UUID_DIR = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Throttle checks run this often; the rest of the housekeeping every HOUSEKEEPING_EVERY ticks (1 s). */
+const TICK_MS = 200;
+const HOUSEKEEPING_EVERY = 5;
+const RESTART_WINDOW_MS = 60_000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** The encoder this request waited for was replaced (seek, switch, session end): players simply retry. */
 const superseded = () => new AppError(503, ErrorCodes.segmentNotReady, 'The stream was repositioned, retry the segment');
@@ -124,6 +144,8 @@ export class TranscodeManager {
   private streams = new Map<string, StreamState>();
   private hwFailures = new Set<string>();
   private timer: NodeJS.Timeout | null = null;
+  private ticks = 0;
+  private lowDiskLoggedAt = 0;
   /** Housekeeping can take longer than its 1s interval (kills wait for exit); never run two at once. */
   private ticking = false;
   private featuresPromise: Promise<FfmpegFeatures> | null = null;
@@ -138,6 +160,9 @@ export class TranscodeManager {
       keepBehindSegments: 30,
       idleKillMs: 90_000,
       pollMs: 100,
+      maxRestartsPerMinute: 30,
+      minFreeBytes: 1024 ** 3,
+      minFreeRatio: 0.05,
       ...opts,
     };
   }
@@ -324,6 +349,7 @@ export class TranscodeManager {
       closed: false,
       init: null,
       delivered: false,
+      restarts: [],
     };
     // Another request may have created it while we were killing the previous variant.
     const raced = this.streams.get(plan.sessionId);
@@ -360,7 +386,19 @@ export class TranscodeManager {
 
   /** Kill the current job (if any) and start a new one at `index`. Caller holds the stream lock. */
   private async restart(stream: StreamState, index: number): Promise<Job> {
-    if (stream.job) await this.kill(stream.job);
+    const now = Date.now();
+    stream.restarts = stream.restarts.filter((t) => t > now - RESTART_WINDOW_MS);
+    if (stream.restarts.length >= this.o.maxRestartsPerMinute) {
+      // Every restart re-reads the source and writes a fresh run of segments: a seek storm is throttled.
+      throw new AppError(503, ErrorCodes.segmentNotReady, 'Too many seeks in a short time, retry shortly');
+    }
+    await this.assertDiskSpace();
+    stream.restarts.push(now);
+    const previous = stream.job;
+    if (previous) {
+      await this.kill(previous);
+      await this.retireJob(stream, previous, index);
+    }
     const plan = stream.plan;
     const seq = ++stream.jobSeq;
     const dir = path.join(stream.dir, `j${seq}`);
@@ -459,6 +497,50 @@ export class TranscodeManager {
     return job;
   }
 
+  /**
+   * After a seek replaced `job`: keeps only its segments around the new playhead (`index`) that the player may
+   * still ask for, and deletes everything else in its folder (other segments, half-written files, the
+   * segment list) — the folder itself once nothing in it is referenced any more.
+   */
+  private async retireJob(stream: StreamState, job: Job, index: number): Promise<void> {
+    const lo = index - this.o.keepBehindSegments;
+    const hi = index + this.o.throttleAheadSegments + this.o.waitWindowSegments;
+    const keep = new Set<string>();
+    for (const [n, file] of stream.ready) {
+      if (path.dirname(file) !== job.dir) continue;
+      if (n < lo || n > hi) stream.ready.delete(n);
+      else keep.add(path.basename(file));
+    }
+    if (stream.init && path.dirname(stream.init) === job.dir) keep.add(path.basename(stream.init));
+    let names: string[];
+    try {
+      names = await readdir(job.dir);
+    } catch {
+      return;
+    }
+    await Promise.all(names.filter((name) => !keep.has(name)).map((name) => rm(path.join(job.dir, name), { force: true }).catch(() => {})));
+    if (keep.size === 0) await rmdir(job.dir).catch(() => {});
+  }
+
+  /** 503 `transcode_limit_reached` when the transcode folder's filesystem is (nearly) full. */
+  private async assertDiskSpace(): Promise<void> {
+    if (this.o.minFreeBytes <= 0) return;
+    let fs: { bavail: number; blocks: number; bsize: number };
+    try {
+      fs = await statfs(this.o.transcodeDir);
+    } catch {
+      return; // not created yet (first stream) or not supported: nothing to measure
+    }
+    const free = fs.bavail * fs.bsize;
+    const threshold = Math.min(this.o.minFreeBytes, this.o.minFreeRatio * fs.blocks * fs.bsize);
+    if (free >= threshold) return;
+    if (Date.now() - this.lowDiskLoggedAt > 60_000) {
+      this.lowDiskLoggedAt = Date.now();
+      this.o.log.error({ transcodeDir: this.o.transcodeDir, freeBytes: free }, 'transcode folder is almost full; refusing to start encoders');
+    }
+    throw new AppError(503, ErrorCodes.transcodeLimitReached, 'The server is low on disk space for streaming. Please try again later.');
+  }
+
   private async kill(job: Job): Promise<void> {
     if (job.exited) return;
     job.killed = true;
@@ -510,10 +592,10 @@ export class TranscodeManager {
         return;
       }
       for (const n of parseSegmentList(csv)) {
-        // The first completed copy of a segment stays authoritative (stable answers for concurrent requests).
-        if (!stream.ready.has(n)) stream.ready.set(n, path.join(job.dir, segmentFileName(n)));
+        this.record(stream, n, path.join(job.dir, segmentFileName(n)));
         if (n > job.highest) job.highest = n;
       }
+      this.throttle(stream, job);
       return;
     }
     // hls muxer + temp_file: a segment file only appears (rename) once complete, in order.
@@ -527,14 +609,32 @@ export class TranscodeManager {
       } catch {
         break;
       }
-      if (!stream.ready.has(n)) stream.ready.set(n, file);
+      this.record(stream, n, file);
       job.highest = n;
     }
+    this.throttle(stream, job);
     // The muxer writes init.mp4 before it completes the first segment.
     if (format === 'fmp4' && !stream.init && job.highest >= job.startSegment) {
       const init = path.join(job.dir, INIT_SEGMENT_FILE);
       if (await stat(init).then(() => true, () => false)) stream.init = init;
     }
+  }
+
+  /**
+   * Records a completed segment. The first completed copy stays authoritative (stable answers for concurrent
+   * requests); a later encoder's copy of the same segment (it restarted before a segment already on disk) is
+   * deleted right away, so seeking back and forth cannot pile up duplicates.
+   */
+  private record(stream: StreamState, n: number, file: string): void {
+    const existing = stream.ready.get(n);
+    if (existing === undefined) stream.ready.set(n, file);
+    else if (existing !== file) void rm(file, { force: true }).catch(() => {});
+  }
+
+  /** Pauses an encoder as soon as it is too far ahead of the player (checked on every scan, not just per second). */
+  private throttle(stream: StreamState, job: Job): void {
+    if (this.o.throttleAheadSegments <= 0 || job.exited || job.paused || stream.job !== job) return;
+    if (job.highest - stream.lastRequested > this.o.throttleAheadSegments) this.pause(job);
   }
 
   private async waitFor(stream: StreamState, job: Job, index: number, deadline: number): Promise<'ready' | 'timeout' | 'superseded' | 'ended' | 'failed'> {
@@ -556,7 +656,7 @@ export class TranscodeManager {
 
   private updateTimer(): void {
     if (this.streams.size > 0 && !this.timer && !this.closed) {
-      this.timer = setInterval(() => void this.tick(), 1_000);
+      this.timer = setInterval(() => void this.tick(), TICK_MS);
       this.timer.unref();
     } else if (this.streams.size === 0 && this.timer) {
       clearInterval(this.timer);
@@ -564,12 +664,19 @@ export class TranscodeManager {
     }
   }
 
-  /** Housekeeping: throttle, idle kill, prune old segments. */
+  /** Every tick: catch up with running encoders (throttle); every second: housekeeping. */
   private async tick(): Promise<void> {
     if (this.ticking) return;
     this.ticking = true;
     try {
-      await this.housekeeping();
+      if (++this.ticks % HOUSEKEEPING_EVERY === 0) {
+        await this.housekeeping();
+      } else {
+        for (const stream of [...this.streams.values()]) {
+          const job = stream.job;
+          if (!stream.closed && job && !job.exited && !job.paused) await this.refresh(stream).catch(() => {});
+        }
+      }
     } finally {
       this.ticking = false;
     }
@@ -593,12 +700,25 @@ export class TranscodeManager {
             else if (job.paused && ahead <= Math.floor(this.o.throttleAheadSegments / 2)) this.resume(job);
           }
         }
+        // Behind the playhead: older than the keep window. Ahead of it: leftovers of replaced encoders beyond
+        // what the player can ask for without a restart (the current encoder is bounded by the throttle).
         const floor = stream.lastRequested - this.o.keepBehindSegments;
+        const ceiling = stream.lastRequested + this.o.throttleAheadSegments + this.o.waitWindowSegments;
+        const currentDir = stream.job?.dir;
+        const removals: Promise<void>[] = [];
+        const oldDirs = new Set<string>();
         for (const [n, file] of stream.ready) {
-          if (n < floor) {
+          const dir = path.dirname(file);
+          if (n < floor || (n > ceiling && dir !== currentDir)) {
             stream.ready.delete(n);
-            void rm(file, { force: true }).catch(() => {});
+            removals.push(rm(file, { force: true }).catch(() => {}));
+            if (dir !== currentDir) oldDirs.add(dir);
           }
+        }
+        if (removals.length) {
+          await Promise.all(removals);
+          // A replaced encoder's folder goes once its last kept segment did (fails while files remain).
+          for (const dir of oldDirs) if (!stream.init || path.dirname(stream.init) !== dir) await rmdir(dir).catch(() => {});
         }
       } catch (err) {
         this.o.log.warn({ err, sessionId: stream.plan.sessionId }, 'transcoder housekeeping failed');

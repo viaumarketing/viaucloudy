@@ -1,4 +1,4 @@
-import { isApiError, useSignIn } from '@viaucloudy/app-core';
+import { isApiError, rateLimitMessage, useSignIn } from '@viaucloudy/app-core';
 import { Eye, EyeOff, LogIn, QrCode } from 'lucide-react';
 import { useState } from 'react';
 import { useRouter, useScreenFocus } from '../../app/navigation';
@@ -7,6 +7,7 @@ import { maskPassword } from '../../lib/format';
 import { Button } from '../../ui/Button';
 import { Spinner } from '../../ui/Feedback';
 import { Logo } from '../../ui/Logo';
+import { NotSecureBadge } from '../../ui/NotSecureBadge';
 import { Keyboard } from '../keyboard/Keyboard';
 import './auth.css';
 
@@ -14,7 +15,7 @@ import './auth.css';
 export function signInErrorMessage(error: unknown): string {
   if (isApiError(error, 'invalid_credentials')) return 'That email and password don’t match. Check both and try again.';
   if (isApiError(error, 'account_disabled')) return 'This account has been disabled. Contact the service’s support.';
-  if (isApiError(error, 'rate_limited')) return 'Too many attempts. Wait a minute, then try again.';
+  if (isApiError(error, 'rate_limited')) return rateLimitMessage(error, 'Too many attempts. Wait a minute, then try again.') ?? 'Too many attempts. Wait a minute, then try again.';
   if (isApiError(error, 'validation_failed')) return 'Enter a valid email address and your password.';
   if (!isApiError(error)) return 'Can’t reach the server. Check the connection and try again.';
   return 'Signing in didn’t work. Try again in a moment.';
@@ -72,6 +73,7 @@ export function EmailSignInScreen() {
       <div className="email-body">
         <FocusGroup className="email-fields" focusKey="email-fields">
           <h1 className="t-display">Sign in with email</h1>
+          <NotSecureBadge />
           <FieldRow
             focusKey="field-email"
             label="Email"

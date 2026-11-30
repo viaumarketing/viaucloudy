@@ -145,8 +145,8 @@ ViauCloudy and starts it. When it says `ViauCloudy is running`, continue with th
   [Releases page](https://github.com/viaumarketing/viaucloudy/releases) (under **Assets**), unzip it on the NAS and
   run `sudo bash scripts/install.sh` inside the unzipped folder. It uses the files next to it, and its
   `.env.example` is pinned to that release.
-- **By hand:** put `docker-compose.yml`, `.env.example`, `caddy/Caddyfile` and the `docker-compose.*.yml` add-ons
-  from this folder into one folder on the NAS. Copy `.env.example` to `.env` and fill in `POSTGRES_PASSWORD`
+- **By hand:** put `docker-compose.yml`, `.env.example`, `caddy/Caddyfile`, `db/healthcheck.sh` and the
+  `docker-compose.*.yml` add-ons from this folder into one folder on the NAS. Copy `.env.example` to `.env` and fill in `POSTGRES_PASSWORD`
   (letters and digits, e.g. the output of `openssl rand -hex 24`), `MEDIA_PATH`, `PUBLIC_URL`, `PUID` and `PGID`.
   Then run `sudo docker compose up -d` in that folder.
 
@@ -203,6 +203,7 @@ start, stop and watch it like any other app. All of them work the same way:
          #- /share/Container/viaucloudy/docker-compose.tmpfs.yml    # transcode in RAM
          #- /share/Container/viaucloudy/docker-compose.https.yml    # own domain with HTTPS (ports 80 + 443)
          #- /share/Container/viaucloudy/docker-compose.tunnel.yml   # Cloudflare Tunnel
+         #- /share/Container/viaucloudy/docker-compose.nas-proxy.yml  # reverse proxy on the NAS itself
    ```
 
 3. **Add-ons are switched on only in the project file.** NAS apps ignore the `COMPOSE_FILE` and
@@ -275,6 +276,7 @@ Each backup is a folder `viaucloudy-YYYYMMDD-HHMMSS` with:
 | `config.tar.gz` | the secret key that keeps everyone signed in, downloaded and uploaded artwork |
 | `settings.tar.gz` | your `.env`, the compose files and `caddy/` (contains passwords: keep backups private) |
 | `caddy-data.tar.gz` | HTTPS certificates, if Caddy has any |
+| `SHA256SUMS` | checksums: `restore.sh` refuses a backup whose files were damaged or changed since |
 | `MANIFEST.txt` | what was saved, with the image versions |
 
 ViauCloudy keeps running meanwhile. `--keep 14` keeps the 14 newest backups (default 7). Without `--dest` backups
@@ -290,6 +292,12 @@ sudo ./scripts/restore.sh /volume1/backup/viaucloudy/viaucloudy-20260101-030000
 
 `--from <folder>` makes `latest` look in another folder, `--skip-config` restores only the database. Your current
 `.env` is left alone; the backed-up one is unpacked into `restored-settings-<date>/` so you can copy keys from it.
+
+**Only restore backups you made yourself.** A backup replaces every account, password and setting, so whoever
+made it controls the restored ViauCloudy. `restore.sh` checks the files against `SHA256SUMS` (that catches
+damage, not a forged backup), warns when the folder is not in `BACKUP_PATH`, and loads the database as
+ViauCloudy's own database user `viaucloudy_app`, which is no superuser: SQL hidden in a dump cannot run programs
+or read files on the database container.
 
 **Moving to a new NAS:** install ViauCloudy there, copy a backup folder over, run `restore.sh <folder>`, then check
 `PUBLIC_URL` and `MEDIA_PATH` in `.env`. Libraries remember folders as `/media/...` paths, so keep the same folder
@@ -310,7 +318,9 @@ Your NAS app shows the same in each container's **Log** tab. More detail: `LOG_L
 |---|---|
 | `POSTGRES_PASSWORD is not set` / `MEDIA_PATH is not set` / `PUBLIC_URL is not set` | Fill in the three values at the top of `.env` (no `#` in front, value after the `=`). |
 | The page does not load | `docker compose ps`: all `Up`? Port taken (QNAP uses 8080)? Change `HTTP_PORT`. NAS firewall on? Allow the port. Use `http://`, not `https://`. |
-| `server` keeps restarting | `docker compose logs server`. `password authentication failed` means `POSTGRES_PASSWORD` was changed after the first start: put the old one back (it is in your backups' `settings.tar.gz`). |
+| `server` keeps restarting | `docker compose logs server`. `password authentication failed` means `POSTGRES_PASSWORD` was changed after the first start: put the old one back (it is in your backups' `settings.tar.gz`). `... for user "viaucloudy"`: a `DATABASE_URL` line in `.env` still names the database superuser, which has no password any more: delete the line (the bundled database uses `viaucloudy_app`). |
+| `server` stays `Created` / `Waiting`, `db` is `unhealthy` | The database's healthcheck also sets up the media server's database user `viaucloudy_app`. `docker compose logs db` shows its messages; `sudo docker inspect --format '{{json .State.Health.Log}}' viaucloudy-db-1` the last checks. `can't open` / `Is a directory`: `db/healthcheck.sh` is missing from the ViauCloudy folder (copy the `db` folder from the download, then `docker compose up -d`). |
+| `restore.sh`: `the database has no user 'viaucloudy_app' yet` | The containers still run from files older than your ViauCloudy folder: `sudo docker compose up -d` (NAS app: re-create the project), wait until ViauCloudy runs, then restore again. |
 | `... is not writable by 1026:100` | `PUID`/`PGID` cannot write the data folder: `sudo chown -R <PUID>:<PGID> data/config data/transcode`. |
 | `/config is mounted read-only` | The data folder was mounted read-only. Only the media folder (`/media`) may end in `:ro`: remove `:ro` from the `/config` and `/transcode` lines of your project file, `docker-compose.override.yml` or NAS app settings, then `sudo docker compose up -d`. |
 | Library is empty / folder not found | Paths inside ViauCloudy start with `/media`. Check what the server can read: `sudo docker compose exec -u <PUID>:<PGID> server ls /media` (your numbers). `Permission denied`: give that user read access to the shared folder in the NAS's permission settings. |
@@ -318,7 +328,7 @@ Your NAS app shows the same in each container's **Log** tab. More detail: `LOG_L
 | No posters or wrong title | Enter the TMDB key, then **Refresh all metadata**. Wrong match: **Fix match** on the title, or put the id in the folder name (`{tmdb-27205}`). See [metadata.md](guides/metadata.md). |
 | Video buffers or starts slowly | **Admin → Now playing** shows direct play or transcode, the GPU used and the conversion speed. Below **1x** the NAS cannot keep up: see [hardware-transcoding.md](guides/hardware-transcoding.md#when-transcoding-is-slow). |
 | `GPU /dev/dri/renderD128 ... not accessible` | See [hardware-transcoding.md → Troubleshooting](guides/hardware-transcoding.md#troubleshooting). |
-| Everyone gets "too many sign-in attempts" | All visitors seem to come from one address. Cloudflare Tunnel must point at `caddy:8090`, not 8080. Another reverse proxy in front needs its address in `TRUSTED_PROXIES` ([remote-access.md](guides/remote-access.md#another-reverse-proxy-in-front)). Neither? `sudo docker compose logs server \| grep remoteAddress`: if every request comes from a `172.x.0.1` address, Docker's userland proxy hides the visitors' addresses (common for IPv6 visitors): set `"userland-proxy": false` in Docker's `daemon.json` and restart Docker, or let visitors connect over IPv4. |
+| Everyone gets "too many sign-in attempts" | All visitors seem to come from one address. Cloudflare Tunnel must point at `caddy:8090`, not 8080. A reverse proxy on the NAS must use port 8091 (`docker-compose.nas-proxy.yml`), one on another machine needs its address in `TRUSTED_PROXIES` ([remote-access.md](guides/remote-access.md#another-reverse-proxy-in-front)). Neither? `sudo docker compose logs server \| grep remoteAddress`: if every request comes from a `172.x.0.1` address, Docker's userland proxy hides the visitors' addresses (common for IPv6 visitors): set `"userland-proxy": false` in Docker's `daemon.json` and restart Docker, or let visitors connect over IPv4. |
 | HTTPS certificate fails | Ports 80/443 must reach the NAS from the internet and DNS must point at your IP: `docker compose logs caddy`. |
 | Caddy log says `permission denied` (`data/caddy`) | Caddy runs as root and keeps its certificates in `data/caddy`; another owner (e.g. after copying the folder) blocks it: `sudo chown -R root:root data/caddy`, then `sudo docker compose up -d`. |
 | Wrong address in e-mails, TV sign-in or after paying | `PUBLIC_URL` in `.env` must be the address people really use. Change it, then `sudo docker compose up -d`. |
@@ -335,8 +345,9 @@ viaucloudy/
 ├── README.md                     this guide (guides/ has one per NAS)
 ├── .env                          your settings - .env.example explains the options
 ├── docker-compose.yml            the stack - no need to edit
-├── docker-compose.*.yml          add-ons: vaapi, nvidia, tmpfs, https, tunnel
+├── docker-compose.*.yml          add-ons: vaapi, nvidia, tmpfs, https, tunnel, nas-proxy
 ├── caddy/Caddyfile               reverse proxy configuration
+├── db/healthcheck.sh             database check; sets up the media server's own database user
 ├── scripts/                      install.sh, backup.sh, restore.sh, update.sh
 ├── data/                         everything ViauCloudy stores (DATA_PATH)
 │   ├── postgres/                 database
@@ -358,12 +369,13 @@ your NAS app):
 | `PUID` / `PGID` | `1000` | User/group that owns the files ViauCloudy writes; must be able to read `MEDIA_PATH` |
 | `TZ` | `Etc/UTC` | Time zone, e.g. `Europe/Amsterdam` |
 | `DATA_PATH` / `TRANSCODE_PATH` | `./data` / `./data/transcode` | Where data and conversion scratch files go (an SSD is best) |
-| `VIAUCLOUDY_VERSION` | `latest` | Version to run ([Updates](#5-updates)) |
+| `VIAUCLOUDY_VERSION` | `latest` | Version to run; with paying customers `stable` or a fixed release such as `1.2.3` ([Updates](#5-updates)) |
 | `COMPOSE_FILE` | `docker-compose.yml` | Add-ons for the command line, separated by `:`, e.g. `docker-compose.yml:docker-compose.vaapi.yml` |
-| `COMPOSE_PROFILES`, `TUNNEL_TOKEN` | not set | Cloudflare Tunnel ([remote-access.md](guides/remote-access.md)) |
+| `COMPOSE_PROFILES`, `TUNNEL_TOKEN` | not set | Cloudflare Tunnel ([remote-access.md](guides/remote-access.md)). In the Cloudflare dashboard the tunnel's public hostname points at the service **`http://caddy:8090`**, not 8080: that internal entrance (never published on the NAS) trusts the visitor address Cloudflare reports |
 | `COMPOSE_PROJECT_NAME` | not set | Only when your NAS app uses another project name ([section 4](#4-using-your-nass-container-app)) |
 | `SITE_ADDRESS`, `HTTP_REDIRECT_PORT`, `HTTPS_PORT` | `:8080` | Own domain with automatic HTTPS ([remote-access.md](guides/remote-access.md)) |
-| `TRUSTED_PROXIES` | empty | Only when another reverse proxy sits in front of ViauCloudy ([remote-access.md](guides/remote-access.md)) |
+| `TRUSTED_PROXIES` | empty | Leave it empty unless an extra reverse proxy on **another machine** (router, second server) sits in front of `HTTP_PORT`: then its IP address. Not needed for Cloudflare Tunnel (`caddy:8090`) or a proxy on the NAS itself (`docker-compose.nas-proxy.yml`); never your whole LAN or a Docker range ([remote-access.md](guides/remote-access.md#another-reverse-proxy-in-front)) |
+| `NAS_PROXY_PORT` | `8091` | Port on the NAS's `127.0.0.1` for a reverse proxy on the NAS itself (`docker-compose.nas-proxy.yml`) |
 | `HW_ACCEL`, `VAAPI_DEVICE`, `RENDER_GID`, `NVIDIA_VISIBLE_DEVICES`, `TRANSCODE_TMPFS_SIZE` | not set | [Hardware transcoding](guides/hardware-transcoding.md) |
 | `TMDB_API_KEY`, `TVDB_API_KEY`, `TVDB_PIN`, `STRIPE_*`, `SMTP_URL`, `MAIL_FROM` | not set | Normally entered in **Admin → Settings**; set here, they win and are read-only there |
 | `BACKUP_PATH` | `./backups` | Default destination of `backup.sh` |

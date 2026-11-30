@@ -2,7 +2,10 @@
 # Shared helpers for backup.sh, restore.sh and update.sh (sourced, not run directly).
 # shellcheck disable=SC2034  # variables are used by the scripts that source this file
 
+# PROJECT_DB_USER is the superuser of the database container (POSTGRES_USER), used over its local socket only.
+# PROJECT_DB_APP_USER is the media server's own user (no superuser, owns the database; db/healthcheck.sh).
 PROJECT_DB_USER=viaucloudy
+PROJECT_DB_APP_USER=viaucloudy_app
 PROJECT_DB_NAME=viaucloudy
 PG_DATA_MOUNT=/var/lib/postgresql/data
 
@@ -224,3 +227,20 @@ ensure_db_running() {
 }
 
 db_exec() { docker exec -i "$DB_ID" "$@"; }
+
+# Older guides suggested TRUSTED_PROXIES=172.16.0.0/12 for a reverse proxy on the NAS. On the public port that
+# also trusts what Docker's userland proxy forwards (IPv6 and 127.0.0.1 visitors arrive from that range).
+warn_docker_trusted_proxies() {
+  local entry trusted=()
+  read -r -a trusted <<<"$(env_get TRUSTED_PROXIES)"
+  for entry in ${trusted[@]+"${trusted[@]}"}; do
+    if [[ $entry =~ ^172\.(1[6-9]|2[0-9]|3[01])\. ]]; then
+      warn "TRUSTED_PROXIES in $ENV_FILE contains $entry, a range Docker uses for its own networks. Docker's userland" \
+        "proxy hands Caddy IPv6 and 127.0.0.1 visitors from there too, so they could fake their address. For a" \
+        "reverse proxy on this NAS use the docker-compose.nas-proxy.yml entrance and leave TRUSTED_PROXIES empty" \
+        "(guides/remote-access.md). Ignore this only if your home network itself uses 172.16-172.31 addresses and" \
+        "$entry is a proxy machine there."
+      return 0
+    fi
+  done
+}

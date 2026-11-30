@@ -1,4 +1,5 @@
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import net from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -111,6 +112,38 @@ describe('FfprobeProber (real ffprobe)', () => {
     const file = path.join(dir, 'Disguised (2020).mkv');
     writeFileSync(file, '#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:10,\nhttp://127.0.0.1:9/seg.ts\n#EXT-X-ENDLIST\n');
     await expect(new FfprobeProber('ffprobe').probe(file)).rejects.toBeInstanceOf(ProbeError);
+  });
+
+  it('never fetches the URLs of a DASH manifest disguised as a video (media-2)', async () => {
+    // The dash demuxer opens its fragments outside -protocol_whitelist; only the demuxer whitelist stops it.
+    const connections: string[] = [];
+    const server = net.createServer((socket) => {
+      connections.push(socket.remoteAddress ?? '?');
+      socket.destroy();
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as net.AddressInfo;
+    try {
+      const file = path.join(dir, 'Beacon (2021).mkv');
+      writeFileSync(
+        file,
+        `<?xml version="1.0"?>\n<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT10S" minBufferTime="PT1S" profiles="urn:mpeg:dash:profile:isoff-on-demand:2011">\n` +
+          `<Period><AdaptationSet mimeType="video/mp4"><Representation id="1" bandwidth="100000" codecs="avc1.42c00d" width="320" height="180">` +
+          `<BaseURL>http://127.0.0.1:${port}/beacon.mp4</BaseURL><SegmentBase indexRange="0-100"/></Representation></AdaptationSet></Period></MPD>\n`,
+      );
+      await expect(new FfprobeProber('ffprobe').probe(file)).rejects.toBeInstanceOf(ProbeError);
+      await new Promise((r) => setTimeout(r, 200));
+      expect(connections).toEqual([]);
+    } finally {
+      await new Promise((r) => server.close(r));
+    }
+  });
+
+  it('still probes real mp4 and mpegts files with the demuxer whitelist', async () => {
+    const mp4 = await createSampleVideo(path.join(dir, 'Plain (2020).mp4'), { durationSec: 1, width: 160, height: 90 });
+    expect((await new FfprobeProber('ffprobe').probe(mp4)).container).toMatch(/mp4/);
+    const ts = await createSampleVideo(path.join(dir, 'Broadcast (2020).ts'), { durationSec: 1, width: 160, height: 90 });
+    expect((await new FfprobeProber('ffprobe').probe(ts)).container).toBe('mpegts');
   });
 
   it('kills ffprobe after the timeout', async () => {

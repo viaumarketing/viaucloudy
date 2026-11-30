@@ -1,8 +1,10 @@
 import { getCurrentFocusKey, setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import {
   formatPlaybackTime,
+  leaveProfileOnProfileRequired,
   usePlayback,
   useSession,
+  useSessionStore,
   useTitle,
   type PlayRequest,
 } from '@viaucloudy/app-core';
@@ -96,6 +98,12 @@ export function PlayerScreen({
       }
     },
   });
+
+  // The profile lost its selection on the server (a PIN was set on it elsewhere): back to "Who's watching?".
+  const sessionStore = useSessionStore();
+  useEffect(() => {
+    if (state.status === 'error' && state.error) leaveProfileOnProfileRequired(sessionStore, state.error);
+  }, [state.status, state.error, sessionStore]);
   confirmStreamError.current = () => controller.sendHeartbeat();
   const { info, status } = state;
 

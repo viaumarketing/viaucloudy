@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { describeBrowser, loadDevice } from './device-identity';
 import { describeError, fieldErrors } from './errors';
 import { shouldRetryQuery } from './query-client';
+import { resolveTmdbLogo, tmdbLogoTarget } from './tmdb-logo';
 import { isNotice, isWatchPath, loginHref, safeNext, withParams } from './routes';
 import { validateEmail, validateNewPassword, validatePasswordConfirmation } from './validation';
 
@@ -146,6 +147,22 @@ describe('describeError', () => {
     expect(describeError(new ApiError(500, 'weird', 'x'))).toMatchObject({ retryable: true, status: 500 });
   });
 
+  it('says what a 429 limited and how long to wait (Retry-After)', () => {
+    const login = new ApiError(429, 'rate_limited', 'Too many failed sign-in attempts. Try again later.', {
+      retryAfterSeconds: 600,
+    });
+    expect(describeError(login, { rate_limited: 'Too many sign-in attempts.' }).message).toBe(
+      'Too many failed sign-in attempts. Try again in 10 minutes.',
+    );
+    // Without a server message, the form's own copy (or the default) is the fallback.
+    expect(describeError(new ApiError(429, 'rate_limited', 'rate_limited'), { rate_limited: 'Slow down.' }).message).toBe(
+      'Slow down.',
+    );
+    expect(describeError(new ApiError(429, 'rate_limited', 'HTTP 429')).message).toBe(
+      'Too many attempts. Wait a few minutes and try again.',
+    );
+  });
+
   it('never answers with an Object.prototype member for an odd error code', () => {
     for (const code of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
       expect(describeError(new ApiError(400, code, 'x')).message).toBe('That did not work. Try again.');
@@ -192,5 +209,26 @@ describe('validation', () => {
     expect(validateNewPassword('short')).toMatch(/at least 8/);
     expect(validateNewPassword('long enough')).toBeNull();
     expect(validatePasswordConfirmation('a', 'b')).toMatch(/do not match/);
+  });
+});
+
+describe('TMDB logo address', () => {
+  it('accepts http(s) URLs and paths on this site', () => {
+    expect(tmdbLogoTarget(' https://cdn.example.com/tmdb.svg ')).toBe('https://cdn.example.com/tmdb.svg');
+    expect(tmdbLogoTarget('http://nas.local:8080/logo.png')).toBe('http://nas.local:8080/logo.png');
+    expect(tmdbLogoTarget('/attribution/tmdb.svg')).toBe('/attribution/tmdb.svg');
+  });
+
+  it('ignores anything that is not a plain image address', () => {
+    for (const bad of [undefined, null, '', '   ', 'javascript:alert(1)', 'data:image/svg+xml,<svg/>', '//evil.example/x.svg',
+      '/\\evil.example', 'tmdb.svg', 'ftp://example.com/x.svg', 'https://example.com/a\r\nSet-Cookie: x=1']) {
+      expect(tmdbLogoTarget(bad)).toBeNull();
+    }
+  });
+
+  it('prefers the runtime setting over the build-time one', () => {
+    expect(resolveTmdbLogo({ TMDB_LOGO_URL: 'https://a.example/t.svg', NEXT_PUBLIC_TMDB_LOGO_URL: '/b.svg' })).toBe('https://a.example/t.svg');
+    expect(resolveTmdbLogo({ TMDB_LOGO_URL: '  ', NEXT_PUBLIC_TMDB_LOGO_URL: '/b.svg' })).toBe('/b.svg');
+    expect(resolveTmdbLogo({ TMDB_LOGO_URL: 'nonsense', NEXT_PUBLIC_TMDB_LOGO_URL: undefined })).toBeNull();
   });
 });

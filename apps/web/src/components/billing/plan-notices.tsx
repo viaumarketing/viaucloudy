@@ -45,8 +45,8 @@ export function ContactOperator({ subject }: { subject?: string }) {
 
 /** Owners and admins get a pointer to where payments are set up. */
 function OwnerPaymentsHint() {
-  const { isStaff, isKidsProfile } = useSession();
-  if (!isStaff || isKidsProfile) return null;
+  const { isStaff, isRestrictedProfile } = useSession();
+  if (!isStaff || isRestrictedProfile) return null;
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border bg-white/[0.03] p-4 text-sm text-muted sm:flex-row sm:items-center">
       <p className="flex-1">

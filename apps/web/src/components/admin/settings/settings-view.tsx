@@ -17,6 +17,7 @@ import {
   TabsTrigger,
   useToast,
 } from '@/components/ui';
+import { useBrandName } from '@/lib/brand';
 import { cn } from '@/lib/cn';
 import { describeError } from '@/lib/errors';
 import { AdminPage } from '../admin-ui';
@@ -26,6 +27,7 @@ import { SettingInput } from './setting-inputs';
 import {
   buildSettingsPatch,
   fieldState,
+  fieldWithBrand,
   initialDraft,
   SETTINGS_SECTIONS,
   settingsServerErrors,
@@ -148,6 +150,7 @@ function SectionForm({
   onSaved: () => void;
 }) {
   const save = useAdminUpdateSettings();
+  const brandName = useBrandName();
   const { success } = useToast();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -196,7 +199,7 @@ function SectionForm({
           {def.fields.map((field) => (
             <SettingInput
               key={field.key}
-              field={field}
+              field={fieldWithBrand(field, brandName)}
               state={fieldState(field, settings, isOwner)}
               value={draft[field.key]}
               error={errors[field.key] || undefined}
@@ -226,7 +229,7 @@ function SectionForm({
         {def.id === 'legal' && (
           <Alert variant="info" title="Your own texts">
             Subscription and cancellation terms, refunds, who runs the service and what data you keep. Get advice for
-            your situation; ViauCloudy does not provide legal texts.
+            your situation: the server software does not come with legal texts.
           </Alert>
         )}
       </aside>

@@ -5,6 +5,7 @@ import { makeSettings } from '../admin.fixtures';
 import {
   buildSettingsPatch,
   fieldState,
+  fieldWithBrand,
   initialDraft,
   sectionDef,
   SETTINGS_SECTIONS,
@@ -99,6 +100,14 @@ describe('environment-overridden settings', () => {
     const draft = { ...initialDraft(transcoding, settings), 'transcoding.hwAccel': 'nvenc', 'transcoding.maxConcurrent': '2' };
     expect(buildSettingsPatch(transcoding, settings, draft, true)).toEqual({ 'transcoding.maxConcurrent': 2 });
     expect(fieldState(metadata.fields[0]!, settings, true).readOnlyReason).toContain('TMDB_API_KEY');
+    expect(state.readOnlyReason).toMatch(/restart the server\.$/);
+  });
+
+  it('uses the service’s own name in the sender example', () => {
+    const from = email.fields.find((f) => f.key === 'mail.from')!;
+    expect(fieldWithBrand(from, 'Cloud Nine').placeholder).toBe('Cloud Nine <no-reply@example.com>');
+    const smtp = email.fields.find((f) => f.key === 'mail.smtpUrl')!;
+    expect(fieldWithBrand(smtp, 'Cloud Nine')).toBe(smtp);
   });
 
   it('skips validation of read-only fields', () => {

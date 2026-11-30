@@ -22,7 +22,7 @@ the smallest permissions they need (read-only everywhere, `packages: write` only
 | **Package & web unit tests** | `pnpm -r --if-present --filter '!@viaucloudy/server' test` - the shared packages, the web app, and any package added later (`packages/app-core`, `apps/mobile`, ...) are picked up automatically |
 | **Web build** | `next build` of `apps/web` (with the Next.js build cache) and a check that the standalone server was produced |
 | **App bundles** | the JavaScript bundles of the Expo apps for Android and iOS (`expo export` of `apps/mobile`, and of `apps/tv` with `EXPO_TV=1`) and the `vite build` of the Samsung / LG app (`apps/tv-web`); the native builds run on EAS ([APPS.md](APPS.md)) |
-| **Deploy files** | what NAS owners run: `shellcheck` of the helper, entrypoint and CI scripts; `docker compose config` for all 64 add-on combinations (with and without the tunnel profile); `caddy validate` of the Caddyfile (LAN and own-domain setups); a test run of the release bundle script |
+| **Deploy files** | what NAS owners run: `shellcheck` of the helper, db healthcheck, entrypoint and CI scripts; `docker compose config` for all 128 add-on combinations (with and without the tunnel profile); that `caddy:8091` (entrance for a reverse proxy on the NAS) is published only by the nas-proxy add-on and only on `127.0.0.1`; `caddy validate` of the Caddyfile (LAN and own-domain setups); a test run of the release bundle script and a check of every Markdown link in the unpacked bundle (`.github/scripts/check-bundle-links.py`: relative links must stay inside the flattened bundle, links to the rest of the repository must be absolute GitHub URLs, `#headings` must exist) |
 
 All jobs share `.github/actions/setup-workspace`: pnpm from the `packageManager` field of `package.json`,
 Node.js from `.nvmrc` with the pnpm store cached, then `pnpm install --frozen-lockfile` (fails if
@@ -39,8 +39,10 @@ pnpm --filter @viaucloudy/web build
 pnpm --filter @viaucloudy/mobile export:android && pnpm --filter @viaucloudy/tv export:android
 pnpm --filter @viaucloudy/tv-web build
 .github/scripts/check-migrations.sh warn     # leaves any generated migration in apps/server/drizzle
-shellcheck -x deploy/scripts/*.sh deploy/docker/server/entrypoint.sh deploy/docker/smoke-stack.sh .github/scripts/*.sh
+shellcheck -x deploy/scripts/*.sh deploy/db/healthcheck.sh deploy/docker/server/entrypoint.sh deploy/docker/smoke-stack.sh .github/scripts/*.sh
 .github/scripts/build-deploy-bundle.sh 0.0.0-test /tmp/bundle
+mkdir -p /tmp/bundle/x && tar xzf /tmp/bundle/viaucloudy-0.0.0-test.tar.gz -C /tmp/bundle/x
+python3 .github/scripts/check-bundle-links.py /tmp/bundle/x/viaucloudy-0.0.0-test .
 ```
 
 The compose and Caddyfile checks of **Deploy files** are plain shell in `workflows/ci.yml`; the same compose loop
@@ -60,7 +62,9 @@ these jobs take longer than CI). Each build first makes a native amd64 image and
 
 - **server** - starts it next to PostgreSQL 16 with only `DATABASE_URL` and `PUBLIC_URL` set, waits until
   `GET /api/v1/health` reports `"status":"ok"` (so the migrations ran) with the expected version, and checks
-  that `ffmpeg`/`ffprobe` work inside the image and `/api/docs/json` answers;
+  that `ffmpeg`/`ffprobe` work inside the image and `/api/docs/json` answers. Like the NAS stack, the server
+  connects as `viaucloudy_app`, a database owner without superuser rights created by `deploy/db/healthcheck.sh`,
+  so a migration that only a superuser could run fails here and not on a NAS;
 - **web** - starts it, waits for `GET /` and downloads one `/_next/static` file (catches a standalone build that
   is missing its static assets);
 - **both** - wait until the image's own Docker `HEALTHCHECK` reports `healthy`, which is what NAS container
@@ -80,8 +84,8 @@ them and nothing of them ends up in the published images.
 |---|---|---|
 | `1.2.3` | release `v1.2.3` | pinning an exact version |
 | `1.2`, `1` | release `v1.2.x` / `v1.x`, not for pre-releases (no `1`-style tag for `v0.*`) | patch / minor updates automatically |
-| `stable` | every non-pre-release (`v1.2.3`, not `v1.3.0-rc.1`) | "newest release" on a NAS |
-| `latest` | every push to `main` | the newest code (may be unreleased) |
+| `stable` | every non-pre-release (`v1.2.3`, not `v1.3.0-rc.1`) | "newest release" on a NAS; with an exact version, what `deploy/README.md` recommends to owners with paying customers |
+| `latest` | every push to `main` | the newest code (may be unreleased); the default in `deploy/.env.example`, because it matches the files `install.sh` downloads from `main` and exists before the first release |
 | `sha-1a2b3c4` | every push | a specific commit |
 
 Pull-request builds are never pushed. Running the workflow by hand (Actions → Docker images → Run workflow)

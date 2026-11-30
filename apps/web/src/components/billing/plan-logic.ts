@@ -12,7 +12,8 @@ import { routes, withParams } from '@/lib/routes';
  * Plan selection rules for the storefront (pricing page, account "change plan"). Pure functions mirroring the
  * billing API (docs/API.md → billing): checkout is for accounts without a live paid or complimentary
  * subscription, change-plan moves Stripe subscriptions between paid plans (same currency) and free /
- * complimentary ones between free plans; kids profiles cannot make billing changes at all.
+ * complimentary ones between free plans; restricted profiles (kids, or below 18+) cannot make billing changes at
+ * all.
  */
 
 export const isFreePlan = (plan: Pick<Plan, 'priceCents'>): boolean => plan.priceCents <= 0;
@@ -24,6 +25,20 @@ export const isEntitledStatus = (status: SubscriptionSummary['status']): boolean
 export const liveSubscription = (
   subscription: SubscriptionSummary | null | undefined,
 ): SubscriptionSummary | null => (subscription && isEntitledStatus(subscription.status) ? subscription : null);
+
+/**
+ * Why a Stripe subscription cannot switch plans right now (`POST /billing/change-plan` answers 409): a free trial is
+ * a trial of the plan it started on (`trialing`), and a past-due one has an unpaid invoice that must be settled
+ * first (`payment_due`). Null when it can — and for free / complimentary subscriptions, which have no such rule.
+ */
+export function planChangeBlock(
+  subscription: SubscriptionSummary | null | undefined,
+): 'trialing' | 'payment_due' | null {
+  if (!subscription || subscription.provider !== 'stripe') return null;
+  if (subscription.status === 'trialing') return 'trialing';
+  if (subscription.status !== 'active') return 'payment_due';
+  return null;
+}
 
 /** The paid plan with the lowest monthly cost ("plans from $7.99/mo"), or null when every plan is free. */
 export function cheapestPaidPlan(plans: readonly Plan[]): Plan | null {
@@ -88,7 +103,8 @@ export function yearlySavingsPercent(plans: readonly Plan[]): number | null {
 
 export interface PlanActionContext {
   signedIn: boolean;
-  isKidsProfile: boolean;
+  /** A kids profile or one below 18+ is selected (`SessionView.isRestrictedProfile`). */
+  isRestrictedProfile: boolean;
   /** The account's current subscription (`GET /billing/subscription`), null when it has none. */
   subscription: SubscriptionSummary | null | undefined;
   /** `GET /system/info → billing.enabled`: Stripe is configured, paid plans can be bought online. */
@@ -98,8 +114,10 @@ export interface PlanActionContext {
 export type PlanAction =
   /** Signed out: create an account first, then continue to checkout for this plan. */
   | { kind: 'signup'; href: string }
-  /** Kids profiles cannot make billing changes (the API answers 403). */
+  /** Restricted profiles (kids, or below 18+) cannot make billing changes (the API answers 403). */
   | { kind: 'switch_profile' }
+  /** A free trial keeps the plan it started on: switching opens up once the trial has ended (409 before). */
+  | { kind: 'after_trial' }
   /** The plan the account has now. */
   | { kind: 'current' }
   /** Stripe Checkout for a paid plan. */
@@ -121,7 +139,7 @@ export const signupHref = (plan: Pick<Plan, 'slug'>) => withParams(routes.signup
 
 export function planAction(plan: Plan, ctx: PlanActionContext): PlanAction {
   if (!ctx.signedIn) return { kind: 'signup', href: signupHref(plan) };
-  if (ctx.isKidsProfile) return { kind: 'switch_profile' };
+  if (ctx.isRestrictedProfile) return { kind: 'switch_profile' };
 
   const sub = ctx.subscription ?? null;
   const live = liveSubscription(sub);
@@ -134,6 +152,11 @@ export function planAction(plan: Plan, ctx: PlanActionContext): PlanAction {
     if (plan.currency.toLowerCase() !== live.plan.currency.toLowerCase()) {
       return { kind: 'cancel_first', reason: 'currency' };
     }
+    // Trials and past-due subscriptions cannot switch (the API answers 409): wait for the trial to end, or settle
+    // the unpaid invoice in the billing portal first.
+    const block = planChangeBlock(live);
+    if (block === 'trialing') return { kind: 'after_trial' };
+    if (block === 'payment_due') return { kind: 'manage_billing' };
     return ctx.billingEnabled ? { kind: 'change' } : { kind: 'payments_unavailable' };
   }
 
@@ -155,6 +178,8 @@ export function planActionLabel(plan: Plan, action: PlanAction): string {
       return isFreePlan(plan) ? 'Start for free' : `Choose ${plan.name}`;
     case 'switch_profile':
       return 'Switch profile to choose';
+    case 'after_trial':
+      return 'Available after your trial';
     case 'current':
       return 'Your current plan';
     case 'activate_free':

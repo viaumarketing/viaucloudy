@@ -8,6 +8,7 @@ import { codeCharacters, displayUrl, formatCountdown } from '../../lib/format';
 import { useServer } from '../../lib/server';
 import { Button } from '../../ui/Button';
 import { Logo } from '../../ui/Logo';
+import { NotSecureBadge } from '../../ui/NotSecureBadge';
 import { QRCode } from '../../ui/QRCode';
 import { Skeleton } from '../../ui/Skeleton';
 import { Spinner } from '../../ui/States';
@@ -58,6 +59,7 @@ export function DeviceCodeScreen() {
           <Text variant="bodyLarge" tone="muted" style={{ marginTop: u(12) }}>
             Use your phone or computer — no typing on the TV.
           </Text>
+          <NotSecureBadge style={{ marginTop: u(16) }} />
 
           <Step number={1} label="On your phone or computer, go to">
             {activationUrl ? (

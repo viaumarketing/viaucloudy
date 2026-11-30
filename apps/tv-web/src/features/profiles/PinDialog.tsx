@@ -1,4 +1,4 @@
-import type { SelectProfileResult } from '@viaucloudy/app-core';
+import { rateLimitMessage, type SelectProfileResult } from '@viaucloudy/app-core';
 import type { Profile } from '@viaucloudy/contracts';
 import { Delete } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -35,7 +35,11 @@ export function PinDialog({
         if (result.ok) return;
         setPin('');
         setShake((n) => n + 1);
-        setMessage(result.reason === 'rate_limited' ? 'Too many tries. Wait a minute, then try again.' : 'That PIN isn’t right. Try again.');
+        setMessage(
+          result.reason === 'rate_limited'
+            ? (rateLimitMessage(result.error, 'Too many tries. Wait a minute, then try again.') ?? 'Too many tries. Wait a minute, then try again.')
+            : 'That PIN isn’t right. Try again.',
+        );
       })
       .catch(() => {
         setPin('');

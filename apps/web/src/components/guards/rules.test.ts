@@ -92,8 +92,18 @@ describe('decide', () => {
     expect(decide('staff', signedIn({ role: 'admin' }), '/admin/users')).toEqual({ type: 'allow' });
     expect(decide('staff', signedIn({ role: 'owner', profile: kidsProfile() }), '/admin')).toEqual({
       type: 'forbidden',
-      reason: 'kids_profile',
+      reason: 'restricted_profile',
     });
+  });
+
+  it('keeps a teen (below 18+) profile of a staff account out of the admin dashboard too', () => {
+    const teen = { ...kidsProfile(), isKids: false, maturityLevel: 13 as const };
+    expect(decide('staff', signedIn({ role: 'owner', profile: teen }), '/admin')).toEqual({
+      type: 'forbidden',
+      reason: 'restricted_profile',
+    });
+    // A teen is not a kids profile: the grown-up home stays theirs.
+    expect(decide('watch', signedIn({ profile: teen }), '/browse')).toEqual({ type: 'allow' });
   });
 });
 

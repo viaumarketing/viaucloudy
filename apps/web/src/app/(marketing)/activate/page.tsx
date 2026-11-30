@@ -15,7 +15,8 @@ export default async function ActivatePage({ searchParams }: PageSearchParams) {
   return (
     <div className="mx-auto w-full max-w-lg px-4 py-12 sm:py-20">
       <ActivateHeading />
-      <Guard require="account" embedded>
+      {/* The page's h1 is above: the guard's notices (offline, …) are sections of it. */}
+      <Guard require="account" embedded headingLevel={2}>
         {/* Remount when the link's code changes (another QR code scanned in the same tab). */}
         <ActivateFlow key={code ?? 'manual'} initialCode={code} />
       </Guard>

@@ -1,4 +1,10 @@
-import { useProfiles, useSelectProfile, useSession, useSignOut } from '@viaucloudy/app-core';
+import {
+  rateLimitMessage,
+  useProfiles,
+  useSelectProfile,
+  useSession,
+  useSignOut,
+} from '@viaucloudy/app-core';
 import type { Profile } from '@viaucloudy/contracts';
 import { router, useNavigation } from 'expo-router';
 import { Lock, LogOut, X } from 'lucide-react-native';
@@ -63,6 +69,8 @@ export default function ProfilesScreen() {
         setPinFor(profile);
         return null;
       }
+      // 429: the server's message says which limit (15 minutes, or the daily cap and how to reset it) and the wait.
+      if (result.reason === 'rate_limited') return rateLimitMessage(result.error, PIN_MESSAGES.rate_limited) ?? PIN_MESSAGES.rate_limited;
       return PIN_MESSAGES[result.reason];
     } catch {
       const message = 'Couldn’t switch to this profile. Check your connection and try again.';

@@ -162,7 +162,7 @@ jobs:
           persist-credentials: false
 
       - name: Shellcheck
-        run: shellcheck -x deploy/scripts/*.sh deploy/docker/server/entrypoint.sh deploy/docker/smoke-stack.sh .github/scripts/*.sh
+        run: shellcheck -x deploy/scripts/*.sh deploy/db/healthcheck.sh deploy/docker/server/entrypoint.sh deploy/docker/smoke-stack.sh .github/scripts/*.sh
 
       - name: Compose files (all add-on combinations, with and without the tunnel profile)
         working-directory: deploy
@@ -170,7 +170,7 @@ jobs:
           env_file="$RUNNER_TEMP/ci.env"
           sed -e 's/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=ci0123/' -e 's|^MEDIA_PATH=$|MEDIA_PATH=/srv/media|' \
             -e 's|^PUBLIC_URL=$|PUBLIC_URL=http://192.168.1.10:8080|' .env.example > "$env_file"
-          addons=(vaapi nvidia tmpfs https build tunnel)
+          addons=(vaapi nvidia tmpfs https build tunnel nas-proxy)
           failed=0
           for ((mask = 0; mask < 1 << ${#addons[@]}; mask++)); do
             files=(-f docker-compose.yml)
@@ -187,6 +187,13 @@ jobs:
           # The tunnel add-on must switch cloudflared on without COMPOSE_PROFILES (NAS container apps).
           docker compose --env-file "$env_file" -f docker-compose.yml -f docker-compose.tunnel.yml config --services |
             grep -qx cloudflared || { echo "::error::docker-compose.tunnel.yml does not enable cloudflared"; failed=1; }
+          # The entrance for a reverse proxy on the NAS trusts the visitor address it is given: loopback only.
+          docker compose --env-file "$env_file" -f docker-compose.yml -f docker-compose.nas-proxy.yml config --format json |
+            jq -e '[.services.caddy.ports[] | select(.target == 8091)] | length == 1 and all(.host_ip == "127.0.0.1")' > /dev/null ||
+            { echo "::error::docker-compose.nas-proxy.yml must publish caddy:8091 on 127.0.0.1 only"; failed=1; }
+          docker compose --env-file "$env_file" -f docker-compose.yml config --format json |
+            jq -e '[.services.caddy.ports[] | select(.target == 8090 or .target == 8091)] | length == 0' > /dev/null ||
+            { echo "::error::docker-compose.yml must not publish caddy:8090 / 8091"; failed=1; }
           exit "$failed"
 
       - name: Caddyfile (LAN default and own domain)
@@ -202,3 +209,9 @@ jobs:
 
       - name: Release bundle
         run: .github/scripts/build-deploy-bundle.sh 0.0.0-ci "$RUNNER_TEMP/bundle"
+
+      - name: Release bundle links (relative links stay inside the bundle, anchors exist)
+        run: |
+          mkdir -p "$RUNNER_TEMP/bundle-unpacked"
+          tar xzf "$RUNNER_TEMP/bundle/viaucloudy-0.0.0-ci.tar.gz" -C "$RUNNER_TEMP/bundle-unpacked"
+          python3 .github/scripts/check-bundle-links.py "$RUNNER_TEMP/bundle-unpacked/viaucloudy-0.0.0-ci" .

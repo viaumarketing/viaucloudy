@@ -194,10 +194,11 @@ const styles = StyleSheet.create({
     zIndex: 0,
   },
   top10Poster: { zIndex: 1 },
+  // No `overflow: 'hidden'`: it would clip the focus ring the Pressable draws just outside the artwork. The art
+  // rounds its own top corners and the background follows `borderRadius` without clipping.
   continueCard: {
     backgroundColor: colors.surface,
     borderRadius: radii.md,
-    overflow: 'hidden',
   },
   continueArt: { borderTopLeftRadius: radii.md, borderTopRightRadius: radii.md },
   playOverlay: {

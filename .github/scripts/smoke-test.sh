@@ -2,7 +2,9 @@
 # Smoke-tests a freshly built ViauCloudy image the way a NAS would run it.
 #
 #   smoke-test.sh server <image>   starts Postgres 16 + the server, waits for GET /api/v1/health to report
-#                                  "ok" (this proves migrations ran), checks ffmpeg/ffprobe and the API docs
+#                                  "ok" (this proves migrations ran), checks ffmpeg/ffprobe and the API docs.
+#                                  The server connects as viaucloudy_app, the non-superuser that the NAS stack's
+#                                  deploy/db/healthcheck.sh sets up, so a migration that needs a superuser fails here.
 #   smoke-test.sh web <image>      starts the web app, waits for GET / and fetches one /_next/static asset
 #                                  (catches a standalone build that forgot to copy .next/static or public/)
 #
@@ -20,6 +22,7 @@ kind="${1:?usage: smoke-test.sh server|web <image>}"
 image="${2:?usage: smoke-test.sh server|web <image>}"
 timeout="${SMOKE_TIMEOUT:-120}"
 postgres_image="${POSTGRES_IMAGE:-postgres:16-alpine}"
+db_healthcheck="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/deploy/db/healthcheck.sh"
 id="viaucloudy-smoke-$$"
 net="$id-net"
 
@@ -88,17 +91,19 @@ case "$kind" in
     log "Starting $postgres_image"
     docker run -d --name "$id-db" --network "$net" \
       -e POSTGRES_USER=viaucloudy -e POSTGRES_PASSWORD=smoke -e POSTGRES_DB=viaucloudy \
+      -v "$db_healthcheck:/usr/local/bin/viaucloudy-healthcheck:ro" \
       "$postgres_image" > /dev/null
     deadline=$((SECONDS + timeout))
-    until docker exec "$id-db" pg_isready -U viaucloudy -d viaucloudy > /dev/null 2>&1; do
-      ((SECONDS < deadline)) || fail "Postgres did not become ready"
+    # The compose stack's db healthcheck: ready, and the server's database user viaucloudy_app exists.
+    until docker exec "$id-db" sh /usr/local/bin/viaucloudy-healthcheck > /dev/null 2>&1; do
+      ((SECONDS < deadline)) || fail "Postgres did not become ready (deploy/db/healthcheck.sh)"
       sleep 1
     done
 
     log "Starting $image"
     # Only the settings a NAS user must provide; everything else uses the image defaults.
     docker run -d --name "$id-app" --network "$net" -p 127.0.0.1::4000 \
-      -e DATABASE_URL="postgres://viaucloudy:smoke@$id-db:5432/viaucloudy" \
+      -e DATABASE_URL="postgres://viaucloudy_app:smoke@$id-db:5432/viaucloudy" \
       -e PUBLIC_URL="http://localhost:4000" \
       "$image" > /dev/null
     port="$(host_port 4000)" || fail "container did not start"

@@ -5,11 +5,11 @@ import { isWatchPath, loginHref, pathOnly, routes, safeNext, withParams } from '
  * What a route needs:
  *  - `account`: signed in (account pages, "Who's watching?", TV activation);
  *  - `watch`: signed in + an active plan (staff always) + a selected profile (the streaming app);
- *  - `staff`: signed in as owner/admin, not from a kids profile (admin dashboard).
+ *  - `staff`: signed in as owner/admin, not from a restricted (kids or below 18+) profile (admin dashboard).
  */
 export type Requirement = 'account' | 'watch' | 'staff';
 
-export type ForbiddenReason = 'not_staff' | 'kids_profile';
+export type ForbiddenReason = 'not_staff' | 'restricted_profile';
 
 export type GuardDecision =
   | { type: 'pending' }
@@ -18,7 +18,10 @@ export type GuardDecision =
   | { type: 'forbidden'; reason: ForbiddenReason }
   | { type: 'unavailable'; error: unknown };
 
-type SessionFacts = Pick<SessionView, 'state' | 'isEntitled' | 'needsProfile' | 'isStaff' | 'isKidsProfile'>;
+type SessionFacts = Pick<
+  SessionView,
+  'state' | 'isEntitled' | 'needsProfile' | 'isStaff' | 'isKidsProfile' | 'isRestrictedProfile'
+>;
 
 export interface DecideOptions {
   /**
@@ -59,7 +62,8 @@ export function decide(
 
   if (requirement === 'staff') {
     if (!session.isStaff) return { type: 'forbidden', reason: 'not_staff' };
-    if (session.isKidsProfile) return { type: 'forbidden', reason: 'kids_profile' };
+    // Restricted sessions are for watching only (the API refuses their profile and billing management too).
+    if (session.isRestrictedProfile) return { type: 'forbidden', reason: 'restricted_profile' };
     return { type: 'allow' };
   }
 

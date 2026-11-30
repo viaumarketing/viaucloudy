@@ -94,3 +94,19 @@ export const stripeEvents = pgTable('stripe_events', {
   type: text('type').notNull(),
   processedAt: ts('processed_at').notNull().defaultNow(),
 });
+
+/**
+ * Payment methods (card / bank account fingerprints at Stripe) that already started a free trial: one trial per
+ * payment method across all accounts, so new sign-ups with the same card get no second trial. Kept when the
+ * account that used it is deleted.
+ */
+export const trialPaymentFingerprints = pgTable(
+  'trial_payment_fingerprints',
+  {
+    fingerprint: text('fingerprint').primaryKey(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    stripeSubscriptionId: text('stripe_subscription_id').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('trial_payment_fingerprints_subscription_idx').on(t.stripeSubscriptionId)],
+);
