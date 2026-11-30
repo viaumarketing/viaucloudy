@@ -146,7 +146,7 @@ builds and deployment-file checks on every pull request.
   domain, a reverse proxy on the NAS and building from source; `scripts/install.sh`, `backup.sh`, `restore.sh`,
   `update.sh`; Dockerfiles for `linux/amd64` and `linux/arm64`; CI and release workflows in `.github/`.
 - **Install:** [deploy/README.md](../deploy/README.md), with step-by-step guides for
-  [Synology](../deploy/guides/synology.md), [QNAP](../deploy/guides/qnap.md), [Unraid](../deploy/guides/unraid.md),
+  [Synology](../deploy/guides/synology.md), [QNAP](../deploy/guides/qnap.md), [UGREEN](../deploy/guides/ugreen.md), [Unraid](../deploy/guides/unraid.md),
   [TrueNAS SCALE](../deploy/guides/truenas-scale.md), [openmediavault](../deploy/guides/omv.md) and
   [any Linux computer](../deploy/guides/linux.md); remote access through Cloudflare Tunnel, Tailscale or your own
   domain ([remote-access.md](../deploy/guides/remote-access.md)).

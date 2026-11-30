@@ -23,7 +23,7 @@ FILES=(
 # Guides, copied for reading offline; replaced without a .bak, and a missing one is not an error.
 DOC_FILES=(
   README.md guides/synology.md guides/qnap.md guides/unraid.md guides/truenas-scale.md guides/omv.md
-  guides/linux.md guides/hardware-transcoding.md guides/remote-access.md guides/payments.md guides/metadata.md
+  guides/ugreen.md guides/linux.md guides/hardware-transcoding.md guides/remote-access.md guides/payments.md guides/metadata.md
   guides/media-naming.md
 )
 
@@ -412,7 +412,10 @@ log "Starting ViauCloudy"
 log "Waiting for the server to become ready"
 for _ in $(seq 1 60); do
   id=$("${compose_cmd[@]}" ps -q server 2>/dev/null || true)
-  status=$([[ -n $id ]] && docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$id" 2>/dev/null || true)
+  status=
+  if [[ -n $id ]]; then
+    status=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$id" 2>/dev/null || true)
+  fi
   [[ $status == healthy ]] && break
   sleep 5
 done

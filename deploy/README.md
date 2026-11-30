@@ -2,13 +2,13 @@
   EDITORS: the guides in deploy/guides/*.md link to these headings of this file by their anchors.
   Keep the heading text unchanged, or update every guide link when you rename or renumber one:
     "## 3. First-run setup"                 -> ../README.md#3-first-run-setup
-                                               (linux, omv, qnap, synology, truenas-scale, unraid)
+                                               (linux, omv, qnap, synology, truenas-scale, ugreen, unraid)
     "## 4. Using your NAS's container app"  -> ../README.md#4-using-your-nass-container-app
                                                (omv, qnap, truenas-scale, unraid)
     "## 6. Backups and restore"             -> ../README.md#6-backups-and-restore
-                                               (linux, omv, qnap, synology, truenas-scale, unraid)
+                                               (linux, omv, qnap, synology, truenas-scale, ugreen, unraid)
     "## 7. Troubleshooting"                 -> ../README.md#7-troubleshooting
-                                               (linux, omv, qnap, synology, truenas-scale, unraid)
+                                               (linux, omv, qnap, synology, truenas-scale, ugreen, unraid)
   This file links to these guide headings: hardware-transcoding.md#troubleshooting,
   hardware-transcoding.md#when-transcoding-is-slow, payments.md#troubleshooting, payments.md#before-you-sell,
   remote-access.md#another-reverse-proxy-in-front.
@@ -22,7 +22,7 @@ package and pay, a web player and TV/phone apps, and an admin dashboard for libr
 in Docker and reads your movie and TV folders **read-only**: it never changes, moves or deletes your files.
 
 **Step-by-step for your NAS:** [Synology](guides/synology.md) · [QNAP](guides/qnap.md) ·
-[Unraid](guides/unraid.md) · [TrueNAS SCALE](guides/truenas-scale.md) · [openmediavault](guides/omv.md) ·
+[UGREEN](guides/ugreen.md) · [Unraid](guides/unraid.md) · [TrueNAS SCALE](guides/truenas-scale.md) · [openmediavault](guides/omv.md) ·
 [Any Linux computer / Raspberry Pi](guides/linux.md)
 
 **After installing:** [Hardware transcoding](guides/hardware-transcoding.md) ·
