@@ -244,3 +244,56 @@
 .person-role {
   margin-top: 2px;
 }
+
+/* Season dropdown: the button and its list (any number of seasons). */
+.season-picker svg {
+  margin-left: 4px;
+}
+.season-total {
+  align-self: center;
+  margin-left: 24px;
+}
+.season-menu {
+  width: 980px;
+}
+.season-menu-list {
+  max-height: 680px;
+  margin-top: 28px;
+}
+.season-option {
+  display: flex;
+  align-items: center;
+  min-height: 84px;
+  padding: 10px 20px;
+  margin-bottom: 8px;
+  border-radius: 14px;
+  color: var(--vc-text-muted);
+  font-size: 30px;
+  font-weight: 600;
+  transition: transform 140ms var(--tv-ease);
+}
+.season-option.is-selected {
+  color: var(--vc-text);
+}
+.season-option.is-focused {
+  background: #ffffff;
+  color: var(--vc-bg);
+  transform: scale(1.02);
+}
+.season-option-check {
+  width: 48px;
+  flex: none;
+  color: var(--vc-primary-hover);
+}
+.season-option.is-focused .season-option-check {
+  color: var(--vc-primary-fill);
+}
+.season-option-label {
+  display: flex;
+  flex-direction: column;
+}
+.season-option-detail {
+  font-size: 22px;
+  font-weight: 500;
+  opacity: 0.8;
+}

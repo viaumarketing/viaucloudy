@@ -9,7 +9,7 @@ import {
 } from '@viaucloudy/app-core';
 import type { CreditPerson, Episode, RowItem, TitleDetail } from '@viaucloudy/contracts';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft, CalendarClock, Check, Heart, ListVideo, Play, Plus, RotateCcw, ThumbsDown, ThumbsUp } from 'lucide-react-native';
+import { ArrowLeft, CalendarClock, Check, ChevronDown, Heart, ListVideo, Play, Plus, RotateCcw, ThumbsDown, ThumbsUp } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { languageName } from '../../lib/format';
@@ -23,6 +23,7 @@ import { Avatar } from '../../ui/Avatar';
 import { Backdrop } from '../../ui/Backdrop';
 import { Badge } from '../../ui/Badge';
 import { Button } from '../../ui/Button';
+import { Dialog } from '../../ui/Dialog';
 import { Icon } from '../../ui/Icon';
 import { Skeleton } from '../../ui/Skeleton';
 import { ErrorState } from '../../ui/States';
@@ -32,6 +33,7 @@ import { card, colors, safe, u } from '../../ui/theme';
 import { TitleCard } from '../browse/TitleCard';
 import { TitleLogo, TitleMeta } from '../browse/TitleMeta';
 import { watchHref } from '../player/links';
+import { MenuOption } from '../player/PlayerOverlays';
 import { EPISODE_WIDTH, EpisodeCard } from './EpisodeCard';
 import { newSeasonLabel, seasonComingLabel, titlePlayState } from './comingSoon';
 import { episodeFocusTargetId, initialSeasonNumber } from './seasons';
@@ -333,7 +335,10 @@ function Seasons({
   // Open on the season of the episode Play would start ("Resume S2:E3" → season 2).
   const [seasonNumber, setSeasonNumber] = useState<number>(() => initialSeasonNumber(title));
   const season = useSeason(title.id, seasonNumber);
-  const [selectedTab, setSelectedTab] = useState<unknown>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const currentSeason = seasons.find((s) => s.seasonNumber === seasonNumber);
+  const currentName = currentSeason ? currentSeason.name || formatSeasonName(currentSeason.seasonNumber) : formatSeasonName(seasonNumber);
+  const currentComing = currentSeason ? seasonComingLabel(currentSeason) : '';
   const episodes = season.data?.episodes ?? [];
   const list = useRef<FlatList<Episode>>(null);
   const targetSeasonFound = useRef(false);
@@ -365,47 +370,60 @@ function Seasons({
     <View>
       <SectionTitle>Episodes</SectionTitle>
       {seasons.length > 1 ? (
-        // Entering the tabs lands on the season shown (focusing a tab switches to it).
-        <TVFocusGuideView destinations={selectedTab ? [selectedTab as never] : undefined} trapFocusRight style={styles.seasonTabs}>
-          {seasons.map((s) => {
-            const selected = s.seasonNumber === seasonNumber;
-            const name = s.name || formatSeasonName(s.seasonNumber);
-            const coming = seasonComingLabel(s);
-            return (
-              <Focusable
-                key={s.id}
-                ref={selected ? setSelectedTab : undefined}
-                onFocus={() => {
-                  onFocus();
-                  setSeasonNumber(s.seasonNumber);
-                }}
-                onPress={() => setSeasonNumber(s.seasonNumber)}
-                focusScale={1.05}
-                radius={u(999)}
-                accessibilityLabel={`${name}, ${s.episodeCount} episodes${coming ? `, ${coming}` : ''}`}
-                accessibilityState={{ selected }}
-                testID={`season-${s.seasonNumber}`}
-                contentStyle={({ focused }) => [
-                  styles.seasonTab,
-                  { backgroundColor: focused ? colors.text : selected ? colors.primaryFill : 'rgba(255,255,255,0.1)' },
-                ]}
-              >
-                {({ focused }) => (
-                  <View style={styles.seasonTabText}>
-                    <Text variant="label" tone={focused ? 'onLight' : 'default'} weight={selected ? 'bold' : 'semibold'}>
-                      {name}
-                    </Text>
-                    {coming ? (
-                      <Text variant="caption" tone={focused ? 'onLight' : 'highlight'} weight="semibold" numberOfLines={1}>
-                        {coming}
-                      </Text>
-                    ) : null}
-                  </View>
-                )}
-              </Focusable>
-            );
-          })}
-        </TVFocusGuideView>
+        // A dropdown, not a row of tabs: any number of seasons fits (a row ran off the screen after about ten).
+        <View style={styles.seasonPicker}>
+          <Focusable
+            onFocus={onFocus}
+            onPress={() => setMenuOpen(true)}
+            focusScale={1.05}
+            radius={u(999)}
+            accessibilityRole="button"
+            accessibilityLabel={`${currentName}, ${currentSeason?.episodeCount ?? 0} episodes${currentComing ? `, ${currentComing}` : ''}. Choose a season`}
+            testID="season-picker"
+            contentStyle={({ focused }) => [styles.seasonTab, { backgroundColor: focused ? colors.text : 'rgba(255,255,255,0.1)' }]}
+          >
+            {({ focused }) => (
+              <View style={styles.seasonTabText}>
+                <Text variant="label" tone={focused ? 'onLight' : 'default'} weight="bold">
+                  {currentName}
+                </Text>
+                {currentComing ? (
+                  <Text variant="caption" tone={focused ? 'onLight' : 'highlight'} weight="semibold" numberOfLines={1}>
+                    {currentComing}
+                  </Text>
+                ) : null}
+                <Icon icon={ChevronDown} size={28} color={focused ? colors.onLight : colors.text} />
+              </View>
+            )}
+          </Focusable>
+          <Text variant="caption" tone="muted">
+            {`${seasons.length} seasons`}
+          </Text>
+        </View>
+      ) : null}
+      {menuOpen ? (
+        <Dialog onClose={() => setMenuOpen(false)} placement="right" testID="season-menu">
+          <Text variant="heading">Seasons</Text>
+          <ScrollView style={{ marginTop: u(24) }} showsVerticalScrollIndicator={false}>
+            {seasons.map((s) => {
+              const coming = seasonComingLabel(s);
+              const episodesLabel = `${s.episodeCount} ${s.episodeCount === 1 ? 'episode' : 'episodes'}`;
+              return (
+                <MenuOption
+                  key={s.id}
+                  label={s.name || formatSeasonName(s.seasonNumber)}
+                  detail={coming ? `${episodesLabel} · ${coming}` : episodesLabel}
+                  selected={s.seasonNumber === seasonNumber}
+                  preferred={s.seasonNumber === seasonNumber}
+                  onPress={() => {
+                    setSeasonNumber(s.seasonNumber);
+                    setMenuOpen(false);
+                  }}
+                />
+              );
+            })}
+          </ScrollView>
+        </Dialog>
       ) : null}
       <TVFocusGuideView autoFocus trapFocusRight>
         {season.isLoading && episodes.length === 0 ? (
@@ -591,7 +609,7 @@ const styles = StyleSheet.create({
   qualityLine: { flexDirection: 'row', alignItems: 'center', gap: u(20), marginTop: u(14) },
   actions: { flexDirection: 'row', alignItems: 'center', gap: u(24), marginTop: u(48), paddingVertical: u(12) },
   sectionTitle: { marginLeft: LEFT, marginTop: u(48), marginBottom: u(8) },
-  seasonTabs: { flexDirection: 'row', gap: u(16), paddingLeft: LEFT, paddingVertical: u(16) },
+  seasonPicker: { flexDirection: 'row', alignItems: 'center', gap: u(24), paddingLeft: LEFT, paddingVertical: u(16) },
   seasonTabText: { flexDirection: 'row', alignItems: 'center', gap: u(14) },
   seasonTab: { paddingHorizontal: u(28), height: u(56), alignItems: 'center', justifyContent: 'center', borderRadius: u(999) },
   episodes: { paddingLeft: LEFT, paddingRight: u(240), paddingVertical: u(24) },

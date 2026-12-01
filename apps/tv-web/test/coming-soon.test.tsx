@@ -288,9 +288,39 @@ describe('title page of a show announcing its next season', () => {
     expect(screen.queryByTestId('title-coming-soon')).toBeNull();
     await waitFor(() => expect(focused()).toBe('title-play'));
 
-    expect(screen.getByTestId('season-2-coming').textContent).toBe('Coming December 12');
-    expect(screen.queryByTestId('season-1-coming')).toBeNull();
-    expect(screen.getByTestId('season-2').getAttribute('aria-label')).toBe('Season 2, 2 episodes, Coming December 12');
+    // Seasons are a dropdown: the button names the season shown; the list says when season 2 comes out.
+    expect(screen.getByTestId('season-picker').textContent).toContain('Season 1');
+    act(() => {
+      void setFocus('season-picker');
+    });
+    await waitFor(() => expect(focused()).toBe('season-picker'));
+    await key('Enter');
+    await screen.findByTestId('season-menu');
+    await waitFor(() => expect(focused()).toBe('season-option-1'));
+    expect(screen.getByTestId('season-2').textContent).toContain('2 episodes · Coming December 12');
+    expect(screen.getByTestId('season-1').textContent).not.toContain('Coming');
+  });
+
+  it('picks a season from the dropdown, also with more seasons than fit on screen', async () => {
+    const seasons = Array.from({ length: 14 }, (_, i) => season(i + 1));
+    renderTitle(detail({ seasonCount: 14, seasons, playTarget: playTarget('Play S1:E1') }), [episode(1), episode(2)]);
+    await screen.findByTestId('season-picker');
+    expect(screen.getByTestId('season-picker').textContent).toContain('Season 1');
+    expect(screen.getByText('14 seasons')).toBeTruthy();
+    act(() => {
+      void setFocus('season-picker');
+    });
+    await waitFor(() => expect(focused()).toBe('season-picker'));
+    await key('Enter');
+    await screen.findByTestId('season-menu');
+    expect(screen.getAllByRole('radio')).toHaveLength(14);
+    act(() => {
+      void setFocus('season-option-14');
+    });
+    await waitFor(() => expect(focused()).toBe('season-option-14'));
+    await key('Enter');
+    await waitFor(() => expect(screen.queryByTestId('season-menu')).toBeNull());
+    expect(screen.getByTestId('season-picker').textContent).toContain('Season 14');
   });
 
   it('a single scheduled season says so next to its name', async () => {

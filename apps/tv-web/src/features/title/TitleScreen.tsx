@@ -8,7 +8,7 @@ import {
   useTitle,
 } from '@viaucloudy/app-core';
 import type { CreditPerson, Episode, TitleCard, TitleDetail } from '@viaucloudy/contracts';
-import { CalendarClock, Check, Heart, ListVideo, Play, Plus, RefreshCw, RotateCcw, SearchX, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { CalendarClock, Check, ChevronDown, Heart, ListVideo, Play, Plus, RefreshCw, RotateCcw, SearchX, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useBackHandler, useRouter, useScreenFocus, useScreenMemory } from '../../app/navigation';
 import { Focusable, FocusGroup } from '../../focus/Focusable';
@@ -18,6 +18,7 @@ import { languageName, metaLine, shortDate } from '../../lib/format';
 import { paths } from '../../lib/router';
 import { Artwork } from '../../ui/Artwork';
 import { Button } from '../../ui/Button';
+import { Dialog } from '../../ui/Dialog';
 import { ProgressBar, ScreenState, Skeleton } from '../../ui/Feedback';
 import { useToast } from '../../ui/Toast';
 import { Card, CARD_H, CARD_W } from '../browse/Card';
@@ -295,6 +296,9 @@ function Seasons({ title, onTargetEpisode }: { title: TitleDetail; onTargetEpiso
   // "Episodes" (in the actions) moves focus to the episode Play continues.
   useEffect(() => onTargetEpisode(targetId), [targetId, onTargetEpisode]);
 
+  const [menuOpen, setMenuOpen] = useState(false);
+  const currentSeason = title.seasons.find((s) => s.seasonNumber === seasonNumber);
+  const currentComing = currentSeason ? seasonComingLabel(currentSeason) : '';
   const selectSeason = (n: number) => {
     if (n === seasonNumber) return;
     setSeasonNumber(n);
@@ -304,32 +308,56 @@ function Seasons({ title, onTargetEpisode }: { title: TitleDetail; onTargetEpiso
   return (
     <section className="title-section" data-testid="title-seasons">
       <h2 className="t-h2 title-section-heading">Episodes</h2>
-      {title.seasons.length > 1 ? (
-        <FocusGroup className="row season-tabs" focusKey="season-tabs" preferredChildFocusKey={`season-${seasonNumber}`} boundary={['right']}>
-          {title.seasons.map((s) => {
-            const coming = seasonComingLabel(s);
-            return (
-              <Focusable
-                key={s.id}
-                focusKey={`season-${s.seasonNumber}`}
-                className={`season-tab ring ${s.seasonNumber === seasonNumber ? 'is-selected' : ''}`}
-                onFocused={() => selectSeason(s.seasonNumber)}
-                onEnter={() => void setFocus('episodes-row')}
-                checked={s.seasonNumber === seasonNumber}
-                role="tab"
-                label={coming ? `${s.name}, ${s.episodeCount} episodes, ${coming}` : undefined}
-                testId={`season-${s.seasonNumber}`}
-              >
-                <span>{s.name}</span>
-                <span className="season-count">{s.episodeCount}</span>
-                {coming ? (
-                  <span className="season-coming" data-testid={`season-${s.seasonNumber}-coming`}>
-                    {coming}
+      {menuOpen ? (
+        <Dialog title="Seasons" onClose={() => setMenuOpen(false)} initialFocusKey={`season-option-${seasonNumber}`} className="season-menu" testId="season-menu">
+          <ScrollArea className="season-menu-list">
+            {title.seasons.map((s) => {
+              const coming = seasonComingLabel(s);
+              const selected = s.seasonNumber === seasonNumber;
+              const count = `${s.episodeCount} ${s.episodeCount === 1 ? 'episode' : 'episodes'}`;
+              return (
+                <Focusable
+                  key={s.id}
+                  focusKey={`season-option-${s.seasonNumber}`}
+                  className={`season-option ${selected ? 'is-selected' : ''}`}
+                  role="radio"
+                  checked={selected}
+                  onEnter={() => {
+                    selectSeason(s.seasonNumber);
+                    setMenuOpen(false);
+                  }}
+                  testId={`season-${s.seasonNumber}`}
+                >
+                  <span className="season-option-check" aria-hidden="true">
+                    {selected ? <Check size={30} strokeWidth={3} /> : null}
                   </span>
-                ) : null}
-              </Focusable>
-            );
-          })}
+                  <span className="season-option-label">
+                    {s.name}
+                    <span className="season-option-detail">{coming ? `${count} · ${coming}` : count}</span>
+                  </span>
+                </Focusable>
+              );
+            })}
+          </ScrollArea>
+        </Dialog>
+      ) : null}
+      {title.seasons.length > 1 ? (
+        // A dropdown, not a row of tabs: any number of seasons fits (a row ran off the screen after about ten).
+        <FocusGroup className="row season-tabs" focusKey="season-tabs" boundary={['right']}>
+          <Focusable
+            focusKey="season-picker"
+            className="season-tab season-picker ring is-selected"
+            onEnter={() => setMenuOpen(true)}
+            role="button"
+            label={`${currentSeason?.name ?? `Season ${seasonNumber}`}, ${currentSeason?.episodeCount ?? 0} episodes${currentComing ? `, ${currentComing}` : ''}. Choose a season`}
+            testId="season-picker"
+          >
+            <span>{currentSeason?.name ?? `Season ${seasonNumber}`}</span>
+            <span className="season-count">{currentSeason?.episodeCount ?? 0}</span>
+            {currentComing ? <span className="season-coming">{currentComing}</span> : null}
+            <ChevronDown size={30} strokeWidth={2.5} aria-hidden="true" />
+          </Focusable>
+          <span className="t-body t-muted season-total">{`${title.seasons.length} seasons`}</span>
         </FocusGroup>
       ) : (
         <div className="t-body t-muted season-single" data-testid="season-single">

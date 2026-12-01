@@ -111,7 +111,8 @@ function channelLabel(channels: number): string {
   return `${channels} ch`;
 }
 
-function MenuOption({
+/** One choice in a side-panel menu (tracks, quality, seasons). */
+export function MenuOption({
   label,
   detail,
   selected,
