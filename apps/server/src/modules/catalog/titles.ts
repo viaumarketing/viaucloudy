@@ -147,7 +147,8 @@ async function seasonSummaries(
     })
     .from(seasons)
     .innerJoin(episodes, eq(episodes.seasonId, seasons.id))
-    .where(and(eq(seasons.titleId, titleId), seasonNumber === undefined ? undefined : eq(seasons.seasonNumber, seasonNumber)))
+    // Seasons hidden by an admin are not shown (their episodes are unavailable too, see episodeAvailable).
+    .where(and(eq(seasons.titleId, titleId), eq(seasons.isHidden, false), seasonNumber === undefined ? undefined : eq(seasons.seasonNumber, seasonNumber)))
     .groupBy(seasons.id)
     .orderBy(sql`${seasons.seasonNumber} = 0`, asc(seasons.seasonNumber));
   return rows.map(({ seasonAvailableFrom, ...r }) => ({

@@ -43,6 +43,13 @@
       "when": 1796102089185,
       "tag": "0005_release_dates",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796106583277,
+      "tag": "0006_season_hidden",
+      "breakpoints": true
     }
   ]
 }

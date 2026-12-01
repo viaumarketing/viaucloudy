@@ -23,6 +23,7 @@ const season = (n: number, overrides: Partial<AdminSeason> = {}): AdminSeason =>
   overview: null,
   airDate: '2025-01-01',
   poster: null,
+  isHidden: false,
   availableFrom: null,
   episodeCount: 0,
   availableEpisodeCount: 0,

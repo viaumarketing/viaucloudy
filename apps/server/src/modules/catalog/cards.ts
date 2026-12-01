@@ -1,7 +1,7 @@
 import { asc, eq, inArray, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { ComingSoon, ImageSet, TitleCard, TitleUserState } from '@viaucloudy/contracts';
-import { episodes, genres, libraries, myList, titleGenres, titleRatings, titles, watchProgress } from '../../db/schema';
+import { episodes, genres, libraries, myList, seasons, titleGenres, titleRatings, titles, watchProgress } from '../../db/schema';
 import { nextReleaseAt, nextReleaseSeason } from '../../services/visibility';
 import {
   BADGE_WINDOW_DAYS,
@@ -40,6 +40,7 @@ export const cardColumns = {
         nullif(count(distinct ${episodes.seasonNumber}) filter (where ${episodes.seasonNumber} > 0), 0),
         count(distinct ${episodes.seasonNumber})
       )::int from ${episodes} where ${episodes.titleId} = ${titles.id}
+        and not exists (select 1 from ${seasons} where ${seasons.id} = ${episodes.seasonId} and ${seasons.isHidden})
     ) end`.as('season_count'),
   comingAt: sql<Date | string | null>`${nextReleaseAt()}`.as('coming_at'),
   comingSeason: sql<number | null>`${nextReleaseSeason()}`.as('coming_season'),

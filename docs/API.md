@@ -431,7 +431,7 @@ providers' hosts (`tmdb.org`, `themoviedb.org`, `thetvdb.com` and their subdomai
 | GET | `/admin/titles?q=&type=&libraryId=&status=&cursor` | page of titles with metadata status |
 | GET/PATCH | `/admin/titles/{id}` | edit `{ title, overview, year, contentRating, maturityLevel, isLocked, isHidden, genres: string[] }` |
 | PATCH | `/admin/episodes/{id}` | `{ name?, overview?, introStartMs?, introEndMs?, creditsStartMs? }` |
-| PATCH | `/admin/seasons/{id}` | `{ availableFrom: ISO date-time \| null }` — schedule a season ("coming soon"); returns the title |
+| PATCH | `/admin/seasons/{id}` | `{ availableFrom?: ISO date-time \| null, isHidden?: boolean }` (at least one) — schedule a season ("coming soon") and/or hide it from viewers; returns the title |
 | POST | `/admin/titles/{id}/markers/detect` | detect skip-intro / credits markers again for a show → `{ queued }` (manual markers kept) |
 | GET/POST/PATCH/DELETE | `/admin/collections[/{id}]` | curated rows `{ name, description, showOnHome, sortOrder, titleIds: string[] }` |
 | GET | `/admin/settings` | → `{ values: Record<key, value \| '••••••' (secrets masked)>, envOverridden: key[], secretsSet: key[] }` |
@@ -477,6 +477,11 @@ documented in their own sections):
   and autoplay. A show whose only seasons are scheduled behaves like a scheduled title. Cards get the badge
   "Coming Dec 12" / "Season 2 on Dec 12" (server time zone). `POST /playback/start` answers `403 coming_soon`
   (`details.availableFrom`) for scheduled titles / seasons.
+- Hidden seasons: `isHidden: true` on a season (`PATCH /admin/seasons/{id}`, admin `seasons[].isHidden`) removes it
+  for viewers everywhere: it is left out of the title page's `seasons` and `seasonCount` (cards too), its episodes
+  page is `404`, "next up" / autoplay / the play button skip it, it never puts the show in Coming Soon, and
+  `POST /playback/start` for its episodes is `404`. A show whose only seasons are hidden is not shown at all.
+  `isHidden: false` brings it back; the files and watch history are kept.
 - Marker detection (`markers` module, setting `library.detectMarkers`, default on): after each library scan and every
   15 minutes, the job `markers.detect` handles seasons with episodes never looked at (or with a newer file). Named
   chapters ("Intro", "Opening", "Credits", "Ending" …) win (`markersSource: 'chapters'`); otherwise the audio of the

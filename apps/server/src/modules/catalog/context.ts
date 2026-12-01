@@ -48,7 +48,7 @@ export const episodeAvailable = (ep: EpisodeTable = episodes): SQL =>
       select 1 from ${episodes} as rel_ep
       join ${seasons} as rel_season on rel_season.id = rel_ep.season_id
       join ${titles} as rel_title on rel_title.id = rel_ep.title_id
-      where rel_ep.id = ${ep.id} and (rel_season.available_from > now() or rel_title.available_from > now())
+      where rel_ep.id = ${ep.id} and (rel_season.is_hidden or rel_season.available_from > now() or rel_title.available_from > now())
     ))`;
 
 /**

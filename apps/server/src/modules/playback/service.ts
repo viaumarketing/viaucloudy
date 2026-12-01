@@ -880,7 +880,12 @@ export class PlaybackModuleService implements PlaybackService {
 
   /** 403 `coming_soon` when the episode's season has a release date in the future. */
   private async assertSeasonReleased(ep: EpisodeRow): Promise<EpisodeRow> {
-    const [season] = await this.db.select({ availableFrom: seasons.availableFrom }).from(seasons).where(eq(seasons.id, ep.seasonId));
+    const [season] = await this.db
+      .select({ availableFrom: seasons.availableFrom, isHidden: seasons.isHidden })
+      .from(seasons)
+      .where(eq(seasons.id, ep.seasonId));
+    // A season hidden by an admin does not exist for viewers.
+    if (season?.isHidden) throw errors.notFound('Episode');
     if (season?.availableFrom && season.availableFrom.getTime() > Date.now()) throw comingSoon(season.availableFrom);
     return ep;
   }
@@ -901,7 +906,7 @@ export class PlaybackModuleService implements PlaybackService {
       const [next] = await this.db
         .select({ availableFrom: seasons.availableFrom })
         .from(seasons)
-        .where(and(eq(seasons.titleId, title.id), sql`${seasons.availableFrom} > now()`))
+        .where(and(eq(seasons.titleId, title.id), eq(seasons.isHidden, false), sql`${seasons.availableFrom} > now()`))
         .orderBy(asc(seasons.availableFrom))
         .limit(1);
       if (next?.availableFrom) throw comingSoon(next.availableFrom);

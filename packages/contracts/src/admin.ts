@@ -378,6 +378,8 @@ export const AdminSeason = z.object({
   poster: z.string().nullable(),
   /** Release date of the season ("Coming soon" before it); null = available with the show. */
   availableFrom: IsoDateTime.nullable(),
+  /** Hidden from viewers by an admin (the season and its episodes do not exist for them). */
+  isHidden: z.boolean(),
   episodeCount: Count,
   /** Episodes with at least one present file. */
   availableEpisodeCount: Count,
@@ -452,10 +454,16 @@ export const AdminUpdateTitleRequest = z.object({
 });
 export type AdminUpdateTitleRequest = z.infer<typeof AdminUpdateTitleRequest>;
 
-/** PATCH /admin/seasons/{id}: release date of a season (null = available with the show). */
-export const AdminUpdateSeasonRequest = z.object({
-  availableFrom: IsoDateTime.nullable(),
-});
+/**
+ * PATCH /admin/seasons/{id}: release date of a season (null = available with the show) and/or hide it from viewers.
+ * At least one field.
+ */
+export const AdminUpdateSeasonRequest = z
+  .object({
+    availableFrom: IsoDateTime.nullable().optional(),
+    isHidden: z.boolean().optional(),
+  })
+  .refine((b) => b.availableFrom !== undefined || b.isHidden !== undefined, { message: 'Nothing to change' });
 export type AdminUpdateSeasonRequest = z.infer<typeof AdminUpdateSeasonRequest>;
 
 /**

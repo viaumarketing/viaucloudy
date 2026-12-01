@@ -250,6 +250,7 @@ export async function loadTitleDetail(db: Db, titleId: string): Promise<AdminTit
       airDate: s.airDate,
       poster: s.posterKey,
       availableFrom: iso(s.availableFrom),
+      isHidden: s.isHidden,
       episodeCount: eps.length,
       availableEpisodeCount: eps.filter((e) => e.fileCount > 0).length,
       episodes: eps,
@@ -548,7 +549,7 @@ export const titleRoutes: FastifyPluginAsyncZod = async (app) => {
       onRequest,
       schema: {
         tags: ADMIN_TAGS,
-        summary: 'Schedule a season: its episodes are "coming soon" (not playable) before `availableFrom`',
+        summary: 'Schedule a season ("coming soon" before `availableFrom`) and/or hide it from viewers (`isHidden`)',
         security: SECURED,
         params: AdminIdParams,
         body: AdminUpdateSeasonRequest,
@@ -556,21 +557,25 @@ export const titleRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (request) => {
-      const availableFrom = request.body.availableFrom === null ? null : new Date(request.body.availableFrom);
+      const patch: Partial<typeof seasons.$inferInsert> = {};
+      if (request.body.availableFrom !== undefined) {
+        patch.availableFrom = request.body.availableFrom === null ? null : new Date(request.body.availableFrom);
+      }
+      if (request.body.isHidden !== undefined) patch.isHidden = request.body.isHidden;
       const [season] = await app.db
         .update(seasons)
-        .set({ availableFrom })
+        .set(patch)
         .where(eq(seasons.id, request.params.id))
         .returning({ id: seasons.id, titleId: seasons.titleId, seasonNumber: seasons.seasonNumber });
       if (!season) throw errors.notFound('Season');
       const actor = actorOf(request);
       await app.services.audit.record({
         actorUserId: actor.userId,
-        action: 'admin.season.schedule',
+        action: request.body.isHidden !== undefined ? 'admin.season.visibility' : 'admin.season.schedule',
         targetType: 'season',
         targetId: season.id,
         ip: actor.ip,
-        meta: { titleId: season.titleId, seasonNumber: season.seasonNumber, availableFrom: request.body.availableFrom },
+        meta: { titleId: season.titleId, seasonNumber: season.seasonNumber, ...request.body },
       });
       return loadTitleDetail(app.db, season.titleId);
     },

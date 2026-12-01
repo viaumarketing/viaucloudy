@@ -20,7 +20,7 @@ export async function playableEpisodes(db: DbOrTx, titleId: string): Promise<Epi
         eq(episodes.titleId, titleId),
         sql`exists (select 1 from ${mediaFiles} where ${mediaFiles.episodeId} = ${episodes.id} and ${mediaFiles.isMissing} = false and ${mediaFiles.probeError} is null)`,
         // Seasons scheduled for later ("coming soon") are not playable yet: autoplay and "next up" skip them.
-        sql`not exists (select 1 from ${seasons} where ${seasons.id} = ${episodes.seasonId} and ${seasons.availableFrom} > now())`,
+        sql`not exists (select 1 from ${seasons} where ${seasons.id} = ${episodes.seasonId} and (${seasons.availableFrom} > now() or ${seasons.isHidden}))`,
       ),
     )
     .orderBy(sql`(${episodes.seasonNumber} = 0)`, asc(episodes.seasonNumber), asc(episodes.episodeNumber));

@@ -190,6 +190,8 @@ export const seasons = pgTable(
     tvdbId: integer('tvdb_id'),
     /** Release date of this season (admin): its episodes are not playable before it. Null = available. */
     availableFrom: ts('available_from'),
+    /** Hidden by an admin: viewers never see the season or its episodes (rows, title page, next up, playback). */
+    isHidden: boolean('is_hidden').notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

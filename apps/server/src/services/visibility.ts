@@ -41,6 +41,10 @@ export const titleReleased = (): SQL => sql`(${titles.availableFrom} is null or 
 const seasonReleased = (seasonId: SQL | typeof episodes.seasonId): SQL =>
   sql`not exists (select 1 from ${seasons} where ${seasons.id} = ${seasonId} and ${seasons.availableFrom} > now())`;
 
+/** The season (by id) is not hidden by an admin. */
+export const seasonShown = (seasonId: SQL | typeof episodes.seasonId): SQL =>
+  sql`not exists (select 1 from ${seasons} where ${seasons.id} = ${seasonId} and ${seasons.isHidden})`;
+
 /**
  * A movie/episode is playable when it has at least one playable media file (see `mediaFilePlayable`). Episodes of a
  * season with a future release date do not count, unless `includeUnreleased` (the title is then "coming soon").
@@ -51,7 +55,7 @@ export const titleHasPlayableMedia = (opts: { includeUnreleased?: boolean } = {}
       sql`(select 1 from ${mediaFiles} where ${mediaFiles.titleId} = ${titles.id} and ${mediaFilePlayable()} and ${mediaFiles.episodeId} is null)`,
     ),
     exists(
-      sql`(select 1 from ${mediaFiles} inner join ${episodes} on ${episodes.id} = ${mediaFiles.episodeId} where ${episodes.titleId} = ${titles.id} and ${mediaFilePlayable()}${
+      sql`(select 1 from ${mediaFiles} inner join ${episodes} on ${episodes.id} = ${mediaFiles.episodeId} where ${episodes.titleId} = ${titles.id} and ${mediaFilePlayable()} and ${seasonShown(episodes.seasonId)}${
         opts.includeUnreleased ? sql`` : sql` and ${seasonReleased(episodes.seasonId)}`
       })`,
     ),
@@ -68,7 +72,7 @@ export const titleHasPlayableMedia = (opts: { includeUnreleased?: boolean } = {}
 export const nextReleaseAt = (): SQL =>
   sql`(case when ${titles.availableFrom} > now() then ${titles.availableFrom} else (
     select min(rel_s.available_from) from ${seasons} as rel_s
-    where rel_s.title_id = ${titles.id} and rel_s.available_from > now()
+    where rel_s.title_id = ${titles.id} and rel_s.available_from > now() and not rel_s.is_hidden
       and exists (
         select 1 from ${episodes} as rel_e join ${mediaFiles} as rel_f on rel_f.episode_id = rel_e.id
         where rel_e.season_id = rel_s.id and rel_f.is_missing = false and rel_f.probe_error is null
@@ -79,7 +83,7 @@ export const nextReleaseAt = (): SQL =>
 export const nextReleaseSeason = (): SQL =>
   sql`(case when ${titles.availableFrom} > now() then null else (
     select rel_s.season_number from ${seasons} as rel_s
-    where rel_s.title_id = ${titles.id} and rel_s.available_from > now()
+    where rel_s.title_id = ${titles.id} and rel_s.available_from > now() and not rel_s.is_hidden
       and exists (
         select 1 from ${episodes} as rel_e join ${mediaFiles} as rel_f on rel_f.episode_id = rel_e.id
         where rel_e.season_id = rel_s.id and rel_f.is_missing = false and rel_f.probe_error is null

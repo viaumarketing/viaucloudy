@@ -10,6 +10,7 @@ import {
   isComingSoon,
   useAdminDetectMarkers,
   useAdminTitle,
+  useAdminUpdateSeason,
   useAdminUpdateTitle,
   useApi,
   useRefreshTitleMetadata,
@@ -26,6 +27,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   useToast,
+  Switch,
 } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { describeError } from '@/lib/errors';
@@ -332,6 +334,31 @@ function ArtworkPreview({ title }: { title: AdminTitleDetail }) {
 
 const MARKER_SOURCE = { manual: 'set by hand', chapters: 'from chapters', fingerprint: 'found from the audio' } as const;
 
+/** "Hidden from viewers": the season and its episodes disappear for everyone but the admins (reversible). */
+function SeasonVisibility({ season }: { season: AdminSeason }) {
+  const update = useAdminUpdateSeason();
+  const { success, error } = useToast();
+  return (
+    <div className="border-t border-border px-4 py-2.5">
+      <Switch
+        checked={season.isHidden}
+        disabled={update.isPending}
+        label="Hidden from viewers"
+        description="Viewers do not see this season or its episodes anywhere (title page, Continue Watching, next episode, playback). Turn it off to show it again."
+        onCheckedChange={(isHidden) =>
+          update.mutate(
+            { id: season.id, input: { isHidden } },
+            {
+              onSuccess: () => success(isHidden ? `${season.name} is hidden from viewers` : `${season.name} is visible to viewers again`),
+              onError: (err) => error('The season was not changed', describeError(err).message),
+            },
+          )
+        }
+      />
+    </div>
+  );
+}
+
 function SeasonEpisodes({ season }: { season: AdminSeason }) {
   return (
     <details
@@ -340,7 +367,12 @@ function SeasonEpisodes({ season }: { season: AdminSeason }) {
     >
       <summary className="focus-ring flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-4 py-3 hover:bg-white/[0.03]">
         <span className="flex flex-wrap items-center gap-2">
-          <span className="font-semibold text-fg">{season.name}</span>
+          <span className={cn('font-semibold', season.isHidden ? 'text-muted line-through' : 'text-fg')}>{season.name}</span>
+          {season.isHidden ? (
+            <Badge variant="outline" size="sm">
+              Hidden from viewers
+            </Badge>
+          ) : null}
           <ComingSoonBadge availableFrom={season.availableFrom} size="sm" />
         </span>
         <span className="flex items-center gap-3 text-xs text-muted">
@@ -356,6 +388,7 @@ function SeasonEpisodes({ season }: { season: AdminSeason }) {
         </span>
         <SeasonSchedule season={season} />
       </div>
+      <SeasonVisibility season={season} />
       <ul className="divide-y divide-border border-t border-border">
         {season.episodes.map((ep) => (
           <li key={ep.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-sm">
