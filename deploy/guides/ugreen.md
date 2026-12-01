@@ -6,7 +6,7 @@ slightly between UGOS Pro versions; every step also tells you how to check the r
 30 minutes.
 
 [1. Your DXP2800](#1-your-dxp2800) · [2. Prepare UGOS Pro](#2-prepare-ugos-pro) ·
-[3. GitHub access](#3-github-access-private-repository) · [4. Install ViauCloudy](#4-install-viaucloudy) ·
+[3. Public images](#3-make-the-program-images-public-one-time) · [4. Install ViauCloudy](#4-install-viaucloudy) ·
 [5. First start](#5-first-start) · [6. Intel Quick Sync](#6-hardware-transcoding-intel-quick-sync) ·
 [7. Backups and updates](#7-backups-and-updates) · [8. Access from the internet](#8-access-from-the-internet) ·
 [Troubleshooting](#troubleshooting)
@@ -73,61 +73,40 @@ normally free.
    It should print `Docker Compose version v2.20` or newer. If it says `unknown command`, update the Docker app
    in the App Center and try again.
 
-## 3. GitHub access (private repository)
+## 3. Make the program images public (one time)
 
-The `viaumarketing/viaucloudy` repository and its program images are **private**, so the NAS needs a GitHub
-token to download them. You create the tokens once, on your computer, while signed in to GitHub with an account
-that can see the repository.
+The ViauCloudy repository is public, so the NAS downloads the installer without signing in. The two program
+images (`viaucloudy-server` and `viaucloudy-web`) are kept in GitHub's container registry, which has **its own
+visibility setting** per image. New images start out private, so make both public once. You do this on your
+computer, signed in to GitHub as an owner of the `viaumarketing` organisation:
 
-1. **Token for the program images** (used now and for every update):
-   **github.com → your picture → Settings → Developer settings → Personal access tokens → Tokens (classic) →
-   Generate new token (classic)**. Note: `ViauCloudy NAS images`. Expiration: your choice (you will need a new one
-   when it expires). Tick **only `read:packages`**. Click **Generate token** and copy it (it starts with `ghp_`).
-2. **Token for the installation files** (used only during installation):
-   **Personal access tokens → Fine-grained tokens → Generate new token**. Resource owner: **viaumarketing**.
-   Repository access: **Only select repositories → viaucloudy**. Permissions → Repository permissions →
-   **Contents: Read-only**. Generate it and copy it (it starts with `github_pat_`).
-   If your organisation does not allow fine-grained tokens, create a second classic token with the **`repo`**
-   scope instead. That one can do much more, so delete it right after the installation.
+1. Open **<https://github.com/orgs/viaumarketing/packages>** and click **viaucloudy-server**.
+2. On the right, click **Package settings**.
+3. At the bottom, under **Danger Zone**, click **Change visibility**, choose **Public**, type `viaucloudy-server`
+   to confirm and click **I understand, change package visibility**.
+4. Go back and do the same for **viaucloudy-web**.
 
-Keep both tokens private, like passwords. Never paste them into chat or e-mail.
+If **Public** cannot be selected, the organisation does not allow public packages yet: **github.com/viaumarketing
+→ Settings → Packages → Package creation**, tick **Public**, **Save**, then try again.
 
-> **Prefer no tokens on the NAS?** Make the repository public, or make just the two images public:
-> **github.com/viaumarketing → Packages → viaucloudy-server → Package settings → Change visibility → Public**
-> (and the same for `viaucloudy-web`). Then skip `docker login` below, and the one-line installer from
-> [the main guide](../README.md#2-quick-start-5-minutes) works as is.
+Public images contain only the built program. Your settings, passwords, keys, media and customer data stay on
+your NAS and are never part of them. If you would rather keep the images private, skip this step and build them on
+the NAS instead: [Building the images on the NAS](#building-the-images-on-the-nas).
 
 ## 4. Install ViauCloudy
 
-Run these in the SSH window, one block at a time.
-
-1. **Let Docker download the images.** Paste the `read:packages` token when asked (nothing is shown while you
-   paste), then press Enter. Replace `your-github-username`:
+1. **Check that the images can be downloaded** (in the SSH window):
 
    ```bash
-   read -rsp "Images token: " CR_TOKEN; echo
-   echo "$CR_TOKEN" | sudo docker login ghcr.io -u your-github-username --password-stdin
-   unset CR_TOKEN
+   sudo docker pull ghcr.io/viaumarketing/viaucloudy-server:latest
    ```
 
-   It should print `Login Succeeded`. Docker remembers this for updates.
-2. **Download the installation files.** Paste the fine-grained (or `repo`) token when asked:
+   It downloads for a minute and ends with `Status: Downloaded newer image ...`. If it says `denied` or
+   `unauthorized`, the image is still private: repeat [step 3](#3-make-the-program-images-public-one-time).
+2. **Run the installer:**
 
    ```bash
-   read -rsp "Files token: " GH_TOKEN; echo
-   mkdir -p ~/viaucloudy-download && cd ~/viaucloudy-download
-   curl -fL -H "Authorization: Bearer $GH_TOKEN" -o viaucloudy.tar.gz \
-     https://api.github.com/repos/viaumarketing/viaucloudy/tarball/main
-   unset GH_TOKEN
-   tar xzf viaucloudy.tar.gz && cd viaumarketing-viaucloudy-*/
-   ```
-
-   If `curl` stops with `404`, the token cannot see the repository: check its resource owner and repository
-   access. `401` means the token was mistyped or has expired.
-3. **Run the installer:**
-
-   ```bash
-   sudo bash deploy/scripts/install.sh
+   curl -fsSL https://raw.githubusercontent.com/viaumarketing/viaucloudy/main/deploy/scripts/install.sh | sudo bash
    ```
 
    Answer its questions (press Enter to accept the suggestion in [brackets]):
@@ -143,14 +122,9 @@ Run these in the SSH window, one block at a time.
    | Hardware transcoding | `intel` |
    | Cloudflare Tunnel token | press Enter to skip (see [step 8](#8-access-from-the-internet)) |
 
-   The installer copies everything into the install folder, writes the settings file `.env` (with a random
-   database password), downloads ViauCloudy and starts it. It ends with
+   The installer creates the install folder, writes the settings file `.env` (with a random database
+   password), downloads ViauCloudy and starts it. It ends with
    `ViauCloudy is running. Open http://192.168.1.10:8080 and create the owner account.`
-4. **Tidy up** the downloaded copy (the install folder has everything it needs):
-
-   ```bash
-   cd ~ && rm -rf ~/viaucloudy-download
-   ```
 
 ViauCloudy now runs as four containers, `viaucloudy-db-1`, `viaucloudy-server-1`, `viaucloudy-web-1` and
 `viaucloudy-caddy-1`. They start again by themselves after a reboot. You can see them, their status and their
@@ -236,13 +210,12 @@ failure. Restoring is described in [Backups and restore](../README.md#6-backups-
 sudo /volume1/docker/viaucloudy/scripts/update.sh
 ```
 
-It makes a backup first, downloads the newest images (using the `docker login` from step 4) and re-creates the
-containers. If it stops with `unauthorized` or `denied`, your images token has expired: create a new one
-([step 3](#3-github-access-private-repository)) and run the `docker login` block from step 4 again.
+It makes a backup first, downloads the newest images and re-creates the containers. (Built the images on the NAS?
+Update as described in [Building the images on the NAS](#building-the-images-on-the-nas) instead.)
 
 `update.sh` updates the program, not the installation files (`docker-compose.yml` and the add-ons). When a new
-version's release notes say those changed, download the files again (step 4.2) and run the installer again
-(step 4.3): it keeps your `.env` and saves your old `docker-compose.yml` as `docker-compose.yml.bak`.
+version's release notes say those changed, run the installer command from step 4.2 again: it keeps your `.env`
+and saves your old `docker-compose.yml` as `docker-compose.yml.bak`.
 
 ## 8. Access from the internet
 
@@ -273,10 +246,57 @@ General problems: [Troubleshooting](../README.md#7-troubleshooting). UGREEN spec
 |---|---|
 | `sudo: docker: command not found` | The Docker app is not installed or not running: install or open it in the App Center, then try again. |
 | `docker compose` says `unknown command` | Update the Docker app in the App Center. |
-| Installer stops at downloading with `unauthorized`, `denied` or `manifest unknown` | Run the `docker login` block from step 4.1 again with a token that has `read:packages`. `manifest unknown` can also mean the images have not been built yet: on GitHub, check that **Actions → Docker images** finished successfully for the `main` branch. |
+| Installer stops at downloading with `unauthorized` or `denied` | The images are still private: make them public ([step 3](#3-make-the-program-images-public-one-time)), or [build them on the NAS](#building-the-images-on-the-nas). |
+| `manifest unknown` | The images have not been built yet: on GitHub, check that **Actions → Docker images** finished successfully for the `main` branch. |
 | `port is already allocated` / `address already in use` | Another app uses 8080. Set `HTTP_PORT=8095` (or another free port) and the matching `PUBLIC_URL` in `.env`, then `sudo docker compose up -d`. |
 | Library stays empty, the server log shows `permission denied` or `EACCES` for `/media/...` | The PUID user cannot read the media folder: in UGOS, give that user **Read only** (or more) on the media shared folder. |
 | `... is not writable by 1000:10` | Give that user **Read/Write** on the `docker` shared folder, then `sudo docker compose up -d`. |
 | No `/dev/dri` folder | Hardware transcoding is not available (this should not happen on a DXP2800). Check `ls -ln /dev/dri` after a reboot; ViauCloudy still works, converting on the processor. |
 | Changes to `.env` have no effect | Containers only read `.env` when they are created: run `sudo docker compose up -d` in the ViauCloudy folder. Restarting in the Docker app is not enough. |
 | Logs | **Docker → Container → viaucloudy-server-1 → Log**, or `cd /volume1/docker/viaucloudy && sudo docker compose logs -f server`. |
+
+## Building the images on the NAS
+
+Use this instead of [step 3](#3-make-the-program-images-public-one-time) and [step 4](#4-install-viaucloudy) if
+you keep the images private. The NAS then builds ViauCloudy from the public source code itself. On the N100 this
+takes roughly 15 to 30 minutes and needs about 6 GB of free disk space while building.
+
+1. **Download the source code** into a folder next to the install folder:
+
+   ```bash
+   cd /volume1/docker
+   sudo rm -rf viaucloudy-src && sudo mkdir viaucloudy-src
+   curl -fL https://github.com/viaumarketing/viaucloudy/archive/refs/heads/main.tar.gz \
+     | sudo tar xz -C viaucloudy-src --strip-components=1
+   cd viaucloudy-src
+   ```
+
+2. **Build the two images** (the long step; leave the SSH window open):
+
+   ```bash
+   sudo docker build -f deploy/docker/server.Dockerfile -t ghcr.io/viaumarketing/viaucloudy-server:local .
+   sudo docker build -f deploy/docker/web.Dockerfile -t ghcr.io/viaumarketing/viaucloudy-web:local .
+   ```
+
+   Each ends with `naming to ghcr.io/viaumarketing/viaucloudy-...:local done`.
+3. **Install, using the images you just built.** Answer the questions as in the
+   [step 4 table](#4-install-viaucloudy):
+
+   ```bash
+   sudo bash deploy/scripts/install.sh --no-start --version local
+   cd /volume1/docker/viaucloudy && sudo docker compose up -d --pull never
+   ```
+
+   `--version local` makes ViauCloudy use the images built in step 2, and `--pull never` stops Docker from
+   looking for them on GitHub. Then continue with [First start](#5-first-start).
+
+**Updating** works the same way. Make a backup, repeat steps 1 and 2 to build the new version, then re-create
+the containers:
+
+```bash
+sudo bash /volume1/docker/viaucloudy/scripts/backup.sh --dest /volume1/Backup/viaucloudy --keep 14
+cd /volume1/docker/viaucloudy && sudo docker compose up -d --pull never
+sudo docker image prune -f
+```
+
+Do not use `update.sh` with images built on the NAS: it tries to download them from GitHub.
