@@ -1,6 +1,13 @@
-import { formatDurationMs, formatMaturity, formatQuality, formatRuntime } from '@viaucloudy/app-core';
-import type { Quality, TitleCard } from '@viaucloudy/contracts';
+import {
+  formatComingSoon,
+  formatDurationMs,
+  formatMaturity,
+  formatQuality,
+  formatRuntime,
+} from '@viaucloudy/app-core';
+import type { PlayTarget, Quality, TitleCard } from '@viaucloudy/contracts';
 import { QUALITY_ORDER } from '@viaucloudy/contracts';
+import { CalendarClock } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
@@ -130,5 +137,53 @@ export function ProgressBar({
         style={{ width: `${Math.max(pct, value > 0 ? 3 : 0)}%` }}
       />
     </div>
+  );
+}
+
+/**
+ * The "coming soon" wording that replaces a title's Play button ("Coming December 12"): set when the title itself is
+ * scheduled (`comingSoon.seasonNumber` null), or when nothing is playable yet (no play target) while a season is.
+ * Empty when the title can be played (or the date has already passed).
+ */
+export function titleComingSoonLabel(
+  title: Pick<TitleCard, 'comingSoon'>,
+  playTarget?: PlayTarget | null,
+): string {
+  const coming = title.comingSoon;
+  if (!coming) return '';
+  if (coming.seasonNumber === null) return formatComingSoon(coming);
+  return playTarget === null ? formatComingSoon(coming) : '';
+}
+
+/** "Season 2 · Coming December 12" for a show that is playable and announces its next season, else empty. */
+export function nextSeasonComingLabel(title: Pick<TitleCard, 'comingSoon'>): string {
+  const coming = title.comingSoon;
+  return coming && coming.seasonNumber !== null ? formatComingSoon(coming) : '';
+}
+
+/** Non-interactive label shown where the Play button would be for a scheduled title. */
+export function ComingSoonLabel({
+  children,
+  size = 'lg',
+  className,
+}: {
+  children: ReactNode;
+  size?: 'sm' | 'lg';
+  className?: string;
+}) {
+  return (
+    <span
+      data-coming-soon
+      className={cn(
+        'inline-flex items-center justify-center gap-2 border border-dashed border-white/40 bg-black/40 font-semibold whitespace-nowrap text-fg backdrop-blur-sm select-none [&_svg]:shrink-0',
+        size === 'lg'
+          ? 'h-12 shrink-0 rounded-lg px-6 text-base [&_svg]:size-5'
+          : 'h-10 min-w-0 rounded-full px-3.5 text-sm [&_svg]:size-4',
+        className,
+      )}
+    >
+      <CalendarClock aria-hidden="true" />
+      <span className="truncate">{children}</span>
+    </span>
   );
 }

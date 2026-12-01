@@ -11,7 +11,7 @@ import {
   useTitle,
 } from '@viaucloudy/app-core';
 import type { TitleDetail } from '@viaucloudy/contracts';
-import { Captions, Film, Languages, Play, RotateCcw } from 'lucide-react';
+import { CalendarClock, Captions, Film, Languages, Play, RotateCcw } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { createContext, useContext, useId, useState, type ReactNode } from 'react';
@@ -25,7 +25,17 @@ import { GUTTER } from './catalog-row';
 import { defaultSeason, Episodes } from './episodes';
 import { genreSlugFor, isMissingResource, playTargetHref, useFromPath, watchHref } from './links';
 import { PeopleLinks, PersonTile, roleLabel } from './people';
-import { bestQuality, CardBadge, lengthLabel, MaturityBadge, ProgressBar, QualityBadge } from './title-meta';
+import {
+  bestQuality,
+  CardBadge,
+  ComingSoonLabel,
+  lengthLabel,
+  MaturityBadge,
+  nextSeasonComingLabel,
+  ProgressBar,
+  QualityBadge,
+  titleComingSoonLabel,
+} from './title-meta';
 import { TitleGrid, TitleGridSkeleton } from './title-grid';
 import { usePrefersReducedMotion } from './use-media';
 import { useDocumentTitle } from './use-document-title';
@@ -160,11 +170,15 @@ function useHeroModel(detail: TitleDetail) {
   const from = useFromPath();
   const { profile } = useSession();
   const reduced = usePrefersReducedMotion();
-  const target = detail.playTarget;
+  const comingSoon = titleComingSoonLabel(detail, detail.playTarget);
+  // A scheduled title cannot be played before its release date, whatever the server suggested.
+  const target = comingSoon ? null : detail.playTarget;
   return {
     from,
     motion: (profile?.autoplayPreviews ?? true) && !reduced,
     target,
+    comingSoon,
+    nextSeason: nextSeasonComingLabel(detail),
     resume: target ? /^resume/i.test(target.label) : false,
     progress: detail.userState.progress ?? 0,
   };
@@ -256,10 +270,12 @@ function HeroMeta({ detail }: { detail: TitleDetail }) {
 }
 
 function HeroActions({ detail, model }: { detail: TitleDetail; model: ReturnType<typeof useHeroModel> }) {
-  const { target, resume, from } = model;
+  const { target, resume, from, comingSoon } = model;
   return (
     <div className="flex w-full flex-wrap items-center gap-3">
-      {target ? (
+      {comingSoon ? (
+        <ComingSoonLabel className="max-sm:flex-1">{comingSoon}</ComingSoonLabel>
+      ) : target ? (
         <Button
           asChild
           size="lg"
@@ -291,6 +307,17 @@ function HeroActions({ detail, model }: { detail: TitleDetail; model: ReturnType
         <RatingControl title={detail} variant="full" />
       </div>
     </div>
+  );
+}
+
+/** "Season 2 · Coming December 12" under the heading of a show that announces its next season. */
+function HeroNextSeason({ model }: { model: ReturnType<typeof useHeroModel> }) {
+  if (!model.nextSeason || model.comingSoon) return null;
+  return (
+    <p className="inline-flex items-center gap-2 text-sm font-semibold text-fg/90">
+      <CalendarClock className="size-4 text-primary-hover" aria-hidden="true" />
+      {model.nextSeason}
+    </p>
   );
 }
 
@@ -361,6 +388,7 @@ function TitleHero({ detail }: { detail: TitleDetail }) {
         <div className="relative z-10 -mt-20 grid gap-4 px-5 sm:-mt-32 sm:px-10">
           {detail.badge && <CardBadge className="w-fit text-[0.6875rem]">{detail.badge}</CardBadge>}
           <HeroHeading detail={detail} id={headingId} modal />
+          <HeroNextSeason model={model} />
           <HeroActions detail={detail} model={model} />
           <HeroProgress model={model} />
           <div className="mt-2 grid gap-6 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] sm:gap-10">
@@ -395,6 +423,7 @@ function TitleHero({ detail }: { detail: TitleDetail }) {
           {detail.badge && <CardBadge className="text-[0.6875rem]">{detail.badge}</CardBadge>}
           <HeroHeading detail={detail} id={headingId} modal={false} />
           <HeroMeta detail={detail} />
+          <HeroNextSeason model={model} />
           <HeroActions detail={detail} model={model} />
           <HeroProgress model={model} />
           <HeroSynopsis detail={detail} clamp />

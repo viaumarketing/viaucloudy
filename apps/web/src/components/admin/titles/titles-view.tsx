@@ -21,6 +21,7 @@ import { routes } from '@/lib/routes';
 import { AdminPage, PosterThumb, StatusBadge, Toolbar } from '../admin-ui';
 import { metadataStatusStyle } from '../format';
 import { RefreshAllMetadataButton } from '../refresh-all-button';
+import { ComingSoonBadge } from './release-date';
 import {
   hasActiveTitleFilters,
   parseTitleFilters,
@@ -99,6 +100,7 @@ export function TitlesView() {
                   Hidden
                 </Badge>
               )}
+              <ComingSoonBadge availableFrom={t.availableFrom} size="sm" />
             </div>
           </div>
         </div>
@@ -129,6 +131,7 @@ export function TitlesView() {
               Hidden
             </Badge>
           )}
+          <ComingSoonBadge availableFrom={t.availableFrom} size="sm" />
         </div>
       ),
     },

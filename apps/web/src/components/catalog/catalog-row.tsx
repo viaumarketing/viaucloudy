@@ -51,7 +51,8 @@ function rowHref(row: Row): string | null {
     return genre[2] ? `${routes.genre(genre[1])}?type=${genre[2]}` : routes.genre(genre[1]);
   }
   if (row.kind === 'my_list') return routes.myList;
-  if (row.id === 'new' || row.id === 'coming' || row.id.startsWith('top10')) return routes.newAndPopular;
+  if (row.id === 'new' || row.id === 'coming' || row.id === 'upcoming' || row.id.startsWith('top10'))
+    return routes.newAndPopular;
   return null;
 }
 

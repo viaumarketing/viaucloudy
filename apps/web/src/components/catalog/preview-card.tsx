@@ -20,8 +20,10 @@ import {
   lengthLabel,
   MaturityBadge,
   ProgressBar,
+  ComingSoonLabel,
   QualityBadge,
   timeLeft,
+  titleComingSoonLabel,
 } from './title-meta';
 
 /** How much larger than the card the preview is. */
@@ -59,6 +61,11 @@ export function PreviewCard({ item, edge, cardBox, onClose }: PreviewCardProps) 
   const genres = (detail.data?.genres ?? item.genres).slice(0, 3);
   const progress = info?.progress ?? userState?.progress ?? 0;
   const playLabel = info && info.progress > 0 ? 'Resume' : 'Play';
+  // Scheduled title: no Play before the release date (the details, once loaded, also know a show with nothing
+  // playable yet).
+  const comingSoon = detail.data
+    ? titleComingSoonLabel(detail.data, detail.data.playTarget)
+    : titleComingSoonLabel(item);
 
   return (
     <div
@@ -106,15 +113,19 @@ export function PreviewCard({ item, edge, cardBox, onClose }: PreviewCardProps) 
 
       <div className="grid gap-2.5 p-3.5">
         <div className="flex items-center gap-2">
-          <Tooltip content={playLabel}>
-            <Link
-              href={play}
-              aria-label={`${playLabel} ${item.title}`}
-              className="focus-ring inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-white text-bg transition-[background-color,transform] hover:bg-white/85 active:scale-95"
-            >
-              <Play className="size-5 fill-current" aria-hidden="true" />
-            </Link>
-          </Tooltip>
+          {comingSoon ? (
+            <ComingSoonLabel size="sm">{comingSoon}</ComingSoonLabel>
+          ) : (
+            <Tooltip content={playLabel}>
+              <Link
+                href={play}
+                aria-label={`${playLabel} ${item.title}`}
+                className="focus-ring inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-white text-bg transition-[background-color,transform] hover:bg-white/85 active:scale-95"
+              >
+                <Play className="size-5 fill-current" aria-hidden="true" />
+              </Link>
+            </Tooltip>
+          )}
           <MyListButton title={title} />
           <RatingControl title={title} />
           {info && (

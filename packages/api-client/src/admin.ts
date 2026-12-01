@@ -17,6 +17,7 @@ import type {
   AdminTitleStatusFilter,
   AdminUpdateCollectionRequest,
   AdminUpdateEpisodeRequest,
+  AdminUpdateSeasonRequest,
   AdminUpdateTitleRequest,
   AdminUpdateUserRequest,
   AdminUser,
@@ -130,6 +131,11 @@ export class AdminApi {
   /** Metadata edits lock the title against automatic refreshes unless `isLocked: false` is sent. */
   updateTitle(id: string, input: AdminUpdateTitleRequest): Promise<AdminTitleDetail> {
     return this.http.request<AdminTitleDetail>('PATCH', `/admin/titles/${enc(id)}`, { body: input });
+  }
+
+  /** Release date of a season ("Coming soon" before it; null = available with the show). */
+  updateSeason(id: string, input: AdminUpdateSeasonRequest): Promise<AdminTitleDetail> {
+    return this.http.request<AdminTitleDetail>('PATCH', `/admin/seasons/${enc(id)}`, { body: input });
   }
 
   /** Name / overview / skip-intro and credits markers (milliseconds, null clears). */

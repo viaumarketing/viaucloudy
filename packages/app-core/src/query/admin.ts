@@ -22,6 +22,7 @@ import type {
   AdminTitlePage,
   AdminUpdateCollectionRequest,
   AdminUpdateEpisodeRequest,
+  AdminUpdateSeasonRequest,
   AdminUpdateTitleRequest,
   AdminUpdateUserRequest,
   AdminUserDetail,
@@ -186,6 +187,20 @@ export function useAdminUpdateTitle() {
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: AdminUpdateTitleRequest }) =>
       api.admin.updateTitle(id, input),
+    onSuccess: (detail) => {
+      queryClient.setQueryData(queryKeys.admin.title(detail.id), detail);
+      return invalidateTitle(queryClient, detail.id);
+    },
+  });
+}
+
+/** PATCH /admin/seasons/{id} — release date of a season ("Coming soon"); answers the whole title detail. */
+export function useAdminUpdateSeason() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: AdminUpdateSeasonRequest }) =>
+      api.admin.updateSeason(id, input),
     onSuccess: (detail) => {
       queryClient.setQueryData(queryKeys.admin.title(detail.id), detail);
       return invalidateTitle(queryClient, detail.id);

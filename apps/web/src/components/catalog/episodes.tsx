@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  formatComingSoon,
   formatDate,
   formatEpisodeCode,
   formatRuntime,
@@ -8,7 +9,7 @@ import {
   useSeason,
 } from '@viaucloudy/app-core';
 import type { Episode, SeasonSummary, TitleDetail } from '@viaucloudy/contracts';
-import { CalendarDays, CircleCheck, Play } from 'lucide-react';
+import { CalendarClock, CalendarDays, CircleCheck, Play } from 'lucide-react';
 import Link from 'next/link';
 import { useId } from 'react';
 import { Badge, ErrorState, Select, Skeleton } from '@/components/ui';
@@ -28,6 +29,13 @@ export function defaultSeason(detail: Pick<TitleDetail, 'seasons' | 'playTarget'
   const fromTarget = seasonFromLabel(detail.playTarget?.label);
   if (fromTarget !== null && detail.seasons.some((s) => s.seasonNumber === fromTarget)) return fromTarget;
   return (detail.seasons.find((s) => s.seasonNumber > 0) ?? detail.seasons[0])?.seasonNumber ?? null;
+}
+
+/** "Season 2" / its name, with "· Coming December 12" while the season (or the show) is scheduled. */
+export function seasonLabel(season: SeasonSummary): string {
+  const name = season.name || formatSeasonName(season.seasonNumber);
+  const coming = formatComingSoon(season.availableFrom);
+  return coming ? `${name} · ${coming}` : name;
 }
 
 export interface EpisodesProps {
@@ -53,9 +61,7 @@ export function Episodes({ detail, season, onSeasonChange }: EpisodesProps) {
             Episodes
           </h2>
           {detail.seasons.length === 1 && summary && (
-            <span className="text-sm text-muted">
-              {summary.name || formatSeasonName(summary.seasonNumber)}
-            </span>
+            <span className="text-sm text-muted">{seasonLabel(summary)}</span>
           )}
         </div>
         {detail.seasons.length > 1 && (
@@ -66,7 +72,7 @@ export function Episodes({ detail, season, onSeasonChange }: EpisodesProps) {
             onValueChange={(v) => onSeasonChange(Number(v))}
             options={detail.seasons.map((s) => ({
               value: String(s.seasonNumber),
-              label: s.name || formatSeasonName(s.seasonNumber),
+              label: seasonLabel(s),
               description: `${s.episodeCount} episode${s.episodeCount === 1 ? '' : 's'}`,
             }))}
             className="w-48"
@@ -125,6 +131,8 @@ function EpisodeItem({ episode, isNext }: { episode: Episode; isNext: boolean })
     from,
   });
   const progress = episode.completed ? 1 : (episode.progress ?? 0);
+  // Scheduled by the operator: "Coming December 12" (release date of its season or show), not playable before.
+  const comingSoon = episode.available ? '' : formatComingSoon(episode.availableFrom);
 
   const still = (
     <span className="relative block aspect-video overflow-hidden rounded-md bg-surface">
@@ -171,11 +179,18 @@ function EpisodeItem({ episode, isNext }: { episode: Episode; isNext: boolean })
           Watched
         </Badge>
       )}
-      {!episode.available && (
-        <Badge variant="warning" size="sm">
-          <CalendarDays aria-hidden="true" />
-          {availabilityLabel(episode)}
+      {comingSoon ? (
+        <Badge variant="info" size="sm">
+          <CalendarClock aria-hidden="true" />
+          {comingSoon}
         </Badge>
+      ) : (
+        !episode.available && (
+          <Badge variant="warning" size="sm">
+            <CalendarDays aria-hidden="true" />
+            {availabilityLabel(episode)}
+          </Badge>
+        )
       )}
     </div>
   );

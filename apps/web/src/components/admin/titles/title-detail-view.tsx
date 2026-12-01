@@ -7,6 +7,7 @@ import {
   formatPlaybackTime,
   formatRelativeTime,
   formatRuntime,
+  isComingSoon,
   useAdminDetectMarkers,
   useAdminTitle,
   useAdminUpdateTitle,
@@ -32,6 +33,7 @@ import { routes } from '@/lib/routes';
 import { AdminPage, DetailLoadError, Facts, Panel, PanelSkeleton, PosterThumb, StatusBadge } from '../admin-ui';
 import { metadataStatusStyle } from '../format';
 import { FixMatchDialog } from './fix-match-dialog';
+import { ComingSoonBadge, SeasonSchedule, TitleReleaseDate } from './release-date';
 import { TitleEditForm } from './title-edit-form';
 import { TitleMediaFiles } from './title-media-files';
 import { useDocumentTitle } from '@/components/catalog/use-document-title';
@@ -117,6 +119,7 @@ function TitleDetail({ title }: { title: AdminTitleDetail }) {
               Hidden from viewers
             </Badge>
           )}
+          <ComingSoonBadge availableFrom={title.availableFrom} />
         </>
       }
       actions={
@@ -209,6 +212,9 @@ function TitleDetail({ title }: { title: AdminTitleDetail }) {
           <TitleEditForm title={title} />
         </Panel>
         <div className="grid content-start gap-6">
+          <Panel title="Release date" description="Schedule when viewers can start watching." id="release-date">
+            <TitleReleaseDate title={title} />
+          </Panel>
           <Panel title="Artwork">
             <ArtworkPreview title={title} />
           </Panel>
@@ -257,7 +263,8 @@ function TitleDetail({ title }: { title: AdminTitleDetail }) {
       {title.type === 'show' && title.seasons.length > 0 && (
         <Panel
           title="Seasons & episodes"
-          description="Episodes known from metadata, with their files and skip markers. Intros and credits are found after each scan; markers set by hand are kept."
+          id="seasons"
+          description="Episodes known from metadata, with their files and skip markers. Intros and credits are found after each scan; markers set by hand are kept. Schedule a season to show it as Coming Soon until its release date."
           actions={
             <Button
               variant="secondary"
@@ -327,14 +334,28 @@ const MARKER_SOURCE = { manual: 'set by hand', chapters: 'from chapters', finger
 
 function SeasonEpisodes({ season }: { season: AdminSeason }) {
   return (
-    <details className="group rounded-lg border border-border" open={season.seasonNumber === 1}>
+    <details
+      className="group rounded-lg border border-border"
+      open={season.seasonNumber === 1 || isComingSoon(season.availableFrom)}
+    >
       <summary className="focus-ring flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-4 py-3 hover:bg-white/[0.03]">
-        <span className="font-semibold text-fg">{season.name}</span>
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="font-semibold text-fg">{season.name}</span>
+          <ComingSoonBadge availableFrom={season.availableFrom} size="sm" />
+        </span>
         <span className="flex items-center gap-3 text-xs text-muted">
           {season.availableEpisodeCount} of {season.episodeCount} episodes have files
           <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
         </span>
       </summary>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-2.5">
+        <span className="text-xs text-muted">
+          {season.availableFrom && isComingSoon(season.availableFrom)
+            ? 'Coming Soon: its episodes cannot be played before the release date.'
+            : 'Released with the show. Set a date to release this season later.'}
+        </span>
+        <SeasonSchedule season={season} />
+      </div>
       <ul className="divide-y divide-border border-t border-border">
         {season.episodes.map((ep) => (
           <li key={ep.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-sm">

@@ -157,6 +157,7 @@ export function makeAdminTitle(overrides: Partial<AdminTitle> = {}): AdminTitle 
     imdbId: null,
     isLocked: false,
     isHidden: false,
+    availableFrom: null,
     images: { poster: null, backdrop: null, thumb: null, logo: null },
     fileCount: 1,
     missingFileCount: 0,

@@ -2,7 +2,7 @@
 
 import { useNewAndPopular } from '@viaucloudy/app-core';
 import type { Row } from '@viaucloudy/contracts';
-import { CalendarDays, Flame, Popcorn, Sparkles, Tv } from 'lucide-react';
+import { CalendarClock, CalendarDays, Flame, Popcorn, Sparkles, Tv } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { EmptyState, ErrorState } from '@/components/ui';
 import { cn } from '@/lib/cn';
@@ -12,6 +12,7 @@ const anchorId = (row: Row) => `np-${row.id.replace(/[^a-z0-9]+/gi, '-')}`;
 
 function iconFor(row: Row): ReactNode {
   if (row.id === 'coming') return <CalendarDays aria-hidden="true" />;
+  if (row.id === 'upcoming') return <CalendarClock aria-hidden="true" />;
   if (row.id === 'new') return <Sparkles aria-hidden="true" />;
   if (row.id.endsWith('@shows')) return <Tv aria-hidden="true" />;
   if (row.id.endsWith('@movies')) return <Popcorn aria-hidden="true" />;

@@ -483,6 +483,21 @@ describe('invalidation rules', () => {
     expect(queryClient.getQueryState(queryKeys.profile.titleDetail(P, ID))?.isInvalidated).toBe(true);
   });
 
+  it('admin season schedules patch the season, store the title detail and invalidate the catalog', async () => {
+    const detail = { id: ID, title: 'Paper Comets' };
+    const server = new FakeServer().on('PATCH', '/admin/seasons/:id', detail);
+    const { wrapper, queryClient } = await adminContext(server);
+    queryClient.setQueryData(queryKeys.profile.titleDetail(P, ID), { id: ID });
+    const { result } = renderHook(() => hooks.useAdminUpdateSeason(), { wrapper });
+    const availableFrom = '2026-12-12T15:00:00.000Z';
+    await act(() => result.current.mutateAsync({ id: 'season-2', input: { availableFrom } }));
+    const calls = server.callsTo('PATCH', '/admin/seasons/season-2');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.body).toEqual({ availableFrom });
+    expect(queryClient.getQueryData(queryKeys.admin.title(ID))).toEqual(detail);
+    expect(queryClient.getQueryState(queryKeys.profile.titleDetail(P, ID))?.isInvalidated).toBe(true);
+  });
+
   it('settings changes refresh the public system info', async () => {
     const server = new FakeServer().on('PATCH', '/admin/settings', {
       values: { 'server.name': 'Cloud Nine' },
