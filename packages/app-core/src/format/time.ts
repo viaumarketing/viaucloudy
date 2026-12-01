@@ -82,3 +82,32 @@ export function formatDate(
     options.format ?? { year: 'numeric', month: 'short', day: 'numeric' },
   ).format(new Date(time));
 }
+
+/**
+ * Wording for a scheduled release ("coming soon", `TitleCard.comingSoon` / `availableFrom`), in the viewer's
+ * time zone: "Coming December 12" for a title, "Season 2 · Coming December 12" for a show's next season. A date
+ * in another year adds the year. Empty when there is nothing scheduled (or the date has passed).
+ */
+export function formatComingSoon(
+  coming: { availableFrom: string; seasonNumber?: number | null } | string | null | undefined,
+  options: { locale?: string; now?: number } = {},
+): string {
+  if (!coming) return '';
+  const { availableFrom, seasonNumber = null } = typeof coming === 'string' ? { availableFrom: coming } : coming;
+  const time = toTime(availableFrom);
+  const now = options.now ?? Date.now();
+  if (!Number.isFinite(time) || time <= now) return '';
+  const sameYear = new Date(time).getFullYear() === new Date(now).getFullYear();
+  const day = formatDate(time, {
+    locale: options.locale,
+    format: sameYear ? { month: 'long', day: 'numeric' } : { year: 'numeric', month: 'long', day: 'numeric' },
+  });
+  return seasonNumber !== null ? `Season ${seasonNumber} · Coming ${day}` : `Coming ${day}`;
+}
+
+/** True while a scheduled release date is still in the future. */
+export function isComingSoon(availableFrom: string | null | undefined, now: number = Date.now()): boolean {
+  if (!availableFrom) return false;
+  const time = toTime(availableFrom);
+  return Number.isFinite(time) && time > now;
+}

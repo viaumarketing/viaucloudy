@@ -10,6 +10,7 @@ import {
   AdminTitleListQuery,
   AdminTitlePage,
   AdminUpdateEpisodeRequest,
+  AdminUpdateSeasonRequest,
   AdminUpdateTitleRequest,
   maturityFromRating,
   type AdminSeason,
@@ -107,6 +108,7 @@ function toAdminTitle(r: TitleListRow): AdminTitle {
     imdbId: t.imdbId,
     isLocked: t.isLocked,
     isHidden: t.isHidden,
+    availableFrom: iso(t.availableFrom),
     images: { poster: t.posterKey, backdrop: t.backdropKey, thumb: t.thumbKey, logo: t.logoKey },
     fileCount: r.fileCount,
     missingFileCount: r.missingFileCount,
@@ -247,6 +249,7 @@ export async function loadTitleDetail(db: Db, titleId: string): Promise<AdminTit
       overview: s.overview,
       airDate: s.airDate,
       poster: s.posterKey,
+      availableFrom: iso(s.availableFrom),
       episodeCount: eps.length,
       availableEpisodeCount: eps.filter((e) => e.fileCount > 0).length,
       episodes: eps,
@@ -405,6 +408,8 @@ async function updateTitle(
   }
   if (body.genres !== undefined) edited = true;
   if (body.isHidden !== undefined) patch.isHidden = body.isHidden;
+  // Scheduling a release is not a metadata edit: it does not lock the title.
+  if (body.availableFrom !== undefined) patch.availableFrom = body.availableFrom === null ? null : new Date(body.availableFrom);
   // Admin edits must survive automatic metadata refreshes: lock unless explicitly told not to.
   if (body.isLocked !== undefined) patch.isLocked = body.isLocked;
   else if (edited) patch.isLocked = true;
@@ -535,6 +540,40 @@ export const titleRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (request) => updateEpisode(app, request.params.id, request.body, actorOf(request)),
+  );
+
+  app.patch(
+    '/admin/seasons/:id',
+    {
+      onRequest,
+      schema: {
+        tags: ADMIN_TAGS,
+        summary: 'Schedule a season: its episodes are "coming soon" (not playable) before `availableFrom`',
+        security: SECURED,
+        params: AdminIdParams,
+        body: AdminUpdateSeasonRequest,
+        response: { 200: AdminTitleDetail },
+      },
+    },
+    async (request) => {
+      const availableFrom = request.body.availableFrom === null ? null : new Date(request.body.availableFrom);
+      const [season] = await app.db
+        .update(seasons)
+        .set({ availableFrom })
+        .where(eq(seasons.id, request.params.id))
+        .returning({ id: seasons.id, titleId: seasons.titleId, seasonNumber: seasons.seasonNumber });
+      if (!season) throw errors.notFound('Season');
+      const actor = actorOf(request);
+      await app.services.audit.record({
+        actorUserId: actor.userId,
+        action: 'admin.season.schedule',
+        targetType: 'season',
+        targetId: season.id,
+        ip: actor.ip,
+        meta: { titleId: season.titleId, seasonNumber: season.seasonNumber, availableFrom: request.body.availableFrom },
+      });
+      return loadTitleDetail(app.db, season.titleId);
+    },
   );
 
   app.post(

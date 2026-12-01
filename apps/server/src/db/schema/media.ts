@@ -88,6 +88,11 @@ export const titles = pgTable(
     isLocked: boolean('is_locked').notNull().default(false),
     /** Hidden from catalog (e.g. no playable files left). */
     isHidden: boolean('is_hidden').notNull().default(false),
+    /**
+     * Release date set by an admin: before it the title is "Coming soon" — listed in the Coming Soon row, search and
+     * on its own page with the date, but not playable and left out of every other row. Null = available.
+     */
+    availableFrom: ts('available_from'),
     /** Date the most recent playable file/episode was added (drives "Recently Added" / "New Episodes"). */
     lastMediaAddedAt: ts('last_media_added_at'),
     searchVector: tsvector('search_vector').generatedAlwaysAs(
@@ -183,6 +188,8 @@ export const seasons = pgTable(
     posterKey: text('poster_key'),
     tmdbId: integer('tmdb_id'),
     tvdbId: integer('tvdb_id'),
+    /** Release date of this season (admin): its episodes are not playable before it. Null = available. */
+    availableFrom: ts('available_from'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

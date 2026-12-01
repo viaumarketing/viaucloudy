@@ -194,3 +194,17 @@ describe('misc', () => {
     expect(formatPlatform('something-new')).toBe('something-new');
   });
 });
+
+describe('formatComingSoon', () => {
+  const now = Date.parse('2026-12-01T12:00:00Z');
+  it('words title and season releases, with the year only when it differs', async () => {
+    const { formatComingSoon, isComingSoon } = await import('./time');
+    expect(formatComingSoon({ availableFrom: '2026-12-12T15:00:00Z', seasonNumber: null }, { now })).toBe('Coming December 12');
+    expect(formatComingSoon({ availableFrom: '2026-12-12T15:00:00Z', seasonNumber: 2 }, { now })).toBe('Season 2 · Coming December 12');
+    expect(formatComingSoon('2027-01-05T15:00:00Z', { now })).toBe('Coming January 5, 2027');
+    expect(formatComingSoon('2026-11-01T00:00:00Z', { now })).toBe('');
+    expect(formatComingSoon(null, { now })).toBe('');
+    expect(isComingSoon('2026-12-12T15:00:00Z', now)).toBe(true);
+    expect(isComingSoon('2026-11-01T00:00:00Z', now)).toBe(false);
+  });
+});

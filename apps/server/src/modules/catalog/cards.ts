@@ -1,7 +1,8 @@
 import { asc, eq, inArray, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import type { ImageSet, TitleCard, TitleUserState } from '@viaucloudy/contracts';
+import type { ComingSoon, ImageSet, TitleCard, TitleUserState } from '@viaucloudy/contracts';
 import { episodes, genres, libraries, myList, titleGenres, titleRatings, titles, watchProgress } from '../../db/schema';
+import { nextReleaseAt, nextReleaseSeason } from '../../services/visibility';
 import {
   BADGE_WINDOW_DAYS,
   daysBefore,
@@ -40,6 +41,8 @@ export const cardColumns = {
         count(distinct ${episodes.seasonNumber})
       )::int from ${episodes} where ${episodes.titleId} = ${titles.id}
     ) end`.as('season_count'),
+  comingAt: sql<Date | string | null>`${nextReleaseAt()}`.as('coming_at'),
+  comingSeason: sql<number | null>`${nextReleaseSeason()}`.as('coming_season'),
 };
 
 export type CardRow = {
@@ -57,6 +60,9 @@ export type CardRow = {
   addedAt: Date;
   lastMediaAddedAt: Date | null;
   seasonCount: number | null;
+  /** Scheduled release ("coming soon"): see `nextReleaseAt`. */
+  comingAt?: Date | string | null;
+  comingSeason?: number | null;
 };
 
 export const imageSet = (row: Pick<CardRow, 'posterKey' | 'backdropKey' | 'thumbKey' | 'logoKey'>): ImageSet => ({
@@ -80,7 +86,24 @@ export function badgeFor(row: Pick<CardRow, 'type' | 'addedAt' | 'lastMediaAdded
   return null;
 }
 
+/** "Dec 12" in the server's time zone. */
+const releaseDay = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
+
+/** The card's "coming soon" info (null when nothing is scheduled), and the badge that announces it. */
+export function comingSoonOf(row: Pick<CardRow, 'comingAt' | 'comingSeason'>): { comingSoon: ComingSoon; badge: string } | null {
+  if (!row.comingAt) return null;
+  const at = row.comingAt instanceof Date ? row.comingAt : new Date(row.comingAt);
+  if (Number.isNaN(at.getTime())) return null;
+  const seasonNumber = row.comingSeason ?? null;
+  const day = releaseDay.format(at);
+  return {
+    comingSoon: { availableFrom: at.toISOString(), seasonNumber },
+    badge: seasonNumber !== null ? `Season ${seasonNumber} on ${day}` : `Coming ${day}`,
+  };
+}
+
 export function toCard(row: CardRow, genreNames: string[], userState: TitleUserState, now: Date): TitleCard {
+  const coming = comingSoonOf(row);
   return {
     id: row.id,
     type: row.type,
@@ -92,9 +115,10 @@ export function toCard(row: CardRow, genreNames: string[], userState: TitleUserS
     seasonCount: row.type === 'show' ? (row.seasonCount ?? 0) : null,
     genres: genreNames,
     images: imageSet(row),
-    badge: badgeFor(row, now),
+    badge: coming?.badge ?? badgeFor(row, now),
     addedAt: row.addedAt.toISOString(),
     userState,
+    comingSoon: coming?.comingSoon ?? null,
   };
 }
 

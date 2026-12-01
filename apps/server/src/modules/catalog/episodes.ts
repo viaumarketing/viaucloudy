@@ -78,8 +78,13 @@ async function firstEpisode(ctx: CatalogContext, titleId: string): Promise<{ id:
  *    else `Play S1:E1` (never started, or finished → start over).
  * Returns null only when nothing is playable.
  */
-export async function playTargetFor(ctx: CatalogContext, title: { id: string; type: 'movie' | 'show' }): Promise<PlayTarget | null> {
+export async function playTargetFor(
+  ctx: CatalogContext,
+  title: { id: string; type: 'movie' | 'show'; availableFrom?: Date | null },
+): Promise<PlayTarget | null> {
   const profileId = ctx.viewer.profileId;
+  // "Coming soon": nothing to play before the release date (episodes of a scheduled show are unavailable too).
+  if (title.availableFrom && title.availableFrom.getTime() > ctx.now.getTime()) return null;
   if (title.type === 'movie') {
     const [p] = await ctx.db
       .select({ positionMs: watchProgress.positionMs, completed: watchProgress.completed })

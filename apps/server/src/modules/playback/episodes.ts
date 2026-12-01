@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import type { NextEpisode } from '@viaucloudy/contracts';
 import type { DbOrTx } from '../../db/client';
-import { episodes, mediaFiles, watchProgress } from '../../db/schema';
+import { episodes, mediaFiles, seasons, watchProgress } from '../../db/schema';
 import { episodeLabel } from './tracks';
 
 export type EpisodeRow = typeof episodes.$inferSelect;
@@ -19,6 +19,8 @@ export async function playableEpisodes(db: DbOrTx, titleId: string): Promise<Epi
       and(
         eq(episodes.titleId, titleId),
         sql`exists (select 1 from ${mediaFiles} where ${mediaFiles.episodeId} = ${episodes.id} and ${mediaFiles.isMissing} = false and ${mediaFiles.probeError} is null)`,
+        // Seasons scheduled for later ("coming soon") are not playable yet: autoplay and "next up" skip them.
+        sql`not exists (select 1 from ${seasons} where ${seasons.id} = ${episodes.seasonId} and ${seasons.availableFrom} > now())`,
       ),
     )
     .orderBy(sql`(${episodes.seasonNumber} = 0)`, asc(episodes.seasonNumber), asc(episodes.episodeNumber));

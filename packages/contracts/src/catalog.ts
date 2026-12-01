@@ -52,12 +52,12 @@ export type RowItem = z.infer<typeof RowItem>;
 
 /**
  * Row ids are self-describing and can be paginated with GET /catalog/rows/{rowId}:
- *   continue | top10 | mylist | new | new-episodes | trending | coming
+ *   continue | top10 | mylist | new | new-episodes | trending | coming | upcoming
  *   genre:<slug> | collection:<uuid> | because:<titleId>
  * optionally suffixed with `@movies` / `@shows` when the row was built for a filtered home page.
  */
 export const ROW_ID_PATTERN =
-  /^(?:continue|top10|mylist|new|new-episodes|trending|coming|genre:[a-z0-9]+(?:-[a-z0-9]+)*|collection:[0-9a-f-]{36}|because:[0-9a-f-]{36})(?:@(?:movies|shows))?$/;
+  /^(?:continue|top10|mylist|new|new-episodes|trending|coming|upcoming|genre:[a-z0-9]+(?:-[a-z0-9]+)*|collection:[0-9a-f-]{36}|because:[0-9a-f-]{36})(?:@(?:movies|shows))?$/;
 export const RowId = z.string().max(120).regex(ROW_ID_PATTERN, 'Unknown row id');
 export type RowId = z.infer<typeof RowId>;
 

@@ -88,7 +88,8 @@ export async function search(ctx: CatalogContext, rawQuery: string, limit: numbe
       .innerJoin(libraries, eq(libraries.id, titles.libraryId))
       .where(
         and(
-          ...titleVisibility(ctx.viewer),
+          // "Coming soon" titles can be found (their page shows the release date).
+          ...titleVisibility(ctx.viewer, { includeUpcoming: true }),
           // Full text (original titles too) + substring / typo-tolerant trigram matches on the folded title.
           // `%` / `<%` use pg_trgm's similarity thresholds.
           or(fts, sql`${title} like ${foldedContains}`, sql`${title} % ${folded}`, sql`${folded} <% ${title}`),

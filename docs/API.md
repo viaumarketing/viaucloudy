@@ -431,6 +431,7 @@ providers' hosts (`tmdb.org`, `themoviedb.org`, `thetvdb.com` and their subdomai
 | GET | `/admin/titles?q=&type=&libraryId=&status=&cursor` | page of titles with metadata status |
 | GET/PATCH | `/admin/titles/{id}` | edit `{ title, overview, year, contentRating, maturityLevel, isLocked, isHidden, genres: string[] }` |
 | PATCH | `/admin/episodes/{id}` | `{ name?, overview?, introStartMs?, introEndMs?, creditsStartMs? }` |
+| PATCH | `/admin/seasons/{id}` | `{ availableFrom: ISO date-time \| null }` — schedule a season ("coming soon"); returns the title |
 | POST | `/admin/titles/{id}/markers/detect` | detect skip-intro / credits markers again for a show → `{ queued }` (manual markers kept) |
 | GET/POST/PATCH/DELETE | `/admin/collections[/{id}]` | curated rows `{ name, description, showOnHome, sortOrder, titleIds: string[] }` |
 | GET | `/admin/settings` | → `{ values: Record<key, value \| '••••••' (secrets masked)>, envOverridden: key[], secretsSet: key[] }` |
@@ -467,6 +468,15 @@ documented in their own sections):
   together with start < end ≤ credits start, all within the longest present file's duration when known; editing an
   episode's name/overview locks the show. Markers edited here get `markersSource: 'manual'` and are never replaced by
   detection.
+- Scheduled releases ("Coming Soon"): `availableFrom` on a title (`PATCH /admin/titles/{id}`, does not lock) or a
+  season (`PATCH /admin/seasons/{id}`); `null` releases at once. Before the date a title is left out of every row,
+  grid and the billboard, but is listed in the `upcoming` row ("Coming Soon", soonest first), found by search, can be
+  added to My List and has its page (`playTarget: null`, `comingSoon: { availableFrom, seasonNumber: null }`). A
+  scheduled season of a playable show keeps the show everywhere, puts it in Coming Soon with
+  `comingSoon.seasonNumber`, marks its episodes `available: false` with `availableFrom`, and is skipped by "next up"
+  and autoplay. A show whose only seasons are scheduled behaves like a scheduled title. Cards get the badge
+  "Coming Dec 12" / "Season 2 on Dec 12" (server time zone). `POST /playback/start` answers `403 coming_soon`
+  (`details.availableFrom`) for scheduled titles / seasons.
 - Marker detection (`markers` module, setting `library.detectMarkers`, default on): after each library scan and every
   15 minutes, the job `markers.detect` handles seasons with episodes never looked at (or with a newer file). Named
   chapters ("Intro", "Opening", "Credits", "Ending" …) win (`markersSource: 'chapters'`); otherwise the audio of the

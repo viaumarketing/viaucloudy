@@ -326,6 +326,8 @@ export const AdminTitle = z.object({
   imdbId: z.string().nullable(),
   isLocked: z.boolean(),
   isHidden: z.boolean(),
+  /** Release date ("Coming soon" before it); null = available. */
+  availableFrom: IsoDateTime.nullable(),
   images: ImageSet,
   /** Present media files (movie files, or the files of every episode of a show). */
   fileCount: Count,
@@ -374,6 +376,8 @@ export const AdminSeason = z.object({
   overview: z.string().nullable(),
   airDate: IsoDate.nullable(),
   poster: z.string().nullable(),
+  /** Release date of the season ("Coming soon" before it); null = available with the show. */
+  availableFrom: IsoDateTime.nullable(),
   episodeCount: Count,
   /** Episodes with at least one present file. */
   availableEpisodeCount: Count,
@@ -443,8 +447,16 @@ export const AdminUpdateTitleRequest = z.object({
   isLocked: z.boolean().optional(),
   isHidden: z.boolean().optional(),
   genres: z.array(z.string().trim().min(1).max(60)).max(30).optional(),
+  /** Release date (ISO date-time); before it the title is "Coming soon". Null releases it now. Does not lock. */
+  availableFrom: IsoDateTime.nullable().optional(),
 });
 export type AdminUpdateTitleRequest = z.infer<typeof AdminUpdateTitleRequest>;
+
+/** PATCH /admin/seasons/{id}: release date of a season (null = available with the show). */
+export const AdminUpdateSeasonRequest = z.object({
+  availableFrom: IsoDateTime.nullable(),
+});
+export type AdminUpdateSeasonRequest = z.infer<typeof AdminUpdateSeasonRequest>;
 
 /**
  * PATCH /admin/episodes/{id}. Markers are milliseconds (null clears): intro start/end must be set together with

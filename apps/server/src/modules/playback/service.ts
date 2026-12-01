@@ -1,6 +1,6 @@
 import { constants as fsConstants } from 'node:fs';
 import { access } from 'node:fs/promises';
-import { and, count, desc, eq, gt, inArray, isNull, lt, lte, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, isNull, lt, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { FastifyBaseLogger } from 'fastify';
 import {
   ErrorCodes,
@@ -29,6 +29,7 @@ import {
   mediaFiles,
   playbackSessions,
   profiles,
+  seasons,
   titles,
   users,
   watchHistory,
@@ -140,6 +141,14 @@ function watchedDeltaSql(positionMs: number, now: Date): SQL {
   const elapsedMs = sql`(extract(epoch from (${now.toISOString()}::timestamptz - ${playbackSessions.lastHeartbeatAt})) * 1000)`;
   return sql`(case when ${delta} > 0 and ${delta} <= ${elapsedMs} * 2 + 2000 then ${delta} else 0 end)::int`;
 }
+
+const releaseDate = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+
+/** 403 `coming_soon`: the title or season is scheduled for `availableFrom` (`details.availableFrom`, ISO). */
+export const comingSoon = (availableFrom: Date) =>
+  new AppError(403, ErrorCodes.comingSoon, `Coming soon: available on ${releaseDate.format(availableFrom)}.`, {
+    availableFrom: availableFrom.toISOString(),
+  });
 
 export function isCompleted(positionMs: number, durationMs: number, threshold: number, creditsStartMs: number | null): boolean {
   if (creditsStartMs !== null && creditsStartMs > 0 && positionMs >= creditsStartMs) return true;
@@ -862,9 +871,18 @@ export class PlaybackModuleService implements PlaybackService {
     if (row.title.maturityLevel > viewer.maxMaturity) {
       throw errors.forbidden('This title is not available for this profile', ErrorCodes.maturityRestricted);
     }
-    // Same predicate as the catalog (e.g. no playable media left).
-    if (!(await isTitleVisible(this.db, titleId, viewer))) throw errors.notFound('Title');
+    // Scheduled release ("coming soon"): a clear refusal with the date, not a 404.
+    if (row.title.availableFrom && row.title.availableFrom.getTime() > Date.now()) throw comingSoon(row.title.availableFrom);
+    // Same predicate as the catalog (e.g. no playable media left); scheduled seasons are checked per episode.
+    if (!(await isTitleVisible(this.db, titleId, viewer, { includeUpcoming: true }))) throw errors.notFound('Title');
     return row.title;
+  }
+
+  /** 403 `coming_soon` when the episode's season has a release date in the future. */
+  private async assertSeasonReleased(ep: EpisodeRow): Promise<EpisodeRow> {
+    const [season] = await this.db.select({ availableFrom: seasons.availableFrom }).from(seasons).where(eq(seasons.id, ep.seasonId));
+    if (season?.availableFrom && season.availableFrom.getTime() > Date.now()) throw comingSoon(season.availableFrom);
+    return ep;
   }
 
   private async resolveEpisode(title: TitleRow, episodeId: string | undefined, profileId: string): Promise<EpisodeRow | null> {
@@ -875,11 +893,21 @@ export class PlaybackModuleService implements PlaybackService {
     if (episodeId) {
       const [ep] = await this.db.select().from(episodes).where(and(eq(episodes.id, episodeId), eq(episodes.titleId, title.id)));
       if (!ep) throw errors.notFound('Episode');
-      return ep;
+      return this.assertSeasonReleased(ep);
     }
     const up = await nextUpEpisode(this.db, profileId, title.id);
-    if (!up) throw errors.notFound('Playable episode');
-    return up;
+    if (!up) {
+      // Nothing playable yet because every season with files is scheduled: say when the first one comes out.
+      const [next] = await this.db
+        .select({ availableFrom: seasons.availableFrom })
+        .from(seasons)
+        .where(and(eq(seasons.titleId, title.id), sql`${seasons.availableFrom} > now()`))
+        .orderBy(asc(seasons.availableFrom))
+        .limit(1);
+      if (next?.availableFrom) throw comingSoon(next.availableFrom);
+      throw errors.notFound('Playable episode');
+    }
+    return this.assertSeasonReleased(up);
   }
 
   private async candidateFiles(title: TitleRow, episode: EpisodeRow | null, mediaFileId?: string): Promise<MediaFileRow[]> {

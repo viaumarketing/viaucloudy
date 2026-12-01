@@ -13,7 +13,7 @@ import {
   watchProgress,
 } from '../../db/schema';
 import { errors } from '../../lib/errors';
-import { titleVisibility } from '../../services/visibility';
+import { nextReleaseAt, titleVisibility } from '../../services/visibility';
 import {
   BADGE_WINDOW_DAYS,
   DAY_MS,
@@ -43,7 +43,7 @@ export const TOP10_SIZE = 10;
 /** Continue Watching considers at most this many recently active titles. */
 const CONTINUE_MAX = 200;
 
-export type RowBase = 'continue' | 'top10' | 'mylist' | 'new' | 'new-episodes' | 'trending' | 'coming' | 'genre' | 'collection' | 'because';
+export type RowBase = 'continue' | 'top10' | 'mylist' | 'new' | 'new-episodes' | 'trending' | 'coming' | 'upcoming' | 'genre' | 'collection' | 'because';
 
 export interface ParsedRowId {
   base: RowBase;
@@ -57,7 +57,7 @@ export function parseRowId(rowId: string): ParsedRowId {
   const base = m[1] as RowBase;
   const param = m[2] ?? null;
   const withParam: RowBase[] = ['genre', 'collection', 'because'];
-  const known: RowBase[] = ['continue', 'top10', 'mylist', 'new', 'new-episodes', 'trending', 'coming', ...withParam];
+  const known: RowBase[] = ['continue', 'top10', 'mylist', 'new', 'new-episodes', 'trending', 'coming', 'upcoming', ...withParam];
   if (!known.includes(base) || withParam.includes(base) !== (param !== null)) throw errors.notFound('Row');
   return { base, param, type: (m[3] as CatalogType | undefined) ?? 'all' };
 }
@@ -102,6 +102,7 @@ export function myListRow(ctx: CatalogContext, type: CatalogType): RowDef {
     kind: 'my_list',
     mode: 'keyset',
     spec: {
+      includeUpcoming: true,
       // EXISTS (not "subquery is not null") lets Postgres plan a semi-join driven by the profile's list.
       where: typed(
         type,
@@ -183,6 +184,24 @@ function comingRow(ctx: CatalogContext, type: CatalogType): RowDef {
       if (airDate === today) return { badge: 'New Episode Today' };
       if (airDate === tomorrow) return { badge: 'New Episode Tomorrow' };
       return { badge: `New Episode ${WEEKDAYS[new Date(`${airDate}T00:00:00Z`).getUTCDay()]}` };
+    },
+  };
+}
+
+/** Scheduled releases (a title, or the next season of a show) whose date has not come yet, soonest first. */
+function upcomingRow(type: CatalogType): RowDef {
+  return {
+    id: formatRowId('upcoming', null, type),
+    title: 'Coming Soon',
+    kind: 'standard',
+    mode: 'keyset',
+    spec: {
+      includeUpcoming: true,
+      where: typed(type, sql`${nextReleaseAt()} is not null`),
+      keys: [
+        { expr: nextReleaseAt(), dir: 'asc', cast: 'timestamptz' },
+        { expr: titles.id, dir: 'asc', cast: 'uuid' },
+      ],
     },
   };
 }
@@ -333,6 +352,8 @@ export async function resolveRow(ctx: CatalogContext, rowId: string): Promise<Ro
       return trendingRow(type);
     case 'coming':
       return comingRow(ctx, type);
+    case 'upcoming':
+      return upcomingRow(type);
     case 'genre': {
       const genre = await ctx.db.query.genres.findFirst({ where: eq(genres.slug, param!) });
       if (!genre) throw errors.notFound('Row');
@@ -633,6 +654,7 @@ export const rowBuilders = {
   newEpisodesRow,
   trendingRow,
   comingRow,
+  upcomingRow,
   becauseRow,
   becauseSource,
 };

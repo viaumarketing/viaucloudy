@@ -42,7 +42,8 @@ export async function visibleTitleOr404(ctx: CatalogContext, id: string) {
     .select({ title: titles })
     .from(titles)
     .innerJoin(libraries, eq(libraries.id, titles.libraryId))
-    .where(and(eq(titles.id, id), ...titleVisibility(ctx.viewer)))
+    // "Coming soon" titles have a page too (with the release date, without Play).
+    .where(and(eq(titles.id, id), ...titleVisibility(ctx.viewer, { includeUpcoming: true })))
     .limit(1);
   if (!row) throw errors.notFound('Title');
   return row.title;
@@ -120,8 +121,20 @@ async function credits(ctx: CatalogContext, titleId: string): Promise<{ cast: Cr
   return { cast, crew };
 }
 
+/** The later of a season's and its show's release dates, when still in the future (ISO); else null. */
+export function pendingRelease(now: Date, ...dates: Array<Date | null | undefined>): string | null {
+  const future = dates.filter((d): d is Date => !!d && d.getTime() > now.getTime());
+  if (future.length === 0) return null;
+  return new Date(Math.max(...future.map((d) => d.getTime()))).toISOString();
+}
+
 /** Seasons that have episodes, in order with specials (season 0) last. */
-async function seasonSummaries(ctx: CatalogContext, titleId: string, seasonNumber?: number): Promise<SeasonSummary[]> {
+async function seasonSummaries(
+  ctx: CatalogContext,
+  title: { id: string; availableFrom?: Date | null },
+  seasonNumber?: number,
+): Promise<SeasonSummary[]> {
+  const titleId = title.id;
   const rows = await ctx.db
     .select({
       id: seasons.id,
@@ -129,6 +142,7 @@ async function seasonSummaries(ctx: CatalogContext, titleId: string, seasonNumbe
       name: seasons.name,
       airDate: seasons.airDate,
       poster: seasons.posterKey,
+      seasonAvailableFrom: seasons.availableFrom,
       episodeCount: sql<number>`count(${episodes.id})::int`,
     })
     .from(seasons)
@@ -136,7 +150,10 @@ async function seasonSummaries(ctx: CatalogContext, titleId: string, seasonNumbe
     .where(and(eq(seasons.titleId, titleId), seasonNumber === undefined ? undefined : eq(seasons.seasonNumber, seasonNumber)))
     .groupBy(seasons.id)
     .orderBy(sql`${seasons.seasonNumber} = 0`, asc(seasons.seasonNumber));
-  return rows;
+  return rows.map(({ seasonAvailableFrom, ...r }) => ({
+    ...r,
+    availableFrom: pendingRelease(ctx.now, seasonAvailableFrom, title.availableFrom),
+  }));
 }
 
 async function titleCollections(ctx: CatalogContext, titleId: string) {
@@ -154,7 +171,7 @@ export async function titleDetail(ctx: CatalogContext, id: string): Promise<Titl
   const [cards, people, seasonList, playTarget, facts, colls] = await Promise.all([
     loadCards(ctx, [t.id]),
     credits(ctx, t.id),
-    t.type === 'show' ? seasonSummaries(ctx, t.id) : Promise.resolve([]),
+    t.type === 'show' ? seasonSummaries(ctx, t) : Promise.resolve([]),
     playTargetFor(ctx, t),
     mediaFacts(ctx, t),
     titleCollections(ctx, t.id),
@@ -189,7 +206,7 @@ export async function titleDetail(ctx: CatalogContext, id: string): Promise<Titl
 export async function seasonEpisodes(ctx: CatalogContext, id: string, seasonNumber: number): Promise<SeasonEpisodes> {
   const t = await visibleTitleOr404(ctx, id);
   if (t.type !== 'show') throw errors.notFound('Season');
-  const [season] = await seasonSummaries(ctx, t.id, seasonNumber);
+  const [season] = await seasonSummaries(ctx, t, seasonNumber);
   if (!season) throw errors.notFound('Season');
   const rows = await ctx.db
     .select({
@@ -228,6 +245,7 @@ export async function seasonEpisodes(ctx: CatalogContext, id: string, seasonNumb
       runtimeMinutes: r.runtimeMinutes,
       still: r.still,
       available: r.available,
+      availableFrom: season.availableFrom ?? null,
       progress,
       positionMs: started ? r.positionMs : null,
       completed: r.completed ?? false,

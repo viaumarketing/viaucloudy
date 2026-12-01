@@ -42,6 +42,7 @@ export const ErrorCodes = {
   subscriptionRequired: 'subscription_required',
   streamLimitReached: 'stream_limit_reached',
   contentNotInPlan: 'content_not_in_plan',
+  comingSoon: 'coming_soon',
   maturityRestricted: 'maturity_restricted',
   billingNotConfigured: 'billing_not_configured',
   /** Stripe (or another payment provider) request failed; retry later. */

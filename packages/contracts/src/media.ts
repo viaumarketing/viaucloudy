@@ -24,6 +24,16 @@ export const TitleUserState = z.object({
 });
 export type TitleUserState = z.infer<typeof TitleUserState>;
 
+/**
+ * Released on a date set by the operator: the title itself (`seasonNumber` null — not playable before then), or the
+ * next season of a show that is already playable (`seasonNumber` of that season).
+ */
+export const ComingSoon = z.object({
+  availableFrom: IsoDateTime,
+  seasonNumber: z.number().int().nullable(),
+});
+export type ComingSoon = z.infer<typeof ComingSoon>;
+
 /** Compact title used in every row / grid. */
 export const TitleCard = z.object({
   id: z.string().uuid(),
@@ -40,6 +50,8 @@ export const TitleCard = z.object({
   badge: z.string().nullable(),
   addedAt: IsoDateTime,
   userState: TitleUserState.optional(),
+  /** Set while the title (or its next season) is "coming soon"; null / absent otherwise. */
+  comingSoon: ComingSoon.nullable().optional(),
 });
 export type TitleCard = z.infer<typeof TitleCard>;
 
@@ -66,6 +78,8 @@ export const SeasonSummary = z.object({
   episodeCount: z.number().int(),
   airDate: IsoDate.nullable(),
   poster: z.string().nullable(),
+  /** Future release date of the season (its episodes are not playable before it); null / absent when released. */
+  availableFrom: IsoDateTime.nullable().optional(),
 });
 export type SeasonSummary = z.infer<typeof SeasonSummary>;
 
@@ -79,7 +93,9 @@ export const Episode = z.object({
   airDate: IsoDate.nullable(),
   runtimeMinutes: z.number().int().nullable(),
   still: z.string().nullable(),
-  available: z.boolean(), // false when metadata exists but no playable file
+  available: z.boolean(), // false when metadata exists but no playable file, or before its release date
+  /** Future release date of the episode's season or show ("coming soon"); null / absent when released. */
+  availableFrom: IsoDateTime.nullable().optional(),
   progress: z.number().min(0).max(1).nullable(),
   positionMs: z.number().int().nullable(),
   completed: z.boolean(),

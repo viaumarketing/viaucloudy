@@ -86,12 +86,13 @@ function pickHomeGenres(ctx: CatalogContext, counts: Awaited<ReturnType<typeof v
  */
 export async function buildHome(ctx: CatalogContext, type: CatalogType): Promise<HomeResponse> {
   const b = rowBuilders;
-  const [billboard, continueRow, top10, myList, fresh, newEpisodes, because, trending, collectionRows, genreRows] = await Promise.all([
+  const [billboard, continueRow, top10, myList, fresh, upcoming, newEpisodes, because, trending, collectionRows, genreRows] = await Promise.all([
     billboardPick(ctx, type),
     rowIds(ctx, b.continueDef(ctx, type), undefined, ROW_LIMIT),
     rowIds(ctx, b.top10Def(type), undefined, TOP10_SIZE),
     rowIds(ctx, b.myListRow(ctx, type), undefined, ROW_LIMIT),
     rowIds(ctx, b.newReleasesRow(ctx, type), undefined, ROW_LIMIT),
+    rowIds(ctx, b.upcomingRow(type), undefined, ROW_LIMIT),
     type === 'movies' ? null : rowIds(ctx, b.newEpisodesRow(ctx, type), undefined, ROW_LIMIT),
     b.becauseSource(ctx, type).then((source) => (source ? rowIds(ctx, b.becauseRow(ctx, source, type), undefined, ROW_LIMIT) : null)),
     rowIds(ctx, b.trendingRow(type), undefined, ROW_LIMIT),
@@ -104,8 +105,8 @@ export async function buildHome(ctx: CatalogContext, type: CatalogType): Promise
   ]);
 
   const ordered: Array<RowIds | null> = ctx.viewer.isKids
-    ? [continueRow, myList, ...genreRows.kids, top10, fresh, newEpisodes, because, trending, ...collectionRows, ...genreRows.others]
-    : [continueRow, top10, myList, fresh, newEpisodes, because, trending, ...collectionRows, ...genreRows.others];
+    ? [continueRow, myList, ...genreRows.kids, top10, fresh, upcoming, newEpisodes, because, trending, ...collectionRows, ...genreRows.others]
+    : [continueRow, top10, myList, fresh, upcoming, newEpisodes, because, trending, ...collectionRows, ...genreRows.others];
 
   const { rows, cards } = await hydrateRows(ctx, ordered, billboard ? [billboard.id] : []);
   const card = billboard ? cards.get(billboard.id) : undefined;
@@ -128,6 +129,7 @@ export async function buildNewAndPopular(ctx: CatalogContext, serverName: string
   const fresh = { ...b.newReleasesRow(ctx, 'all'), title: `New on ${serverName}` };
   const pages = await Promise.all([
     rowIds(ctx, fresh, undefined, ROW_LIMIT),
+    rowIds(ctx, b.upcomingRow('all'), undefined, ROW_LIMIT),
     rowIds(ctx, b.comingRow(ctx, 'all'), undefined, ROW_LIMIT),
     rowIds(ctx, b.top10Def('movies'), undefined, TOP10_SIZE),
     rowIds(ctx, b.top10Def('shows'), undefined, TOP10_SIZE),

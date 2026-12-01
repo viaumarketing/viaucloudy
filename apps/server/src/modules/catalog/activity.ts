@@ -51,7 +51,8 @@ export async function myListPage(ctx: CatalogContext, cursor: string | undefined
 }
 
 async function assertVisible(ctx: CatalogContext, titleId: string): Promise<void> {
-  if (!(await isTitleVisible(ctx.db, titleId, ctx.viewer))) throw errors.notFound('Title');
+  // "Coming soon" titles can be added to My List and rated from their page.
+  if (!(await isTitleVisible(ctx.db, titleId, ctx.viewer, { includeUpcoming: true }))) throw errors.notFound('Title');
 }
 
 /** Idempotent: re-adding keeps the original position in the list. */

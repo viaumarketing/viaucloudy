@@ -1,7 +1,7 @@
 import { eq, sql, type AnyColumn, type SQL } from 'drizzle-orm';
 import type { CatalogType, Quality } from '@viaucloudy/contracts';
 import type { Db } from '../../db/client';
-import { episodes, mediaFiles, titles } from '../../db/schema';
+import { episodes, mediaFiles, seasons, titles } from '../../db/schema';
 import { mediaFilePlayable, type Viewer } from '../../services/visibility';
 
 /** Everything a catalog query needs to know about the caller. Built once per request. */
@@ -38,9 +38,18 @@ export function typeCondition(type: CatalogType): SQL | undefined {
 /** `episodes` or an alias of it (`alias(episodes, 'next_ep')`). */
 type EpisodeTable = { id: AnyColumn; seasonNumber: AnyColumn; episodeNumber: AnyColumn };
 
-/** The episode (of table/alias `ep`) has at least one playable media file (present and probed without error). */
+/**
+ * The episode (of table/alias `ep`) has at least one playable media file (present and probed without error), and
+ * neither its season nor its show has a release date in the future ("coming soon").
+ */
 export const episodeAvailable = (ep: EpisodeTable = episodes): SQL =>
-  sql`exists (select 1 from ${mediaFiles} where ${mediaFiles.episodeId} = ${ep.id} and ${mediaFilePlayable()})`;
+  sql`(exists (select 1 from ${mediaFiles} where ${mediaFiles.episodeId} = ${ep.id} and ${mediaFilePlayable()})
+    and not exists (
+      select 1 from ${episodes} as rel_ep
+      join ${seasons} as rel_season on rel_season.id = rel_ep.season_id
+      join ${titles} as rel_title on rel_title.id = rel_ep.title_id
+      where rel_ep.id = ${ep.id} and (rel_season.available_from > now() or rel_title.available_from > now())
+    ))`;
 
 /**
  * `next` comes after episode (`season`, `episode`) in viewing order. Regular seasons advance into later

@@ -13,6 +13,8 @@ export interface ListingSpec {
   where: Array<SQL | undefined>;
   /** Total order; the last key must be unique (normally the title id). */
   keys: OrderKey[];
+  /** Include "coming soon" titles (scheduled releases): My List and the Coming Soon row only. */
+  includeUpcoming?: boolean;
 }
 
 export interface ListingPage {
@@ -41,7 +43,7 @@ export async function listTitleIds(
     .select({ id: titles.id, k: keyArray(spec.keys) })
     .from(titles)
     .innerJoin(libraries, eq(libraries.id, titles.libraryId))
-    .where(and(...titleVisibility(ctx.viewer), ...spec.where, opts.after ? keysetAfter(spec.keys, opts.after) : undefined))
+    .where(and(...titleVisibility(ctx.viewer, { includeUpcoming: spec.includeUpcoming }), ...spec.where, opts.after ? keysetAfter(spec.keys, opts.after) : undefined))
     .orderBy(...orderByKeys(spec.keys))
     .limit(opts.limit + 1);
   const page = rows.slice(0, opts.limit);
