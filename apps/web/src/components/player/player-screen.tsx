@@ -373,6 +373,14 @@ export function PlayerScreen({ titleId }: { titleId: string }) {
     if (state.switchError) toast.error('Couldn’t switch', state.switchError.message);
   }, [state.switchError, toast]);
 
+  useEffect(() => {
+    if (state.autoQuality)
+      toast.info(
+        `Lowered to ${state.autoQuality.to} to stop buffering`,
+        'Your connection couldn’t keep up. Pick another quality in the player at any time.',
+      );
+  }, [state.autoQuality, toast]);
+
   // ---- labels & navigation ---------------------------------------------------------------------------------
 
   const titleName = info?.title.title ?? detail?.title ?? '';

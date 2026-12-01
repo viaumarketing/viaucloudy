@@ -252,6 +252,7 @@ General problems: [Troubleshooting](../README.md#7-troubleshooting). UGREEN spec
 | Library stays empty, the server log shows `permission denied` or `EACCES` for `/media/...` | The PUID user cannot read the media folder: in UGOS, give that user **Read only** (or more) on the media shared folder. |
 | `... is not writable by 1000:10` | Give that user **Read/Write** on the `docker` shared folder, then `sudo docker compose up -d`. |
 | No `/dev/dri` folder | Hardware transcoding is not available (this should not happen on a DXP2800). Check `ls -ln /dev/dri` after a reboot; ViauCloudy still works, converting on the processor. |
+| Playback buffers, and **Admin → Now playing** shows **Direct play** | The original file is bigger than the TV's connection can carry (4K files often need 40 to 80 Mbit/s). Connect the TV with a network cable, or pick 1080p in the player's quality menu: the NAS then sends a smaller converted stream (easy with Quick Sync, [step 6](#6-hardware-transcoding-intel-quick-sync)). The apps also lower the quality by themselves when playback keeps stalling. The NAS's SSD cache does not help here: one disk is already fast enough for several movies. |
 | Changes to `.env` have no effect | Containers only read `.env` when they are created: run `sudo docker compose up -d` in the ViauCloudy folder. Restarting in the Docker app is not enough. |
 | Logs | **Docker → Container → viaucloudy-server-1 → Log**, or `cd /volume1/docker/viaucloudy && sudo docker compose logs -f server`. |
 

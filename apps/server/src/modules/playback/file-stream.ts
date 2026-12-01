@@ -6,6 +6,12 @@ import { AppError, errors } from '../../lib/errors';
 
 /** Direct play of original files with HTTP Range support (RFC 9110 §14). */
 
+/**
+ * Disk reads of 1 MiB instead of Node's 64 KiB default: far fewer reads per second for high-bitrate files, which
+ * keeps spinning NAS disks streaming sequentially when several people watch at once.
+ */
+const READ_CHUNK_BYTES = 1024 * 1024;
+
 export type ParsedRange = { start: number; end: number } | 'unsatisfiable' | null;
 
 /**
@@ -80,9 +86,9 @@ export async function sendFileWithRanges(request: FastifyRequest, reply: Fastify
     reply.header('content-range', `bytes ${range.start}-${range.end}/${size}`);
     reply.header('content-length', String(range.end - range.start + 1));
     if (request.method === 'HEAD') return reply.send();
-    return reply.send(createReadStream(file, { start: range.start, end: range.end }));
+    return reply.send(createReadStream(file, { start: range.start, end: range.end, highWaterMark: READ_CHUNK_BYTES }));
   }
   reply.header('content-length', String(size));
   if (request.method === 'HEAD') return reply.send();
-  return reply.send(createReadStream(file));
+  return reply.send(createReadStream(file, { highWaterMark: READ_CHUNK_BYTES }));
 }

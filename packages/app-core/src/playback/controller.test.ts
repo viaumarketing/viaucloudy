@@ -647,6 +647,105 @@ describe('tracks & quality', () => {
   });
 });
 
+describe('automatic quality step-down', () => {
+  const directPlay4k = () =>
+    makePlaybackInfo({
+      method: 'direct_play',
+      streamType: 'file',
+      streamUrl: `/api/v1/stream/${IDS.session1}/file?token=a`,
+      mimeType: 'video/x-matroska',
+      quality: '2160p',
+    });
+  const transcode1080 = () =>
+    makePlaybackInfo({
+      streamUrl: `/api/v1/stream/${IDS.session1}/master.m3u8?token=b&v=1`,
+      quality: '1080p',
+    });
+  const server4k = () =>
+    playbackServer().on('POST', '/playback/start', directPlay4k()).on('POST', '/playback/:id/switch', transcode1080());
+  const switches = (server: FakeServer) => server.calls.filter((c) => c.path.endsWith('/switch'));
+
+  async function stall(adapter: FakeAdapter, ms: number) {
+    adapter.buffering = true;
+    adapter.emit({ type: 'buffering', buffering: true });
+    await vi.advanceTimersByTimeAsync(ms);
+    adapter.buffering = false;
+    adapter.emit({ type: 'buffering', buffering: false });
+    await flush();
+  }
+
+  it('lowers the quality one step after repeated stalls and reloads the smaller stream', async () => {
+    const { controller, adapter, server } = await playing(server4k());
+    await vi.advanceTimersByTimeAsync(10_000);
+    await stall(adapter, 2_000);
+    await vi.advanceTimersByTimeAsync(20_000);
+    await stall(adapter, 2_000);
+    expect(switches(server)).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(20_000);
+    await stall(adapter, 2_000);
+    expect(switches(server)).toHaveLength(1);
+    expect(switches(server)[0]!.body).toMatchObject({ maxQuality: '1080p' });
+    expect(adapter.loads.at(-1)?.url).toContain('master.m3u8?token=b');
+    expect(controller.getSnapshot()).toMatchObject({
+      autoQuality: { from: '2160p', to: '1080p' },
+      request: { maxQuality: '1080p' },
+    });
+  });
+
+  it('lowers the quality during one long stall', async () => {
+    const { controller, adapter, server } = await playing(server4k());
+    await vi.advanceTimersByTimeAsync(10_000);
+    adapter.buffering = true;
+    adapter.emit({ type: 'buffering', buffering: true });
+    await vi.advanceTimersByTimeAsync(7_000);
+    expect(switches(server)).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(switches(server)).toHaveLength(1);
+    expect(controller.getSnapshot().autoQuality).toEqual({ from: '2160p', to: '1080p' });
+  });
+
+  it('does not count buffering right after starting or seeking', async () => {
+    const { controller, adapter, server } = await playing(server4k());
+    await stall(adapter, 1_000);
+    for (let i = 0; i < 4; i++) {
+      await vi.advanceTimersByTimeAsync(10_000);
+      controller.seekTo(60_000 * (i + 1));
+      await stall(adapter, 1_000);
+    }
+    expect(switches(server)).toHaveLength(0);
+    expect(controller.getSnapshot().autoQuality).toBeNull();
+  });
+
+  it('keeps a quality the viewer picked, and does nothing when turned off or already at the lowest', async () => {
+    const picked = await playing(server4k());
+    await picked.controller.selectQuality('2160p');
+    await vi.advanceTimersByTimeAsync(10_000);
+    for (let i = 0; i < 4; i++) await stall(picked.adapter, 9_000);
+    expect(switches(picked.server)).toHaveLength(1); // only the viewer's own choice
+
+    const off = await playing(server4k(), { autoQuality: false });
+    await vi.advanceTimersByTimeAsync(10_000);
+    for (let i = 0; i < 4; i++) await stall(off.adapter, 9_000);
+    expect(switches(off.server)).toHaveLength(0);
+
+    const lowest = await playing(playbackServer().on('POST', '/playback/start', makePlaybackInfo({ quality: '480p' })));
+    await vi.advanceTimersByTimeAsync(10_000);
+    for (let i = 0; i < 4; i++) await stall(lowest.adapter, 9_000);
+    expect(switches(lowest.server)).toHaveLength(0);
+  });
+
+  it('waits for the new stream before stepping down again', async () => {
+    const server = server4k();
+    const { adapter } = await playing(server);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await stall(adapter, 9_000);
+    expect(switches(server)).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(5_000);
+    await stall(adapter, 9_000);
+    expect(switches(server)).toHaveLength(1);
+  });
+});
+
 describe('while a stream loads', () => {
   /** An adapter whose `load()` settles when the test says so, emitting what a real element does meanwhile. */
   class SlowAdapter extends FakeAdapter {

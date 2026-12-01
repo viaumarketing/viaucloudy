@@ -1,6 +1,7 @@
 import type { ApiClient } from '@viaucloudy/api-client';
 import {
   MAX_MEDIA_MS,
+  QUALITY_ORDER,
   PLAYBACK_HEARTBEAT_INTERVAL_MS,
   type ClientCapabilitiesInput,
   type NextEpisode,
@@ -72,6 +73,11 @@ export interface PlaybackSnapshot {
   /** Why the last track / quality switch failed (playback continued on the previous stream); null after success. */
   switchError: PlaybackError | null;
   error: PlaybackError | null;
+  /**
+   * Set when playback kept stalling and the quality was lowered automatically (show a short notice, e.g.
+   * "Lowered to 1080p to stop buffering"); null otherwise.
+   */
+  autoQuality: { from: Quality; to: Quality } | null;
 }
 
 export interface EndedSession {
@@ -112,7 +118,26 @@ export interface PlaybackControllerOptions {
   onSessionEnd?: (ended: EndedSession) => void;
   /** The server or the player ended playback with an error. */
   onError?: (error: PlaybackError) => void;
+  /**
+   * Lower the quality one step when playback keeps stalling (default true): the next lower quality usually means
+   * a smaller, converted stream instead of the original file, which a slow or busy network can keep up with.
+   * Never after the viewer picked a quality themselves.
+   */
+  autoQuality?: boolean;
+  /** Clock for stall detection (tests). Default `Date.now`. */
+  now?: () => number;
 }
+
+/** Stalls within this window count towards an automatic quality step-down. */
+export const STALL_WINDOW_MS = 120_000;
+/** This many stalls within `STALL_WINDOW_MS` lower the quality. */
+export const STALLS_BEFORE_STEP_DOWN = 3;
+/** A single stall this long lowers the quality right away. */
+export const LONG_STALL_MS = 8_000;
+/** Buffering this soon after a load or seek is expected (filling the buffer), not a stall. */
+export const STALL_GRACE_MS = 4_000;
+/** Minimum time between two automatic step-downs (the new stream needs a moment to fill its buffer). */
+export const AUTO_STEP_COOLDOWN_MS = 30_000;
 
 export const DEFAULT_AUTOPLAY_COUNTDOWN_MS = 10_000;
 export const DEFAULT_CREDITS_FALLBACK_MS = 20_000;
@@ -134,6 +159,7 @@ const IDLE: PlaybackSnapshot = Object.freeze({
   switching: false,
   switchError: null,
   error: null,
+  autoQuality: null,
 }) as PlaybackSnapshot;
 
 const ACTIVE: ReadonlySet<PlaybackStatus> = new Set([
@@ -198,6 +224,17 @@ export class PlaybackController extends ExternalStore<PlaybackSnapshot> {
   private localSubtitle: SubtitleSelection | null | undefined = undefined;
   /** Bumped by every client-side subtitle choice (a switch response must not undo one made meanwhile). */
   private localSubtitleSeq = 0;
+  /** Start times of recent stalls (buffering while playing), for the automatic quality step-down. */
+  private stalls: number[] = [];
+  private stallStartedAt: number | null = null;
+  private longStallTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Last load or seek: buffering right after one is expected and not counted. */
+  private settleFrom = 0;
+  private lastAutoStepAt = -Infinity;
+  /** The viewer picked a quality: never change it automatically. */
+  private qualityPinned = false;
+  /** The quality the last automatic step-down chose (carried to the next episode without pinning it). */
+  private autoChosen: Quality | null = null;
 
   constructor(options: PlaybackControllerOptions) {
     super(IDLE);
@@ -309,6 +346,8 @@ export class PlaybackController extends ExternalStore<PlaybackSnapshot> {
   seekTo(positionMs: number): void {
     const { durationMs } = this.getSnapshot();
     const target = clampPositionMs(durationMs > 0 ? Math.min(positionMs, durationMs) : positionMs);
+    this.settleFrom = this.now();
+    this.endStall(false);
     this.adapter?.seekTo(target);
     this.applyPosition(target);
   }
@@ -445,6 +484,8 @@ export class PlaybackController extends ExternalStore<PlaybackSnapshot> {
   }
 
   selectQuality(maxQuality: Quality): Promise<boolean> {
+    this.qualityPinned = true;
+    this.update({ autoQuality: null });
     return this.switchTracks({ maxQuality });
   }
 
@@ -518,6 +559,8 @@ export class PlaybackController extends ExternalStore<PlaybackSnapshot> {
     const previous = this.endSession(finalPositionMs);
     if (this.loadedInto && this.adapter) pauseQuietly(this.adapter);
     this.resetSessionFlags();
+    // A quality the viewer asked for is kept; one the step-down chose may be lowered further.
+    this.qualityPinned = request.maxQuality !== undefined && request.maxQuality !== this.autoChosen;
     this.update({
       ...IDLE,
       status: 'starting',
@@ -604,6 +647,8 @@ export class PlaybackController extends ExternalStore<PlaybackSnapshot> {
     }
     if (seq !== this.loadSeq) return;
     this.loading = false;
+    this.settleFrom = this.now();
+    this.endStall(false);
     if (generation !== this.generation || this.adapter !== adapter) return;
     this.applySubtitle(adapter);
     if (play) await this.playAdapter(adapter, generation);
@@ -655,9 +700,13 @@ export class PlaybackController extends ExternalStore<PlaybackSnapshot> {
         this.setPlayerStatus('paused');
         void this.sendHeartbeat();
         break;
-      case 'buffering':
+      case 'buffering': {
+        const wasPlaying = this.getSnapshot().status === 'playing';
         this.setPlayerStatus(event.buffering ? 'buffering' : this.adapter?.isPaused() ? 'paused' : 'playing');
+        if (event.buffering && wasPlaying) this.beginStall();
+        else if (!event.buffering) this.endStall(true);
         break;
+      }
       case 'durationchange':
         if (event.durationMs > 0 && Number.isFinite(event.durationMs)) {
           this.update({ durationMs: Math.round(event.durationMs) });
@@ -917,7 +966,58 @@ export class PlaybackController extends ExternalStore<PlaybackSnapshot> {
     this.loading = false;
   }
 
+  // ---- automatic quality step-down ---------------------------------------------------------------------------
+
+  private now(): number {
+    return (this.options.now ?? Date.now)();
+  }
+
+  /** Buffering started while playing. Ignored right after a load or seek (the buffer is being filled). */
+  private beginStall(): void {
+    if (this.stallStartedAt !== null || this.now() - this.settleFrom < STALL_GRACE_MS) return;
+    this.stallStartedAt = this.now();
+    this.longStallTimer = setTimeout(() => {
+      this.longStallTimer = null;
+      void this.maybeStepDown(true);
+    }, LONG_STALL_MS);
+  }
+
+  /** Buffering ended (`count`: it was a real stall that may add up to a step-down). */
+  private endStall(count: boolean): void {
+    if (this.longStallTimer) clearTimeout(this.longStallTimer);
+    this.longStallTimer = null;
+    const started = this.stallStartedAt;
+    this.stallStartedAt = null;
+    if (!count || started === null) return;
+    const now = this.now();
+    this.stalls = [...this.stalls.filter((t) => now - t < STALL_WINDOW_MS), started];
+    if (this.stalls.length >= STALLS_BEFORE_STEP_DOWN) void this.maybeStepDown(false);
+  }
+
+  /** Lowers the quality one step (once per cooldown) unless the viewer chose one or there is none lower. */
+  private async maybeStepDown(longStall: boolean): Promise<void> {
+    if (this.options.autoQuality === false || this.qualityPinned || this.pendingSwitches > 0) return;
+    const { info, status } = this.getSnapshot();
+    if (!info || !this.sessionId || !this.adapter || (status !== 'playing' && status !== 'buffering')) return;
+    if (longStall && status !== 'buffering') return;
+    const now = this.now();
+    if (now - this.lastAutoStepAt < AUTO_STEP_COOLDOWN_MS) return;
+    const index = QUALITY_ORDER.indexOf(info.quality);
+    if (index <= 0) return;
+    const to = QUALITY_ORDER[index - 1]!;
+    this.lastAutoStepAt = now;
+    this.stalls = [];
+    const from = info.quality;
+    if (await this.switchTracks({ maxQuality: to })) {
+      this.autoChosen = to;
+      this.update({ autoQuality: { from, to } });
+    }
+  }
+
   private resetSessionFlags(): void {
+    this.endStall(false);
+    this.stalls = [];
+    this.lastAutoStepAt = -Infinity;
     this.prefetchedNext = false;
     this.upNextDismissed = false;
     this.localSubtitle = undefined;

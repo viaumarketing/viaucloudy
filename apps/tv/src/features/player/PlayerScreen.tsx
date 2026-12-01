@@ -102,6 +102,10 @@ function Player({
     onEpisodeChange: (episode) => router.setParams({ episode: episode.episodeId, t: undefined }),
   });
 
+  useEffect(() => {
+    if (state.autoQuality) toast.show(`Lowered to ${state.autoQuality.to} to stop buffering.`);
+  }, [state.autoQuality, toast]);
+
   // The profile lost its selection on the server (a PIN was set on it elsewhere): back to "Who's watching?".
   const sessionStore = useSessionStore();
   useEffect(() => {

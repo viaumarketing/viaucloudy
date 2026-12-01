@@ -60,6 +60,12 @@ both apps identical; align native modules with the installed Expo's `bundledNati
   from another device, which clears an 18+ profile's selection on every other device (`bindProfileRequired` and
   `leaveProfileOnProfileRequired` from app-core, for the catalog and the player). A device on a kids or teen profile
   is signed out instead and shows the sign-in screen.
+- **Automatic quality step-down** (`PlaybackController`, every app): when playback keeps stalling — 3 stalls
+  within 2 minutes, or one longer than 8 seconds — the controller switches to the next lower quality
+  (`maxQuality`), which turns a direct-played original into a smaller converted stream the network can keep up
+  with. Buffering within 4 s of a load or seek does not count, it waits 30 s before stepping down again, and it
+  never overrides a quality the viewer picked. The web, TV and phone players show "Lowered to 1080p to stop
+  buffering"; `autoQuality: false` turns it off.
 - **Rate limits** (429 `rate_limited`): sign-in and PIN screens show the server's message — which limit, e.g. the
   daily PIN cap and how to reset the PIN — with the wait from `Retry-After` ("Try again in 12 minutes";
   `withRetryAfterDetails` + `rateLimitMessage` from app-core). The Samsung / LG apps run cross-origin: the server

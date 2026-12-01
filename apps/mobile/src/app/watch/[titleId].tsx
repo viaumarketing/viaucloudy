@@ -257,6 +257,12 @@ export default function WatchScreen() {
         <SkipButton label="Next episode" bottom={overlayBottom} onPress={() => controller.skipCredits()} />
       ) : null}
 
+      {state.autoQuality && !state.switchError && controlsVisible ? (
+        <View style={styles.toast} accessibilityLiveRegion="polite">
+          <Text variant="caption">{`Lowered to ${state.autoQuality.to} to stop buffering.`}</Text>
+        </View>
+      ) : null}
+
       {state.switchError && controlsVisible ? (
         <View style={styles.toast} accessibilityLiveRegion="polite">
           <Text variant="caption">That change couldn’t be applied. Playback continues as before.</Text>
