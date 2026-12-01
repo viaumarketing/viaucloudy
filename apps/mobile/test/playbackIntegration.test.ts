@@ -110,7 +110,7 @@ describe('PlaybackController + expo-video adapter', () => {
     player.tick(20);
     expect(controller.getSnapshot().positionMs).toBe(20_000);
 
-    player.pause();
+    controller.pause();
     await flush();
     expect(
       calls.some((c) => c.method === 'progress' && (c.body as { state: string }).state === 'paused'),

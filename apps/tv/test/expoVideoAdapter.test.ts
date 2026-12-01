@@ -115,7 +115,7 @@ describe('createExpoVideoAdapter', () => {
     player.emit('timeUpdate', { currentTime: 12.3456, currentLiveTimestamp: null, currentOffsetFromLive: null, bufferedPosition: 0 });
     player.setStatus('loading');
     player.ready(90);
-    player.pause();
+    adapter.pause();
     adapter.seekTo(30_000);
     player.emit('playToEnd', {});
 
@@ -238,6 +238,74 @@ describe('PlaybackController driving the expo-video adapter (Android TV profile)
     const api = { playback: calls, absolute: (path: string) => `https://tv.test${path}` } as unknown as ApiClient;
     return { api, calls };
   }
+
+  /** What ExoPlayer does when it runs out of data: "not playing" first, then "loading", then back. */
+  async function exoStall(player: FakeVideoPlayer, ms: number) {
+    player.playing = false;
+    player.emit('playingChange', { isPlaying: false });
+    await vi.advanceTimersByTimeAsync(50);
+    player.setStatus('loading');
+    await vi.advanceTimersByTimeAsync(ms);
+    player.setStatus('readyToPlay');
+    player.playing = true;
+    player.emit('playingChange', { isPlaying: true });
+    await vi.advanceTimersByTimeAsync(0);
+  }
+
+  async function startedDirectPlay4k() {
+    const { api, calls } = fakeApi();
+    const direct: PlaybackInfo = {
+      ...info,
+      method: 'direct_play',
+      streamType: 'file',
+      streamUrl: '/api/v1/stream/00000000-0000-4000-8000-000000000001/file?token=t1',
+      mimeType: 'video/x-matroska',
+      quality: '2160p',
+    };
+    calls.start.mockImplementation(async () => direct);
+    calls.switch.mockImplementation(async () => ({ ...info, streamUrl: `${info.streamUrl}&v=1`, quality: '1080p' as const }));
+    const player = new FakeVideoPlayer();
+    const controller = new PlaybackController({ api, capabilities: buildCapabilities('android_tv') });
+    controller.attach(createExpoVideoAdapter(player));
+    const started = controller.start({ titleId: info.title.id });
+    await vi.advanceTimersByTimeAsync(0);
+    player.ready(120);
+    await started;
+    await vi.advanceTimersByTimeAsync(10_000);
+    return { player, controller, calls };
+  }
+
+  it('treats ExoPlayer stalls as buffering (not pauses) and lowers a direct-played 4K film to 1080p', async () => {
+    const { player, controller, calls } = await startedDirectPlay4k();
+    calls.progress.mockClear();
+    await exoStall(player, 2_000);
+    expect(calls.progress).not.toHaveBeenCalledWith(info.sessionId, expect.objectContaining({ state: 'paused' }));
+    expect(controller.getSnapshot().status).toBe('playing');
+    await vi.advanceTimersByTimeAsync(20_000);
+    await exoStall(player, 2_000);
+    await vi.advanceTimersByTimeAsync(20_000);
+    await exoStall(player, 2_000);
+    expect(calls.switch).toHaveBeenCalledWith(info.sessionId, expect.objectContaining({ maxQuality: '1080p' }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(player.sources.at(-1)).toMatchObject({ contentType: 'hls' }); // the converted 1080p stream
+    player.ready(120);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(controller.getSnapshot().autoQuality).toEqual({ from: '2160p', to: '1080p' });
+  });
+
+  it('a pause made by the TV itself (remote key, player stays ready) is still a pause', async () => {
+    const { player, controller, calls } = await startedDirectPlay4k();
+    player.playing = false;
+    player.emit('playingChange', { isPlaying: false });
+    await vi.advanceTimersByTimeAsync(400);
+    expect(controller.getSnapshot().status).toBe('paused');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(calls.switch).not.toHaveBeenCalled();
+    controller.play();
+    expect(player.playing).toBe(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(controller.getSnapshot().status).toBe('playing');
+  });
 
   it('starts with the TV capabilities, loads the absolute stream URL, plays and sends heartbeats', async () => {
     const { api, calls } = fakeApi();

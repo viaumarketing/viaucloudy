@@ -96,15 +96,55 @@ export function createExpoVideoAdapter(
     }
   };
 
+  /**
+   * Whether the viewer wants the video to play (play() until pause() / the end). ExoPlayer and AVPlayer report
+   * "not playing" while they wait for data, often before the status turns to "loading": that is a stall, not a
+   * pause. A pause made by the player itself (the remote's play/pause key handled by the system media session)
+   * leaves the status "readyToPlay", so a "not playing" is only taken as a pause when the player is not loading.
+   */
+  let wantsToPlay = false;
+  /** Last buffering state reported, so a resume after a stall ends it exactly once. */
+  let reportedBuffering = false;
+  const setBuffering = (buffering: boolean) => {
+    if (buffering === reportedBuffering) return;
+    reportedBuffering = buffering;
+    emit({ type: 'buffering', buffering });
+  };
+  let stallCheck: ReturnType<typeof setTimeout> | null = null;
+  const clearStallCheck = () => {
+    if (stallCheck) clearTimeout(stallCheck);
+    stallCheck = null;
+  };
+  const notPlaying = () => {
+    clearStallCheck();
+    if (!wantsToPlay) return emit({ type: 'paused' });
+    if (player.status === 'loading') return setBuffering(true);
+    // The status may follow a moment later: decide once it has.
+    stallCheck = setTimeout(() => {
+      stallCheck = null;
+      if (player.playing || !wantsToPlay) return;
+      if (player.status === 'loading') setBuffering(true);
+      else {
+        wantsToPlay = false;
+        emit({ type: 'paused' });
+      }
+    }, 300);
+  };
+
   const bind = () => {
     subscriptions = [
-      player.addListener('playingChange', ({ isPlaying }) =>
-        emit({ type: isPlaying ? 'playing' : 'paused' }),
-      ),
+      player.addListener('playingChange', ({ isPlaying }) => {
+        if (!isPlaying) return notPlaying();
+        clearStallCheck();
+        wantsToPlay = true;
+        setBuffering(false);
+        emit({ type: 'playing' });
+      }),
       player.addListener('statusChange', ({ status, error }) => {
-        if (status === 'loading') emit({ type: 'buffering', buffering: true });
+        if (status === 'loading') setBuffering(true);
         else if (status === 'readyToPlay') {
-          emit({ type: 'buffering', buffering: false });
+          // Still waiting to resume after a stall: "playing" ends the buffering.
+          if (player.playing || !wantsToPlay) setBuffering(false);
           reportDuration();
         } else if (status === 'error') emit({ type: 'error', error: playerErrorFrom(error?.message) });
       }),
@@ -117,7 +157,11 @@ export function createExpoVideoAdapter(
           emit({ type: 'durationchange', durationMs: lastDurationMs });
         }
       }),
-      player.addListener('playToEnd', () => emit({ type: 'ended' })),
+      player.addListener('playToEnd', () => {
+        clearStallCheck();
+        wantsToPlay = false;
+        emit({ type: 'ended' });
+      }),
     ];
   };
 
@@ -173,8 +217,15 @@ export function createExpoVideoAdapter(
           .catch((error: unknown) => finish(error instanceof Error ? error : playerErrorFrom(String(error))));
       });
     },
-    play: () => player.play(),
-    pause: () => player.pause(),
+    play: () => {
+      wantsToPlay = true;
+      player.play();
+    },
+    pause: () => {
+      clearStallCheck();
+      wantsToPlay = false;
+      player.pause();
+    },
     seekTo(ms) {
       const target = Math.max(0, ms);
       player.currentTime = target / 1000;
@@ -183,8 +234,8 @@ export function createExpoVideoAdapter(
     },
     getPositionMs: positionMs,
     getDurationMs: durationMs,
-    isPaused: () => !player.playing,
-    isBuffering: () => player.status === 'loading',
+    isPaused: () => !wantsToPlay && !player.playing,
+    isBuffering: () => player.status === 'loading' || (wantsToPlay && !player.playing),
     subscribe(listener) {
       if (listeners.size === 0) bind();
       listeners.add(listener);
@@ -206,6 +257,8 @@ export function createExpoVideoAdapter(
     },
     unload() {
       cancelPending();
+      clearStallCheck();
+      wantsToPlay = false;
       setSubtitle(null);
       player.pause();
       void player.replaceAsync(null).catch(() => undefined);

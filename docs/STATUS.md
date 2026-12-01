@@ -33,7 +33,7 @@ On this page: [Summary](#summary) · [Checks that ran](#checks-that-ran) ·
 |---|---|---|
 | Type checks of all 9 workspace packages | pass | `pnpm -r --if-present typecheck` |
 | Server tests (Vitest, real PostgreSQL 16 and real ffmpeg 6.1) | 1,023 tests in 71 files pass | `pnpm --filter @viaucloudy/server test` |
-| Web, app and shared-package tests | 1,269 tests in 80 files pass (web 531, app-core 334, design tokens 113, TV 92, Samsung / LG 90, phone and tablet 70, API client 39) | `pnpm -r --if-present --filter '!@viaucloudy/server' test` |
+| Web, app and shared-package tests | 1,272 tests in 80 files pass (web 531, app-core 334, design tokens 113, TV 94, Samsung / LG 90, phone and tablet 71, API client 39) | `pnpm -r --if-present --filter '!@viaucloudy/server' test` |
 | Production builds | `next build` of the website, `expo export` (Android and iOS) of both Expo apps, `vite build` and the `.wgt` / `.ipk` packages of the Samsung / LG app, the server bundle | [CI.md](CI.md#ci), [APPS.md](APPS.md) |
 | Demo stack end to end | `scripts/dev-stack.sh check`: health, home rows, artwork, direct play and a 480p transcode, Kids filtering, PIN lock, a lapsed account | [DEMO.md](DEMO.md) |
 | Browser runs | Playwright (Chromium) against demo stacks: storefront, account pages, watch app, player and admin at desktop and phone widths; the phone app's web preview at phone and tablet sizes; both TV apps' previews at 1920 × 1080 driven only by the keyboard; the packaged webOS app from `file://` | [APPS.md](APPS.md) lists the TV runs |

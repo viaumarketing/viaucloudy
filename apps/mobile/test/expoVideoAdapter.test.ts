@@ -76,7 +76,7 @@ describe('createExpoVideoAdapter', () => {
     player.duration = 120;
     player.setStatus('readyToPlay');
     player.tick(12.345);
-    player.pause();
+    adapter.pause();
     player.emit('playToEnd');
     player.setStatus('error', 'Network lost');
     expect(events).toEqual([
@@ -89,6 +89,38 @@ describe('createExpoVideoAdapter', () => {
       { type: 'ended' },
       { type: 'error', error: expect.objectContaining({ message: 'Network lost' }) },
     ]);
+  });
+
+  it('reports a stall (not playing, then loading) as buffering and a pause by the system as a pause', () => {
+    vi.useFakeTimers();
+    const adapter = createExpoVideoAdapter(player);
+    const events: PlayerEvent[] = [];
+    adapter.subscribe((event) => events.push(event));
+    adapter.play();
+    player.setStatus('readyToPlay');
+    player.playing = false;
+    player.emit('playingChange', { isPlaying: false });
+    vi.advanceTimersByTime(50);
+    player.setStatus('loading');
+    vi.advanceTimersByTime(1_000);
+    player.setStatus('readyToPlay');
+    player.playing = true;
+    player.emit('playingChange', { isPlaying: true });
+    expect(events.filter((e) => e.type !== 'durationchange')).toEqual([
+      { type: 'playing' },
+      { type: 'buffering', buffering: true },
+      { type: 'buffering', buffering: false },
+      { type: 'playing' },
+    ]);
+    expect(adapter.isPaused()).toBe(false);
+
+    events.length = 0;
+    player.playing = false;
+    player.emit('playingChange', { isPlaying: false }); // e.g. a headset button, the player stays ready
+    vi.advanceTimersByTime(400);
+    expect(events).toEqual([{ type: 'paused' }]);
+    expect(adapter.isPaused()).toBe(true);
+    vi.useRealTimers();
   });
 
   it('reports seeks right away (expo-video has no "seeked" event)', () => {
