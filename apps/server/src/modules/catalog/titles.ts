@@ -224,6 +224,7 @@ export async function seasonEpisodes(ctx: CatalogContext, id: string, seasonNumb
       positionMs: watchProgress.positionMs,
       durationMs: progressDurationMs(watchProgress, sql`coalesce(${episodes.runtimeMinutes}, ${t.runtimeMinutes})`),
       completed: watchProgress.completed,
+      watchedAt: watchProgress.watchedAt,
     })
     .from(episodes)
     .leftJoin(
@@ -250,6 +251,7 @@ export async function seasonEpisodes(ctx: CatalogContext, id: string, seasonNumb
       progress,
       positionMs: started ? r.positionMs : null,
       completed: r.completed ?? false,
+      watched: (r.completed ?? false) || r.watchedAt !== null,
     };
   });
   return { season, episodes: list };

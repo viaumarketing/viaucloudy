@@ -1,4 +1,4 @@
-import { formatRuntime, useSeason } from '@viaucloudy/app-core';
+import { formatRuntime, isEpisodeWatched, useSeason } from '@viaucloudy/app-core';
 import type { Episode, SeasonSummary } from '@viaucloudy/contracts';
 import { router } from 'expo-router';
 import { ChevronDown, CircleCheck, Play } from 'lucide-react-native';
@@ -149,7 +149,7 @@ function EpisodeRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Episode ${episode.episodeNumber}: ${episode.name}${runtime ? `, ${runtime}` : ''}${episode.completed ? ', watched' : inProgress ? ', in progress' : ''}${comingSoon ? `, ${status}` : ''}`}
+      accessibilityLabel={`Episode ${episode.episodeNumber}: ${episode.name}${runtime ? `, ${runtime}` : ''}${isEpisodeWatched(episode) ? ', watched' : inProgress ? ', in progress' : ''}${comingSoon ? `, ${status}` : ''}`}
       accessibilityState={{ disabled: !playable }}
       accessibilityHint={playable ? 'Plays the episode' : undefined}
       disabled={!playable}
@@ -189,9 +189,9 @@ function EpisodeRow({
               <Badge label={status} tone="highlight" />
             ) : (
               <>
-                {episode.completed ? <CircleCheck size={14} color={colors.success} /> : null}
+                {isEpisodeWatched(episode) ? <CircleCheck size={14} color={colors.success} /> : null}
                 <Text variant="caption" tone="muted">
-                  {episode.completed ? `Watched${status ? ` · ${status}` : ''}` : status}
+                  {isEpisodeWatched(episode) ? `Watched${status ? ` · ${status}` : ''}` : status}
                 </Text>
               </>
             )}

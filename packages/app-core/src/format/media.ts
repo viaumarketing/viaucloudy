@@ -158,3 +158,10 @@ const PLATFORM_LABELS: Record<Platform, string> = {
 /** "Apple TV", "Samsung TV" … for Manage devices. */
 export const formatPlatform = (platform: Platform | (string & {})): string =>
   PLATFORM_LABELS[platform as Platform] ?? platform;
+
+/**
+ * Whether the viewer has watched an episode before — also while watching it again. Servers older than the
+ * `watched` field only say whether the current viewing is finished (`completed`).
+ */
+export const isEpisodeWatched = (episode: { completed: boolean; watched?: boolean }): boolean =>
+  episode.watched ?? episode.completed;

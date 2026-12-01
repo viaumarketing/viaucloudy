@@ -2,6 +2,7 @@ import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import {
   formatQuality,
   isApiError,
+  isEpisodeWatched,
   useRateTitle,
   useSeason,
   useSimilar,
@@ -428,6 +429,7 @@ function EpisodeCard({
   const upcomingLabel = upcoming ? (scheduled ?? (date ? `Coming ${date}` : 'Coming soon')) : null;
   const meta = metaLine([`E${episode.episodeNumber}`, episode.runtimeMinutes ? `${episode.runtimeMinutes} min` : null, upcomingLabel]);
   const progress = episode.completed ? 1 : episode.progress;
+  const watched = isEpisodeWatched(episode);
   return (
     <Focusable
       focusKey={focusKey}
@@ -435,13 +437,13 @@ function EpisodeCard({
       onFocused={onFocused}
       // Not playable yet: OK never starts playback; a scheduled one says when it will.
       onEnter={upcoming ? (scheduled ? () => onNotice(`Episode ${episode.episodeNumber} · ${scheduled}`) : undefined) : onPress}
-      label={`Episode ${episode.episodeNumber}, ${episode.name}${upcomingLabel ? `, ${upcomingLabel}` : ''}${episode.completed ? ', watched' : ''}`}
+      label={`Episode ${episode.episodeNumber}, ${episode.name}${upcomingLabel ? `, ${upcomingLabel}` : ''}${watched ? ', watched' : ''}`}
       testId={`episode-${episode.episodeNumber}`}
     >
       <div className="episode-still ring">
         <Artwork imageKey={episode.still} width={EPISODE_W} fallbackLabel={episode.name} />
         {progress && progress > 0 ? <ProgressBar value={progress} className="episode-progress" /> : null}
-        {episode.completed ? (
+        {watched ? (
           <span className="episode-watched" aria-hidden="true">
             <Check size={22} strokeWidth={3} />
           </span>

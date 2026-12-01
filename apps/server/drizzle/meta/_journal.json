@@ -50,6 +50,13 @@
       "when": 1796106583277,
       "tag": "0006_season_hidden",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796108337982,
+      "tag": "0007_episode_watched",
+      "breakpoints": true
     }
   ]
 }

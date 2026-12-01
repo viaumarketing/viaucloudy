@@ -566,8 +566,10 @@ export class PlaybackModuleService implements PlaybackService {
       durationMs: i.durationMs,
       completed: isCompleted(i.positionMs, i.durationMs, threshold, i.credits),
       hiddenFromContinue: false,
+      watchedAt: null as Date | null,
       updatedAt: i.at,
     }));
+    for (const r of rows) if (r.completed) r.watchedAt = r.updatedAt;
     if (rows.length === 0) return 0;
     await this.db
       .insert(watchProgress)
@@ -579,6 +581,7 @@ export class PlaybackModuleService implements PlaybackService {
           durationMs: sql`excluded.duration_ms`,
           completed: sql`excluded.completed`,
           hiddenFromContinue: sql`false`,
+          watchedAt: sql`case when excluded.completed then excluded.updated_at else ${watchProgress.watchedAt} end`,
           updatedAt: sql`excluded.updated_at`,
         },
         setWhere: sql`${watchProgress.updatedAt} < excluded.updated_at`,
@@ -1140,11 +1143,19 @@ export class PlaybackModuleService implements PlaybackService {
         durationMs,
         completed,
         hiddenFromContinue: false,
+        watchedAt: completed ? now : null,
         updatedAt: now,
       })
       .onConflictDoUpdate({
         target: [watchProgress.profileId, watchProgress.titleId, watchProgress.episodeId],
-        set: { positionMs: pos, durationMs, completed, hiddenFromContinue: false, updatedAt: now },
+        set: {
+          positionMs: pos,
+          durationMs,
+          completed,
+          hiddenFromContinue: false,
+          watchedAt: completed ? now : sql`${watchProgress.watchedAt}`,
+          updatedAt: now,
+        },
         ...(untouchedSince ? { setWhere: lte(watchProgress.updatedAt, untouchedSince) } : {}),
       })
       .returning({ id: watchProgress.id })

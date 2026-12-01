@@ -1,6 +1,6 @@
 'use client';
 
-import { formatDate, formatRuntime, formatSeasonName, useSeason } from '@viaucloudy/app-core';
+import { formatDate, formatRuntime, formatSeasonName, isEpisodeWatched, useSeason } from '@viaucloudy/app-core';
 import type { Episode, TitleDetail } from '@viaucloudy/contracts';
 import { CircleCheck, Play } from 'lucide-react';
 import { useState } from 'react';
@@ -180,7 +180,7 @@ function EpisodeRow({ episode, current, onPlay }: { episode: Episode; current: b
           )}
           {progress > 0 && (
             <span className="absolute inset-x-1.5 bottom-1.5">
-              <ProgressBar value={progress} className="h-[3px]" label={episode.completed ? 'Watched' : undefined} />
+              <ProgressBar value={progress} className="h-[3px]" label={isEpisodeWatched(episode) ? 'Watched' : undefined} />
             </span>
           )}
         </span>
@@ -189,7 +189,7 @@ function EpisodeRow({ episode, current, onPlay }: { episode: Episode; current: b
             <span className="line-clamp-2 text-sm font-semibold text-fg">
               {episode.episodeNumber}. {episode.name}
             </span>
-            {episode.completed && !current && (
+            {isEpisodeWatched(episode) && !current && (
               <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" aria-label="Watched" />
             )}
           </span>

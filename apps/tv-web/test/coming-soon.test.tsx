@@ -330,6 +330,19 @@ describe('title page of a show announcing its next season', () => {
     expect((await screen.findByTestId('season-single')).textContent).toBe('Season 1 · Coming December 12');
   });
 
+  it('episodes watched before keep the watched mark while being watched again', async () => {
+    const episodes = [
+      episode(1, { watched: true, completed: false, progress: 0.2, positionMs: 600_000 }),
+      episode(2, { completed: true }), // a server without `watched`
+      episode(3, { watched: false }),
+    ];
+    renderTitle(detail({ playTarget: playTarget() }), episodes);
+    const card = async (n: number) => (await screen.findByTestId(`episode-${n}`)).closest('[aria-label]') ?? screen.getByTestId(`episode-${n}`);
+    expect((await card(1)).querySelector('.episode-watched')).not.toBeNull();
+    expect((await card(2)).querySelector('.episode-watched')).not.toBeNull();
+    expect((await card(3)).querySelector('.episode-watched')).toBeNull();
+  });
+
   it('an episode released already still plays', async () => {
     const episodes = [episode(1), episode(2)];
     const router = renderTitle(detail({ playTarget: playTarget() }), episodes);

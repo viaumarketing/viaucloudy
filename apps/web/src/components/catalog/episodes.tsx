@@ -6,6 +6,7 @@ import {
   formatEpisodeCode,
   formatRuntime,
   formatSeasonName,
+  isEpisodeWatched,
   useSeason,
 } from '@viaucloudy/app-core';
 import type { Episode, SeasonSummary, TitleDetail } from '@viaucloudy/contracts';
@@ -155,7 +156,7 @@ function EpisodeItem({ episode, isNext }: { episode: Episode; isNext: boolean })
           <ProgressBar
             value={progress}
             className="h-[3px]"
-            label={episode.completed ? 'Watched' : undefined}
+            label={isEpisodeWatched(episode) ? 'Watched' : undefined}
           />
         </span>
       )}
@@ -163,7 +164,7 @@ function EpisodeItem({ episode, isNext }: { episode: Episode; isNext: boolean })
   );
 
   const label = `${code}, ${episode.name}${runtime ? `, ${runtime}` : ''}${
-    episode.completed ? ', watched' : resumable ? `, ${Math.round(progress * 100)}% watched` : ''
+    isEpisodeWatched(episode) ? ', watched' : resumable ? `, ${Math.round(progress * 100)}% watched` : ''
   }`;
 
   const extras = (
@@ -173,7 +174,7 @@ function EpisodeItem({ episode, isNext }: { episode: Episode; isNext: boolean })
           {resumable ? 'Continue' : 'Up next'}
         </Badge>
       )}
-      {episode.completed && (
+      {isEpisodeWatched(episode) && (
         <Badge variant="success" size="sm">
           <CircleCheck aria-hidden="true" />
           Watched

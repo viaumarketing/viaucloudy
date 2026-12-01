@@ -20,6 +20,7 @@ import {
   formatSubscriptionStatus,
   formatTitleYears,
   formatYearRange,
+  isEpisodeWatched,
 } from '../index';
 
 describe('runtime & durations', () => {
@@ -206,5 +207,14 @@ describe('formatComingSoon', () => {
     expect(formatComingSoon(null, { now })).toBe('');
     expect(isComingSoon('2026-12-12T15:00:00Z', now)).toBe(true);
     expect(isComingSoon('2026-11-01T00:00:00Z', now)).toBe(false);
+  });
+});
+
+describe('isEpisodeWatched', () => {
+  it('uses `watched` (kept while rewatching), else `completed` from older servers', () => {
+    expect(isEpisodeWatched({ completed: false, watched: true })).toBe(true);
+    expect(isEpisodeWatched({ completed: false, watched: false })).toBe(false);
+    expect(isEpisodeWatched({ completed: true })).toBe(true);
+    expect(isEpisodeWatched({ completed: false })).toBe(false);
   });
 });

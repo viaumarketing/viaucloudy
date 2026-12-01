@@ -339,7 +339,9 @@ Playback rules:
   `/stream` request.
 - Progress: `completed` once position ≥ 90% (`playback.completedThreshold`) or past `creditsStartMs`; completed
   episodes advance Continue Watching to the next episode. A `watch_history` row is written when ≥ 5 min or
-  ≥ 50% was watched.
+  ≥ 50% was watched. `watch_progress.watched_at` remembers the last time an item was finished and is kept when it
+  is started again: episode lists (`GET /titles/{id}/seasons/{n}`) answer `watched: true` for episodes finished
+  before, also while `completed` is false for a new viewing (clients fall back to `completed` on older servers).
 
 ## library (module: `library`) — **admin**
 

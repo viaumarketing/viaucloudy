@@ -4,7 +4,7 @@ import { Writable } from 'node:stream';
 import { and, eq, sql } from 'drizzle-orm';
 import { SignJWT } from 'jose';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { PlaybackInfo, StreamLimitDetails } from '@viaucloudy/contracts';
+import type { PlaybackInfo, SeasonEpisodes, StreamLimitDetails } from '@viaucloudy/contracts';
 import { createSrt } from '../../../test/media';
 import { createTestContext, testConfig, type TestContext, type TestUser } from '../../../test/helpers';
 import { buildApp } from '../../app';
@@ -447,6 +447,17 @@ describe('playback API', () => {
       const explicit = (await start(u.token, { titleId: title.id, episodeId: special!.id })).json<PlaybackInfo>();
       expect(explicit.episode).toMatchObject({ seasonNumber: 0, episodeNumber: 1 });
       expect(explicit.nextEpisode).toBeNull();
+
+      // Watching E1 again: the new viewing is not finished, but E1 stays "watched" on the episode list.
+      const rewatch = (await start(u.token, { titleId: title.id, episodeId: e1!.id, startPositionMs: 0 })).json<PlaybackInfo>();
+      await heartbeat(u.token, rewatch.sessionId, 2_500);
+      const [row1] = await t.db.select().from(watchProgress).where(and(eq(watchProgress.profileId, u.profileId), eq(watchProgress.episodeId, e1!.id)));
+      expect(row1).toMatchObject({ completed: false, positionMs: 2_500 });
+      expect(row1!.watchedAt).toBeInstanceOf(Date);
+      const season = await t.app.inject({ method: 'GET', url: `/api/v1/titles/${title.id}/seasons/1`, headers: t.bearer(u.token) });
+      const listed = season.json<SeasonEpisodes>().episodes;
+      expect(listed.find((e) => e.id === e1!.id)).toMatchObject({ completed: false, watched: true });
+      expect(listed.find((e) => e.id === e2!.id)).toMatchObject({ completed: false, watched: false });
     });
 
     it('next endpoint: auth, unknown episode, movies, visibility', async () => {
@@ -490,6 +501,12 @@ describe('playback API', () => {
       expect(rows).toHaveLength(3);
       await put(u.token, items); // replay → idempotent
       expect(await t.db.select().from(watchHistory).where(eq(watchHistory.profileId, u.profileId))).toHaveLength(1);
+      // Starting it again offline keeps it "watched".
+      const firstWatched = rows.find((r) => r.episodeId === eps[0]!.id)!.watchedAt;
+      expect(firstWatched).toEqual(new Date(now - 30_000));
+      await put(u.token, [{ titleId: title.id, episodeId: eps[0]!.id, positionMs: 1_000, durationMs: 12_000, watchedAt: new Date(now - 5_000).toISOString() }]);
+      const [rewatched] = await t.db.select().from(watchProgress).where(eq(watchProgress.episodeId, eps[0]!.id));
+      expect(rewatched).toMatchObject({ completed: false, positionMs: 1_000, watchedAt: firstWatched });
       // Newer offline data overrides older server data
       await put(u.token, [{ titleId: film.id, positionMs: 4_000, durationMs: 12_000, watchedAt: new Date(now + 1_000).toISOString() }]);
       expect((await t.db.select().from(watchProgress).where(and(eq(watchProgress.profileId, u.profileId), eq(watchProgress.titleId, film.id))))[0]!.positionMs).toBe(4_000);

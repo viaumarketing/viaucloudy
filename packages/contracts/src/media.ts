@@ -99,5 +99,10 @@ export const Episode = z.object({
   progress: z.number().min(0).max(1).nullable(),
   positionMs: z.number().int().nullable(),
   completed: z.boolean(),
+  /**
+   * Watched to the end at some point, also while being watched again (`completed` is only the current viewing).
+   * Absent from servers older than this field: use `completed` then.
+   */
+  watched: z.boolean().optional(),
 });
 export type Episode = z.infer<typeof Episode>;

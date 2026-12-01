@@ -25,6 +25,8 @@ export const watchProgress = pgTable(
     completed: boolean('completed').notNull().default(false),
     /** User removed the title from Continue Watching. Reset when they play it again. */
     hiddenFromContinue: boolean('hidden_from_continue').notNull().default(false),
+    /** Last time the item was watched to the end. Kept when it is watched again (rewatching keeps "Watched"). */
+    watchedAt: ts('watched_at'),
     updatedAt: updatedAt(),
   },
   (t) => [
