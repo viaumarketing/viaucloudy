@@ -26,8 +26,8 @@
   },
   "server": {
     "$comment": "Leave url null to ask for the server address on first launch; EXPO_PUBLIC_SERVER_URL overrides it at build time.",
-    "url": null,
-    "allowCleartextHttp": true
+    "url": "https://viaucloudy.com",
+    "allowCleartextHttp": false
   },
   "links": {
     "$comment": "Optional support page shown in About (no purchase links: the app follows the reader-app model).",
