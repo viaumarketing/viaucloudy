@@ -22,6 +22,7 @@ import { appStateVisibility, deviceCapabilities } from '../../lib/playbackEnv';
 import { selectableQualities, streamLimits } from '../../lib/playbackPrefs';
 import { routes, safeFrom, startPositionFromParam } from '../../lib/routes';
 import { useAppSettings } from '../../lib/settings';
+import { canRetryPlayback } from '../../player/errors';
 import { createExpoVideoAdapter } from '../../player/expoVideoAdapter';
 import { PlayerControls, PlayerErrorView, SkipButton, UpNextCard } from '../../player/PlayerControls';
 import { SubtitleOverlay } from '../../player/SubtitleOverlay';
@@ -272,7 +273,7 @@ export default function WatchScreen() {
       {error ? (
         <PlayerErrorView
           error={error}
-          onRetry={error.retryable ? () => void controller.retry() : null}
+          onRetry={canRetryPlayback(error) ? () => void controller.retry() : null}
           onClose={close}
         />
       ) : null}

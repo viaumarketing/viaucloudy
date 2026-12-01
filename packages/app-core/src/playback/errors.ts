@@ -6,6 +6,8 @@ export type PlaybackErrorCode =
   | 'stream_limit_reached'
   | 'subscription_required'
   | 'content_not_in_plan'
+  /** Scheduled release: not playable before `availableFrom` (the message says when). */
+  | 'coming_soon'
   | 'maturity_restricted'
   | 'profile_required'
   | 'not_found'
@@ -27,6 +29,8 @@ export interface PlaybackError {
   retryable: boolean;
   /** Server stop reason (`killed_by_admin`, `timeout`, `replaced`, `device_revoked` …) for `stream_ended`. */
   reason?: string;
+  /** `coming_soon`: the release date (ISO). */
+  availableFrom?: string;
   /** `stream_limit_reached`: who is watching (from the error details). */
   streamLimit?: StreamLimitDetails;
   cause?: unknown;
@@ -37,6 +41,7 @@ const MESSAGES: Record<PlaybackErrorCode, string> = {
     'Your plan’s screens are all in use. Stop watching on another device to continue here.',
   subscription_required: 'Your subscription isn’t active. Choose a plan to keep watching.',
   content_not_in_plan: 'This title isn’t included in your plan.',
+  coming_soon: 'This isn’t available yet. Check back on its release date.',
   maturity_restricted: 'This title isn’t available on this profile.',
   profile_required: 'Choose a profile to start watching.',
   not_found: 'This title is no longer available.',
@@ -74,6 +79,7 @@ const API_CODES: Record<string, PlaybackErrorCode> = {
   stream_limit_reached: 'stream_limit_reached',
   subscription_required: 'subscription_required',
   content_not_in_plan: 'content_not_in_plan',
+  coming_soon: 'coming_soon',
   maturity_restricted: 'maturity_restricted',
   profile_required: 'profile_required',
   not_found: 'not_found',
@@ -92,6 +98,15 @@ export function mapPlaybackError(err: unknown): PlaybackError {
     // A non-JSON 5xx comes from a proxy in front of the server (502/503/504): treat like being offline.
     const code =
       API_CODES[err.code] ?? (err.code === 'http_error' && err.status >= 500 ? 'network' : 'unknown');
+    if (code === 'coming_soon') {
+      const details = err.details as { availableFrom?: unknown } | undefined;
+      return make(code, {
+        cause: err,
+        // The server's message names the date ("Coming soon: available on December 12, 2026.").
+        message: err.message || MESSAGES.coming_soon,
+        ...(typeof details?.availableFrom === 'string' ? { availableFrom: details.availableFrom } : {}),
+      });
+    }
     if (code === 'stream_limit_reached' && isStreamLimitDetails(err.details)) {
       const n = err.details.maxStreams;
       return make(code, {

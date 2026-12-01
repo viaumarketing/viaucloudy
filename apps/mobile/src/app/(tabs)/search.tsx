@@ -17,6 +17,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cardLabel, PosterCard } from '../../features/catalog/cards';
 import { PosterGridSkeleton } from '../../features/catalog/PosterGrid';
+import { scheduledCardLabel } from '../../features/title/comingSoon';
 import { gridCellWidth, useAppLayout } from '../../lib/layout';
 import { routes } from '../../lib/routes';
 import { Artwork, imageWidthFor } from '../../ui/Artwork';
@@ -155,8 +156,9 @@ export default function SearchScreen() {
   );
 }
 
-/** A popular title: the row opens the details, the round button plays it. */
+/** A popular title: the row opens the details, the round button plays it (a scheduled one says when it comes). */
 function PopularRow({ card, gutter, half }: { card: TitleCard; gutter: number; half: boolean }) {
+  const coming = scheduledCardLabel(card);
   return (
     <View style={[styles.popular, { paddingHorizontal: gutter }, half && { maxWidth: '50%' }]}>
       <Pressable
@@ -176,12 +178,18 @@ function PopularRow({ card, gutter, half }: { card: TitleCard; gutter: number; h
           {card.title}
         </Text>
       </Pressable>
-      <IconButton
-        icon={CirclePlay}
-        size={30}
-        label={`Play ${card.title}`}
-        onPress={() => router.push(routes.watch(card.id, { from: routes.search() }))}
-      />
+      {coming ? (
+        <Text variant="caption" tone="muted" numberOfLines={2} style={styles.popularComing}>
+          {coming}
+        </Text>
+      ) : (
+        <IconButton
+          icon={CirclePlay}
+          size={30}
+          label={`Play ${card.title}`}
+          onPress={() => router.push(routes.watch(card.id, { from: routes.search() }))}
+        />
+      )}
     </View>
   );
 }
@@ -247,6 +255,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { marginTop: 8, marginBottom: 8 },
   popular: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 },
+  popularComing: { maxWidth: 96, textAlign: 'right' },
   popularMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14 },
   person: { width: 80, alignItems: 'center', gap: 6 },
   headshot: {

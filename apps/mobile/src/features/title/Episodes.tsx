@@ -1,10 +1,11 @@
-import { formatDate, formatRuntime, useSeason } from '@viaucloudy/app-core';
+import { formatRuntime, useSeason } from '@viaucloudy/app-core';
 import type { Episode, SeasonSummary } from '@viaucloudy/contracts';
 import { router } from 'expo-router';
 import { ChevronDown, CircleCheck, Play } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View, type PressableStateCallbackType } from 'react-native';
 import { routes } from '../../lib/routes';
+import { Badge } from '../../ui/Badge';
 import { Artwork } from '../../ui/Artwork';
 import { ListRow } from '../../ui/ListRow';
 import { ProgressBar } from '../../ui/ProgressBar';
@@ -13,6 +14,7 @@ import { Skeleton } from '../../ui/Skeleton';
 import { ErrorState } from '../../ui/States';
 import { Text } from '../../ui/Text';
 import { colors, radii } from '../../ui/theme';
+import { episodeStatus, seasonComingLabel } from './comingSoon';
 
 type WebPressState = PressableStateCallbackType & { focused?: boolean; hovered?: boolean };
 
@@ -34,6 +36,7 @@ export function Episodes({
   const [picking, setPicking] = useState(false);
   const season = useSeason(titleId, seasonNumber);
   const current = seasons.find((s) => s.seasonNumber === seasonNumber) ?? seasons[0];
+  const currentComing = current ? seasonComingLabel(current) : '';
   const stillWidth = Math.min(Math.round(width * 0.36), 200);
 
   return (
@@ -41,7 +44,7 @@ export function Episodes({
       {seasons.length > 1 ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Season: ${current?.name ?? ''}. Change season`}
+          accessibilityLabel={`Season: ${current?.name ?? ''}${currentComing ? `, ${currentComing}` : ''}. Change season`}
           onPress={() => setPicking(true)}
           style={(state) => {
             const { pressed, focused } = state as WebPressState;
@@ -49,12 +52,16 @@ export function Episodes({
           }}
         >
           <Text variant="bodyStrong">{current?.name}</Text>
+          {currentComing ? <Badge label={currentComing} tone="highlight" style={styles.seasonBadge} /> : null}
           <ChevronDown size={18} color={colors.text} />
         </Pressable>
       ) : current ? (
-        <Text variant="heading" accessibilityRole="header">
-          {current.name}
-        </Text>
+        <View style={styles.seasonTitle}>
+          <Text variant="heading" accessibilityRole="header">
+            {current.name}
+          </Text>
+          {currentComing ? <Badge label={currentComing} tone="highlight" style={styles.seasonBadge} /> : null}
+        </View>
       ) : null}
 
       {season.isError && !season.data ? (
@@ -87,21 +94,28 @@ export function Episodes({
 
       <Sheet visible={picking} title="Seasons" onClose={() => setPicking(false)} maxWidth={440}>
         <View accessibilityRole="radiogroup" accessibilityLabel="Seasons">
-          {seasons.map((s) => (
-            <ListRow
-              key={s.id}
-              title={s.name}
-              subtitle={`${s.episodeCount} episode${s.episodeCount === 1 ? '' : 's'}`}
-              checked={s.seasonNumber === seasonNumber}
-              trailing={
-                s.seasonNumber === seasonNumber ? <CircleCheck size={22} color={colors.primary} /> : <View />
-              }
-              onPress={() => {
-                setSeasonNumber(s.seasonNumber);
-                setPicking(false);
-              }}
-            />
-          ))}
+          {seasons.map((s) => {
+            const coming = seasonComingLabel(s);
+            return (
+              <ListRow
+                key={s.id}
+                title={coming ? `${s.name} · ${coming}` : s.name}
+                subtitle={`${s.episodeCount} episode${s.episodeCount === 1 ? '' : 's'}`}
+                checked={s.seasonNumber === seasonNumber}
+                trailing={
+                  s.seasonNumber === seasonNumber ? (
+                    <CircleCheck size={22} color={colors.primary} />
+                  ) : (
+                    <View />
+                  )
+                }
+                onPress={() => {
+                  setSeasonNumber(s.seasonNumber);
+                  setPicking(false);
+                }}
+              />
+            );
+          })}
         </View>
       </Sheet>
     </View>
@@ -129,27 +143,25 @@ function EpisodeRow({
       }),
     );
   const runtime = episode.runtimeMinutes ? formatRuntime(episode.runtimeMinutes) : '';
-  const status = !episode.available
-    ? episode.airDate && new Date(episode.airDate) > new Date()
-      ? `Arrives ${formatDate(episode.airDate, { format: { month: 'short', day: 'numeric' } })}`
-      : 'Not available yet'
-    : runtime;
+  // Scheduled episodes ("Coming December 12") are announced, not dimmed like missing ones; neither plays.
+  const { playable, comingSoon, label: status } = episodeStatus(episode, runtime);
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Episode ${episode.episodeNumber}: ${episode.name}${runtime ? `, ${runtime}` : ''}${episode.completed ? ', watched' : inProgress ? ', in progress' : ''}`}
-      accessibilityState={{ disabled: !episode.available }}
-      accessibilityHint={episode.available ? 'Plays the episode' : undefined}
-      disabled={!episode.available}
-      onPress={play}
+      accessibilityLabel={`Episode ${episode.episodeNumber}: ${episode.name}${runtime ? `, ${runtime}` : ''}${episode.completed ? ', watched' : inProgress ? ', in progress' : ''}${comingSoon ? `, ${status}` : ''}`}
+      accessibilityState={{ disabled: !playable }}
+      accessibilityHint={playable ? 'Plays the episode' : undefined}
+      disabled={!playable}
+      onPress={playable ? play : undefined}
+      testID={`episode-${episode.seasonNumber}-${episode.episodeNumber}`}
       style={(state) => {
         const { pressed, focused } = state as WebPressState;
         return [
           styles.episode,
           pressed && styles.pressed,
           focused && styles.focused,
-          !episode.available && styles.unavailable,
+          !playable && !comingSoon && styles.unavailable,
         ];
       }}
     >
@@ -161,7 +173,7 @@ function EpisodeRow({
             aspectRatio={16 / 9}
             fallbackLabel={`Episode ${episode.episodeNumber}`}
           />
-          {episode.available ? (
+          {playable ? (
             <View style={styles.playBadge} pointerEvents="none">
               <Play size={16} color={colors.text} fill={colors.text} />
             </View>
@@ -173,10 +185,16 @@ function EpisodeRow({
             {episode.episodeNumber}. {episode.name}
           </Text>
           <View style={styles.statusRow}>
-            {episode.completed ? <CircleCheck size={14} color={colors.success} /> : null}
-            <Text variant="caption" tone="muted">
-              {episode.completed ? `Watched${status ? ` · ${status}` : ''}` : status}
-            </Text>
+            {comingSoon ? (
+              <Badge label={status} tone="highlight" />
+            ) : (
+              <>
+                {episode.completed ? <CircleCheck size={14} color={colors.success} /> : null}
+                <Text variant="caption" tone="muted">
+                  {episode.completed ? `Watched${status ? ` · ${status}` : ''}` : status}
+                </Text>
+              </>
+            )}
           </View>
         </View>
       </View>
@@ -203,6 +221,8 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: 'transparent',
   },
+  seasonTitle: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
+  seasonBadge: { alignSelf: 'center' },
   episode: {
     paddingVertical: 10,
     gap: 8,

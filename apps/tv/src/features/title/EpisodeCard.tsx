@@ -8,11 +8,15 @@ import { Badge } from '../../ui/Badge';
 import { ProgressBar } from '../../ui/ProgressBar';
 import { Text } from '../../ui/Text';
 import { colors, u } from '../../ui/theme';
+import { episodeComingLabel } from './comingSoon';
 
 export const EPISODE_WIDTH = 440;
 const STILL_HEIGHT = Math.round((EPISODE_WIDTH * 9) / 16);
 
-/** An episode: still, number and name, runtime, synopsis and progress; unavailable episodes say so. */
+/**
+ * An episode: still, number and name, runtime, synopsis and progress; unavailable episodes say so (scheduled ones
+ * with their release date, "Coming December 12"). Unavailable episodes stay focusable but do nothing on Select.
+ */
 export const EpisodeCard = memo(function EpisodeCard({
   episode,
   index,
@@ -33,7 +37,9 @@ export const EpisodeCard = memo(function EpisodeCard({
   focusRef?: (node: unknown) => void;
 }) {
   const runtime = formatRuntime(episode.runtimeMinutes);
+  const coming = episodeComingLabel(episode);
   const airDate = !episode.available && episode.airDate ? formatAirDate(episode.airDate) : null;
+  const unavailableLabel = coming ?? (airDate ? `Coming ${airDate}` : 'Coming soon');
   return (
     <Focusable
       onPress={episode.available ? () => onPress(episode) : undefined}
@@ -42,7 +48,7 @@ export const EpisodeCard = memo(function EpisodeCard({
       ref={focusRef}
       focusScale={1.06}
       radius={u(14)}
-      accessibilityLabel={`Episode ${episode.episodeNumber}, ${episode.name}${runtime ? `, ${runtime}` : ''}${episode.completed ? ', watched' : ''}${episode.available ? '' : ', not available yet'}`}
+      accessibilityLabel={`Episode ${episode.episodeNumber}, ${episode.name}${runtime ? `, ${runtime}` : ''}${episode.completed ? ', watched' : ''}${episode.available ? '' : coming ? `, ${coming}` : ', not available yet'}`}
       accessibilityState={{ disabled: !episode.available }}
       testID={`episode-${episode.seasonNumber}-${episode.episodeNumber}`}
       contentStyle={({ focused }) => [styles.card, { backgroundColor: focused ? colors.surfaceHover : colors.surface }]}
@@ -50,8 +56,8 @@ export const EpisodeCard = memo(function EpisodeCard({
       <View style={styles.still}>
         <Artwork imageKey={episode.still} width={500} style={StyleSheet.absoluteFill} fallbackLabel={`Episode ${episode.episodeNumber}`} />
         {!episode.available ? (
-          <View style={styles.unavailable}>
-            <Badge label={airDate ? `Coming ${airDate}` : 'Coming soon'} tone="glass" />
+          <View style={[styles.unavailable, coming ? styles.coming : null]}>
+            <Badge label={unavailableLabel} tone={coming ? 'brand' : 'glass'} />
           </View>
         ) : null}
         {current && episode.available ? (
@@ -92,6 +98,8 @@ const styles = StyleSheet.create({
   card: { width: u(EPISODE_WIDTH), borderRadius: u(14), overflow: 'hidden' },
   still: { width: u(EPISODE_WIDTH), height: u(STILL_HEIGHT), backgroundColor: colors.surfaceElevated },
   unavailable: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(7,9,15,0.6)', alignItems: 'center', justifyContent: 'center' },
+  /** Announced, not missing: a lighter veil than an unavailable episode's. */
+  coming: { backgroundColor: 'rgba(7,9,15,0.35)' },
   badge: { position: 'absolute', top: u(14), left: u(14) },
   progress: { position: 'absolute', left: u(16), right: u(16), bottom: u(14) },
   text: { padding: u(20), gap: u(8), height: u(144) },

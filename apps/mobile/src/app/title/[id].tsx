@@ -10,13 +10,14 @@ import type { CreditPerson, TitleDetail } from '@viaucloudy/contracts';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronLeft, Play, RotateCcw } from 'lucide-react-native';
+import { CalendarClock, ChevronLeft, Play, RotateCcw } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Animated, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { metaLine, qualityLabel } from '../../features/catalog/cards';
 import { PosterGrid, PosterGridSkeleton } from '../../features/catalog/PosterGrid';
 import { TitleActions } from '../../features/catalog/TitleActions';
+import { newSeasonLabel, titlePlayState } from '../../features/title/comingSoon';
 import { Episodes } from '../../features/title/Episodes';
 import { useAppLayout } from '../../lib/layout';
 import { routes } from '../../lib/routes';
@@ -29,7 +30,7 @@ import { ProgressBar } from '../../ui/ProgressBar';
 import { Skeleton } from '../../ui/Skeleton';
 import { ErrorState } from '../../ui/States';
 import { Text } from '../../ui/Text';
-import { colors, fonts, heroFade } from '../../ui/theme';
+import { colors, fonts, heroFade, radii } from '../../ui/theme';
 
 /**
  * Title details: hero, Play / Resume, My List and ratings, overview and credits, seasons and episodes, More
@@ -192,7 +193,10 @@ function Hero({
 
 function Info({ detail, from }: { detail: TitleDetail; from: string }) {
   const progress = detail.userState.progress ?? 0;
-  const target = detail.playTarget;
+  // Scheduled titles show their release date where Play would be; a show's next season gets a header line.
+  const play = titlePlayState(detail);
+  const target = play.kind === 'play' ? play.target : null;
+  const newSeason = newSeasonLabel(detail);
   const quality = qualityLabel(detail.availableQualities);
   const meta = metaLine([
     formatTitleYears(detail),
@@ -223,6 +227,14 @@ function Info({ detail, from }: { detail: TitleDetail; from: string }) {
           {quality ? <Badge label={quality} tone="outline" /> : null}
         </View>
         {detail.badge ? <Badge label={detail.badge} tone="highlight" /> : null}
+        {newSeason ? (
+          <View style={styles.newSeason} testID="title-new-season">
+            <CalendarClock size={14} color={colors.highlight} />
+            <Text variant="caption" tone="highlight">
+              {newSeason}
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       {target ? (
@@ -258,6 +270,20 @@ function Info({ detail, from }: { detail: TitleDetail; from: string }) {
               />
             </>
           ) : null}
+        </View>
+      ) : play.kind === 'coming' ? (
+        // Not a button: nothing to play before the release date (My List and ratings below still work).
+        <View
+          style={styles.coming}
+          accessible
+          accessibilityRole="text"
+          accessibilityLabel={`${detail.title}: ${play.label}`}
+          testID="title-coming-soon"
+        >
+          <CalendarClock size={20} color={colors.text} />
+          <Text variant="label" style={styles.comingText}>
+            {play.label}
+          </Text>
         </View>
       ) : (
         <Text tone="muted">This title can’t be played right now.</Text>
@@ -414,6 +440,20 @@ const styles = StyleSheet.create({
   barTitle: { position: 'absolute', right: 16, color: colors.text, fontFamily: fonts.display, fontSize: 17 },
   heroLogo: { position: 'absolute', bottom: 8, width: 220, height: 80 },
   info: { marginTop: 8, paddingBottom: 16 },
+  newSeason: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  coming: {
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 20,
+    borderRadius: radii.md,
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.borderStrong,
+  },
+  comingText: { fontFamily: fonts.bold, fontSize: 16 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   credits: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 4, rowGap: 2 },
   creditName: { textDecorationLine: 'underline', textDecorationColor: colors.borderStrong },

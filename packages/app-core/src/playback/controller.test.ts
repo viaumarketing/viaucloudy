@@ -964,3 +964,22 @@ describe('markers, next episode & autoplay', () => {
     expect(server.calls.some((c) => c.path.startsWith('/playback/next'))).toBe(false);
   });
 });
+
+describe('coming soon', () => {
+  it('a scheduled title is refused with its date, and offers no retry', async () => {
+    const { mapPlaybackError } = await import('./errors');
+    const server = playbackServer().on(
+      'POST',
+      '/playback/start',
+      apiError(403, 'coming_soon', { availableFrom: '2026-12-12T15:00:00.000Z' }, 'Coming soon: available on December 12, 2026.'),
+    );
+    const { controller, adapter } = create(server);
+    controller.attach(adapter);
+    await controller.start({ titleId: IDS.show, episodeId: IDS.ep1 });
+    expect(controller.getSnapshot()).toMatchObject({
+      status: 'error',
+      error: { code: 'coming_soon', retryable: false, message: 'Coming soon: available on December 12, 2026.', availableFrom: '2026-12-12T15:00:00.000Z' },
+    });
+    expect(mapPlaybackError(new Error('x')).code).toBe('unknown');
+  });
+});

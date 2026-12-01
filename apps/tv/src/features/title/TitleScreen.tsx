@@ -9,7 +9,7 @@ import {
 } from '@viaucloudy/app-core';
 import type { CreditPerson, Episode, RowItem, TitleDetail } from '@viaucloudy/contracts';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft, Check, Heart, ListVideo, Play, Plus, RotateCcw, ThumbsDown, ThumbsUp } from 'lucide-react-native';
+import { ArrowLeft, CalendarClock, Check, Heart, ListVideo, Play, Plus, RotateCcw, ThumbsDown, ThumbsUp } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { languageName } from '../../lib/format';
@@ -23,6 +23,7 @@ import { Avatar } from '../../ui/Avatar';
 import { Backdrop } from '../../ui/Backdrop';
 import { Badge } from '../../ui/Badge';
 import { Button } from '../../ui/Button';
+import { Icon } from '../../ui/Icon';
 import { Skeleton } from '../../ui/Skeleton';
 import { ErrorState } from '../../ui/States';
 import { Text } from '../../ui/Text';
@@ -32,7 +33,8 @@ import { TitleCard } from '../browse/TitleCard';
 import { TitleLogo, TitleMeta } from '../browse/TitleMeta';
 import { watchHref } from '../player/links';
 import { EPISODE_WIDTH, EpisodeCard } from './EpisodeCard';
-import { initialSeasonNumber } from './seasons';
+import { newSeasonLabel, seasonComingLabel, titlePlayState } from './comingSoon';
+import { episodeFocusTargetId, initialSeasonNumber } from './seasons';
 
 const LEFT = safe.x + u(24);
 
@@ -91,6 +93,7 @@ function TitleContent({ title }: { title: TitleDetail }) {
           <View style={{ marginTop: u(28) }}>
             <TitleMeta title={title} genres={3} />
           </View>
+          <NewSeasonLine title={title} />
           <QualityLine title={title} />
           {title.tagline ? (
             <Text variant="bodyLarge" weight="semibold" style={{ marginTop: u(24) }} numberOfLines={1}>
@@ -126,6 +129,20 @@ function TitleContent({ title }: { title: TitleDetail }) {
           </View>
         ) : null}
       </ScrollView>
+    </View>
+  );
+}
+
+/** A playable show announcing its next season: "Season 2 · Coming December 12". */
+function NewSeasonLine({ title }: { title: TitleDetail }) {
+  const label = newSeasonLabel(title);
+  if (!label) return null;
+  return (
+    <View style={styles.newSeason} testID="title-new-season">
+      <Icon icon={CalendarClock} size={30} color={colors.highlight} />
+      <Text variant="body" tone="highlight" weight="semibold" numberOfLines={1}>
+        {label}
+      </Text>
     </View>
   );
 }
@@ -191,7 +208,8 @@ function Actions({ title, onFocus, onEpisodes }: { title: TitleDetail; onFocus: 
     if (!open) setRateClosed(true);
   }, []);
   const inMyList = title.userState.inMyList;
-  const target = title.playTarget;
+  const play = titlePlayState(title);
+  const target = play.kind === 'play' ? play.target : null;
   const current = title.userState.rating;
   const currentRating = RATINGS.find((option) => option.value === current);
 
@@ -216,7 +234,9 @@ function Actions({ title, onFocus, onEpisodes }: { title: TitleDetail; onFocus: 
           testID="title-play"
         />
       ) : (
-        <Button label="Not available yet" disabled size="lg" />
+        // Nothing to play (scheduled: "Coming December 12"): a label, not a button, so focus never rests on a dead
+        // control; it starts on the next action instead (Episodes, else My List).
+        <StatusLabel label={play.kind === 'coming' ? play.label : 'Not available yet'} coming={play.kind === 'coming'} />
       )}
       {target && target.positionMs > 0 ? (
         <Button
@@ -227,12 +247,23 @@ function Actions({ title, onFocus, onEpisodes }: { title: TitleDetail; onFocus: 
           onPress={() => router.push(watchHref({ titleId: title.id, episodeId: target.episodeId, fromBeginning: true }))}
         />
       ) : null}
-      {onEpisodes ? <Button label="Episodes" icon={ListVideo} size="lg" onFocus={onFocus} onPress={onEpisodes} /> : null}
+      {onEpisodes ? (
+        <Button
+          label="Episodes"
+          icon={ListVideo}
+          size="lg"
+          hasTVPreferredFocus={!target}
+          onFocus={onFocus}
+          onPress={onEpisodes}
+          testID="title-episodes"
+        />
+      ) : null}
       <Button
         label={inMyList ? 'In My List' : 'My List'}
         icon={inMyList ? Check : Plus}
         size="lg"
         selected={inMyList}
+        hasTVPreferredFocus={!target && !onEpisodes}
         onFocus={onFocus}
         onPress={() => {
           setInMyList.mutate({ titleId: title.id, inMyList: !inMyList }, { onError: () => toast.show('Couldn’t update My List. Try again.') });
@@ -274,6 +305,18 @@ function Actions({ title, onFocus, onEpisodes }: { title: TitleDetail; onFocus: 
   );
 }
 
+/** Where Play would be when there is nothing to play: never focusable (no `accessible` either: on Android TV that makes a view focusable). */
+function StatusLabel({ label, coming }: { label: string; coming: boolean }) {
+  return (
+    <View style={styles.status} testID={coming ? 'title-coming-soon' : 'title-unavailable'}>
+      {coming ? <Icon icon={CalendarClock} size={38} /> : null}
+      <Text variant="label" weight="semibold" numberOfLines={1} style={{ fontSize: u(30) }}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
 function Seasons({
   title,
   onFocus,
@@ -294,10 +337,7 @@ function Seasons({
   const episodes = season.data?.episodes ?? [];
   const list = useRef<FlatList<Episode>>(null);
   const targetSeasonFound = useRef(false);
-  const focusTargetId =
-    episodes.find((episode) => episode.id === target?.episodeId && episode.available)?.id ??
-    episodes.find((episode) => episode.available)?.id ??
-    null;
+  const focusTargetId = episodeFocusTargetId(episodes, target?.episodeId);
 
   // Once the play target's episode is known, start on its season.
   useEffect(() => {
@@ -329,6 +369,8 @@ function Seasons({
         <TVFocusGuideView destinations={selectedTab ? [selectedTab as never] : undefined} trapFocusRight style={styles.seasonTabs}>
           {seasons.map((s) => {
             const selected = s.seasonNumber === seasonNumber;
+            const name = s.name || formatSeasonName(s.seasonNumber);
+            const coming = seasonComingLabel(s);
             return (
               <Focusable
                 key={s.id}
@@ -340,7 +382,7 @@ function Seasons({
                 onPress={() => setSeasonNumber(s.seasonNumber)}
                 focusScale={1.05}
                 radius={u(999)}
-                accessibilityLabel={`${s.name || formatSeasonName(s.seasonNumber)}, ${s.episodeCount} episodes`}
+                accessibilityLabel={`${name}, ${s.episodeCount} episodes${coming ? `, ${coming}` : ''}`}
                 accessibilityState={{ selected }}
                 testID={`season-${s.seasonNumber}`}
                 contentStyle={({ focused }) => [
@@ -349,9 +391,16 @@ function Seasons({
                 ]}
               >
                 {({ focused }) => (
-                  <Text variant="label" tone={focused ? 'onLight' : 'default'} weight={selected ? 'bold' : 'semibold'}>
-                    {s.name || formatSeasonName(s.seasonNumber)}
-                  </Text>
+                  <View style={styles.seasonTabText}>
+                    <Text variant="label" tone={focused ? 'onLight' : 'default'} weight={selected ? 'bold' : 'semibold'}>
+                      {name}
+                    </Text>
+                    {coming ? (
+                      <Text variant="caption" tone={focused ? 'onLight' : 'highlight'} weight="semibold" numberOfLines={1}>
+                        {coming}
+                      </Text>
+                    ) : null}
+                  </View>
                 )}
               </Focusable>
             );
@@ -527,10 +576,23 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   backCorner: { position: 'absolute', top: safe.y, left: LEFT },
   top: { minHeight: u(1080 - 200), paddingLeft: LEFT, paddingTop: u(140), paddingRight: safe.x },
+  newSeason: { flexDirection: 'row', alignItems: 'center', gap: u(12), marginTop: u(14) },
+  status: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: u(16),
+    height: u(84),
+    paddingHorizontal: u(40),
+    borderRadius: u(14),
+    borderWidth: u(2),
+    borderColor: colors.borderStrong,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+  },
   qualityLine: { flexDirection: 'row', alignItems: 'center', gap: u(20), marginTop: u(14) },
   actions: { flexDirection: 'row', alignItems: 'center', gap: u(24), marginTop: u(48), paddingVertical: u(12) },
   sectionTitle: { marginLeft: LEFT, marginTop: u(48), marginBottom: u(8) },
   seasonTabs: { flexDirection: 'row', gap: u(16), paddingLeft: LEFT, paddingVertical: u(16) },
+  seasonTabText: { flexDirection: 'row', alignItems: 'center', gap: u(14) },
   seasonTab: { paddingHorizontal: u(28), height: u(56), alignItems: 'center', justifyContent: 'center', borderRadius: u(999) },
   episodes: { paddingLeft: LEFT, paddingRight: u(240), paddingVertical: u(24) },
   cards: { paddingLeft: LEFT, paddingRight: u(240), paddingVertical: u(22) },

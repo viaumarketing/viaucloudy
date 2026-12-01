@@ -3,6 +3,7 @@ import type { Quality } from '@viaucloudy/contracts';
 import { ArrowLeft, Check, Play, RefreshCw, RotateCcw, X } from 'lucide-react-native';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { languageName } from '../../lib/format';
+import { comingSoonMessage } from '../../player/errors';
 import { Focusable } from '../../tv/Focusable';
 import { TVFocusGuideView } from '../../tv/primitives';
 import { Artwork } from '../../ui/Artwork';
@@ -180,6 +181,8 @@ export function UpNextCard({ upNext, onPlay, onDismiss }: { upNext: UpNext; onPl
 
 /** Copy for the viewer per error code (TV wording: no "choose a plan" call to action). */
 export function playbackErrorCopy(error: PlaybackError): { title: string; message: string } {
+  const comingSoon = comingSoonMessage(error);
+  if (comingSoon) return { title: 'Coming soon', message: comingSoon };
   switch (error.code) {
     case 'stream_limit_reached': {
       const others = error.streamLimit?.activeSessions ?? [];

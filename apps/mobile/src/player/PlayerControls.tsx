@@ -28,6 +28,7 @@ import { Button } from '../ui/Button';
 import { IconButton } from '../ui/IconButton';
 import { Text } from '../ui/Text';
 import { colors, fonts, radii } from '../ui/theme';
+import { comingSoonMessage } from './errors';
 import { Scrubber } from './Scrubber';
 
 export interface ControlsProps {
@@ -290,13 +291,18 @@ export function PlayerErrorView({
   onClose(): void;
 }) {
   const sessions = error.streamLimit?.activeSessions ?? [];
+  const comingSoon = comingSoonMessage(error);
   return (
     <View style={styles.error} accessibilityRole="alert">
       <Text variant="title" align="center">
-        {error.code === 'stream_limit_reached' ? 'Too many screens in use' : 'Playback stopped'}
+        {comingSoon
+          ? 'Coming soon'
+          : error.code === 'stream_limit_reached'
+            ? 'Too many screens in use'
+            : 'Playback stopped'}
       </Text>
       <Text tone="muted" align="center" style={{ maxWidth: 460 }}>
-        {STOP_COPY[error.code] ?? error.message}
+        {comingSoon ?? STOP_COPY[error.code] ?? error.message}
       </Text>
       {sessions.length ? (
         <View style={styles.sessions}>
