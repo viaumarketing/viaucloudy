@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { z } from 'zod';
 import {
+  AdminDetectMarkersResponse,
   AdminEpisode,
   AdminIdParams,
   AdminTitleDetail,
@@ -170,6 +171,7 @@ function toAdminEpisode(e: EpisodeRow, files: { fileCount: number; durationMs: n
     introStartMs: e.introStartMs,
     introEndMs: e.introEndMs,
     creditsStartMs: e.creditsStartMs,
+    markersSource: e.markersSource,
     durationMs: files.durationMs,
     fileCount: files.fileCount,
   };
@@ -448,7 +450,8 @@ async function updateEpisode(
   const patch: Partial<typeof episodes.$inferInsert> = {};
   if (body.name !== undefined) patch.name = body.name;
   if (body.overview !== undefined) patch.overview = nullableText(body.overview);
-  if (markersChanged) Object.assign(patch, markers);
+  // Typed in by an admin: detection never overwrites them (also when they were cleared on purpose).
+  if (markersChanged) Object.assign(patch, markers, { markersSource: 'manual' as const, markersCheckedAt: new Date() });
   const textEdited = body.name !== undefined || body.overview !== undefined;
 
   if (Object.keys(patch).length > 0) {
@@ -532,5 +535,34 @@ export const titleRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (request) => updateEpisode(app, request.params.id, request.body, actorOf(request)),
+  );
+
+  app.post(
+    '/admin/titles/:id/markers/detect',
+    {
+      onRequest,
+      schema: {
+        tags: ADMIN_TAGS,
+        summary: 'Detect skip-intro / credits markers again for a show (markers typed in by an admin are kept)',
+        security: SECURED,
+        params: AdminIdParams,
+        response: { 200: AdminDetectMarkersResponse },
+      },
+    },
+    async (request) => {
+      const [title] = await app.db.select({ id: titles.id }).from(titles).where(eq(titles.id, request.params.id));
+      if (!title) throw errors.notFound('Title');
+      const queued = await app.services.markers.redetect(title.id);
+      const actor = actorOf(request);
+      await app.services.audit.record({
+        actorUserId: actor.userId,
+        action: 'admin.title.markers_detect',
+        targetType: 'title',
+        targetId: title.id,
+        ip: actor.ip,
+        meta: { episodes: queued },
+      });
+      return { queued };
+    },
   );
 };

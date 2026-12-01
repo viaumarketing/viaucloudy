@@ -86,6 +86,13 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
         normalize: (v) => v.toUpperCase(),
         validate: (v) => (/^[A-Za-z]{2}$/.test(v) ? null : 'Use a two-letter country code such as US.'),
       },
+      {
+        key: 'library.detectMarkers',
+        label: 'Find intros and credits',
+        kind: 'boolean',
+        description:
+          'After each scan, find where episodes’ intros and end credits are, for Skip intro and Next episode: from chapter names, else from the theme music episodes share. Markers you set by hand are kept.',
+      },
     ],
   },
   {

@@ -204,6 +204,16 @@ export function useAdminUpdateEpisode() {
   });
 }
 
+/** POST /admin/titles/{id}/markers/detect — runs in the background; the episodes list refreshes as it finishes. */
+export function useAdminDetectMarkers() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (titleId: string) => api.admin.detectMarkers(titleId),
+    onSuccess: (_result, titleId) => invalidateTitle(queryClient, titleId),
+  });
+}
+
 // ---- collections -----------------------------------------------------------------------------------------------
 
 export function useAdminCollections(kind?: AdminCollectionKind, options?: QueryOptions<AdminCollection[]>) {

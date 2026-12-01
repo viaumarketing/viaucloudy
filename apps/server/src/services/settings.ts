@@ -56,6 +56,8 @@ export const SETTINGS = {
   'transcoding.alwaysTranscodeMaxQuality': { schema: z.enum(['480p', '720p', '1080p', '2160p']), default: '1080p' },
   'playback.heartbeatTimeoutSeconds': { schema: z.number().int().min(30).max(900), default: 120 },
   'playback.completedThreshold': { schema: z.number().min(0.5).max(1), default: 0.9 },
+  /** Find skip-intro / credits markers in new episodes (chapters, else audio shared with other episodes). */
+  'library.detectMarkers': { schema: z.boolean(), default: true },
 } as const satisfies Record<
   string,
   { schema: z.ZodTypeAny; default: unknown; secret?: boolean; public?: boolean; env?: string }

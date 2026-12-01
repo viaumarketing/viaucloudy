@@ -212,6 +212,13 @@ export const episodes = pgTable(
     introStartMs: integer('intro_start_ms'),
     introEndMs: integer('intro_end_ms'),
     creditsStartMs: integer('credits_start_ms'),
+    /**
+     * Where the markers came from: `manual` (admin — detection never overwrites them), `chapters` (named chapters
+     * in the file) or `fingerprint` (audio shared with other episodes of the season); null = none found yet.
+     */
+    markersSource: text('markers_source', { enum: ['manual', 'chapters', 'fingerprint'] }),
+    /** When detection last looked at this episode; null = pending (also when a newer file was added since). */
+    markersCheckedAt: ts('markers_checked_at'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

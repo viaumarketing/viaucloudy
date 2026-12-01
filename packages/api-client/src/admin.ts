@@ -4,6 +4,7 @@ import type {
   AdminCollection,
   AdminCollectionDetail,
   AdminCollectionKind,
+  AdminDetectMarkersResponse,
   AdminCreateCollectionInput,
   AdminCreateUserInput,
   AdminEpisode,
@@ -134,6 +135,11 @@ export class AdminApi {
   /** Name / overview / skip-intro and credits markers (milliseconds, null clears). */
   updateEpisode(id: string, input: AdminUpdateEpisodeRequest): Promise<AdminEpisode> {
     return this.http.request<AdminEpisode>('PATCH', `/admin/episodes/${enc(id)}`, { body: input });
+  }
+
+  /** Detect skip-intro / credits markers again for a show (markers typed in by an admin are kept). */
+  detectMarkers(titleId: string): Promise<AdminDetectMarkersResponse> {
+    return this.http.request<AdminDetectMarkersResponse>('POST', `/admin/titles/${enc(titleId)}/markers/detect`);
   }
 
   // ---- collections ---------------------------------------------------------------------------------------

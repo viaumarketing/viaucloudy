@@ -14,6 +14,7 @@ import billingModule from './modules/billing';
 import catalogModule from './modules/catalog';
 import devicesModule from './modules/devices';
 import libraryModule from './modules/library';
+import markersModule from './modules/markers';
 import metadataModule from './modules/metadata';
 import playbackModule from './modules/playback';
 import profilesModule from './modules/profiles';
@@ -109,6 +110,7 @@ export async function buildApp(opts: BuildAppOptions = {}) {
       await api.register(billingModule);
       await api.register(metadataModule);
       await api.register(libraryModule);
+      await api.register(markersModule);
       await api.register(catalogModule);
       await api.register(playbackModule);
       await api.register(adminModule);

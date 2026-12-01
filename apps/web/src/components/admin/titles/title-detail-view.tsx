@@ -7,6 +7,7 @@ import {
   formatPlaybackTime,
   formatRelativeTime,
   formatRuntime,
+  useAdminDetectMarkers,
   useAdminTitle,
   useAdminUpdateTitle,
   useApi,
@@ -65,6 +66,7 @@ function TitleDetail({ title }: { title: AdminTitleDetail }) {
   useDocumentTitle(`${title.title} · Admin`);
   const update = useAdminUpdateTitle();
   const refresh = useRefreshTitleMetadata();
+  const detect = useAdminDetectMarkers();
   const { success, error } = useToast();
   const [matching, setMatching] = useState(false);
   const status = metadataStatusStyle(title.metadataStatus);
@@ -253,7 +255,29 @@ function TitleDetail({ title }: { title: AdminTitleDetail }) {
       </Panel>
 
       {title.type === 'show' && title.seasons.length > 0 && (
-        <Panel title="Seasons & episodes" description="Episodes known from metadata, with their files and skip markers.">
+        <Panel
+          title="Seasons & episodes"
+          description="Episodes known from metadata, with their files and skip markers. Intros and credits are found after each scan; markers set by hand are kept."
+          actions={
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={detect.isPending}
+              onClick={() =>
+                detect.mutate(title.id, {
+                  onSuccess: ({ queued }) =>
+                    success(
+                      'Finding intros and credits',
+                      `${queued} ${queued === 1 ? 'episode' : 'episodes'} queued. This runs in the background; reload in a few minutes.`,
+                    ),
+                  onError: (err) => error('Could not start detection', describeError(err).message),
+                })
+              }
+            >
+              Detect again
+            </Button>
+          }
+        >
           <div className="grid gap-4">
             {title.seasons.map((season) => (
               <SeasonEpisodes key={season.id} season={season} />
@@ -299,6 +323,8 @@ function ArtworkPreview({ title }: { title: AdminTitleDetail }) {
   );
 }
 
+const MARKER_SOURCE = { manual: 'set by hand', chapters: 'from chapters', fingerprint: 'found from the audio' } as const;
+
 function SeasonEpisodes({ season }: { season: AdminSeason }) {
   return (
     <details className="group rounded-lg border border-border" open={season.seasonNumber === 1}>
@@ -319,6 +345,7 @@ function SeasonEpisodes({ season }: { season: AdminSeason }) {
                 ? `Intro ${formatPlaybackTime(ep.introStartMs)}–${formatPlaybackTime(ep.introEndMs)}`
                 : 'No intro marker'}
               {ep.creditsStartMs != null ? ` · Credits ${formatPlaybackTime(ep.creditsStartMs)}` : ''}
+              {ep.markersSource ? ` · ${MARKER_SOURCE[ep.markersSource]}` : ''}
             </span>
             {ep.fileCount === 0 ? (
               <Badge variant="outline" size="sm">

@@ -431,6 +431,7 @@ providers' hosts (`tmdb.org`, `themoviedb.org`, `thetvdb.com` and their subdomai
 | GET | `/admin/titles?q=&type=&libraryId=&status=&cursor` | page of titles with metadata status |
 | GET/PATCH | `/admin/titles/{id}` | edit `{ title, overview, year, contentRating, maturityLevel, isLocked, isHidden, genres: string[] }` |
 | PATCH | `/admin/episodes/{id}` | `{ name?, overview?, introStartMs?, introEndMs?, creditsStartMs? }` |
+| POST | `/admin/titles/{id}/markers/detect` | detect skip-intro / credits markers again for a show → `{ queued }` (manual markers kept) |
 | GET/POST/PATCH/DELETE | `/admin/collections[/{id}]` | curated rows `{ name, description, showOnHome, sortOrder, titleIds: string[] }` |
 | GET | `/admin/settings` | → `{ values: Record<key, value \| '••••••' (secrets masked)>, envOverridden: key[], secretsSet: key[] }` |
 | PATCH | `/admin/settings` | partial `Record<key, value>` (secrets: empty string clears, masked value ignored) |
@@ -464,7 +465,14 @@ documented in their own sections):
   does not lock); `contentRating` recomputes `maturityLevel` via `maturityFromRating()` unless `maturityLevel` is
   given; `genres` replaces the genres by name (matched/created by slug). Episode markers: intro start/end set
   together with start < end ≤ credits start, all within the longest present file's duration when known; editing an
-  episode's name/overview locks the show.
+  episode's name/overview locks the show. Markers edited here get `markersSource: 'manual'` and are never replaced by
+  detection.
+- Marker detection (`markers` module, setting `library.detectMarkers`, default on): after each library scan and every
+  15 minutes, the job `markers.detect` handles seasons with episodes never looked at (or with a newer file). Named
+  chapters ("Intro", "Opening", "Credits", "Ending" …) win (`markersSource: 'chapters'`); otherwise the audio of the
+  first ≤ 10 minutes and last ≤ 5 minutes is fingerprinted (Chromaprint via ffmpeg) and compared with the two
+  neighbouring episodes on each side: the longest shared 15–180 s segment is the intro, the earliest shared ≥ 15 s
+  segment near the end the credits (`fingerprint`). Admin episodes carry `markersSource`.
 - Collections: also `GET /admin/collections/{id}` (titles in order) and `?kind=manual|tmdb` on the list; the slug is
   derived from the name (`-2`, `-3` … when taken) and regenerated on rename; `titleIds` (ordered, de-duplicated,
   must exist → else `400`) replaces the items.

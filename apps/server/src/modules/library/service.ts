@@ -115,6 +115,8 @@ export class LibraryServiceImpl implements LibraryService {
     if (st) st.queuedFull = false;
     try {
       await this.scanLibrary(data.libraryId, { full });
+      // New episodes: look for their skip-intro / credits markers (no-op when nothing is pending).
+      await this.deps.jobs.enqueue('markers.detect', {}, { singletonKey: 'pending' });
     } catch (err) {
       if (err instanceof ScanAbortedError) {
         // Library deleted or the app is shutting down: nothing to retry.

@@ -7,6 +7,7 @@ import { EntitlementService } from './entitlements';
 import type { JobQueue } from './jobs';
 import { Mailer } from './mailer';
 import { SettingsService } from './settings';
+import type { MarkersService } from '../modules/markers/service';
 import type { BillingService, LibraryService, MetadataService, PlaybackService } from './types';
 
 /**
@@ -27,9 +28,10 @@ export interface Services {
   library: LibraryService;
   playback: PlaybackService;
   billing: BillingService;
+  markers: MarkersService;
 }
 
-export type CoreServices = Omit<Services, 'metadata' | 'library' | 'playback' | 'billing'>;
+export type CoreServices = Omit<Services, 'metadata' | 'library' | 'playback' | 'billing' | 'markers'>;
 
 export function createCoreServices(deps: {
   config: AppConfig;

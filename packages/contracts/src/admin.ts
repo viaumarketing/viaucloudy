@@ -355,11 +355,17 @@ export const AdminEpisode = z.object({
   introStartMs: z.number().int().nullable(),
   introEndMs: z.number().int().nullable(),
   creditsStartMs: z.number().int().nullable(),
+  /** Where the markers came from: typed in (`manual`), named chapters, or audio shared with other episodes. */
+  markersSource: z.enum(['manual', 'chapters', 'fingerprint']).nullable(),
   /** Longest present media file of the episode (null when unknown / no file). */
   durationMs: z.number().int().nullable(),
   fileCount: Count,
 });
 export type AdminEpisode = z.infer<typeof AdminEpisode>;
+
+/** POST /admin/titles/{id}/markers/detect: detected markers cleared and queued for detection again. */
+export const AdminDetectMarkersResponse = z.object({ queued: Count });
+export type AdminDetectMarkersResponse = z.infer<typeof AdminDetectMarkersResponse>;
 
 export const AdminSeason = z.object({
   id: Id,
