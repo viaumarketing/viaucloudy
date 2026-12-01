@@ -1,12 +1,13 @@
 import { useDebouncedValue, useHome, useTitle } from '@viaucloudy/app-core';
 import type { Billboard as BillboardData, CatalogType, Row as RowData, RowItem, TitleCard } from '@viaucloudy/contracts';
-import { Info, Play, Plus, Check, RefreshCw, Clapperboard } from 'lucide-react';
+import { CalendarClock, Info, Play, Plus, Check, RefreshCw, Clapperboard } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { useRouter, useScreenFocus, useScreenMemory } from '../../app/navigation';
 import { FocusGroup } from '../../focus/Focusable';
 import { paths } from '../../lib/router';
 import { Button } from '../../ui/Button';
 import { ScreenState, Skeleton } from '../../ui/Feedback';
+import { titleComingLabel } from '../title/comingSoon';
 import { HeroBackdrop, HeroDetails } from './Hero';
 import { NAV_KEY } from '../shell/BrowseShell';
 import { cardKey, Row, ROW_H } from './Row';
@@ -48,7 +49,9 @@ export function HomeScreen({ type }: { type: CatalogType }) {
   const defaultFocus = failed
     ? 'home-retry'
     : billboard
-      ? 'billboard-play'
+      ? billboardComingLabel(billboard)
+        ? 'billboard-info'
+        : 'billboard-play'
       : firstRow
         ? cardKey(firstRow.id, firstRow.items[0]!.id)
         : NAV_KEY(type === 'all' ? 'home' : type);
@@ -155,25 +158,33 @@ function Billboard({
 }) {
   const router = useRouter();
   const inMyList = billboard.userState?.inMyList ?? false;
-  const target = billboard.playTarget;
+  const coming = billboardComingLabel(billboard);
+  const target = coming ? null : billboard.playTarget;
   return (
     <div className={`billboard ${visible ? 'is-visible' : ''}`} data-testid="billboard">
       <HeroDetails title={billboard} overview={billboard.overview} tagline={billboard.tagline} big />
       <FocusGroup focusKey="billboard-actions" className="row billboard-actions">
-        <Button
-          focusKey="billboard-play"
-          label={target.label || 'Play'}
-          icon={Play}
-          variant="primary"
-          size="lg"
-          onFocused={onFocused}
-          onPress={() =>
-            router.push(
-              paths.watch(target.titleId, { episodeId: target.episodeId, t: target.positionMs / 1000, from: router.getCurrent().path }),
-            )
-          }
-          testId="billboard-play"
-        />
+        {target ? (
+          <Button
+            focusKey="billboard-play"
+            label={target.label || 'Play'}
+            icon={Play}
+            variant="primary"
+            size="lg"
+            onFocused={onFocused}
+            onPress={() =>
+              router.push(
+                paths.watch(target.titleId, { episodeId: target.episodeId, t: target.positionMs / 1000, from: router.getCurrent().path }),
+              )
+            }
+            testId="billboard-play"
+          />
+        ) : coming ? (
+          <div className="billboard-coming" role="status" data-testid="billboard-coming-soon">
+            <CalendarClock aria-hidden="true" strokeWidth={2.25} />
+            <span>{coming}</span>
+          </div>
+        ) : null}
         <Button
           focusKey="billboard-info"
           label="More info"
@@ -196,6 +207,14 @@ function Billboard({
       </FocusGroup>
     </div>
   );
+}
+
+/**
+ * "Coming December 12" in place of the billboard's Play when the title is scheduled. The server only picks playable
+ * titles (`playTarget` is required), but a scheduled one must never offer a Play that answers `coming_soon`.
+ */
+function billboardComingLabel(billboard: BillboardData): string | null {
+  return titleComingLabel({ comingSoon: billboard.comingSoon, playTarget: billboard.playTarget ?? null });
 }
 
 /** Details of the focused card. The synopsis comes from the title (fetched once focus rests on a card). */

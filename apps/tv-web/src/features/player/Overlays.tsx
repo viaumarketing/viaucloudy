@@ -3,7 +3,7 @@ import { ArrowLeft, Play, RefreshCw, RotateCcw, SkipForward } from 'lucide-react
 import { useEffect } from 'react';
 import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { FocusGroup } from '../../focus/Focusable';
-import { isRetryable } from '../../player/errors';
+import { comingSoonMessage, isRetryable } from '../../player/errors';
 import { Artwork } from '../../ui/Artwork';
 import { Button } from '../../ui/Button';
 
@@ -42,12 +42,13 @@ export function ErrorOverlay({ error, onRetry, onBack, title }: { error: Playbac
     void setFocus(retry ? 'player-error-retry' : 'player-error-back');
   }, [retry]);
   const sessions = error.streamLimit?.activeSessions ?? [];
+  const coming = comingSoonMessage(error);
   return (
     <div className="player-overlay" data-testid="player-error" role="alertdialog" aria-label="Playback problem">
       <div className="player-overlay-body">
         {title ? <div className="t-body t-muted">{title}</div> : null}
-        <h2 className="t-h1">{headline(error)}</h2>
-        <p className="t-body-lg t-muted">{error.message}</p>
+        <h2 className="t-h1">{coming ? 'Coming soon' : headline(error)}</h2>
+        <p className="t-body-lg t-muted">{coming ?? error.message}</p>
         {sessions.length ? (
           <ul className="player-sessions t-body">
             {sessions.map((s, i) => (

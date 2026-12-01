@@ -110,6 +110,21 @@
 .billboard-actions {
   margin-top: 40px;
 }
+/* "Coming December 12" in place of Play (a scheduled title): a label, not focusable. */
+.billboard-coming {
+  display: inline-grid;
+  grid-auto-flow: column;
+  align-items: center;
+  grid-gap: 14px;
+  height: 84px;
+  padding: 0 40px;
+  border-radius: 12px;
+  border: 2px solid var(--vc-highlight);
+  color: var(--vc-highlight);
+  font-size: 32px;
+  font-weight: 700;
+  white-space: nowrap;
+}
 .focused-details {
   position: absolute;
   left: 160px;

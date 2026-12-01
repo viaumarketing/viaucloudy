@@ -8,7 +8,7 @@ import {
   useTitle,
 } from '@viaucloudy/app-core';
 import type { CreditPerson, Episode, TitleCard, TitleDetail } from '@viaucloudy/contracts';
-import { Check, Heart, ListVideo, Play, Plus, RefreshCw, RotateCcw, SearchX, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { CalendarClock, Check, Heart, ListVideo, Play, Plus, RefreshCw, RotateCcw, SearchX, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useBackHandler, useRouter, useScreenFocus, useScreenMemory } from '../../app/navigation';
 import { Focusable, FocusGroup } from '../../focus/Focusable';
@@ -24,6 +24,7 @@ import { Card, CARD_H, CARD_W } from '../browse/Card';
 import { HeroBackdrop, HeroDetails } from '../browse/Hero';
 import { useMyListToggle } from '../browse/useMyListToggle';
 import { qualityOptions } from '../../player/quality';
+import { episodeComingLabel, nextSeasonLabel, seasonComingLabel, titleComingLabel } from './comingSoon';
 import { initialSeasonNumber } from './seasons';
 import './title.css';
 
@@ -44,13 +45,25 @@ const EPISODE_H = 248;
 
 export const episodeKey = (episodeId: string) => `episodes:${episodeId}`;
 
+/** A show the page lists episodes of (and offers the "Episodes" action for). */
+const hasEpisodes = (title: Pick<TitleDetail, 'type' | 'seasons'>) => title.type === 'show' && title.seasons.length > 0;
+
+/**
+ * The action the title page starts on: Play / Resume, else — nothing playable yet ("Coming December 12" or "Not
+ * available yet" in its place, neither focusable) — the first action there is: Episodes for a show, else My List.
+ */
+export function initialActionKey(title: Pick<TitleDetail, 'type' | 'seasons' | 'playTarget' | 'comingSoon'>, now: number = Date.now()): string {
+  if (title.playTarget && !titleComingLabel(title, now)) return 'title-play';
+  return hasEpisodes(title) ? 'title-episodes' : 'title-mylist';
+}
+
 /** GET /titles/{id}: details, Play / Resume, Start over, My List, rating, seasons & episodes, More like this, cast. */
 export function TitleScreen({ titleId }: { titleId: string }) {
   const title = useTitle(titleId);
   const router = useRouter();
-  // The error state's first button is "title-play" too; a title nothing can be played of yet starts on My List.
+  // The error state's first button is "title-play" too; a title nothing can be played of yet starts on its first action.
   useScreenFocus(
-    title.data && !title.data.playTarget ? 'title-mylist' : 'title-play',
+    title.data ? initialActionKey(title.data) : 'title-play',
     title.isSuccess || (title.isError && !title.data),
     title.data ? 'content' : 'error',
   );
@@ -80,7 +93,8 @@ export function TitleScreen({ titleId }: { titleId: string }) {
 
 function TitleContent({ title }: { title: TitleDetail }) {
   const router = useRouter();
-  const isShow = title.type === 'show' && title.seasons.length > 0;
+  const isShow = hasEpisodes(title);
+  const nextSeason = nextSeasonLabel(title);
   const [episodeTarget, setEpisodeTarget] = useState<string | null>(null);
   const best = qualityOptions(title.availableQualities, null, null)[0] ?? null;
   const facts = metaLine([
@@ -98,6 +112,12 @@ function TitleContent({ title }: { title: TitleDetail }) {
       <ScrollArea className="title-scroll" snapTopWithin={400} marginTop={140} marginBottom={90}>
         <section className="title-hero">
           <HeroDetails title={title} overview={title.overview} tagline={title.tagline} big />
+          {nextSeason ? (
+            <div className="title-next-season t-body" data-testid="title-next-season">
+              <CalendarClock aria-hidden="true" size={28} strokeWidth={2.25} />
+              <span>{nextSeason}</span>
+            </div>
+          ) : null}
           {facts ? <div className="title-facts t-body t-muted">{facts}</div> : null}
           <div className="title-credits t-body t-muted">
             {cast.length ? (
@@ -142,7 +162,9 @@ function Actions({ title, onEpisodes }: { title: TitleDetail; onEpisodes?: () =>
   const rate = useRateTitle();
   const [rating, setRating] = useState(false);
   const inMyList = title.userState.inMyList;
-  const target = title.playTarget;
+  const coming = titleComingLabel(title);
+  // A scheduled title has nothing to play (whatever the play target says) until its release date.
+  const target = coming ? null : title.playTarget;
   const current = title.userState.rating;
   const currentRating = RATINGS.find((option) => option.value === current);
   const from = router.getCurrent().path;
@@ -179,6 +201,12 @@ function Actions({ title, onEpisodes }: { title: TitleDetail; onEpisodes?: () =>
             onPress={() => router.push(paths.watch(title.id, { episodeId: target.episodeId, from }))}
             testId="title-play"
           />
+        ) : coming ? (
+          // Not a button: focus starts on (and Left stops at) the first action after it.
+          <div className="title-coming" role="status" data-testid="title-coming-soon">
+            <CalendarClock aria-hidden="true" strokeWidth={2.25} />
+            <span>{coming}</span>
+          </div>
         ) : (
           <Button label="Not available yet" size="lg" disabled testId="title-unavailable" />
         )}
@@ -191,7 +219,7 @@ function Actions({ title, onEpisodes }: { title: TitleDetail; onEpisodes?: () =>
             testId="title-start-over"
           />
         ) : null}
-        {onEpisodes ? <Button label="Episodes" icon={ListVideo} size="lg" onPress={onEpisodes} testId="title-episodes" /> : null}
+        {onEpisodes ? <Button focusKey="title-episodes" label="Episodes" icon={ListVideo} size="lg" onPress={onEpisodes} testId="title-episodes" /> : null}
         <Button
           focusKey="title-mylist"
           label={inMyList ? 'In My List' : 'My List'}
@@ -248,6 +276,7 @@ function Actions({ title, onEpisodes }: { title: TitleDetail; onEpisodes?: () =>
 
 function Seasons({ title, onTargetEpisode }: { title: TitleDetail; onTargetEpisode: (episodeId: string | null) => void }) {
   const router = useRouter();
+  const toast = useToast();
   const memory = useScreenMemory();
   const [seasonNumber, setSeasonNumber] = useState<number>(() => {
     const saved = memory.get('season');
@@ -277,24 +306,35 @@ function Seasons({ title, onTargetEpisode }: { title: TitleDetail; onTargetEpiso
       <h2 className="t-h2 title-section-heading">Episodes</h2>
       {title.seasons.length > 1 ? (
         <FocusGroup className="row season-tabs" focusKey="season-tabs" preferredChildFocusKey={`season-${seasonNumber}`} boundary={['right']}>
-          {title.seasons.map((s) => (
-            <Focusable
-              key={s.id}
-              focusKey={`season-${s.seasonNumber}`}
-              className={`season-tab ring ${s.seasonNumber === seasonNumber ? 'is-selected' : ''}`}
-              onFocused={() => selectSeason(s.seasonNumber)}
-              onEnter={() => void setFocus('episodes-row')}
-              checked={s.seasonNumber === seasonNumber}
-              role="tab"
-              testId={`season-${s.seasonNumber}`}
-            >
-              <span>{s.name}</span>
-              <span className="season-count">{s.episodeCount}</span>
-            </Focusable>
-          ))}
+          {title.seasons.map((s) => {
+            const coming = seasonComingLabel(s);
+            return (
+              <Focusable
+                key={s.id}
+                focusKey={`season-${s.seasonNumber}`}
+                className={`season-tab ring ${s.seasonNumber === seasonNumber ? 'is-selected' : ''}`}
+                onFocused={() => selectSeason(s.seasonNumber)}
+                onEnter={() => void setFocus('episodes-row')}
+                checked={s.seasonNumber === seasonNumber}
+                role="tab"
+                label={coming ? `${s.name}, ${s.episodeCount} episodes, ${coming}` : undefined}
+                testId={`season-${s.seasonNumber}`}
+              >
+                <span>{s.name}</span>
+                <span className="season-count">{s.episodeCount}</span>
+                {coming ? (
+                  <span className="season-coming" data-testid={`season-${s.seasonNumber}-coming`}>
+                    {coming}
+                  </span>
+                ) : null}
+              </Focusable>
+            );
+          })}
         </FocusGroup>
       ) : (
-        <div className="t-body t-muted season-single">{title.seasons[0]?.name}</div>
+        <div className="t-body t-muted season-single" data-testid="season-single">
+          {metaLine([title.seasons[0]?.name, title.seasons[0] ? seasonComingLabel(title.seasons[0]) : null])}
+        </div>
       )}
       <div className="scroll-row-clip episode-clip">
         {season.isError && episodes.length === 0 ? (
@@ -329,6 +369,7 @@ function Seasons({ title, onTargetEpisode }: { title: TitleDetail; onTargetEpiso
                 focusKey={focusKey}
                 onFocused={onFocused}
                 onPress={() => router.push(paths.watch(title.id, { episodeId: episode.id, from: router.getCurrent().path }))}
+                onNotice={toast}
               />
             )}
           />
@@ -338,18 +379,35 @@ function Seasons({ title, onTargetEpisode }: { title: TitleDetail; onTargetEpiso
   );
 }
 
-function EpisodeCard({ episode, focusKey, onFocused, onPress }: { episode: Episode; focusKey: string; onFocused: () => void; onPress: () => void }) {
+function EpisodeCard({
+  episode,
+  focusKey,
+  onFocused,
+  onPress,
+  onNotice,
+}: {
+  episode: Episode;
+  focusKey: string;
+  onFocused: () => void;
+  onPress: () => void;
+  /** A short notice (toast) for OK on an episode that cannot be played yet. */
+  onNotice: (message: string) => void;
+}) {
   const upcoming = !episode.available;
-  const date = upcoming ? shortDate(episode.airDate) : null;
-  const meta = metaLine([`E${episode.episodeNumber}`, episode.runtimeMinutes ? `${episode.runtimeMinutes} min` : null, date ? `Coming ${date}` : upcoming ? 'Coming soon' : null]);
+  // Scheduled by the operator ("Coming December 12"), else announced with an air date ("Coming Dec 3").
+  const scheduled = episodeComingLabel(episode);
+  const date = upcoming && !scheduled ? shortDate(episode.airDate) : null;
+  const upcomingLabel = upcoming ? (scheduled ?? (date ? `Coming ${date}` : 'Coming soon')) : null;
+  const meta = metaLine([`E${episode.episodeNumber}`, episode.runtimeMinutes ? `${episode.runtimeMinutes} min` : null, upcomingLabel]);
   const progress = episode.completed ? 1 : episode.progress;
   return (
     <Focusable
       focusKey={focusKey}
       className={`episode ${upcoming ? 'is-upcoming' : ''}`}
       onFocused={onFocused}
-      onEnter={upcoming ? undefined : onPress}
-      label={`Episode ${episode.episodeNumber}, ${episode.name}${upcoming ? `, ${date ? `coming ${date}` : 'coming soon'}` : ''}${episode.completed ? ', watched' : ''}`}
+      // Not playable yet: OK never starts playback; a scheduled one says when it will.
+      onEnter={upcoming ? (scheduled ? () => onNotice(`Episode ${episode.episodeNumber} · ${scheduled}`) : undefined) : onPress}
+      label={`Episode ${episode.episodeNumber}, ${episode.name}${upcomingLabel ? `, ${upcomingLabel}` : ''}${episode.completed ? ', watched' : ''}`}
       testId={`episode-${episode.episodeNumber}`}
     >
       <div className="episode-still ring">
@@ -360,7 +418,7 @@ function EpisodeCard({ episode, focusKey, onFocused, onPress }: { episode: Episo
             <Check size={22} strokeWidth={3} />
           </span>
         ) : null}
-        {upcoming ? <span className="badge badge-highlight episode-badge">{date ? `Coming ${date}` : 'Coming soon'}</span> : null}
+        {upcomingLabel ? <span className="badge badge-highlight episode-badge">{upcomingLabel}</span> : null}
       </div>
       <div className="episode-name t-ellipsis">{`${episode.episodeNumber}. ${episode.name}`}</div>
       <div className="episode-meta t-small t-subtle">{meta}</div>
