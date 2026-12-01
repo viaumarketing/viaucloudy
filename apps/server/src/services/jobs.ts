@@ -4,6 +4,15 @@ import type { FastifyBaseLogger } from 'fastify';
 
 export type JobHandler<T = unknown> = (data: T) => Promise<void>;
 
+/** IANA name of the server's time zone (the `TZ` environment variable, else UTC). */
+export function serverTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  } catch {
+    return 'UTC';
+  }
+}
+
 export interface JobOptions {
   /**
    * Deduplicate: per key, at most one job waiting and one running at a time. Enqueuing while a job with the
@@ -155,7 +164,8 @@ export class PgBossJobQueue implements JobQueue {
     this.cronQueues.add(name);
     await this.whenStarted(async () => {
       await this.ensureQueue(name);
-      await this.boss.schedule(name, cron, (data ?? {}) as object, { tz: 'UTC' });
+      // Cron times follow the server's time zone (`TZ` in .env), so a nightly job runs at night where the NAS is.
+      await this.boss.schedule(name, cron, (data ?? {}) as object, { tz: serverTimeZone() });
     });
   }
 

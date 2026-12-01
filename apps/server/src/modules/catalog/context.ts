@@ -90,5 +90,9 @@ export const episodeCode = (seasonNumber: number, episodeNumber: number): string
 export const episodeLabel = (seasonNumber: number, episodeNumber: number, name: string | null): string =>
   name ? `${episodeCode(seasonNumber, episodeNumber)} · ${name}` : episodeCode(seasonNumber, episodeNumber);
 
-/** Postgres date literal (UTC) for a JS date. */
-export const isoDay = (d: Date): string => d.toISOString().slice(0, 10);
+/**
+ * Postgres date literal for a JS date, as a calendar day in the server's time zone (`TZ` in .env, e.g.
+ * America/Toronto): "today", "this week" and the daily home-screen pick change at local midnight, not at UTC's.
+ */
+export const isoDay = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

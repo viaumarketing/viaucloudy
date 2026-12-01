@@ -118,7 +118,7 @@ the NAS instead: [Building the images on the NAS](#building-the-images-on-the-na
    | Port for the website | press Enter for `8080` |
    | Address people will use | press Enter (it suggests `http://<NAS-IP>:8080`) |
    | PUID / PGID | the numbers from step 2.6 |
-   | Time zone | press Enter, or type e.g. `Europe/Amsterdam` |
+   | Time zone | `America/Toronto` (or press Enter to use the NAS's own time zone) |
    | Hardware transcoding | `intel` |
    | Cloudflare Tunnel token | press Enter to skip (see [step 8](#8-access-from-the-internet)) |
 

@@ -32,7 +32,7 @@ On this page: [Summary](#summary) · [Checks that ran](#checks-that-ran) ·
 | Check | Result | How to repeat |
 |---|---|---|
 | Type checks of all 9 workspace packages | pass | `pnpm -r --if-present typecheck` |
-| Server tests (Vitest, real PostgreSQL 16 and real ffmpeg 6.1) | 1,032 tests in 72 files pass | `pnpm --filter @viaucloudy/server test` |
+| Server tests (Vitest, real PostgreSQL 16 and real ffmpeg 6.1) | 1,033 tests in 73 files pass | `pnpm --filter @viaucloudy/server test` |
 | Web, app and shared-package tests | 1,272 tests in 80 files pass (web 531, app-core 334, design tokens 113, TV 94, Samsung / LG 90, phone and tablet 71, API client 39) | `pnpm -r --if-present --filter '!@viaucloudy/server' test` |
 | Production builds | `next build` of the website, `expo export` (Android and iOS) of both Expo apps, `vite build` and the `.wgt` / `.ipk` packages of the Samsung / LG app, the server bundle | [CI.md](CI.md#ci), [APPS.md](APPS.md) |
 | Demo stack end to end | `scripts/dev-stack.sh check`: health, home rows, artwork, direct play and a 480p transcode, Kids filtering, PIN lock, a lapsed account | [DEMO.md](DEMO.md) |
