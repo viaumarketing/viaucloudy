@@ -186,6 +186,7 @@ export class PlaybackModuleService implements PlaybackService {
       prefs,
       hwAccel: cfg.hwAccel,
       hevcOutput: cfg.hevcOutput,
+      alwaysTranscode: cfg.alwaysTranscode,
     });
     const { file, tracks } = choice;
     let { decision } = choice;
@@ -411,6 +412,7 @@ export class PlaybackModuleService implements PlaybackService {
       prefs: { audioLanguage: profileRow.audioLanguage, subtitleLanguage: profileRow.subtitleLanguage, uiLanguage: profileRow.language },
       hwAccel: cfg.hwAccel,
       hevcOutput: cfg.hevcOutput,
+      alwaysTranscode: cfg.alwaysTranscode,
     });
     let decision = evaluated.decision;
     decision = await this.confirmDirectStream(file, decision, stored.segmentSeconds, () =>
@@ -827,6 +829,8 @@ export class PlaybackModuleService implements PlaybackService {
       'transcoding.hwAccel',
       'transcoding.preset',
       'transcoding.allowHevcOutput',
+      'transcoding.alwaysTranscode',
+      'transcoding.alwaysTranscodeMaxQuality',
       'playback.heartbeatTimeoutSeconds',
       'playback.completedThreshold',
     ] as const);
@@ -836,6 +840,7 @@ export class PlaybackModuleService implements PlaybackService {
       maxConcurrent: s['transcoding.maxConcurrent'],
       hwAccel,
       hevcOutput: canEncodeHevc(s['transcoding.allowHevcOutput'], hwAccel),
+      alwaysTranscode: s['transcoding.alwaysTranscode'] ? { maxQuality: s['transcoding.alwaysTranscodeMaxQuality'] as Quality } : null,
       preset: s['transcoding.preset'],
       heartbeatTimeoutSeconds: s['playback.heartbeatTimeoutSeconds'],
       completedThreshold: s['playback.completedThreshold'],
@@ -942,6 +947,8 @@ export class PlaybackModuleService implements PlaybackService {
       hwAccel: HwAccel;
       /** Transcodes may be encoded to HEVC (see `canEncodeHevc`). */
       hevcOutput: boolean;
+      /** `transcoding.alwaysTranscode` (with its quality cap), null when off. */
+      alwaysTranscode: { maxQuality: Quality } | null;
     },
   ) {
     // A file probed before the demuxer whitelist existed may be a manifest (container "dash", "hls" …): its
@@ -961,6 +968,7 @@ export class PlaybackModuleService implements PlaybackService {
       audioStreamIndex: audio?.index ?? null,
       subtitle: toSubtitleChoice(subtitle),
       hevcOutput: o.hevcOutput,
+      alwaysTranscode: o.alwaysTranscode,
     };
     let decision: PlaybackDecision;
     try {

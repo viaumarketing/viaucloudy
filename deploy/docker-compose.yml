@@ -89,6 +89,7 @@ services:
       - UMASK
       - HW_ACCEL
       - VAAPI_DEVICE
+      - ALWAYS_TRANSCODE
       - TMDB_API_KEY
       - TVDB_API_KEY
       - TVDB_PIN

@@ -50,6 +50,10 @@ export const SETTINGS = {
   },
   'transcoding.segmentSeconds': { schema: z.number().int().min(2).max(10), default: 6 },
   'transcoding.allowHevcOutput': { schema: z.boolean(), default: false },
+  /** Never send the original file: every stream is converted (smaller, steady bitrate for slow networks / Wi-Fi TVs). */
+  'transcoding.alwaysTranscode': { schema: z.boolean(), default: false, env: 'ALWAYS_TRANSCODE' },
+  /** Highest quality of those always-converted streams (the plan and the viewer may cap lower). */
+  'transcoding.alwaysTranscodeMaxQuality': { schema: z.enum(['480p', '720p', '1080p', '2160p']), default: '1080p' },
   'playback.heartbeatTimeoutSeconds': { schema: z.number().int().min(30).max(900), default: 120 },
   'playback.completedThreshold': { schema: z.number().min(0.5).max(1), default: 0.9 },
 } as const satisfies Record<

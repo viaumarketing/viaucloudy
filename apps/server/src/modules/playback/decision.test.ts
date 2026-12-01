@@ -70,6 +70,7 @@ const decide = (media: MediaFacts, o: Partial<DecisionInput> & { c?: Partial<Cli
     subtitle: o.subtitle ?? null,
     disableDirectStream: o.disableDirectStream,
     hevcOutput: o.hevcOutput,
+    alwaysTranscode: o.alwaysTranscode,
   });
 
 const pgs: SubtitleStreamInfo = {
@@ -116,6 +117,32 @@ describe('decision engine', () => {
     expect(d.method).toBe(method);
     for (const r of reasons) expect(d.reasons).toContain(r);
     if (method === 'direct_play') expect(d.reasons).toEqual([]);
+  });
+
+  describe('always transcode (transcoding.alwaysTranscode)', () => {
+    const tv4k = { platform: 'android_tv' as const, containers: ['mp4', 'mkv'], videoCodecs: ['h264', 'hevc'], maxResolution: { width: 3840, height: 2160 }, hdr: ['hdr10' as const] };
+    const uhdHevc: MediaFacts = { ...MKV, videoCodec: 'hevc', width: 3840, height: 2160, bitrate: 60_000_000, hdr: 'hdr10' };
+
+    it('converts a file the TV could direct play, capped at the configured quality', () => {
+      expect(decide(uhdHevc, { c: tv4k }).method).toBe('direct_play');
+      const d = decide(uhdHevc, { c: tv4k, alwaysTranscode: { maxQuality: '1080p' } });
+      expect(d.method).toBe('transcode');
+      expect(d.quality).toBe('1080p');
+      expect(d.video).toMatchObject({ action: 'transcode', codec: 'h264', width: 1920, height: 1080, bitrateKbps: 6_000, toneMap: true });
+      expect(d.reasons).toContain('transcode_forced');
+    });
+
+    it('never remuxes either, and keeps a lower viewer or plan choice', () => {
+      expect(decide(MKV, { alwaysTranscode: { maxQuality: '1080p' } }).method).toBe('transcode');
+      expect(decide(MP4, { alwaysTranscode: { maxQuality: '1080p' }, requestedMaxQuality: '720p' }).quality).toBe('720p');
+      expect(decide(MP4, { alwaysTranscode: { maxQuality: '720p' }, requestedMaxQuality: '1080p' }).quality).toBe('720p');
+      expect(decide(uhdHevc, { c: tv4k, alwaysTranscode: { maxQuality: '2160p' }, planMaxQuality: '720p' }).quality).toBe('720p');
+    });
+
+    it('a device without HLS still gets the original file (the only thing it can play)', () => {
+      const d = decide(MP4, { c: { supportsHls: false }, alwaysTranscode: { maxQuality: '1080p' } });
+      expect(d.method).toBe('direct_play');
+    });
   });
 
   it('non-default audio track: browsers cannot switch tracks natively → remux, native players direct play', () => {

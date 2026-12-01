@@ -286,6 +286,10 @@ Catalog behaviour (schemas in `packages/contracts/src/catalog.ts`):
 | GET | `/stream/{sessionId}/file?token=` | direct play of the original file with HTTP Range support |
 | GET | `/stream/{sessionId}/subtitles/{trackId}.vtt?token=` | WebVTT (converted from SRT/ASS/embedded text subs) |
 
+- `transcoding.alwaysTranscode` (boolean, default `false`, env `ALWAYS_TRANSCODE`) skips direct play and direct
+  stream for every client with HLS: each stream is a transcode, capped at `transcoding.alwaysTranscodeMaxQuality`
+  (`480p` … `2160p`, default `1080p`) as well as the plan and a viewer's `maxQuality` (reason `transcode_forced`).
+  Clients without HLS still get the original file.
 - Transcodes are H.264 (High, 8-bit) + AAC. With the admin setting `transcoding.allowHevcOutput` and a hardware
   accelerator (`transcoding.hwAccel` vaapi / qsv / nvenc / videotoolbox; HEVC is never encoded in software), clients
   whose capabilities list `hevc` get HEVC (Main, 8-bit, about two thirds of the H.264 bitrate; master playlist
@@ -466,7 +470,7 @@ documented in their own sections):
   must exist → else `400`) replaces the items.
 - Settings: `GET` also returns `fields` (`{ key, secret, public, envVar, envOverridden, default }`). Besides the
   server, metadata, mail and transcoding keys: `billing.automaticTax` (boolean, default `false`: Stripe Tax on
-  Checkout), `transcoding.allowHevcOutput` (see playback) and the public legal texts `legal.operatorName`,
+  Checkout), `transcoding.allowHevcOutput`, `transcoding.alwaysTranscode` and `transcoding.alwaysTranscodeMaxQuality` (see playback) and the public legal texts `legal.operatorName`,
   `legal.contactEmail` (an e-mail address or `''`), `legal.termsMarkdown`, `legal.privacyMarkdown` (≤ 100 000
   characters each), `legal.termsUrl`, `legal.privacyUrl` (`http(s)` URL or `''`), served by `GET /system/legal`. `PATCH` validates
   everything before saving: unknown keys / invalid values `400`, secrets changed by a non-owner `403`, env-overridden

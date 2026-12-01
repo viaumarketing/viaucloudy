@@ -377,6 +377,7 @@ your NAS app):
 | `TRUSTED_PROXIES` | empty | Leave it empty unless an extra reverse proxy on **another machine** (router, second server) sits in front of `HTTP_PORT`: then its IP address. Not needed for Cloudflare Tunnel (`caddy:8090`) or a proxy on the NAS itself (`docker-compose.nas-proxy.yml`); never your whole LAN or a Docker range ([remote-access.md](guides/remote-access.md#another-reverse-proxy-in-front)) |
 | `NAS_PROXY_PORT` | `8091` | Port on the NAS's `127.0.0.1` for a reverse proxy on the NAS itself (`docker-compose.nas-proxy.yml`) |
 | `HW_ACCEL`, `VAAPI_DEVICE`, `RENDER_GID`, `NVIDIA_VISIBLE_DEVICES`, `TRANSCODE_TMPFS_SIZE` | not set | [Hardware transcoding](guides/hardware-transcoding.md) |
+| `ALWAYS_TRANSCODE` | not set (off) | `true` converts every stream instead of sending the original file (at most 1080p; change the quality in **Admin → Settings → Transcoding**). Also a switch there. Uses more NAS power: turn on hardware transcoding |
 | `TMDB_API_KEY`, `TVDB_API_KEY`, `TVDB_PIN`, `STRIPE_*`, `SMTP_URL`, `MAIL_FROM` | not set | Normally entered in **Admin → Settings**; set here, they win and are read-only there |
 | `BACKUP_PATH` | `./backups` | Default destination of `backup.sh` |
 | `LOG_LEVEL` | `info` | `debug` for troubleshooting |

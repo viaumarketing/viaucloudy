@@ -1,6 +1,7 @@
 import {
   QUALITY_MAX_HEIGHT,
   QUALITY_ORDER,
+  qualityAtMost,
   type ClientCapabilities,
   type HdrFormat,
   type Platform,
@@ -58,6 +59,11 @@ export interface DecisionInput {
    * accelerator configured — see `canEncodeHevc`). HEVC is never encoded in software.
    */
   hevcOutput?: boolean;
+  /**
+   * `transcoding.alwaysTranscode`: never direct play or remux — convert every stream, at most at `maxQuality`
+   * (clients without HLS still get the original file, the only thing they can play).
+   */
+  alwaysTranscode?: { maxQuality: Quality } | null;
 }
 
 /** HLS segment container: MPEG-TS, or fragmented MP4 (`init.mp4` + `.m4s`), which HEVC needs on some players. */
@@ -120,7 +126,8 @@ export type DecisionReason =
   | 'audio_codec_unsupported'
   | 'audio_track_not_default'
   | 'subtitle_burn_in'
-  | 'direct_stream_disabled';
+  | 'direct_stream_disabled'
+  | 'transcode_forced';
 
 /** The client cannot play the file: it does not support HLS and direct play is impossible. */
 export class PlaybackNotSupportedError extends Error {
@@ -286,7 +293,13 @@ export function decidePlayback(input: DecisionInput): PlaybackDecision {
   const reasons: DecisionReason[] = [];
   const sourceContainer = normalizeContainer(media.container, media.path);
   const vcodec = normalizeVideoCodec(media.videoCodec);
-  const cap = resolutionCap(caps, input.planMaxQuality, input.requestedMaxQuality);
+  const forced = input.alwaysTranscode && caps.supportsHls ? input.alwaysTranscode : null;
+  const requested = forced
+    ? input.requestedMaxQuality
+      ? qualityAtMost(input.requestedMaxQuality, forced.maxQuality)
+      : forced.maxQuality
+    : input.requestedMaxQuality;
+  const cap = resolutionCap(caps, input.planMaxQuality, requested);
   const srcW = media.width ?? 0;
   const srcH = media.height ?? 0;
   const audio = input.audioStreamIndex === null ? null : (media.audioStreams.find((a) => a.index === input.audioStreamIndex) ?? null);
@@ -317,6 +330,7 @@ export function decidePlayback(input: DecisionInput): PlaybackDecision {
   const burnIn = input.subtitle?.kind === 'embedded' && !input.subtitle.stream.isText ? input.subtitle.stream.index : null;
   if (burnIn !== null) reasons.push('subtitle_burn_in');
   if (!caps.supportsDirectPlay) reasons.push('direct_play_unsupported');
+  if (forced) reasons.push('transcode_forced');
 
   const videoCopyOk = codecOk && bitDepthOk && resolutionOk && hdrOk && bitrateOk && burnIn === null;
   const sourceVideo = {
@@ -328,7 +342,7 @@ export function decidePlayback(input: DecisionInput): PlaybackDecision {
   const sourceVideoKbps = estimateSourceVideoKbps(media);
 
   // --- Direct play -------------------------------------------------------------------------------------
-  if (caps.supportsDirectPlay && containerOk && videoCopyOk && audioOk && (audioIsDefault || canSwitchTracks)) {
+  if (!forced && caps.supportsDirectPlay && containerOk && videoCopyOk && audioOk && (audioIsDefault || canSwitchTracks)) {
     return {
       method: 'direct_play',
       sourceContainer,
@@ -364,7 +378,7 @@ export function decidePlayback(input: DecisionInput): PlaybackDecision {
 
   // --- Direct stream (remux to HLS, video copied) ------------------------------------------------------
   const remuxable = HLS_VIDEO_COPY.has(vcodec) && !(vcodec === 'hevc' && NO_HEVC_TS.has(caps.platform));
-  if (videoCopyOk && remuxable && !input.disableDirectStream) {
+  if (!forced && videoCopyOk && remuxable && !input.disableDirectStream) {
     const a = audioPlan();
     return {
       method: 'direct_stream',

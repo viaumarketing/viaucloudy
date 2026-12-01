@@ -203,6 +203,25 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
         kind: 'boolean',
         description: 'GPU conversions in HEVC for devices that can play it, at about two thirds of the bitrate. Needs hardware acceleration.',
       },
+      {
+        key: 'transcoding.alwaysTranscode',
+        label: 'Always convert',
+        kind: 'boolean',
+        description:
+          'Never send the original file: every stream is converted to a smaller one at a steady bitrate. Use it when TVs on Wi-Fi keep buffering. Costs more NAS power, so turn on hardware acceleration.',
+      },
+      {
+        key: 'transcoding.alwaysTranscodeMaxQuality',
+        label: 'Quality when always converting',
+        kind: 'select',
+        description: 'The highest quality of those converted streams. Plans and viewers can still pick lower. 1080p suits most TVs and networks.',
+        options: [
+          { value: '480p', label: '480p', description: 'Up to about 1.5 Mbit/s' },
+          { value: '720p', label: '720p', description: 'Up to about 3 Mbit/s' },
+          { value: '1080p', label: '1080p (default)', description: 'Up to about 6 Mbit/s' },
+          { value: '2160p', label: '4K', description: 'Up to about 16 Mbit/s, heavy for the NAS' },
+        ],
+      },
     ],
   },
   {

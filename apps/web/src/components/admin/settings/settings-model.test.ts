@@ -26,7 +26,7 @@ describe('settings sections', () => {
     expect(SETTINGS_SECTIONS.map((s) => s.title)).toEqual(['Metadata', 'Payments', 'Email', 'Transcoding', 'Legal', 'General']);
     expect(metadata.fields.map((f) => f.label)).toEqual(['TMDB API key', 'TheTVDB API key', 'TheTVDB PIN', 'Metadata language', 'Country']);
     expect(payments.fields.map((f) => f.label)).toEqual(['Publishable key', 'Secret key', 'Webhook signing secret', 'Currency', 'Automatic tax']);
-    expect(transcoding.fields.map((f) => f.label)).toEqual(['Hardware acceleration', 'Maximum simultaneous transcodes', 'Preset', 'HEVC output']);
+    expect(transcoding.fields.map((f) => f.label)).toEqual(['Hardware acceleration', 'Maximum simultaneous transcodes', 'Preset', 'HEVC output', 'Always convert', 'Quality when always converting']);
     expect(transcoding.fields[0]!.options!.map((o) => o.label)).toEqual(['None', 'VAAPI', 'Quick Sync', 'NVENC', 'VideoToolbox']);
     expect(general.fields.map((f) => f.label)).toEqual(['Server name', 'Registration open']);
   });
