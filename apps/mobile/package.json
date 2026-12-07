@@ -22,7 +22,7 @@
     "@expo-google-fonts/inter": "^0.4.2",
     "@expo-google-fonts/plus-jakarta-sans": "^0.4.2",
     "@expo/metro-runtime": "~58.0.17",
-    "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-native-async-storage/async-storage": "3.1.1",
     "@tanstack/react-query": "^5.108.4",
     "@viaucloudy/api-client": "workspace:*",
     "@viaucloudy/app-core": "workspace:*",
