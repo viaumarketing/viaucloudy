@@ -23,7 +23,7 @@
     "@viaucloudy/contracts": "workspace:*",
     "@viaucloudy/design-tokens": "workspace:*",
     "hls.js": "^1.7.4",
-    "lucide-react": "^1.80.0",
+    "lucide-react": "^1.87.0",
     "qrcode": "1.5.4",
     "react": "19.3.0",
     "react-dom": "19.3.0"
@@ -38,7 +38,7 @@
     "@webos-tools/cli": "^3.2.6",
     "fflate": "^0.8.3",
     "jsdom": "^31.0.1",
-    "sharp": "0.35.5",
+    "sharp": "0.35.6",
     "typescript": "~5.9.3",
     "vite": "^8.4.0",
     "vitest": "^4.1.12"
