@@ -26,9 +26,9 @@
   "devDependencies": {
     "@tanstack/react-query": "^5.108.4",
     "@testing-library/react": "^16.3.3",
-    "@types/node": "^22.20.7",
+    "@types/node": "^22.20.8",
     "@types/react": "^19.3.3",
-    "jsdom": "^31.0.1",
+    "jsdom": "^31.2.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "typescript": "~5.9.3",
