@@ -31,10 +31,10 @@ const HELP = `Usage: seed-demo [--reset [--force]] [--media-dir DIR] [--config-d
 Environment: DATABASE_URL, CONFIG_DIR, MEDIA_ROOTS (the media dir is added), SEED_LOG_LEVEL (default warn).`;
 
 /**
- * Third-party credentials are never handed to the seed's app: demo content must not reach TMDB/TVDB, Stripe or a
+ * Third-party credentials are never handed to the seed's app: demo content must not reach TMDB/TVDB or a
  * mail server, whatever the caller's environment holds (settings stored in the database are not affected).
  */
-const THIRD_PARTY_ENV = ['TMDB_API_KEY', 'TVDB_API_KEY', 'TVDB_PIN', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_PUBLISHABLE_KEY', 'SMTP_URL'];
+const THIRD_PARTY_ENV = ['TMDB_API_KEY', 'TVDB_API_KEY', 'TVDB_PIN', 'SMTP_URL'];
 
 /** Create the target database when it does not exist yet (fresh dev stacks). */
 async function ensureDatabase(url: string): Promise<boolean> {

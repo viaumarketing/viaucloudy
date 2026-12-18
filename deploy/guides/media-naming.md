@@ -19,8 +19,8 @@ TV Shows/Breaking Bad (2008)/Season 01/Breaking Bad - S01E01 - Pilot.mkv
   `Movie (2010).de.forced.srt`.
 - Wrong match? Add the id to the folder name: `{tmdb-27205}`, `{tvdb-81189}` or `{imdb-tt1375666}`.
 - **Several versions** of a movie in one folder (for example `Movie (2010) - 1080p.mkv` and
-  `Movie (2010) - 2160p.mkv`) become one title. Each viewer gets the best version their device and plan allow.
-  A 720p or 1080p copy next to a 4K file lets lower plans play without conversion, which saves a lot of CPU
+  `Movie (2010) - 2160p.mkv`) become one title. Each viewer gets the best version their device and access level allow.
+  A 720p or 1080p copy next to a 4K file lets lower levels play without conversion, which saves a lot of CPU
   on a NAS without a GPU.
 - Ignored automatically: `Extras`, `Featurettes`, `Sample` and similar folders, sample and trailer files, hidden
   files, and NAS housekeeping folders such as `@eaDir` (Synology), `.@__thumb` and `@Recycle` (QNAP) and

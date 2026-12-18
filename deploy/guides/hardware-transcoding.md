@@ -1,7 +1,7 @@
 # Hardware transcoding
 
 Vyntrix converts (transcodes) a video only when a device cannot play the file as it is, or when the
-viewer's plan has a lower maximum quality than the file. A graphics unit (GPU) does this many times faster
+viewer's access level has a lower maximum quality than the file. A graphics unit (GPU) does this many times faster
 than the processor and with far less power, so several people can watch converted streams at once. Without a
 GPU everything still works, just with fewer simultaneous conversions.
 
@@ -153,7 +153,7 @@ Elsewhere:
   `sudo docker compose up -d --renew-anon-volumes` once.
 - Otherwise put `TRANSCODE_PATH` on an SSD.
 - **Avoid conversions altogether** where you can: H.264 or HEVC video with AAC audio in MP4/MKV plays directly
-  on most devices. Make sure plan qualities match your files, or keep a lower-quality version next to the
+  on most devices. Make sure the access levels' qualities match your files, or keep a lower-quality version next to the
   original ([media-naming.md](media-naming.md)).
 
 ## Troubleshooting
@@ -168,4 +168,4 @@ Elsewhere:
 | `could not select device driver "nvidia"` | The NVIDIA Container Toolkit is missing, or only the old runtime exists: see [above](#nvidia-with-the-older-nvidia-runtime). |
 | NVIDIA: some streams fail when several people watch | The GeForce encode session limit was reached. Lower **Maximum simultaneous transcodes**. |
 | Hardware is on, but **Now playing** shows direct play | Good: nothing needs converting for that device. Choose a lower quality in the player to test. |
-| Speed stays below 1.0x | Check that hardware acceleration is shown in **Now playing**. 4K HDR sources need tone mapping, which runs partly on the CPU. Use a 1080p version of such titles for lower plans. |
+| Speed stays below 1.0x | Check that hardware acceleration is shown in **Now playing**. 4K HDR sources need tone mapping, which runs partly on the CPU. Use a 1080p version of such titles for lower access levels. |

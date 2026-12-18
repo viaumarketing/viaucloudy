@@ -128,6 +128,7 @@ describe('blank environment variables', () => {
       AUTH_RATE_LIMIT_PER_MINUTE: '',
       API_DOCS: '',
       TMDB_API_KEY: '',
+      // Left over in the .env of a ViauCloudy install: ignored.
       STRIPE_SECRET_KEY: '',
       SMTP_URL: '',
     };
@@ -145,7 +146,8 @@ describe('blank environment variables', () => {
       authRateLimits: { login: 10_000 },
       apiDocs: true,
     });
-    expect(config.envOverrides).toMatchObject({ HW_ACCEL: undefined, TMDB_API_KEY: undefined, STRIPE_SECRET_KEY: undefined, SMTP_URL: undefined });
+    expect(config.envOverrides).toMatchObject({ HW_ACCEL: undefined, TMDB_API_KEY: undefined, SMTP_URL: undefined });
+    expect(config.envOverrides).not.toHaveProperty('STRIPE_SECRET_KEY');
   });
 
   it('a blank JWT_SECRET falls back to the generated secret file', () => {

@@ -167,13 +167,13 @@ function AccountSection() {
     <View style={{ gap: u(24) }}>
       <InfoRow label="Signed in as" value={me.user.email} />
       <InfoRow
-        label="Membership"
+        label="Access"
         value={
           ent.isStaff
             ? 'Server owner / administrator'
             : ent.active
               ? `${ent.planName ?? 'Active'} · up to ${formatQuality(ent.maxQuality)} · ${ent.maxStreams} ${ent.maxStreams === 1 ? 'screen' : 'screens'}`
-              : 'No active membership'
+              : 'No access — ask the server owner'
         }
       />
       <Button label="Sign out of this TV" icon={LogOut} variant="danger" onPress={() => setConfirm(true)} style={{ alignSelf: 'flex-start', marginTop: u(16) }} testID="sign-out" />

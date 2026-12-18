@@ -1,14 +1,17 @@
 # Vyntrix: project status
 
 What was asked for, what exists, how each part was checked, and what still needs real hardware, accounts or the
-operator's own decisions. Status of 30 November 2026 (version 0.1.0; no release has been tagged yet).
+operator's own decisions. Status of 30 November 2026 (version 0.1.0; no release has been tagged yet), plus the
+change from selling plans to sharing for free (December 2026).
 
-The request was a media server like the big subscription streaming services, installable with Docker on a NAS, a
-website that sells packages, phone, tablet and smart-TV apps, and movie and TV information and images from TMDB
-and TheTVDB. It was built as **Vyntrix**: an original product with its own name and visual identity that follows
-the familiar streaming patterns (profiles, rows, Top 10, Continue Watching, autoplay) without copying any other
-service's name, branding or design. "Packages" are subscription plans sold through **Stripe**. The phone, tablet
-and TV apps follow the **reader-app** model: customers subscribe on the website and sign in to the apps.
+The request was a media server like the big streaming services, installable with Docker on a NAS, a website,
+phone, tablet and smart-TV apps, and movie and TV information and images from TMDB and TheTVDB. It was built as
+**Vyntrix**: an original product with its own name and visual identity that follows the familiar streaming
+patterns (profiles, rows, Top 10, Continue Watching, autoplay) without copying any other service's name, branding
+or design. The first version let each server sell subscription packages through Stripe. Since December 2026 servers
+sell nothing: everyone installs their own Vyntrix server and shares it with family and friends for free. The owner
+gives each account an **access level** (screens at a time, profiles, best quality, libraries), in the admin
+dashboard or with an invite link. Viewers never pay, and the phone, tablet and TV apps have nothing to buy.
 
 On this page: [Summary](#summary) · [Checks that ran](#checks-that-ran) ·
 [Follow-ups after the security review](#follow-ups-after-the-security-review) · [Each part in detail](#each-part-in-detail)
@@ -19,9 +22,9 @@ On this page: [Summary](#summary) · [Checks that ran](#checks-that-ran) ·
 
 | Part of the request | What exists | Status |
 |---|---|---|
-| Media server like the big streaming services | `apps/server`: libraries, metadata, accounts, profiles, subscriptions, direct play and HLS transcoding | Complete, tested; GPU transcoding untested on real hardware |
+| Media server like the big streaming services | `apps/server`: libraries, metadata, accounts, profiles, access levels, direct play and HLS transcoding | Complete, tested; GPU transcoding untested on real hardware |
 | Installable with Docker, runs on a NAS | `deploy/`: Compose stack, installer, backup / restore / update, guides for six NAS / Linux systems | Complete, smoke-tested in Docker on amd64; not tried on a real NAS or on arm64 |
-| A website that sells packages | `apps/web` storefront + `billing` module: plans, Stripe Checkout, customer portal, trials, invoices, account pages | Complete, tested against a mocked Stripe API; never run against a real Stripe account |
+| A website (it sold packages until December 2026) | `apps/web` + `access` module: sign-up, invite links, "Waiting for access", account pages; access levels and invite links in the admin dashboard | Complete in code, with its own tests; not part of the 30 November checks below |
 | The familiar streaming experience | Web app, player and admin dashboard in `apps/web`; the same features in the apps | Complete, checked in a browser against the demo catalog |
 | Phone and tablet apps | `apps/mobile` (iOS, iPadOS, Android; Expo) | Complete in code; JavaScript bundles build; never run on a device; not in any store |
 | Smart-TV apps | `apps/tv` (Android TV, Fire TV, Apple TV) and `apps/tv-web` (Samsung Tizen, LG webOS) | Complete in code; bundles and TV packages build; never run on a TV; not in any store |
@@ -41,7 +44,10 @@ On this page: [Summary](#summary) · [Checks that ran](#checks-that-ran) ·
 | Security review | 8 areas, 19 findings (8 medium, 11 low), all fixed with regression tests; one follow-up (admin API and restricted profiles) fixed after it | [SECURITY.md](../SECURITY.md#security-review-november-2026) |
 
 The type checks and both test runs above were repeated for this page on 30 November 2026, after the security fixes
-and the follow-ups below, together with `next build` of the website. The other builds, the browser runs and the
+and the follow-ups below, together with `next build` of the website. Those numbers include the billing tests that
+went away when servers stopped selling plans (December 2026), and the browser runs covered the storefront of that
+time. The access levels and invite links that replaced it have their own server, app-core and website tests: run the
+commands above for current numbers. The other builds, the browser runs and the
 Docker smoke test ran during development and the security fixes; CI ([CI.md](CI.md)) repeats the type checks, tests,
 builds and deployment-file checks on every pull request.
 
@@ -57,7 +63,7 @@ builds and deployment-file checks on every pull request.
   When only the server refuses (the page still shows a grown-up profile), the website and the apps re-read the
   session and send the request again (`SessionStore.recoverRefusedProfile` in app-core): after a PIN set on, or the
   deletion of, the selected 18+ profile on another device they continue without a profile (admin dashboard, account
-  pages, billing and TV-code approval alike), and a profile made kids or teen elsewhere gets the restricted view
+  pages and TV-code approval alike), and a profile made kids or teen elsewhere gets the restricted view
   ("Switch to a grown-up profile" on the dashboard). Such a device keeps the account's grown-up rights, staff rights
   included: a PIN locks a profile, not a device ([SECURITY.md](../SECURITY.md#staff-accounts)). Server tests cover
   kids, teen, PIN-stale, pre-switch and deleted-profile tokens of the owner and an admin on routes of every module
@@ -113,23 +119,22 @@ builds and deployment-file checks on every pull request.
   (checked live with the production server bundle).
 - **TMDB logo endpoint:** answers `204 No Content` instead of 404 while no logo is configured, so browsers no
   longer log a failed request on every page; the attribution keeps its placeholder.
-- **Operator docs:** one free trial per card and what customers see ([payments.md](../deploy/guides/payments.md#one-free-trial-per-card));
-  `TRANSCODE_PATH` on another volume than `DATA_PATH` (or the tmpfs add-on). Comments and test data no longer name
+- **Operator docs:** `TRANSCODE_PATH` on another volume than `DATA_PATH` (or the tmpfs add-on). Comments and test data no longer name
   other streaming services.
 
 ## Each part in detail
 
 ### 1. The media server
 
-- **Where:** `apps/server` (Fastify, PostgreSQL, ffmpeg). Modules for auth, profiles, devices, billing, metadata,
+- **Where:** `apps/server` (Fastify, PostgreSQL, ffmpeg). Modules for auth, profiles, devices, access, metadata,
   library scanning, playback, catalog, admin and system; the API is described in [API.md](API.md) and served as
   OpenAPI at `/api/docs`. Design: [ARCHITECTURE.md](ARCHITECTURE.md).
 - **What it does:** scans movie and TV folders (naming rules in [MEDIA_NAMING.md](MEDIA_NAMING.md), sidecar and
   embedded subtitles, watches for changes), matches titles and downloads artwork, and streams them: **direct play**
-  when the device can play the file within the plan's quality, otherwise **HLS** (remux, or transcode to H.264 /
-  AAC, optionally HEVC) scaled down to the plan's maximum quality, with hardware acceleration through VAAPI, Intel
-  Quick Sync or NVIDIA NVENC. It enforces plans (screens, profiles, quality, libraries), maturity ratings, PIN
-  locks and simultaneous-stream limits on the server.
+  when the device can play the file within the access level's quality, otherwise **HLS** (remux, or transcode to
+  H.264 / AAC, optionally HEVC) scaled down to the level's maximum quality, with hardware acceleration through VAAPI,
+  Intel Quick Sync or NVIDIA NVENC. It enforces access levels (screens, profiles, quality, libraries), maturity
+  ratings, PIN locks and simultaneous-stream limits on the server.
 - **Run it:** `pnpm stack up` for a server and website with the fictional demo catalog ([DEMO.md](DEMO.md));
   `pnpm dev:server` for an empty one ([DEVELOPMENT.md](DEVELOPMENT.md)).
 - **Verified:** the server tests above, including real ffprobe / ffmpeg runs on generated clips (scanning,
@@ -161,22 +166,24 @@ builds and deployment-file checks on every pull request.
   pulls `ghcr.io/viaumarketing/vyntrix-server` and `-web`, which only exist once the Docker workflow has run on
   GitHub ([CI.md](CI.md#docker-images)); until then use the build add-on (`docker-compose.build.yml`).
 
-### 3. The website that sells packages
+### 3. The website and access levels
 
-- **Where:** `apps/web` (Next.js). Storefront: landing page with plans and FAQ, `/plans` with a comparison,
-  sign-up and sign-in, Stripe Checkout and its return pages, `/account` (membership, invoices, profiles,
-  devices), `/activate` for TV sign-in, help, about, and the operator's terms and privacy pages. Server side:
-  `apps/server/src/modules/billing` (plans, Stripe Checkout, customer portal, webhooks, trials, promotion codes,
-  optional Stripe Tax, plan changes, complimentary and free plans).
-- **Run it:** in the demo stack payments are switched off and the owner grants plans by hand; with Stripe test keys
-  in **Admin → Settings → Payments** the plan buttons go to Stripe Checkout
-  ([payments.md](../deploy/guides/payments.md)).
-- **Verified:** server tests against an in-memory fake of the Stripe gateway and the real Stripe SDK against a
-  mocked Stripe HTTP API (exact request parameters, signed webhooks, retries and out-of-order events), the website's
-  tests, and browser runs of the storefront and account pages. The security review probed checkout, webhooks and
-  plan changes live.
-- **Not verified:** a purchase, renewal, failed payment and cancellation against a **real Stripe account** (test
-  mode first, see [payments.md](../deploy/guides/payments.md#6-test-a-purchase)), Stripe Tax, and email delivery
+- **Where:** `apps/web` (Next.js): landing page and FAQ, sign-up and sign-in, the invite page (`/invite/<code>`),
+  "Waiting for access" (`/no-access`, with "Check again" and a field to paste an invite link), `/account` (your
+  access, profiles, devices), `/activate` for TV sign-in, help, about, and the operator's terms and privacy pages.
+  The old storefront addresses (`/plans`, `/checkout/…`, `/account/billing`) redirect to `/` or `/account`. Server
+  side: `apps/server/src/modules/access` (access levels, giving and taking access, invite links, the default level
+  at sign-up, the hourly `access.expire` job).
+- **How it works:** sign-ups are closed by default; people join with an invite link from **Admin → Invites**, or an
+  admin creates their account and gives it a level in **Admin → Users**. A new server has two levels, **Family**
+  (4 screens, 5 profiles, 4K) and **Friends** (2 screens, 3 profiles, 1080p), edited in **Admin → Access levels**.
+- **Run it:** `pnpm stack up` and sign in as `owner@vyntrix.test` ([DEMO.md](DEMO.md)).
+- **History:** until December 2026 this part was a storefront that sold plans through Stripe (Checkout, customer
+  portal, trials, invoices). It was removed; access bought there on older servers runs out at the end of its paid
+  period.
+- **Tests:** the access module (levels, giving access, invite links), app-core's access hooks and the website's
+  access pages have their own tests. They came after the 30 November checks above.
+- **Not verified:** the browser runs and the Docker smoke test were not repeated after the change; email delivery
   through a real mail server.
 
 ### 4. The familiar streaming experience
@@ -187,14 +194,14 @@ builds and deployment-file checks on every pull request.
   (Continue Watching, Top 10, My List, new arrivals, new episodes, genres, collections, "Because you watched");
   Shows, Movies, New & Popular, search with typo tolerance, title and person pages with seasons and episodes; the
   player with resume, audio, subtitle and quality menus, skip intro / credits and the next episode (intros and credits are found automatically from chapter names or the theme music episodes share); scheduled releases ("Coming Soon" with a date for titles and seasons, set in the admin); seasons an admin hides from viewers; a "Watched" mark on episodes finished before (kept while rewatching); ratings. The
-  admin dashboard covers libraries, titles and Fix match, collections, users and complimentary plans, plans and
-  pricing, now playing, jobs, settings and the audit log.
+  admin dashboard covers libraries, titles and Fix match, collections, users and their access, access levels,
+  invite links, now playing, jobs, settings and the audit log.
 - **Run it:** `pnpm stack up`, then sign in at `http://localhost:3000` with the demo accounts (for example
   `family@vyntrix.test` for profiles, a PIN and Kids mode, `owner@vyntrix.test` for the admin dashboard;
   [DEMO.md](DEMO.md#accounts)).
-- **Verified:** the website's tests and browser runs at desktop and phone widths as subscribers on different plans
-  (quality cap, screen limit), as a family with a PIN-locked and a Kids profile, as a lapsed customer, and as the
-  owner in the admin dashboard.
+- **Verified:** the website's tests and browser runs at desktop and phone widths as viewers with different limits
+  (quality cap, screen limit), as a family with a PIN-locked and a Kids profile, as an account whose access ended,
+  and as the owner in the admin dashboard.
 
 ### 5. Phone and tablet apps
 
@@ -202,7 +209,7 @@ builds and deployment-file checks on every pull request.
   [APPS.md](APPS.md#phone--tablet-app-appsmobile).
 - **What it has:** server address, sign-in, "Who's watching?", Home / New & Hot / Search / profile tabs, title and
   person pages, the player (Picture in Picture, AirPlay on iOS), settings, Kids mode and tablet layouts. No sign-up
-  and no purchases in the app ([store rules](APPS.md#store-rules-reader-app)).
+  in the app and nothing to buy ([store rules](APPS.md#store-rules)).
 - **Build it:** `eas build` / `eas submit` ([APPS.md](APPS.md#build-and-submit-with-eas)); white-label branding from
   `brands/<brand>/`.
 - **Verified:** type check, 70 tests, `expo export` for Android and iOS, and the web preview in a browser at phone
@@ -246,7 +253,6 @@ builds and deployment-file checks on every pull request.
 |---|---|---|
 | Phone, tablet and TV apps on real devices | No devices or emulators were available | Build with EAS (`preview` profiles) and test on each platform ([APPS.md](APPS.md)) |
 | Store submission | Needs the operator's store accounts | See "What the operator must provide" |
-| Payments with real money | Only a mocked Stripe API was used | Stripe test mode, then a small live purchase ([payments.md](../deploy/guides/payments.md)) |
 | TMDB / TheTVDB with real keys | No calls to the real services | Enter keys, add a small library, check matches ([metadata.md](../deploy/guides/metadata.md)) |
 | GPU transcoding | No GPU in the test environment | [hardware-transcoding.md](../deploy/guides/hardware-transcoding.md#check-that-it-works) |
 | arm64 (Raspberry Pi 5, ARM NAS) | Images are built for arm64 but never ran on one | Install on the device, play a file that needs a transcode |
@@ -257,21 +263,16 @@ builds and deployment-file checks on every pull request.
 
 ## What the operator must provide
 
-- **Content rights.** Selling access to movies and shows needs a streaming licence for every title in every
-  country you sell to. Discs, recordings and downloads do not include one, and Stripe's terms forbid selling access
-  without the rights holder's permission. Vyntrix has no DRM, which many licensors require
-  ([SECURITY.md](../SECURITY.md#accepted-limits)).
-- **Metadata licences.** TMDB's free API is for non-commercial use: a paid service needs a commercial agreement
-  with TMDB. TheTVDB requires a licensed key for commercial use. Both require attribution, which the website and
-  the apps' About screens show; the official TMDB logo has to be added by you (`TMDB_LOGO_URL`, see
-  [metadata.md](../deploy/guides/metadata.md)).
-- **Stripe.** An activated Stripe account, the secret key, a webhook with its signing secret, the customer portal
-  set up, and your choice about tax (prices with VAT included, or Stripe Tax). Before you sell
-  ([payments.md](../deploy/guides/payments.md#before-you-sell)).
+- **Your media, your responsibility.** Vyntrix is software: you decide what is on your server and who you share it
+  with. Check what the law in your country allows.
+- **Metadata licences.** TMDB's free API is for non-commercial use, which fits a server shared for free; commercial
+  use needs a commercial agreement with TMDB. TheTVDB requires a licensed key for commercial use. Both require
+  attribution, which the website and the apps' About screens show; the official TMDB logo has to be added by you
+  (`TMDB_LOGO_URL`, see [metadata.md](../deploy/guides/metadata.md)).
 - **Store accounts** for the apps: Apple Developer Program (iPhone, iPad, Apple TV), Google Play Console (phones,
   tablets, Android TV), Amazon Developer (Fire TV), Samsung Seller Office (Tizen), LG Seller Lounge (webOS), and an
   Expo account for EAS builds (`EXPO_TOKEN` for the release workflow, [CI.md](CI.md#mobile-and-tv-app-builds-eas)).
-  Each store reviews the app; give the reviewers a demo account with an active membership.
+  Each store reviews the app; give the reviewers a demo account that has access.
 - **Your own texts and identity:** terms of use, privacy policy, operator name and contact (**Admin → Settings →
   Legal**), the service name, and, if you rebrand the apps, your own icons and bundle ids
   ([APPS.md](APPS.md#white-label-builds)).
@@ -284,9 +285,10 @@ builds and deployment-file checks on every pull request.
 
 ## Not included
 
-- **Downloads for offline viewing.** Plans have a downloads setting and the server accepts progress synced from
-  offline viewing, but no app downloads titles yet, so the storefront does not advertise it.
+- **Downloads for offline viewing.** Access levels have a downloads setting and the server accepts progress synced
+  from offline viewing, but no app downloads titles yet, so the setting stays off.
 - **Casting** to Chromecast / Google Cast devices (AirPlay works from the iOS app).
 - **DRM** (see above), **two-factor sign-in** and **email verification at sign-up**.
 - **Trailers.** The API carries the trailer reference from TMDB, but no app plays trailers.
-- **In-app purchases** in the phone, tablet and TV apps: left out on purpose (reader-app model).
+- **Selling access.** Servers no longer sell plans (they could until December 2026): there is nothing to buy on the
+  website or in the apps.

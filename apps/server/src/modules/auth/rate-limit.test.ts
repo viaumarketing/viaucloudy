@@ -18,6 +18,7 @@ describe('auth rate limits', () => {
   beforeAll(async () => {
     t = await createTestContext({ config: { authRateLimits: { login: 3, register: 2, passwordForgot: 2, deviceCode: 2 } } });
     await t.reset();
+    await t.app.services.settings.set('registration.open', true); // closed by default
   });
   afterAll(() => t.close());
 
@@ -101,7 +102,10 @@ describe('per-account and per-recipient limits (security regressions)', () => {
     t = await createTestContext();
   });
   afterAll(() => t.close());
-  beforeEach(() => t.reset());
+  beforeEach(async () => {
+    await t.reset();
+    await t.app.services.settings.set('registration.open', true); // closed by default
+  });
 
   const inject = (method: 'POST' | 'PATCH', url: string, payload: object, remoteAddress: string, token?: string) =>
     t.app.inject({ method, url: `/api/v1${url}`, payload, remoteAddress, headers: token ? t.bearer(token) : {} });

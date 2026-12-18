@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { SystemInfo } from '@vyntrix/contracts';
 import { describe, expect, it } from 'vitest';
+import { makeInvitePreview } from '../../../test/access-fixtures';
 import { FakeApi, Reply } from '../../../test/fake-api';
 import { makeMe, makeTokens } from '../../../test/fixtures';
 import { navigation } from '../../../test/navigation';
@@ -17,7 +18,6 @@ const systemInfo = (overrides: Partial<SystemInfo> = {}): SystemInfo => ({
   version: '0.1.0',
   setupRequired: false,
   registrationOpen: true,
-  billing: { enabled: false, publishableKey: null, currency: 'usd' },
   metadata: { tmdb: false, tvdb: false },
   publicUrl: 'http://localhost:3000',
   activationUrl: 'http://localhost:3000/activate',
@@ -97,7 +97,7 @@ describe('SignupForm', () => {
     expect(terms).toHaveAccessibleDescription('Please accept the terms to continue.');
   });
 
-  it('registers and sends a new member to plans with a welcome', async () => {
+  it('registers and sends a new member without access to the no-access page with a welcome', async () => {
     const me = makeMe({ entitlements: { active: false, planName: null } });
     const api = new FakeApi()
       .on('GET', '/system/info', () => systemInfo())
@@ -109,7 +109,7 @@ describe('SignupForm', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: /i agree/i }));
     setMe(me);
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
-    await waitFor(() => expect(navigation.router.replace).toHaveBeenCalledWith('/plans?notice=welcome'));
+    await waitFor(() => expect(navigation.router.replace).toHaveBeenCalledWith('/no-access?notice=welcome'));
     expect(api.calls.find((c) => c.path === '/auth/register')?.body).toMatchObject({
       displayName: 'Robin',
       email: 'robin@example.test',
@@ -130,10 +130,63 @@ describe('SignupForm', () => {
     expect(await screen.findByText(/already exists/i)).toBeInTheDocument();
   });
 
-  it('says so when the server does not accept sign-ups', async () => {
+  it('says so when the server does not accept sign-ups, and asks for an invite link', async () => {
     const api = new FakeApi().on('GET', '/system/info', () => systemInfo({ registrationOpen: false }));
     renderApp(<SignupForm next={null} />, { api });
     expect(await screen.findByRole('heading', { name: 'Sign-ups are closed' })).toBeInTheDocument();
+    expect(screen.getByText(/ask the server owner for an invite link/i)).toBeInTheDocument();
+  });
+
+  async function fillAndSubmit() {
+    await userEvent.type(await screen.findByLabelText(/email/i), 'robin@example.test');
+    await userEvent.type(screen.getByLabelText(/^password/i), 'a long passphrase');
+    await userEvent.click(screen.getByRole('checkbox', { name: /i agree/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+  }
+
+  it('signs up with an invite link while sign-ups are closed, then goes to the profiles', async () => {
+    const me = makeMe({ profile: null });
+    const api = new FakeApi()
+      .on('GET', '/system/info', () => systemInfo({ registrationOpen: false }))
+      .on('GET', '/invites/abcdefgh1234', () => makeInvitePreview({ planName: 'Family', accessDays: 30 }))
+      .on('POST', '/auth/register', () => makeTokens(me));
+    const { setMe } = renderApp(<SignupForm next={null} inviteCode="abcdefgh1234" />, { api });
+    expect(await screen.findByText('Invite: Family access')).toBeInTheDocument();
+    expect(screen.getByText(/access for 30 days/)).toBeInTheDocument();
+    setMe(me);
+    await fillAndSubmit();
+    expect(api.calls.find((c) => c.path === '/auth/register')?.body).toMatchObject({
+      email: 'robin@example.test',
+      inviteCode: 'abcdefgh1234',
+    });
+    await waitFor(() => expect(navigation.router.replace).toHaveBeenCalledWith('/profiles'));
+  });
+
+  it('explains an invite link that no longer works (sign-ups closed)', async () => {
+    const api = new FakeApi()
+      .on('GET', '/system/info', () => systemInfo({ registrationOpen: false }))
+      .on('GET', '/invites/abcdefgh1234', () => {
+        throw Reply.error(404, 'invite_invalid');
+      });
+    renderApp(<SignupForm next={null} inviteCode="abcdefgh1234" />, { api });
+    expect(await screen.findByRole('heading', { name: 'This invite link doesn’t work' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create account' })).not.toBeInTheDocument();
+  });
+
+  it('lets people sign up without the dead invite while sign-ups are open', async () => {
+    const api = new FakeApi()
+      .on('GET', '/system/info', () => systemInfo())
+      .on('GET', '/invites/abcdefgh1234', () => makeInvitePreview())
+      .on('POST', '/auth/register', () => {
+        throw Reply.error(404, 'invite_invalid');
+      });
+    renderApp(<SignupForm next={null} inviteCode="abcdefgh1234" />, { api });
+    await fillAndSubmit();
+    expect(await screen.findByText(/You can still create an account/)).toBeInTheDocument();
+    // The next try goes without the code.
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    await waitFor(() => expect(api.calls.filter((c) => c.path === '/auth/register')).toHaveLength(2));
+    expect(api.calls.filter((c) => c.path === '/auth/register')[1]?.body).not.toHaveProperty('inviteCode');
   });
 });
 
@@ -174,7 +227,7 @@ describe('SetupWizard', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Create the owner account' }));
     expect(screen.getByLabelText(/your name/i)).toHaveFocus();
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(screen.getByRole('heading', { name: /let’s set up your streaming service/i })).toHaveFocus();
+    expect(screen.getByRole('heading', { name: /let’s set up your media server/i })).toHaveFocus();
   });
 
   it('does not claim ownership when someone else finished the setup first', async () => {

@@ -1,4 +1,4 @@
-/** Demo accounts: one per subscription situation, plus a family with several profiles. */
+/** Demo accounts: one per access situation, plus a family with several profiles. */
 
 export const DEMO_PASSWORD = 'vyntrix-demo';
 export const DEMO_PIN = '1234';
@@ -34,15 +34,31 @@ export interface DemoAccount {
   displayName: string;
   /** The owner is created through registration (first account); everyone else through the admin API. */
   role: 'owner' | 'user';
-  /** Plan slug granted as a manual subscription. */
-  plan: 'basic' | 'standard' | 'premium' | null;
-  /** Had `lapsedPlan`, which has since ended (no current subscription). */
-  lapsedPlan?: 'basic' | 'standard' | 'premium';
+  /** Slug of the access level an admin gives the account. */
+  plan: DemoLevel | null;
+  /** Had `lapsedPlan`, which has since ended (no access now). */
+  lapsedPlan?: DemoLevel;
   /** What the account is for (printed in the credentials table). */
   purpose: string;
   /** The first profile is the account's default profile (renamed if needed). */
   profiles: DemoProfile[];
 }
+
+/** `friends` and `family` are the levels every server starts with; the seed adds `one-screen` (see DEMO_LEVELS). */
+export type DemoLevel = 'one-screen' | 'friends' | 'family';
+
+/** Levels the seed creates when they are missing (the default ones come from the access module). */
+export const DEMO_LEVELS = [
+  {
+    slug: 'one-screen',
+    name: 'One screen',
+    description: 'Everything in HD, on one screen at a time.',
+    maxStreams: 1,
+    maxProfiles: 2,
+    maxQuality: '720p',
+    sortOrder: 30,
+  },
+] as const;
 
 const email = (local: string) => `${local}@${DEMO_EMAIL_DOMAIN}`;
 
@@ -53,7 +69,7 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     displayName: 'Avery',
     role: 'owner',
     plan: null,
-    purpose: 'Server owner: admin dashboard, always entitled',
+    purpose: 'Server owner: admin dashboard, always has access',
     profiles: [
       {
         name: 'Avery',
@@ -67,12 +83,12 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     ],
   },
   {
-    key: 'basic',
-    email: email('basic'),
+    key: 'single',
+    email: email('single'),
     displayName: 'Basil',
     role: 'user',
-    plan: 'basic',
-    purpose: 'Basic plan: 720p, 1 screen, 2 profiles',
+    plan: 'one-screen',
+    purpose: 'One screen level: 720p, 1 screen, 2 profiles',
     profiles: [
       {
         name: 'Basil',
@@ -93,12 +109,12 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     ],
   },
   {
-    key: 'standard',
-    email: email('standard'),
+    key: 'friend',
+    email: email('friend'),
     displayName: 'Stella',
     role: 'user',
-    plan: 'standard',
-    purpose: 'Standard plan: 1080p, 2 screens',
+    plan: 'friends',
+    purpose: 'Friends level: 1080p, 2 screens',
     profiles: [
       {
         name: 'Stella',
@@ -122,12 +138,12 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     ],
   },
   {
-    key: 'premium',
-    email: email('premium'),
+    key: 'full',
+    email: email('full'),
     displayName: 'Paz',
     role: 'user',
-    plan: 'premium',
-    purpose: 'Premium plan: 4K, 4 screens',
+    plan: 'family',
+    purpose: 'Family level: 4K, 4 screens',
     profiles: [
       {
         name: 'Paz',
@@ -153,8 +169,8 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     displayName: 'Leo',
     role: 'user',
     plan: null,
-    lapsedPlan: 'standard',
-    purpose: 'No active subscription (lapsed Standard): storefront / resubscribe flows',
+    lapsedPlan: 'friends',
+    purpose: 'No access any more (its Friends level ended): the "ask the server owner" screens',
     profiles: [{ name: 'Leo', avatar: 'avatar-08' }],
   },
   {
@@ -162,7 +178,7 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     email: email('family'),
     displayName: 'Rivera Family',
     role: 'user',
-    plan: 'premium',
+    plan: 'family',
     purpose: `Family: 4 profiles incl. Kids and a PIN-locked adult (PIN ${DEMO_PIN})`,
     profiles: [
       {

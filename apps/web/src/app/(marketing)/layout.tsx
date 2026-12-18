@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { MarketingFooter } from '@/components/layout/marketing-footer';
 import { MarketingHeader } from '@/components/layout/marketing-header';
 
-/** Storefront: landing, plans, sign-in / sign-up, account pages, legal and help. */
+/** Public pages: home, sign-in / sign-up, invite links, account pages, legal and help. */
 export default function MarketingLayout({ children }: { children: ReactNode }) {
   return (
     <div className="bg-night-sky flex min-h-dvh flex-col">

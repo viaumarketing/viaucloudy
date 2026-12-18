@@ -1,6 +1,6 @@
 # Metadata attribution (TMDB, TheTVDB)
 
-The storefront footer and the About page show the attribution both metadata providers require
+The site footer and the About page show the attribution both metadata providers require
 (`attribution.tsx`):
 
 - **TMDB**: the TMDB logo next to the notice _"This product uses the TMDB API but is not endorsed or certified by

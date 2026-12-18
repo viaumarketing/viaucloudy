@@ -1,18 +1,15 @@
 'use client';
 
-import { usePlans, useSystemInfo } from '@vyntrix/app-core';
+import { useSystemInfo } from '@vyntrix/app-core';
 import Link from 'next/link';
 import { routes } from '@/lib/routes';
 import { FaqList, type FaqItem } from './faq';
-import { startingPriceLabel } from './plans-teaser';
 
-/** Frequently asked questions on the landing page (prices and the TV address come from the server). */
+/** Frequently asked questions on the home page (whether sign-ups are open and the TV address come from the server). */
 export function LandingFaq({ brandName }: { brandName: string }) {
-  const plans = usePlans();
   const system = useSystemInfo();
-  const from = startingPriceLabel(plans.data);
-  const maxScreens = Math.max(0, ...(plans.data ?? []).map((p) => p.maxStreams));
   const activation = system.data?.activationUrl ?? null;
+  const signupOpen = !!system.data && (system.data.registrationOpen || system.data.setupRequired);
 
   const items: FaqItem[] = [
     {
@@ -21,21 +18,35 @@ export function LandingFaq({ brandName }: { brandName: string }) {
       answer: (
         <>
           <p>
-            {brandName} is a streaming service for movies and TV shows. One membership gets you the whole
-            library on your TV, computer, phone and tablet, with a profile for everyone at home.
+            {brandName} is a private media server: someone’s own collection of movies and TV shows, shared with
+            family and friends. Watch on your TV, computer, phone and tablet, with a profile for everyone at home.
           </p>
-          <p>New titles and episodes arrive in the library as soon as they are added.</p>
+          <p>New titles and episodes show up as soon as the server owner adds them.</p>
         </>
       ),
     },
     {
+      id: 'join',
+      question: `How do I join ${brandName}?`,
+      answer: signupOpen ? (
+        <p>
+          <Link href={routes.signup}>Create an account</Link>. If the server owner sent you an invite link, open
+          it instead: your account then gets access straight away.
+        </p>
+      ) : (
+        <p>
+          Ask the server owner for an invite link and open it to create your account. Already have an account?{' '}
+          <Link href={routes.login}>Sign in</Link>.
+        </p>
+      ),
+    },
+    {
       id: 'cost',
-      question: `How much does ${brandName} cost?`,
+      question: 'Does it cost anything?',
       answer: (
         <p>
-          {from ? <>Plans start at {from}. </> : null}
-          Every plan includes the full experience; they differ in picture quality, how many screens can
-          watch at the same time and the number of profiles. <Link href={routes.plans}>Compare plans</Link>.
+          No. Nobody pays to watch here: the server owner decides who can watch, how many screens and which
+          picture quality.
         </p>
       ),
     },
@@ -57,12 +68,12 @@ export function LandingFaq({ brandName }: { brandName: string }) {
     },
     {
       id: 'household',
-      question: 'Can the whole household use one membership?',
+      question: 'Can the whole household use one account?',
       answer: (
         <p>
-          Yes. Create separate profiles with their own lists, recommendations and subtitle settings
-          {maxScreens > 1 ? <>, and watch on up to {maxScreens} screens at the same time on the biggest plan</> : null}
-          . Lock a profile with a PIN if you want it to stay yours.
+          Yes. Create separate profiles with their own lists, recommendations and subtitle settings, and lock a
+          profile with a PIN if you want it to stay yours. How many screens can watch at the same time depends on
+          the access the server owner gives your account.
         </p>
       ),
     },
@@ -73,16 +84,6 @@ export function LandingFaq({ brandName }: { brandName: string }) {
         <p>
           Kids profiles only show titles rated for their age and keep account settings out of reach. You
           choose the maturity level of every profile.
-        </p>
-      ),
-    },
-    {
-      id: 'cancel',
-      question: 'Can I change or cancel my plan?',
-      answer: (
-        <p>
-          Whenever you like, from your account page. If you cancel a paid plan you keep watching until the
-          end of the period you already paid for.
         </p>
       ),
     },

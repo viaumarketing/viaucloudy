@@ -1,7 +1,7 @@
 'use client';
 
-import { formatMoney, useAdminCreatePlan, useAdminUpdatePlan, useLibraries, useSystemInfo } from '@vyntrix/app-core';
-import { QUALITY_ORDER, type AdminPlan, type BillingInterval, type Quality } from '@vyntrix/contracts';
+import { useAdminCreatePlan, useAdminPlans, useAdminUpdatePlan, useLibraries } from '@vyntrix/app-core';
+import { QUALITY_ORDER, type AdminPlan, type Quality } from '@vyntrix/contracts';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import {
   Alert,
@@ -22,11 +22,11 @@ import {
   useToast,
 } from '@/components/ui';
 import { useBrandName } from '@/lib/brand';
-import { describeError, fieldErrors } from '@/lib/errors';
+import { fieldErrors } from '@/lib/errors';
+import { refusalMessage } from '../errors';
 import {
-  changesStripePrice,
   emptyPlanForm,
-  parsePrice,
+  formatAccountCount,
   planToForm,
   slugify,
   toCreatePlanInput,
@@ -52,7 +52,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** Create / edit a plan: price, limits, libraries, storefront presentation. */
+/** Create / edit an access level: screens, profiles, quality, downloads, libraries, default for new sign-ups. */
 export function PlanDialog({
   open,
   onOpenChange,
@@ -64,9 +64,9 @@ export function PlanDialog({
   plan?: AdminPlan | null;
   nextSortOrder?: number;
 }) {
-  const system = useSystemInfo();
   const brandName = useBrandName();
   const libraries = useLibraries({ enabled: open });
+  const plans = useAdminPlans({ enabled: open });
   const create = useAdminCreatePlan();
   const update = useAdminUpdatePlan();
   const { success } = useToast();
@@ -75,24 +75,20 @@ export function PlanDialog({
   const [formError, setFormError] = useState<string | null>(null);
   const [slugTouched, setSlugTouched] = useState(false);
   const pending = create.isPending || update.isPending;
-  const currencyDefault = system.data?.billing.currency ?? 'usd';
+  const currentDefault = (plans.data ?? []).find((p) => p.isDefault && p.id !== plan?.id);
 
   useEffect(() => {
     if (!open) return;
-    setValues(plan ? planToForm(plan) : emptyPlanForm(currencyDefault, nextSortOrder));
+    setValues(plan ? planToForm(plan) : emptyPlanForm(nextSortOrder));
     setErrors({});
     setFormError(null);
     setSlugTouched(!!plan);
-  }, [open, plan, currencyDefault, nextSortOrder]);
+  }, [open, plan, nextSortOrder]);
 
   const set = <K extends keyof PlanFormValues>(key: K, value: PlanFormValues[K]) => {
     setValues((v) => ({ ...v, [key]: value }));
     setErrors((e) => ({ ...e, [key]: undefined }));
   };
-
-  const priceCents = parsePrice(values.price, /^[a-z]{3}$/i.test(values.currency) ? values.currency : 'usd');
-  const patch = plan && Object.keys(validatePlanForm(values)).length === 0 ? toUpdatePlanInput(plan, values) : null;
-  const newStripePrice = !!plan?.stripePriceId && !!patch && changesStripePrice(patch);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -103,12 +99,7 @@ export function PlanDialog({
     const onError = (error: unknown) => {
       const fields = fieldErrors(error) as PlanFormErrors;
       if (Object.keys(fields).length) setErrors(fields);
-      setFormError(
-        describeError(error, {
-          conflict: 'Another plan already uses this plan id. Choose a different one.',
-          payment_provider_error: 'Stripe did not accept the change. Check the payment keys and try again.',
-        }).message,
-      );
+      setFormError(refusalMessage(error));
     };
     if (plan) {
       const input = toUpdatePlanInput(plan, values);
@@ -120,7 +111,7 @@ export function PlanDialog({
         { id: plan.id, input },
         {
           onSuccess: (saved) => {
-            success(`${saved.name} saved`, changesStripePrice(input) && saved.stripePriceId ? 'New subscribers pay the new price.' : undefined);
+            success(`${saved.name} saved`, saved.subscriberCount > 0 ? 'The changes apply to everyone who has it.' : undefined);
             onOpenChange(false);
           },
           onError,
@@ -129,7 +120,7 @@ export function PlanDialog({
     } else {
       create.mutate(toCreatePlanInput(values), {
         onSuccess: (saved) => {
-          success(`${saved.name} created`, saved.isActive ? 'It is on the plans page now.' : 'It stays hidden until you activate it.');
+          success(`${saved.name} created`, saved.isActive ? 'You can give it to people now.' : 'Activate it to give it to people.');
           onOpenChange(false);
         },
         onError,
@@ -137,29 +128,36 @@ export function PlanDialog({
     }
   };
 
+  const defaultDescription = !values.isActive
+    ? 'Only an active level can be the default.'
+    : values.isDefault && currentDefault
+      ? `People who sign up on their own get this level instead of ${currentDefault.name}.`
+      : 'People who sign up on their own get this level (when Anyone can sign up is on in Settings). Only one level can be the default.';
+
   return (
     <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
       <DialogContent size="2xl">
         <DialogHeader>
-          <DialogTitle>{plan ? `Edit ${plan.name}` : 'New plan'}</DialogTitle>
+          <DialogTitle>{plan ? `Edit ${plan.name}` : 'New access level'}</DialogTitle>
           <DialogDescription>
             {plan && plan.subscriberCount > 0
-              ? `${plan.subscriberCount} ${plan.subscriberCount === 1 ? 'member has' : 'members have'} this plan. Limit changes apply to them at once.`
-              : 'What customers see on the plans page and what the plan allows.'}
+              ? `${formatAccountCount(plan.subscriberCount)} ${plan.subscriberCount === 1 ? 'has' : 'have'} this level. Changes apply to them right away.`
+              : 'What people with this level can watch, and on how many screens.'}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} noValidate className="grid gap-5">
           {formError && (
-            <Alert variant="danger" title="The plan was not saved">
+            <Alert variant="danger" title="The access level was not saved">
               {formError}
             </Alert>
           )}
-          <Section title="Plan">
+          <Section title="Access level">
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField label="Name" required error={errors.name}>
                 <Input
                   value={values.name}
                   maxLength={60}
+                  placeholder="Family"
                   onChange={(e) => {
                     const name = e.target.value;
                     setValues((v) => ({ ...v, name, slug: slugTouched ? v.slug : slugify(name) }));
@@ -167,7 +165,12 @@ export function PlanDialog({
                   }}
                 />
               </FormField>
-              <FormField label="Plan id" required description="Used in links, e.g. /signup?plan=standard." error={errors.slug}>
+              <FormField
+                label="Short id"
+                required
+                description="Filled in from the name. Lowercase letters, digits and dashes."
+                error={errors.slug}
+              >
                 <Input
                   value={values.slug}
                   maxLength={40}
@@ -178,41 +181,9 @@ export function PlanDialog({
                 />
               </FormField>
             </div>
-            <FormField label="Description" error={errors.description}>
+            <FormField label="Description" description="Optional. A few words about what it includes." error={errors.description}>
               <Textarea rows={2} maxLength={1000} value={values.description} onChange={(e) => set('description', e.target.value)} />
             </FormField>
-          </Section>
-
-          <Section title="Pricing">
-            <div className="grid gap-4 sm:grid-cols-4">
-              <FormField
-                label="Price"
-                required
-                error={errors.price}
-                description={priceCents === 0 ? 'Free: starts without payment.' : priceCents ? formatMoney(priceCents, values.currency || 'usd') : undefined}
-              >
-                <Input value={values.price} inputMode="decimal" placeholder="9.99" onChange={(e) => set('price', e.target.value)} />
-              </FormField>
-              <FormField label="Currency" required error={errors.currency}>
-                <Input value={values.currency} maxLength={3} onChange={(e) => set('currency', e.target.value.toLowerCase())} />
-              </FormField>
-              <FormField label="Interval">
-                <Select<BillingInterval>
-                  value={values.interval}
-                  onValueChange={(v) => set('interval', v)}
-                  options={[
-                    { value: 'month', label: 'Monthly' },
-                    { value: 'year', label: 'Yearly' },
-                  ]}
-                />
-              </FormField>
-              <FormField label="Trial days" error={errors.trialDays} description="0 = no free trial.">
-                <Input value={values.trialDays} inputMode="numeric" onChange={(e) => set('trialDays', e.target.value.replace(/\D/g, ''))} />
-              </FormField>
-            </div>
-            {newStripePrice && (
-              <Alert variant="info">Changing the price creates a new Stripe Price. Existing subscribers keep paying their current price.</Alert>
-            )}
           </Section>
 
           <Section title="Limits">
@@ -223,7 +194,7 @@ export function PlanDialog({
               <FormField label="Profiles" required error={errors.maxProfiles}>
                 <Input value={values.maxProfiles} inputMode="numeric" onChange={(e) => set('maxProfiles', e.target.value.replace(/\D/g, ''))} />
               </FormField>
-              <FormField label="Maximum quality">
+              <FormField label="Best picture quality">
                 <Select<Quality>
                   value={values.maxQuality}
                   onValueChange={(v) => set('maxQuality', v)}
@@ -234,7 +205,7 @@ export function PlanDialog({
             <div className="grid gap-4 sm:grid-cols-[1fr_12rem] sm:items-start">
               <Switch
                 label="Downloads"
-                description={`For offline viewing in apps that support it. No ${brandName} app downloads titles yet, so customers do not see this setting.`}
+                description={`For offline viewing in apps that support it. No ${brandName} app downloads titles yet, so viewers do not see this setting.`}
                 checked={values.downloadsEnabled}
                 onCheckedChange={(checked) => {
                   set('downloadsEnabled', checked);
@@ -253,7 +224,7 @@ export function PlanDialog({
             </div>
           </Section>
 
-          <Section title="Included libraries">
+          <Section title="Libraries">
             <Switch
               label="Only some libraries"
               description="Off: every library, including ones you add later."
@@ -283,17 +254,35 @@ export function PlanDialog({
             )}
           </Section>
 
-          <Section title="Plans page">
-            <FormField label="Features" description="One per line, shown as a checklist on the plans page (at most 20)." error={errors.features}>
-              <Textarea rows={4} value={values.features} onChange={(e) => set('features', e.target.value)} placeholder={'Watch on 2 screens at once\nFull HD'} />
-            </FormField>
-            <div className="grid gap-4 sm:grid-cols-3 sm:items-start">
-              <Switch label="Featured" description="Highlighted as the recommended plan." checked={values.isFeatured} onCheckedChange={(c) => set('isFeatured', c)} />
-              <Switch label="Active" description="Inactive plans are hidden; members keep them." checked={values.isActive} onCheckedChange={(c) => set('isActive', c)} />
-              <FormField label="Sort order" error={errors.sortOrder} description="Lower comes first.">
-                <Input value={values.sortOrder} inputMode="numeric" onChange={(e) => set('sortOrder', e.target.value.replace(/[^\d-]/g, ''))} />
-              </FormField>
+          <Section title="Who gets it">
+            <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
+              <Switch
+                label="Active"
+                description="Inactive levels cannot be given to anyone new. People who have one keep it."
+                checked={values.isActive}
+                onCheckedChange={(checked) => {
+                  setValues((v) => ({ ...v, isActive: checked, isDefault: checked ? v.isDefault : false }));
+                  setErrors((e) => ({ ...e, isActive: undefined, isDefault: undefined }));
+                }}
+              />
+              <div className="grid gap-1">
+                <Switch
+                  label="Default for new sign-ups"
+                  description={defaultDescription}
+                  checked={values.isDefault}
+                  disabled={!values.isActive}
+                  onCheckedChange={(checked) => set('isDefault', checked)}
+                />
+                {errors.isDefault && (
+                  <p role="alert" className="text-xs font-medium text-danger">
+                    {errors.isDefault}
+                  </p>
+                )}
+              </div>
             </div>
+            <FormField label="Sort order" error={errors.sortOrder} description="Lower comes first in lists." className="sm:w-48">
+              <Input value={values.sortOrder} inputMode="numeric" onChange={(e) => set('sortOrder', e.target.value.replace(/[^\d-]/g, ''))} />
+            </FormField>
           </Section>
 
           <DialogFooter>
@@ -303,7 +292,7 @@ export function PlanDialog({
               </Button>
             </DialogClose>
             <Button type="submit" loading={pending}>
-              {plan ? 'Save plan' : 'Create plan'}
+              {plan ? 'Save changes' : 'Create access level'}
             </Button>
           </DialogFooter>
         </form>

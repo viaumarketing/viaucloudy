@@ -36,7 +36,7 @@ export function useAccountScope(): Scope & { userId: string | null } {
 }
 
 /**
- * Catalog endpoints: a selected profile with an active subscription (staff are always entitled). The profile
+ * Catalog endpoints: a selected profile on an account with access (staff always have it). The profile
  * id is part of every key; '' while there is none (the query is disabled then).
  */
 export function useProfileScope(): Scope & { profileId: string } {

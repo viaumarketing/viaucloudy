@@ -8,7 +8,7 @@ import { SessionEvents } from './session-events';
 
 describe('<SessionEvents>', () => {
   it('tells the user when the session expires and offers to sign in again', async () => {
-    setLocation('/plans?ref=email');
+    setLocation('/help?ref=email');
     const { session, findByText } = renderApp(<SessionEvents />, { me: makeMe() });
     await act(() => session.bootstrap());
     // The refresh was rejected: the api-client cleared the tokens and reported the expiry.
@@ -19,7 +19,7 @@ describe('<SessionEvents>', () => {
     expect(await findByText('Your session expired')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(navigation.router.push).toHaveBeenCalledWith(
-      '/login?next=%2Fplans%3Fref%3Demail&notice=session_expired',
+      '/login?next=%2Fhelp%3Fref%3Demail&notice=session_expired',
     );
   });
 
@@ -38,7 +38,7 @@ describe('<SessionEvents>', () => {
   });
 
   it('stays quiet on an explicit sign-out', async () => {
-    setLocation('/plans');
+    setLocation('/help');
     const { session } = renderApp(<SessionEvents />, { me: makeMe() });
     await act(() => session.bootstrap());
     await act(() => session.signOut());

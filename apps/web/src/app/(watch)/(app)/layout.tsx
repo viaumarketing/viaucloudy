@@ -3,7 +3,7 @@ import { Guard } from '@/components/guards/guard';
 import { WatchBottomNav, WatchHeader } from '@/components/layout/watch-header';
 
 /**
- * Browse / title / search pages: plan (or staff) + selected profile, with the streaming header. `modal` is the
+ * Browse / title / search pages: access (or staff) + selected profile, with the streaming header. `modal` is the
  * title details opened over the current page (intercepted /title/{id}).
  */
 export default function WatchLayout({ children, modal }: { children: ReactNode; modal?: ReactNode }) {

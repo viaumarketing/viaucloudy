@@ -43,8 +43,9 @@ export function AboutView() {
             About {brandName}
           </h1>
           <p className="mt-4 text-lg text-pretty text-muted">
-            {brandName} is a subscription streaming service for movies and series. Watch in your browser, on
-            phones and tablets, and on smart TVs — with a profile for everyone at home.
+            {brandName} is a private media server: someone’s own collection of movies and shows, shared with
+            family and friends. Watch in your browser, on phones and tablets, and on smart TVs — with a profile for
+            everyone at home.
           </p>
         </div>
       </header>
@@ -58,11 +59,11 @@ export function AboutView() {
           <p className="mt-3 text-sm leading-6 text-muted">
             {legal.data?.operatorName?.trim() ? (
               <>
-                {brandName} is operated by <strong className="font-semibold text-fg">{operator}</strong>, who choose
-                the titles in the library and look after memberships and billing.
+                {brandName} is run by <strong className="font-semibold text-fg">{operator}</strong>, who chooses the
+                titles in the library and decides who can watch.
               </>
             ) : (
-              <>The people behind {brandName} choose the titles in the library and look after memberships and billing.</>
+              <>The server owner chooses the titles in the library and decides who can watch.</>
             )}
             {email ? (
               <>
@@ -129,7 +130,7 @@ export function AboutView() {
             </dl>
           )}
           <p className="mt-5 text-xs text-subtle">
-            Powered by Vyntrix, streaming software for running your own subscription service.
+            Powered by Vyntrix, the software for running your own media server.
           </p>
         </section>
       </div>

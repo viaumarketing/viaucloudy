@@ -46,9 +46,6 @@ const systemModule: FastifyPluginAsyncZod = async (app) => {
       settings.getMany([
         'server.name',
         'registration.open',
-        'billing.stripeSecretKey',
-        'billing.stripePublishableKey',
-        'billing.currency',
         'metadata.tmdbApiKey',
         'metadata.tvdbApiKey',
       ] as const),
@@ -69,11 +66,6 @@ const systemModule: FastifyPluginAsyncZod = async (app) => {
       setupRequired,
       // The very first account can always be created (it becomes the owner).
       registrationOpen: setupRequired || s['registration.open'],
-      billing: {
-        enabled: s['billing.stripeSecretKey'] !== '',
-        publishableKey: s['billing.stripePublishableKey'] || null,
-        currency: s['billing.currency'],
-      },
       metadata: { tmdb: metadata.tmdb, tvdb: metadata.tvdb },
       publicUrl,
       activationUrl: `${publicUrl}/activate`,

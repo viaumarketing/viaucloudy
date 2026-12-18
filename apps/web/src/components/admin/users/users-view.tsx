@@ -14,6 +14,7 @@ import {
 import { PASSWORD_MIN_LENGTH, type AdminUser, type UserRole } from '@vyntrix/contracts';
 import { Search, UserPlus, X } from 'lucide-react';
 import Link from 'next/link';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   Alert,
@@ -41,12 +42,8 @@ import { describeError, fieldErrors } from '@/lib/errors';
 import { routes } from '@/lib/routes';
 import { collectErrors, validateEmail, validateNewPassword } from '@/lib/validation';
 import { AdminPage, Toolbar } from '../admin-ui';
-import {
-  formatProvider,
-  matchesSubscriptionFilter,
-  ROLE_LABELS,
-  type SubscriptionFilter,
-} from './user-rules';
+import { activePlans, preferredPlanId } from '../plans/plan-form';
+import { formatProvider, isAccessFilter, matchesAccessFilter, ROLE_LABELS, type AccessFilter } from './user-rules';
 
 const ANY = 'any';
 
@@ -59,13 +56,36 @@ export function RoleBadge({ role }: { role: UserRole }) {
   );
 }
 
-/** Admin → Users: members with search, role / status / subscription filters, and Add member. */
+/** "Family · Given · until Dec 31, 2026"; the status only when it is not simply active. */
+function accessDetails(sub: NonNullable<AdminUser['subscription']>): string {
+  return [
+    formatProvider(sub.provider),
+    sub.status === 'active' ? null : formatSubscriptionStatus(sub.status),
+    sub.currentPeriodEnd ? `until ${formatDate(sub.currentPeriodEnd)}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** Admin → Users: accounts with search, role / status / access filters, and Add member. */
 export function UsersView() {
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const accessFromUrl = params.get('access');
   const [query, setQuery] = useState('');
   const [role, setRole] = useState<UserRole | typeof ANY>(ANY);
   const [status, setStatus] = useState<'any' | 'active' | 'disabled'>('any');
-  const [subscription, setSubscription] = useState<SubscriptionFilter>('any');
+  const [access, setAccessState] = useState<AccessFilter>(isAccessFilter(accessFromUrl) ? accessFromUrl : 'any');
   const [creating, setCreating] = useState(false);
+  // Follow links to another access filter (the dashboard's "Waiting for access" opens ?access=none).
+  useEffect(() => {
+    setAccessState(isAccessFilter(accessFromUrl) ? accessFromUrl : 'any');
+  }, [accessFromUrl]);
+  const setAccess = (next: AccessFilter) => {
+    setAccessState(next);
+    // Address bar only (no navigation): the filter can be linked and survives a reload.
+    window.history.replaceState(window.history.state, '', next === 'any' ? pathname : `${pathname}?access=${next}`);
+  };
   const q = useDebouncedValue(query.trim(), 300);
   const users = useAdminUsers({
     q: q || undefined,
@@ -74,9 +94,9 @@ export function UsersView() {
     limit: 50,
   });
   const loaded = flattenPages(users.data);
-  const rows = loaded.filter((u) => matchesSubscriptionFilter(u.subscription, subscription));
+  const rows = loaded.filter((u) => matchesAccessFilter(u, access));
   const total = users.data?.pages[0]?.total;
-  const filtered = !!q || role !== ANY || status !== 'any' || subscription !== 'any';
+  const filtered = !!q || role !== ANY || status !== 'any' || access !== 'any';
 
   const columns: Array<DataTableColumn<AdminUser>> = [
     {
@@ -92,7 +112,7 @@ export function UsersView() {
             </Link>
             <p className="truncate text-xs font-normal text-muted">{u.email}</p>
             <p className="truncate text-xs font-normal text-muted sm:hidden">
-              {u.subscription ? `${u.subscription.planName} · ${formatProvider(u.subscription.provider)}` : u.role === 'user' ? 'No plan' : 'Staff access'}
+              {u.subscription ? u.subscription.planName : u.role === 'user' ? 'No access' : 'Staff access'}
             </p>
           </div>
           {u.disabled && (
@@ -110,23 +130,21 @@ export function UsersView() {
     },
     { id: 'role', header: 'Role', className: 'hidden sm:table-cell', cell: (u) => <RoleBadge role={u.role} /> },
     {
-      id: 'plan',
-      header: 'Plan',
+      id: 'access',
+      header: 'Access',
       className: 'hidden sm:table-cell',
       cell: (u) =>
         u.subscription ? (
           <div className="min-w-0">
             <p className="truncate text-fg">{u.subscription.planName}</p>
-            <p className="truncate text-xs text-muted">
-              {formatProvider(u.subscription.provider)} · {formatSubscriptionStatus(u.subscription.status)}
-              {u.subscription.cancelAtPeriodEnd ? ' · ends' : ''}
-              {u.subscription.currentPeriodEnd && u.subscription.provider === 'manual'
-                ? ` · until ${formatDate(u.subscription.currentPeriodEnd)}`
-                : ''}
-            </p>
+            <p className="truncate text-xs text-muted">{accessDetails(u.subscription)}</p>
           </div>
+        ) : u.role === 'user' ? (
+          <Badge variant="warning" size="sm">
+            No access
+          </Badge>
         ) : (
-          <span className="text-muted">{u.role === 'user' ? 'No plan' : 'Staff access'}</span>
+          <span className="text-muted">Staff access</span>
         ),
     },
     {
@@ -162,8 +180,8 @@ export function UsersView() {
       title="Users"
       description={
         total !== undefined
-          ? `${total.toLocaleString('en')} ${total === 1 ? 'account' : 'accounts'}${filtered ? ' match the search' : ''}. Give family and friends a complimentary subscription from their page.`
-          : 'Everyone with an account. Give family and friends a complimentary subscription from their page.'
+          ? `${total.toLocaleString('en')} ${total === 1 ? 'account' : 'accounts'}${filtered ? ' match the search' : ''}. Give someone access on their page, or invite new people with a link.`
+          : 'Everyone with an account. Give someone access on their page, or invite new people with a link.'
       }
       actions={
         <Button leftIcon={<UserPlus aria-hidden="true" />} onClick={() => setCreating(true)}>
@@ -209,19 +227,16 @@ export function UsersView() {
             ]}
           />
         </FormField>
-        <FormField label="Subscription" hideLabel className="w-full sm:w-48">
+        <FormField label="Access" hideLabel className="w-full sm:w-48">
           <Select
             size="sm"
-            aria-label="Subscription"
-            value={subscription}
-            onValueChange={setSubscription}
+            aria-label="Access"
+            value={access}
+            onValueChange={setAccess}
             options={[
-              { value: 'any', label: 'Any subscription' },
-              { value: 'subscribed', label: 'With a plan' },
-              { value: 'none', label: 'No plan' },
-              { value: 'stripe', label: 'Paying (Stripe)' },
-              { value: 'manual', label: 'Complimentary' },
-              { value: 'free', label: 'Free plan' },
+              { value: 'any', label: 'Any access' },
+              { value: 'with', label: 'Has access' },
+              { value: 'none', label: 'Waiting for access' },
             ]}
           />
         </FormField>
@@ -234,7 +249,7 @@ export function UsersView() {
               setQuery('');
               setRole(ANY);
               setStatus('any');
-              setSubscription('any');
+              setAccess('any');
             }}
           >
             Clear filters
@@ -256,9 +271,9 @@ export function UsersView() {
           />
         </div>
       )}
-      {subscription !== 'any' && users.hasNextPage && (
+      {access !== 'any' && users.hasNextPage && (
         <p className="text-center text-xs text-muted">
-          The subscription filter applies to the {loaded.length} members loaded so far. Load more to search further.
+          The access filter applies to the {loaded.length} members loaded so far. Load more to search further.
         </p>
       )}
       <LoadMore hasMore={!!users.hasNextPage} loading={users.isFetchingNextPage} onLoadMore={() => void users.fetchNextPage()} label="Show more members" />
@@ -268,21 +283,27 @@ export function UsersView() {
 }
 
 const NO_PLAN = 'none';
+const emptyUser = { email: '', password: '', displayName: '', role: 'user' as 'user' | 'admin', planId: '' };
 
 function CreateUserDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { isOwner } = useSession();
   const plans = useAdminPlans({ enabled: open });
   const create = useAdminCreateUser();
   const { success } = useToast();
-  const [values, setValues] = useState({ email: '', password: '', displayName: '', role: 'user' as 'user' | 'admin', planId: NO_PLAN });
+  const [values, setValues] = useState(emptyUser);
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [formError, setFormError] = useState<string | null>(null);
   useEffect(() => {
     if (!open) return;
-    setValues({ email: '', password: '', displayName: '', role: 'user', planId: NO_PLAN });
+    setValues(emptyUser);
     setErrors({});
     setFormError(null);
   }, [open]);
+  // Starts with the default level (or the first active one), so the new member can watch right away.
+  const startLevel = preferredPlanId(plans.data ?? []) || (plans.isSuccess ? NO_PLAN : '');
+  useEffect(() => {
+    if (open && !values.planId && startLevel) setValues((v) => ({ ...v, planId: startLevel }));
+  }, [open, values.planId, startLevel]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -300,7 +321,7 @@ function CreateUserDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
         password: values.password,
         displayName: values.displayName.trim() || undefined,
         role: values.role,
-        planId: values.planId === NO_PLAN ? undefined : values.planId,
+        planId: values.planId === NO_PLAN || !values.planId ? undefined : values.planId,
       },
       {
         onSuccess: (user) => {
@@ -321,7 +342,9 @@ function CreateUserDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
       <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle>Add member</DialogTitle>
-          <DialogDescription>Create an account for someone, for example when Registration open is off.</DialogDescription>
+          <DialogDescription>
+            Create an account for someone yourself. To let people make their own account, send them an invite link instead.
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} noValidate className="grid gap-4">
           {formError && <Alert variant="danger">{formError}</Alert>}
@@ -345,13 +368,17 @@ function CreateUserDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
                 ]}
               />
             </FormField>
-            <FormField label="Complimentary plan" description="Optional, without an end date.">
+            <FormField
+              label="Access level"
+              description={values.role === 'admin' ? 'Admins can always watch, so they do not need one.' : 'What they can watch, with no end date.'}
+            >
               <Select
                 value={values.planId}
+                placeholder={plans.isPending ? 'Loading access levels…' : 'Choose an access level'}
                 onValueChange={(planId) => setValues((v) => ({ ...v, planId }))}
                 options={[
-                  { value: NO_PLAN, label: 'No plan' },
-                  ...(plans.data ?? []).filter((p) => p.isActive).map((p) => ({ value: p.id, label: p.name })),
+                  { value: NO_PLAN, label: 'No access yet' },
+                  ...activePlans(plans.data ?? []).map((p) => ({ value: p.id, label: p.name })),
                 ]}
               />
             </FormField>

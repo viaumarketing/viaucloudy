@@ -358,11 +358,11 @@ print_access() {
   echo ""
   echo "  Demo accounts — password: vyntrix-demo"
   echo "    owner@vyntrix.test     owner / admin dashboard"
-  echo "    basic@vyntrix.test     Basic plan (720p, 1 screen)"
-  echo "    standard@vyntrix.test  Standard plan (1080p, 2 screens)"
-  echo "    premium@vyntrix.test   Premium plan (4K, 4 screens)"
-  echo "    lapsed@vyntrix.test    no active subscription"
-  echo "    family@vyntrix.test    Premium, profiles Marco / Elena (PIN 1234) / Teo / Kids"
+  echo "    single@vyntrix.test    One screen access (720p, 1 screen)"
+  echo "    friend@vyntrix.test    Friends access (1080p, 2 screens)"
+  echo "    full@vyntrix.test      Family access (4K, 4 screens)"
+  echo "    lapsed@vyntrix.test    access has ended"
+  echo "    family@vyntrix.test    Family access, profiles Marco / Elena (PIN 1234) / Teo / Kids"
   case "$HOST" in
     127.* | localhost | ::1) ;;
     *) echo "" && echo "  WARNING: listening on $HOST: anyone who can reach this machine can sign in with the demo passwords." ;;

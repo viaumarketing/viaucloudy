@@ -52,7 +52,7 @@ export function genreSlugFor(name: string, genres: readonly Genre[] | undefined)
 
 /**
  * A title / person / genre page whose resource does not exist for this profile: 404 (removed, or not visible to
- * the profile or plan) or 400 (a malformed id in the URL). Shown as "not available", without a retry.
+ * the profile or access level) or 400 (a malformed id in the URL). Shown as "not available", without a retry.
  */
 export const isMissingResource = (error: unknown): boolean =>
   error instanceof ApiError && (error.status === 404 || error.status === 400);

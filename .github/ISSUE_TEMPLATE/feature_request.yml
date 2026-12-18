@@ -18,7 +18,7 @@ body:
       options:
         - Media server / library / metadata
         - Playback / transcoding
-        - Storefront / plans / billing
+        - Access levels / invite links
         - Admin dashboard
         - Website / web player
         - Mobile apps

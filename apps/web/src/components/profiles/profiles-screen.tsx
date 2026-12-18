@@ -25,7 +25,7 @@ export interface ProfilesScreenProps {
   selectId?: string | null;
 }
 
-/** "Who's watching?": pick a profile (PIN for locked ones), or manage profiles within the plan's limit. */
+/** "Who's watching?": pick a profile (PIN for locked ones), or manage profiles within the account's limit. */
 export function ProfilesScreen({ next, manage: initialManage = false, selectId }: ProfilesScreenProps) {
   const session = useSession();
   const brandName = useBrandName();
@@ -243,7 +243,7 @@ function AddProfileTile({
       type="button"
       onClick={canAdd ? onClick : undefined}
       aria-disabled={!canAdd || undefined}
-      aria-label={canAdd ? 'Add profile' : `Add profile (your plan allows ${maxProfiles})`}
+      aria-label={canAdd ? 'Add profile' : `Add profile (your account allows ${maxProfiles})`}
       className={cn(
         'focus-ring group flex w-28 flex-col items-center gap-3 rounded-xl outline-offset-4 sm:w-36',
         !canAdd && 'cursor-not-allowed opacity-50',
@@ -260,8 +260,8 @@ function AddProfileTile({
     <Tooltip
       content={
         <>
-          Your plan allows {maxProfiles} {maxProfiles === 1 ? 'profile' : 'profiles'}. Upgrade on the Plans
-          page for more.
+          Your account allows {maxProfiles} {maxProfiles === 1 ? 'profile' : 'profiles'}. Ask the server owner
+          if you need more.
         </>
       }
     >

@@ -18,34 +18,30 @@ describe('GET /admin/stats', () => {
   afterAll(() => t.close());
   beforeEach(() => t.reset());
 
-  it('aggregates users, subscriptions, MRR, library, plays, top titles and streams', async () => {
+  it('aggregates users, access, library, plays, top titles and streams', async () => {
     const owner = await t.createUser({ role: 'owner', plan: null });
-    const monthly = await t.createPlan({ slug: 'monthly', name: 'Monthly', priceCents: 1000, currency: 'usd', interval: 'month', sortOrder: 1 });
-    const yearly = await t.createPlan({ slug: 'yearly', name: 'Yearly', priceCents: 12000, currency: 'usd', interval: 'year', sortOrder: 2 });
-    const euro = await t.createPlan({ slug: 'euro', name: 'Euro', priceCents: 900, currency: 'eur', sortOrder: 3 });
+    const family = await t.createPlan({ slug: 'family', name: 'Family', sortOrder: 1 });
+    const friends = await t.createPlan({ slug: 'friends', name: 'Friends', sortOrder: 2 });
     await t.createPlan({ slug: 'retired-empty', name: 'Retired empty', isActive: false, sortOrder: 4 });
-    const retired = await t.createPlan({ slug: 'retired', name: 'Retired', isActive: false, priceCents: 500, sortOrder: 5 });
+    const retired = await t.createPlan({ slug: 'retired', name: 'Retired', isActive: false, sortOrder: 5 });
 
     const now = Date.now();
     const sub = async (values: Partial<typeof subscriptions.$inferInsert> & { planId: string }) => {
       const u = await t.createUser({ plan: null });
-      await t.db.insert(subscriptions).values({ userId: u.user.id, provider: 'stripe', status: 'active', ...values });
+      await t.db.insert(subscriptions).values({ userId: u.user.id, provider: 'manual', status: 'active', ...values });
       return u;
     };
-    await sub({ planId: monthly.id }); // MRR 1000, active
-    await sub({ planId: yearly.id, status: 'past_due' }); // MRR 12000/12, past_due
-    await sub({ planId: monthly.id, status: 'trialing', trialEnd: new Date(now + 7 * DAY) }); // trial: no MRR
-    await sub({ planId: monthly.id, provider: 'manual' }); // complimentary: active, no MRR
-    await sub({ planId: monthly.id, provider: 'manual', currentPeriodEnd: new Date(now - DAY) }); // expired grant: ignored
-    await sub({ planId: euro.id }); // other currency: active, not in USD MRR
-    await sub({ planId: retired.id, provider: 'manual' }); // keeps the retired plan in byPlan
-    // Churned 5 days ago (no current subscription) → counted; switched plans → not churn; 60 days ago → too old.
-    await sub({ planId: monthly.id, status: 'canceled', canceledAt: new Date(now - 5 * DAY) });
-    const switched = await sub({ planId: monthly.id, status: 'canceled', canceledAt: new Date(now - 5 * DAY) });
-    await t.db.insert(subscriptions).values({ userId: switched.user.id, planId: yearly.id, provider: 'manual', status: 'active' });
-    await sub({ planId: monthly.id, status: 'canceled', canceledAt: new Date(now - 60 * DAY) });
+    await sub({ planId: family.id }); // has access
+    await sub({ planId: friends.id, provider: 'stripe', status: 'past_due' }); // bought in an earlier version: still counts
+    await sub({ planId: family.id, currentPeriodEnd: new Date(now - DAY) }); // past its end date: waiting
+    await sub({ planId: retired.id }); // keeps the retired level in byPlan
+    // Ended 5 days ago (no access now) → counted; given another level → not ended; 60 days ago → too old.
+    await sub({ planId: family.id, status: 'canceled', canceledAt: new Date(now - 5 * DAY) });
+    const switched = await sub({ planId: family.id, status: 'canceled', canceledAt: new Date(now - 5 * DAY) });
+    await t.db.insert(subscriptions).values({ userId: switched.user.id, planId: friends.id, provider: 'manual', status: 'active' });
+    await sub({ planId: family.id, status: 'canceled', canceledAt: new Date(now - 60 * DAY) });
 
-    // Users: 10 subscribers + owner created now; one old account, one disabled.
+    // Users: 7 viewers with access rows + owner created now; one old account, one disabled.
     const old = await t.createUser({ plan: null });
     await t.db.update(users).set({ createdAt: new Date(now - 40 * DAY) }).where(eq(users.id, old.user.id));
     const disabled = await t.createUser({ plan: null });
@@ -80,16 +76,16 @@ describe('GET /admin/stats', () => {
     expect(res.statusCode).toBe(200);
     const stats = res.json<AdminStats>();
 
-    // 10 subscribers + owner + old + disabled + viewer
-    expect(stats.users).toEqual({ total: 14, newLast30d: 13, disabled: 1 });
-    expect(stats.subscriptions).toMatchObject({ active: 5, trialing: 1, pastDue: 1, canceledLast30d: 1 });
-    expect(stats.subscriptions.byPlan).toEqual([
-      { planId: monthly.id, name: 'Monthly', count: 3 },
-      { planId: yearly.id, name: 'Yearly', count: 2 },
-      { planId: euro.id, name: 'Euro', count: 1 },
+    // 7 viewers + owner + old + disabled + viewer
+    expect(stats.users).toEqual({ total: 11, newLast30d: 10, disabled: 1 });
+    // Waiting: past its end date, ended 5 and 60 days ago, the old account and the viewer (never the owner or
+    // a disabled account).
+    expect(stats.access).toMatchObject({ active: 4, waiting: 5, endedLast30d: 1 });
+    expect(stats.access.byPlan).toEqual([
+      { planId: family.id, name: 'Family', count: 1 },
+      { planId: friends.id, name: 'Friends', count: 2 },
       { planId: retired.id, name: 'Retired', count: 1 },
     ]);
-    expect(stats.revenue).toEqual({ mrrCents: 2000, currency: 'usd' });
     expect(stats.library).toEqual({
       movies: 2,
       shows: 1,
@@ -108,23 +104,11 @@ describe('GET /admin/stats', () => {
     expect(stats.streams).toEqual({ active: 2, transcoding: 1 });
   });
 
-  it('reports MRR in the configured billing currency', async () => {
-    const owner = await t.createUser({ role: 'owner', plan: null });
-    const euro = await t.createPlan({ slug: 'euro', priceCents: 900, currency: 'eur' });
-    const u = await t.createUser({ plan: null });
-    await t.db.insert(subscriptions).values({ userId: u.user.id, planId: euro.id, provider: 'stripe', status: 'active' });
-    await t.app.services.settings.set('billing.currency', 'eur');
-
-    const stats = (await req('GET', '/admin/stats', owner.token)).json<AdminStats>();
-    expect(stats.revenue).toEqual({ mrrCents: 900, currency: 'eur' });
-  });
-
   it('works on an empty server', async () => {
     const owner = await t.createUser({ role: 'owner', plan: null });
     const stats = (await req('GET', '/admin/stats', owner.token)).json<AdminStats>();
     expect(stats.users.total).toBe(1);
-    expect(stats.subscriptions).toEqual({ active: 0, trialing: 0, pastDue: 0, canceledLast30d: 0, byPlan: [] });
-    expect(stats.revenue.mrrCents).toBe(0);
+    expect(stats.access).toEqual({ active: 0, waiting: 0, endedLast30d: 0, byPlan: [] });
     expect(stats.library).toMatchObject({ movies: 0, files: 0, totalSizeBytes: 0 });
     expect(stats.topTitles).toEqual([]);
     expect(stats.streams).toEqual({ active: 0, transcoding: 0 });

@@ -11,8 +11,8 @@ import { Text } from '../ui/Text';
 import { colors, radii } from '../ui/theme';
 
 /**
- * Signed in, but the account has no active membership. Reader-app model: no prices, plans, purchase buttons
- * or links to buy — just a neutral notice, a way to check again and to sign out.
+ * Signed in, but the account has no access to the server: the server owner gives it (an access level, or an
+ * invite link, which opens in the browser). A way to check again and to sign out.
  */
 export default function NoMembershipScreen() {
   const insets = useSafeAreaInsets();
@@ -48,12 +48,12 @@ export default function NoMembershipScreen() {
             <UserRound size={28} color={colors.textMuted} />
           </View>
           <Text variant="title" align="center" accessibilityRole="header">
-            Your account has no active membership
+            Waiting for access
           </Text>
           <Text tone="muted" align="center">
-            {user?.email ? `${user.email} is signed in, but` : 'You are signed in, but'} there is nothing to
-            watch on this account right now. If you think this is a mistake, contact the person who runs{' '}
-            {serverName}.
+            {user?.email ? `${user.email} is signed in, but` : 'You are signed in, but'} this account can’t
+            watch on {serverName} yet. Ask the server owner to give it access, or open the invite link they sent
+            you, then choose Check again.
           </Text>
           <View style={styles.actions}>
             <Button

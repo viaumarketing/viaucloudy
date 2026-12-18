@@ -60,7 +60,7 @@ applies to every file in a folder that holds several *different* movies, for exa
 ### Versions and editions
 
 Files in one movie folder that belong to the same movie become **versions** of one title. Viewers get the best
-version their device and plan allow.
+version their device and access level allow.
 
 ```
 Blade Runner (1982)/

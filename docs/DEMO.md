@@ -5,7 +5,7 @@ server, web app) filled with that catalog. Use it to demo the product, develop c
 or run end-to-end checks. Several stacks can run side by side, each with its own database, ports and state.
 
 Everything in the demo is original and fictional: titles, synopses, cast and crew names, artwork and the sample
-videos are generated for Vyntrix. Nothing is fetched from TMDB, TheTVDB or Stripe.
+videos are generated for Vyntrix. Nothing is fetched from TMDB or TheTVDB.
 
 ## Quick start
 
@@ -19,7 +19,7 @@ Later runs reuse it. When the stack is up you get:
 
 | | URL |
 |---|---|
-| Web app (storefront, player, admin) | http://localhost:3000 |
+| Web app (website, player, admin) | http://localhost:3000 |
 | API | http://localhost:4000/api/v1 (OpenAPI docs at http://localhost:4000/api/docs) |
 
 Check it end to end with `pnpm stack check` and stop it with `pnpm stack down`. The stack listens on
@@ -34,40 +34,41 @@ Requirements: Node 22+, ffmpeg/ffprobe, and PostgreSQL on `localhost:5432`
 
 Every account uses the password **`vyntrix-demo`**.
 
-| Email | Subscription | Profiles | Use it for |
+| Email | Access level | Profiles | Use it for |
 |---|---|---|---|
-| `owner@vyntrix.test` | owner (always entitled) | Avery | Admin dashboard, libraries, users, plans |
-| `basic@vyntrix.test` | Basic (720p, 1 screen, 2 profiles) | Basil | Quality cap 720p, single stream limit |
-| `standard@vyntrix.test` | Standard (1080p, 2 screens) | Stella (subtitles: English) | The typical subscriber |
-| `premium@vyntrix.test` | Premium (4K, 4 screens) | Paz | 4K direct play |
-| `lapsed@vyntrix.test` | none (a Standard grant that ended) | Leo | Storefront, resubscribe, `subscription_required` |
-| `family@vyntrix.test` | Premium | Marco, Elena (PIN **1234**), Teo (13+), Kids | Profile picker, PIN lock, Kids mode |
+| `owner@vyntrix.test` | owner (always has access) | Avery | Admin dashboard, libraries, users, access levels, invite links |
+| `single@vyntrix.test` | One screen (720p, 1 screen, 2 profiles) | Basil | Quality cap 720p, single stream limit |
+| `friend@vyntrix.test` | Friends (1080p, 2 screens) | Stella (subtitles: English) | A typical friend |
+| `full@vyntrix.test` | Family (4K, 4 screens) | Paz | 4K direct play |
+| `lapsed@vyntrix.test` | none (its Friends access has ended) | Leo | "Waiting for access", `subscription_required` |
+| `family@vyntrix.test` | Family | Marco, Elena (PIN **1234**), Teo (13+), Kids | Profile picker, PIN lock, Kids mode |
 
-Subscriptions are manual grants (no Stripe needed). The plans are the server's default plans: Basic, Standard
-and Premium.
+An admin gave each account its access level, as you would in **Admin → Users**. **Family** and **Friends** are the
+levels every new server starts with; the seed adds **One screen**.
 
 ## In the web app
 
 At http://localhost:3000:
 
-- **Storefront.** The landing page, `/plans` with the plan comparison, sign-up, help, about and legal pages. Stripe is
-  not configured in the demo, so the plans page says that online payment isn't available and how to get a plan;
-  the owner grants one in **Admin → Users → the member → Grant complimentary plan**. With Stripe test keys in
-  **Admin → Settings → Payments** the plan buttons go to Stripe Checkout instead.
+- **Website.** The landing page, sign-up, help, about and legal pages. Sign-ups are closed (the default), so people
+  join with an invite link: as `owner@`, make one in **Admin → Invites** and open it in a private window
+  (`/invite/<code>`) to sign up with it. **Admin → Users → the person → Give access** gives an existing account a
+  level, and **Admin → Settings → General → Anyone can sign up** opens sign-ups.
 - **Accounts.** Sign in (`/login`), create an account, reset a password (the reset link is logged by the server when
-  no SMTP server is configured). `/account` shows the membership, invoices, account details, profiles and devices.
+  no SMTP server is configured). `/account` shows "Your access", account details, profiles and devices.
 - **Who's watching?** (`/profiles`): on `family@`, Elena asks for PIN **1234** and Kids opens the Kids home
-  (`/kids`); "Manage profiles" adds, edits and deletes profiles within the plan's limit.
+  (`/kids`); "Manage profiles" adds, edits and deletes profiles within the access level's limit.
 - **Watching.** Home rows (Continue Watching, Top 10, My List, genres, "Because you watched …"), Shows, Movies,
   New & Popular, genre pages, My List, search, title pages with seasons and episodes, person pages, and the player
-  (`/watch/{titleId}`): resume, audio / subtitle / quality menus, skip intro, next episode. `basic@` is capped at
-  720p and one screen at a time; `premium@` plays the 4K clip.
+  (`/watch/{titleId}`): resume, audio / subtitle / quality menus, skip intro, next episode. `single@` is capped at
+  720p and one screen at a time; `full@` plays the 4K clip.
 - **TV sign-in.** `/activate` approves the code a TV app shows (`POST /api/v1/auth/device-code` creates one if you
   have no TV at hand).
-- **Route guards.** `lapsed@` lands on `/plans` with a "choose a plan" notice; signed out, `/browse`, `/watch/…` and
-  `/admin` ask you to sign in and continue there afterwards; a Kids profile is kept on `/kids`.
+- **Route guards.** `lapsed@` lands on `/no-access` ("Waiting for access", with **Check again** and a field to paste
+  an invite link); signed out, `/browse`, `/watch/…` and `/admin` ask you to sign in and continue there afterwards;
+  a Kids profile is kept on `/kids`.
 - **Admin dashboard** at `/admin` as `owner@` (also from the profile menu): libraries and scans, titles and Fix
-  match, collections, users, plans & pricing, now playing, jobs, settings and the audit log.
+  match, collections, users, invite links, access levels, now playing, jobs, settings and the audit log.
 
 The phone, tablet and TV apps connect to the same stack; see [APPS.md](APPS.md) (use `HOST=0.0.0.0` so devices on
 your network can reach it).
@@ -93,7 +94,7 @@ Episodes show "Opening titles" and "End credits" banners that match their skip-i
 | The Cartographer’s Daughter | 2014 | PG | MP4 + `.en.srt`, `.fr.srt` | |
 | Hollow Moon | 2025 | R | MP4 (test pattern) | newest arrival |
 | Pocket Dragons | 2020 | G | MP4 | kids title |
-| Summit of Echoes | 2023 | PG | MP4 **2160p** (20 s) | 4K for Premium, downscaled for other plans |
+| Summit of Echoes | 2023 | PG | MP4 **2160p** (20 s) | 4K on the Family level, downscaled for the others |
 | Ironwood Parade | 2012 | PG-13 | MKV with **AC-3** audio | audio transcode on browsers |
 | Meridian Drift | 2023 | PG-13 | MP4 | |
 | The Moonlit Greenhouse | 2018 | PG | MP4 | |
@@ -166,7 +167,7 @@ scripts/dev-stack.sh list               all stacks
 database is fine but the files are not: demo artwork missing from the stack's `config/images` or sample media
 missing from the media dir (for example after `/tmp` was cleared while the database survived).
 
-`check` signs in as the demo accounts and verifies, over HTTP: health, the subscriber's home rows (Continue
+`check` signs in as the demo accounts and verifies, over HTTP: health, a viewer's home rows (Continue
 Watching, Top 10 …), a title's detail and all its artwork, playback (the browser's choice, then HLS capped at 480p,
 which transcodes) including the first bytes / segment of the stream, that the Kids profile only sees titles rated
 for its maturity level, the PIN lock and the lapsed account's `subscription_required`; with a web app it also
@@ -199,25 +200,26 @@ pnpm seed:demo --media-dir DIR --config-dir DIR
 ```
 
 `--reset` only wipes a database that is empty or already holds demo data (`owner@vyntrix.test` exists); add
-`--force` to wipe any other database. The seed never passes TMDB/TVDB, Stripe or SMTP credentials from the
-environment to the app it builds.
+`--force` to wipe any other database. The seed never passes TMDB/TVDB or SMTP credentials from the environment to
+the app it builds.
 
 The seed uses `DATABASE_URL` (the database is created if missing) and `CONFIG_DIR` like the server; point both at
 the server you want to fill, because the artwork is written to `CONFIG_DIR/images`. The server must have the
 media dir in its `MEDIA_ROOTS`. Restart a running server after `--reset`.
 
 How it works: the seed builds the real app (`buildApp`) and goes through the public API with the typed
-`@vyntrix/api-client` wherever an endpoint exists: registration of the owner, `POST /admin/users` with plan
-grants, profiles and PINs, `POST /admin/libraries`, a real library scan (ffprobe, naming rules, sidecar
-subtitles), episode markers, collections, offline progress sync, My List and ratings. Metadata, people and
-artwork are written to the same tables and image cache the metadata module uses for TMDB/TVDB data.
+`@vyntrix/api-client` wherever an endpoint exists: registration of the owner, the **One screen** access level
+(`POST /admin/plans`), `POST /admin/users` with an access level for each account, profiles and PINs,
+`POST /admin/libraries`, a real library scan (ffprobe, naming rules, sidecar subtitles), episode markers,
+collections, offline progress sync, My List and ratings. Metadata, people and artwork are written to the same
+tables and image cache the metadata module uses for TMDB/TVDB data.
 
 **Re-running** never duplicates anything: it only adds what is missing. Titles that already carry demo metadata,
 existing accounts and profiles, and profiles that already have activity are left as they are, so your edits
 survive; missing artwork and media files are re-created. The seed signs in as each account through the API and
 deletes those device sessions again at the end. A completed seed writes a `demo.seed` entry to the audit log;
 `dev-stack.sh up` re-runs a seed that was interrupted before that point. **`--reset`** truncates every
-application table except `settings` (accounts, libraries, titles, activity, plans …) and seeds from scratch.
+application table except `settings` (accounts, libraries, titles, activity, access levels …) and seeds from scratch.
 
 Viewing activity is dated relative to when the seed ran (Top 10 counts the last 7 days, Continue Watching shows
 the newest first). A stack seeded more than a week ago therefore has an empty Top 10 history and falls back to
@@ -232,7 +234,7 @@ Delete `/tmp/vyntrix-demo-media` to regenerate everything.
 ```bash
 API=http://localhost:4000/api/v1
 TOKEN=$(curl -s $API/auth/login -H 'content-type: application/json' \
-  -d '{"email":"standard@vyntrix.test","password":"vyntrix-demo","device":{"name":"curl","platform":"web"}}' | jq -r .accessToken)
+  -d '{"email":"friend@vyntrix.test","password":"vyntrix-demo","device":{"name":"curl","platform":"web"}}' | jq -r .accessToken)
 PROFILE=$(curl -s $API/profiles -H "authorization: Bearer $TOKEN" | jq -r '.[0].id')
 TOKEN=$(curl -s $API/auth/profile -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d "{\"profileId\":\"$PROFILE\"}" | jq -r .accessToken)

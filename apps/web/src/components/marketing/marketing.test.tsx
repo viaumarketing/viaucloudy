@@ -6,7 +6,7 @@ import { MarketingFooter } from '@/components/layout/marketing-footer';
 import { MarketingHeader } from '@/components/layout/marketing-header';
 import { SetupRedirect } from '@/components/layout/setup-redirect';
 import { resolveBrandName } from '@/lib/brand';
-import { defaultPlans, emptyLegal, freePlan, systemInfo } from '../../../test/billing-fixtures';
+import { emptyLegal, systemInfo } from '../../../test/access-fixtures';
 import { FakeApi } from '../../../test/fake-api';
 import { makeMe } from '../../../test/fixtures';
 import { navigation } from '../../../test/navigation';
@@ -18,13 +18,9 @@ import { HelpView } from './help-view';
 import { LandingFaq } from './landing-faq';
 import { WatchEverywhere } from './landing-sections';
 import { externalLegalUrl, LegalDocument, legalNavigation } from './legal-document';
-import { PlansTeaser, startingPriceLabel } from './plans-teaser';
 
 const api = (legal = emptyLegal(), info = systemInfo()) =>
-  new FakeApi()
-    .on('GET', '/system/info', () => info)
-    .on('GET', '/system/legal', () => legal)
-    .on('GET', '/plans', () => defaultPlans());
+  new FakeApi().on('GET', '/system/info', () => info).on('GET', '/system/legal', () => legal);
 
 describe('<LegalDocument>', () => {
   it('renders the operator’s Markdown safely', async () => {
@@ -98,6 +94,13 @@ describe('<EmailCapture>', () => {
     expect(signupWithEmailHref('a+b@example.test')).toBe('/signup?email=a%2Bb%40example.test');
   });
 
+  it('offers to sign in and explains invite links while sign-ups are closed', async () => {
+    renderApp(<EmailCapture lead="Enter your email" />, { api: api(emptyLegal(), systemInfo({ registrationOpen: false })) });
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+    expect(screen.getByText(/Open the invite link the server owner sent you/)).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
   it('offers signed-in visitors a way into the app instead', async () => {
     renderApp(<EmailCapture />, { api: api(), me: makeMe() });
     expect(await screen.findByRole('link', { name: 'Open Cloud Nine' })).toHaveAttribute('href', '/browse');
@@ -105,33 +108,23 @@ describe('<EmailCapture>', () => {
   });
 });
 
-describe('<PlansTeaser>', () => {
-  it('lists the plans with formatted prices, linking to the pricing page', async () => {
-    renderApp(<PlansTeaser />, { api: api() });
-    const premium = await screen.findByRole('link', { name: /Premium/ });
-    expect(premium).toHaveAttribute('href', '/plans?plan=premium');
-    expect(premium).toHaveTextContent('$19.99/ month');
-    expect(screen.getByRole('link', { name: /Compare all plans/ })).toHaveAttribute('href', '/plans');
-  });
-
-  it('summarises the starting price', () => {
-    expect(startingPriceLabel([freePlan(), ...defaultPlans()])).toBe('$7.99/mo');
-    expect(startingPriceLabel([freePlan()])).toBeNull();
-    expect(startingPriceLabel(undefined)).toBeNull();
-  });
-});
-
 describe('<LandingFaq>', () => {
-  it('answers with live prices and opens one answer at a time', async () => {
-    renderApp(<LandingFaq brandName="Cloud Nine" />, { api: api() });
-    const cost = await screen.findByRole('button', { name: 'How much does Cloud Nine cost?' });
-    expect(cost).toHaveAttribute('aria-expanded', 'false');
-    await userEvent.click(cost);
-    expect(cost).toHaveAttribute('aria-expanded', 'true');
-    expect(await screen.findByText(/Plans start at \$7.99\/mo/)).toBeInTheDocument();
+  it('explains how to join (invite links while sign-ups are closed) and opens one answer at a time', async () => {
+    renderApp(<LandingFaq brandName="Cloud Nine" />, { api: api(emptyLegal(), systemInfo({ registrationOpen: false })) });
+    const join = await screen.findByRole('button', { name: 'How do I join Cloud Nine?' });
+    expect(join).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(join);
+    expect(join).toHaveAttribute('aria-expanded', 'true');
+    expect(await screen.findByText(/Ask the server owner for an invite link/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Where can I watch?' }));
-    expect(cost).toHaveAttribute('aria-expanded', 'false');
+    expect(join).toHaveAttribute('aria-expanded', 'false');
     expect(await screen.findByText('localhost:3000/activate')).toBeInTheDocument();
+  });
+
+  it('links to sign-up while anyone may sign up', async () => {
+    renderApp(<LandingFaq brandName="Cloud Nine" />, { api: api() });
+    await userEvent.click(await screen.findByRole('button', { name: 'How do I join Cloud Nine?' }));
+    expect(await screen.findByRole('link', { name: 'Create an account' })).toHaveAttribute('href', '/signup');
   });
 });
 
@@ -268,20 +261,32 @@ describe('<AboutView>', () => {
 });
 
 describe('<HelpView>', () => {
-  it('groups answers by topic and explains how to get a plan without online payment', async () => {
+  it('groups answers by topic and explains how to get access', async () => {
     renderApp(<HelpView />, { api: api({ ...emptyLegal(), contactEmail: 'help@cloudnine.example' }) });
-    for (const topic of ['Devices', 'Signing in on a TV', 'Profiles', 'Kids', 'Video quality & playback', 'Plans & billing']) {
+    for (const topic of ['Devices', 'Signing in on a TV', 'Profiles', 'Kids', 'Video quality & playback', 'Access & invites']) {
       expect(screen.getByRole('heading', { level: 2, name: topic })).toBeInTheDocument();
     }
-    await userEvent.click(screen.getByRole('button', { name: 'How do I pay?' }));
-    expect(await screen.findByText(/Online payment isn’t available yet/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'What picture quality do I get?' }));
-    expect(await screen.findByText(/up to 4K Ultra HD \(2160p\)/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Do I have to pay?' }));
+    expect(await screen.findByText(/There is nothing to buy here/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'How do I get access?' }));
+    const answer = await screen.findByRole('region', { name: 'How do I get access?' });
+    expect(within(answer).getByRole('link', { name: 'help@cloudnine.example' })).toHaveAttribute(
+      'href',
+      'mailto:help@cloudnine.example?subject=Access%20to%20Cloud%20Nine',
+    );
+  });
+
+  it('answers with the signed-in account’s own limits', async () => {
+    renderApp(<HelpView />, { api: api(), me: makeMe({ entitlements: { maxQuality: '2160p', maxStreams: 3 } }) });
+    await userEvent.click(await screen.findByRole('button', { name: 'What picture quality do I get?' }));
+    expect(await screen.findByText(/yours goes up to 4K Ultra HD \(2160p\)/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'How many screens can watch at the same time?' }));
+    expect(await screen.findByText(/yours allows 3 at a time/)).toBeInTheDocument();
   });
 });
 
 describe('<NoticeBanner>', () => {
-  it('welcomes new members with the server’s name', async () => {
+  it('welcomes new accounts with the server’s name', async () => {
     renderApp(<NoticeBanner notice="welcome" />, { api: api() });
     expect(await screen.findByText('Welcome to Cloud Nine')).toBeInTheDocument();
   });

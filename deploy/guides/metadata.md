@@ -25,9 +25,9 @@ entering the keys. The same page sets the **metadata language** (for example `en
 3. The page then shows an **API Key** (32 characters) and an **API Read Access Token** (a long text starting
    with `eyJ`). Vyntrix accepts **either one**. Paste it into **Admin → Settings → Metadata → TMDB API key**.
 
-**Commercial use.** TMDB's free API is for non-commercial use. If you charge for subscriptions, you need a
-commercial agreement with TMDB. See the API terms of use and the commercial-use information on
-themoviedb.org, and contact TMDB before you launch.
+**Commercial use.** TMDB's free API is for non-commercial use, which fits a server you share with family and
+friends for free. Any commercial use needs a commercial agreement with TMDB: see the API terms of use and the
+commercial-use information on themoviedb.org.
 
 **Attribution.** TMDB requires its logo (less prominent than your own) and the notice *"This product uses the
 TMDB API but is not endorsed or certified by TMDB."* in your apps. Vyntrix's website footer shows the notice
@@ -40,7 +40,7 @@ Without a TheTVDB key, shows use TMDB.
 
 1. Create an account at [thetvdb.com](https://thetvdb.com).
 2. See **API Information** (<https://thetvdb.com/api-information>) for the key types:
-   - a **commercial / company licence** for a business. This is the right choice if you sell subscriptions;
+   - a **commercial / company licence** for a business;
    - a **user-supported key**, which only works together with the **subscriber PIN** of a TheTVDB
      subscriber. Enter that PIN as **TheTVDB PIN** in Vyntrix.
 3. Your keys are in your TheTVDB account dashboard (**API Keys**). Paste the key (and PIN, if your key needs

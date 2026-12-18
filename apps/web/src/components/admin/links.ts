@@ -1,13 +1,13 @@
 import { routes } from '@/lib/routes';
 
 /** Sections of Admin → Settings, in the order the NAS guides describe them. */
-export const SETTINGS_SECTIONS = ['metadata', 'payments', 'email', 'transcoding', 'legal', 'general'] as const;
+export const SETTINGS_SECTIONS = ['metadata', 'email', 'transcoding', 'legal', 'general'] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 export const isSettingsSection = (value: unknown): value is SettingsSection =>
   typeof value === 'string' && (SETTINGS_SECTIONS as readonly string[]).includes(value);
 
-/** `/admin/settings?section=payments` */
+/** `/admin/settings?section=email` */
 export const adminSettingsHref = (section: SettingsSection): string =>
   `${routes.adminSettings}?section=${section}`;
 

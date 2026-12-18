@@ -62,7 +62,7 @@ export function ServerAddressScreen() {
           Connect to your server
         </Text>
         <Text variant="bodyLarge" tone="muted" style={{ marginTop: u(20), maxWidth: u(820) }}>
-          {`Enter the address of the ${brand.name} server you watch on — the website where you manage your membership.`}
+          {`Enter the address of the ${brand.name} server you watch on — the address you open in a web browser to watch.`}
         </Text>
         <View style={{ marginTop: u(48) }}>
           <TextDisplay

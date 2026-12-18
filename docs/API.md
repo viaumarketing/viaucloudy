@@ -1,7 +1,7 @@
 # Vyntrix API contract (v1)
 
-Base path: `/api/v1`. JSON everywhere (`content-type: application/json`) except media streams, images and the
-Stripe webhook. Interactive OpenAPI docs are served at `/api/docs` (the OpenAPI document at `/api/docs/json`):
+Base path: `/api/v1`. JSON everywhere (`content-type: application/json`) except media streams and images.
+Interactive OpenAPI docs are served at `/api/docs` (the OpenAPI document at `/api/docs/json`):
 public by default; the server setting `API_DOCS=false` switches both off (they then answer `404 not_found`).
 
 This document is the **source of truth** shared by the server modules and every client (web, mobile, TV).
@@ -11,8 +11,7 @@ Each domain section names its owning server module (`apps/server/src/modules/<mo
 
 ## Conventions
 
-- IDs are UUIDs. Timestamps ISO-8601 UTC. Durations/positions are integer **milliseconds**. Money is integer
-  minor units (`priceCents`) + lowercase ISO currency (`usd`).
+- IDs are UUIDs. Timestamps ISO-8601 UTC. Durations/positions are integer **milliseconds**.
 - Errors: non-2xx responses are `{ "error": { "code": string, "message": string, "details"?: unknown } }`.
   Codes are listed in `packages/contracts/src/common.ts` (`ErrorCodes`). Clients branch on `code`, never on
   message text.
@@ -21,7 +20,8 @@ Each domain section names its owning server module (`apps/server/src/modules/<mo
   - **public** — no token.
   - **account** — valid access token (`Authorization: Bearer <accessToken>`).
   - **profile** — account + a selected profile (`pid` claim). Fails with `403 profile_required`.
-  - **entitled** — profile + active subscription (staff are always entitled). Fails with `403 subscription_required`.
+  - **entitled** — profile + access: an access level that has not ended (staff are always entitled). Fails with
+    `403 subscription_required` (see **access**).
   - **admin** — role `admin` or `owner`. **owner** — role `owner`. Both also refuse a session that has a
     *restricted profile* selected (see "Restricted profile sessions"): `403 forbidden` with
     `details: { reason: 'restricted_profile' }`. A staff session without a profile, or with an 18+ profile, passes;
@@ -71,8 +71,8 @@ Each domain section names its owning server module (`apps/server/src/modules/<mo
   teen's 13+; `isRestrictedProfile()` in contracts) are for watching: they may edit their own profile's
   name/avatar/languages/autoplay and tighten (never loosen) its restrictions (lower the level, turn kids mode on),
   but answer `403 forbidden` for adding or deleting profiles, editing other profiles, turning kids mode off /
-  raising the maturity level, looking up or approving TV sign-in codes, billing changes (checkout, change plan,
-  cancel, resume, billing portal) and **every admin / owner route** (`/admin/*`, also on an owner's or admin's
+  raising the maturity level, looking up or approving TV sign-in codes, using an invite link
+  (`POST /invites/redeem`) and **every admin / owner route** (`/admin/*`, also on an owner's or admin's
   account). Otherwise the restrictions — and the PIN locks on grown-up profiles — could be sidestepped (a 13+
   profile creating an 18+ one, approving a TV code whose new session has no profile, or re-rating a title through
   the admin API). These 403s carry `details: { reason: 'restricted_profile' }` (`RESTRICTED_PROFILE_DETAILS` in
@@ -112,14 +112,14 @@ Each domain section names its owning server module (`apps/server/src/modules/<mo
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | GET | `/health` | public | `{ status: 'ok' \| 'degraded', version, uptimeSeconds, database: 'ok' \| 'error' }` — HTTP 200, or 503 with `status: 'degraded'` while the database is unreachable (Docker HEALTHCHECK). |
-| GET | `/system/info` | public | `{ name, version, setupRequired, registrationOpen, billing: { enabled, publishableKey, currency }, metadata: { tmdb: bool, tvdb: bool }, publicUrl, activationUrl }` — `setupRequired` is true while no user exists; the first registered account becomes **owner**. |
+| GET | `/system/info` | public | `{ name, version, setupRequired, registrationOpen, metadata: { tmdb: bool, tvdb: bool }, publicUrl, activationUrl }` — `setupRequired` is true while no user exists; the first registered account becomes **owner**. `registrationOpen` is the admin setting `registration.open` (always true while `setupRequired`); with it off, people join with an invite link. |
 | GET | `/system/legal` | public | `LegalInfo = { operatorName, contactEmail, terms: LegalDocument, privacy: LegalDocument }`, `LegalDocument = { markdown, url }` — the operator's Terms of Use and Privacy Policy from the admin settings `legal.*` (every field `null` until set). Clients render `markdown` (Markdown without raw HTML) when set, otherwise link to `url` (always `http(s)`); with neither the document has not been provided. `operatorName: null` → use `SystemInfo.name`. |
 
 ## auth (module: `auth`)
 
 | Method | Path | Auth | Body → Response |
 |---|---|---|---|
-| POST | `/auth/register` | public (rate-limited) | `{ email, password (min 8), displayName?, device: DeviceInfo }` → `AuthTokens`. 403 `forbidden` when registration closed (except first user). 409 `conflict` on duplicate email — at most 5 per client address (IPv6: per /64) and hour, after which every sign-up from that address answers 429 `rate_limited` for the rest of the hour (limits probing which addresses have an account). Creates a default profile named after `displayName` (or the email local part). |
+| POST | `/auth/register` | public (rate-limited) | `{ email, password (min 8), displayName?, device: DeviceInfo, inviteCode? }` → `AuthTokens`. 403 `forbidden` when sign-ups are closed (`registration.open` off, the default) and no `inviteCode` was sent; the first account (the owner) can always sign up. `inviteCode` (the code of an invite link) works while sign-ups are closed and gives the account the invite's access level; an unusable code → 404 `invite_invalid`. Without a code, new accounts get the default access level when sign-ups are open and one is set, otherwise no access (see **access**). 409 `conflict` on duplicate email — at most 5 per client address (IPv6: per /64) and hour, after which every sign-up from that address answers 429 `rate_limited` for the rest of the hour (limits probing which addresses have an account). Creates a default profile named after `displayName` (or the email local part). |
 | POST | `/auth/login` | public (rate-limited 10/min/ip) | `{ email, password, device: DeviceInfo }` → `AuthTokens`. 401 `invalid_credentials`, 403 `account_disabled`. 429 `rate_limited` (`retry-after`) after 10 wrong passwords for the address within 15 min, whatever the client address (also for unknown addresses). |
 | POST | `/auth/refresh` | public | `{ refreshToken? }` (or `vc_refresh` cookie — only honoured together with `X-Client: web`) → `AuthTokens` (rotated). 401 `unauthorized` if invalid/expired/revoked/reused; 403 `account_disabled`. |
 | POST | `/auth/logout` | account | `{}` → `{ ok: true }`; revokes current session; clears cookie. |
@@ -128,7 +128,7 @@ Each domain section names its owning server module (`apps/server/src/modules/<mo
 | POST | `/auth/password/forgot` | public (rate-limited) | `{ email }` → `{ ok: true }` always (no enumeration; answered before the account-specific work runs, so the response time does not tell either). Emails a link `${PUBLIC_URL}/reset-password?token=…` (1h TTL). A link younger than 5 min is kept (no new mail), and at most 3 mails per account and hour are sent, so repeated requests can neither flood the inbox nor void the link already sent. |
 | POST | `/auth/password/reset` | public (rate-limited) | `{ token, password }` → `{ ok: true }`; revokes all sessions. 400 `invalid_token` if unknown/expired/used. |
 | POST | `/auth/password/change` | account | `{ currentPassword, newPassword }` → `{ ok: true }`; revokes other sessions. Wrong current password → 403 `invalid_credentials` (never 401, which clients treat as an expired token); 429 `rate_limited` after 10 wrong current passwords per account in 15 min. |
-| PATCH | `/auth/account` | account | `{ displayName?, email?, currentPassword (required when changing email) }` → `Me['user']`. 403 `invalid_credentials`, 409 `conflict` (email taken; at most 5 per account and hour, then 429 `rate_limited` for email changes), 429 after 10 wrong current passwords in 15 min. An email change voids pending reset links, notifies the old address and updates the email of the account's Stripe customer (best effort: a Stripe failure never fails the request; it is logged and audit-logged as `billing.customer_email_sync_failed`). |
+| PATCH | `/auth/account` | account | `{ displayName?, email?, currentPassword (required when changing email) }` → `Me['user']`. 403 `invalid_credentials`, 409 `conflict` (email taken; at most 5 per account and hour, then 429 `rate_limited` for email changes), 429 after 10 wrong current passwords in 15 min. An email change voids pending reset links and notifies the old address. |
 | POST | `/auth/device-code` | public (rate-limited) | `{ device: DeviceInfo }` → `{ deviceCode, userCode: "BCDF-GH23", verificationUrl, verificationUrlComplete, expiresIn: 900, interval: 5 }` |
 | POST | `/auth/device-code/poll` | public | `{ deviceCode }` → `AuthTokens` once approved; otherwise 400 with code `authorization_pending`, `slow_down` (polled faster than `interval`), `expired_token` (also for unknown codes and codes already redeemed), or `forbidden` (denied). |
 | GET | `/auth/device-code/{userCode}` | account | → `{ userCode, deviceName, platform, expiresAt }` (for the confirmation screen). 404 if unknown/expired. 403 from a restricted profile session. |
@@ -139,7 +139,7 @@ Shapes:
 - `AuthTokens = { accessToken, refreshToken (omitted for X-Client: web), expiresIn (seconds), user: MeUser, profileId: string|null }`
 - `MeUser = { id, email, displayName, role, createdAt }`
 - `Me = { user: MeUser, profile: Profile|null, subscription: SubscriptionSummary|null, entitlements: EntitlementsSummary, deviceId }`
-- `EntitlementsSummary = { active, planName, maxStreams, maxProfiles, maxQuality, downloadsEnabled, isStaff }`
+- `EntitlementsSummary = { active, planName, maxStreams, maxProfiles, maxQuality, downloadsEnabled, isStaff }` — what the account may do now, from its access level (`active: false` = no access; `planName` = the level's name). `Me.subscription` is the account's access (`SubscriptionSummary`, see **access**).
 
 ## profiles (module: `profiles`)
 
@@ -162,58 +162,84 @@ Shapes:
 | DELETE | `/devices/{id}` | account | → `{ ok: true }`; signs the device out (revokes its sessions — its access tokens answer 401 at once — and stops its streams). Also voids approved, unredeemed TV sign-in codes of the account. 404 for unknown, already revoked or another account's device. |
 | POST | `/devices/sign-out-all` | account | → `{ ok: true }`; revokes every session except the current one (and stops streams on those devices), and voids approved, unredeemed TV sign-in codes. |
 
-## billing (module: `billing`)
+## access (module: `access`)
+
+Vyntrix servers never charge their viewers: the owner decides who may watch. An **access level** sets how many
+screens, profiles and which picture quality and libraries an account gets; an account's **access** links it to a
+level, until an optional end date. The API and the database keep the older names: an access level is a *plan*
+(table `plans`, routes `/admin/plans`), an account's access a *subscription* (table `subscriptions`). Owners and
+admins always have full access to their own server.
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| GET | `/plans` | public | → `Plan[]` active plans ordered by `sortOrder` (what the pricing page renders). |
-| GET | `/billing/subscription` | account | → `SubscriptionSummary \| null` |
-| POST | `/billing/checkout` | account | `{ planId }` → `{ url }` Stripe Checkout URL (mode=subscription, trial if plan.trialDays; with the admin setting `billing.automaticTax` Stripe Tax adds sales tax / VAT and Checkout requires the billing address). Free plans (price 0) activate immediately and return `{ url: "${PUBLIC_URL}/account?subscribed=1" }`. 409 if already subscribed (use portal / change-plan). 503 `billing_not_configured` when Stripe keys missing and plan is paid. |
-| POST | `/billing/change-plan` | account | `{ planId }` → `SubscriptionSummary` (Stripe: swap the price, the proration is invoiced and charged at once; manual→plan swap for free/manual). 409 during a free trial or while the subscription is not `active` (e.g. `past_due`); 402 `payment_required` when the charge for the change was declined — nothing changed (`details.planId` = the current plan). |
-| POST | `/billing/cancel` | account | `{}` → `SubscriptionSummary` (cancel at period end). |
-| POST | `/billing/resume` | account | `{}` → `SubscriptionSummary` (undo cancel at period end). |
-| POST | `/billing/portal` | account | → `{ url }` Stripe Billing Portal (payment methods, invoices). |
-| GET | `/billing/invoices` | account | → `{ id, number, amountCents, currency, status, createdAt, hostedInvoiceUrl, pdfUrl }[]` |
-| POST | `/billing/webhook` | public (Stripe signature) | raw body; handles `checkout.session.completed`, `customer.subscription.created/updated/deleted`, `invoice.paid`, `invoice.payment_failed`. Idempotent via `stripe_events`. |
+| GET | `/invites/{code}` | public (30/min per address) | → `InvitePreview` — what the invite page shows before someone signs up or signs in. 404 `invite_invalid` when the link cannot be used. |
+| POST | `/invites/redeem` | account (10/min per address) | `{ code }` → `SubscriptionSummary`. The signed-in account uses an invite link: its access is replaced by the invite's level. 404 `invite_invalid`; 409 `conflict` for owners and admins (they already have full access); 403 `forbidden` from a restricted profile session. |
+| GET | `/admin/plans` | admin | → `AdminPlan[]`: every access level incl. inactive, by `sortOrder`, then name. |
+| POST | `/admin/plans` | admin | `CreatePlanRequest` → `AdminPlan`. 409 when the slug is taken. |
+| PATCH | `/admin/plans/{id}` | admin | any subset of the `CreatePlanRequest` fields → `AdminPlan`. New limits and libraries apply at once to every account on the level. |
+| DELETE | `/admin/plans/{id}` | admin | → `{ ok: true }`. Only for a level no account ever had: otherwise 409 `conflict` with `details.subscriptionCount` (deactivate it instead). Its invite links are deleted with it. |
+| POST | `/admin/users/{id}/subscription` | admin | `{ planId, currentPeriodEnd?: string \| null, note?: string \| null }` → `SubscriptionSummary`. Gives the account that level (provider `manual`), replacing the access it has. `currentPeriodEnd` must be in the future (400); null or omitted = no end date. `note` max 500 characters, seen by staff only. |
+| DELETE | `/admin/users/{id}/subscription` | admin | → `{ ok: true }`. Takes the account's access away now (its streams stop). 404 when it has none. |
+| GET | `/admin/invites` | admin | → `AdminInvite[]`, newest first. |
+| POST | `/admin/invites` | admin | `CreateInviteRequest` → `CreatedInvite`. The link is in this answer only. 404 for an unknown level, 400 for an inactive one. |
+| DELETE | `/admin/invites/{id}` | admin | → `{ ok: true }`. The link stops working (`status: 'revoked'`); accounts that joined with it keep their access. Revoking a revoked link is a no-op; 404 for an unknown id. |
 
-- `Plan = { id, slug, name, description, priceCents, currency, interval, trialDays, maxStreams, maxProfiles, maxQuality, downloadsEnabled, maxDownloadDevices, features: string[], isFeatured, libraryNames: string[] | null }`
-- `SubscriptionSummary = { id, plan: Plan, provider, status, currentPeriodEnd, cancelAtPeriodEnd, trialEnd }`
+Shapes (schemas in `packages/contracts/src/access.ts`):
+- `Plan = { id, slug, name, description, maxStreams, maxProfiles, maxQuality, downloadsEnabled, maxDownloadDevices, libraryNames: string[] | null }` — an access level as a viewer sees it (`libraryNames: null` = every library).
+- `SubscriptionSummary = { id, plan: Plan, provider: 'manual' | 'free' | 'stripe', status, currentPeriodEnd: string | null }` — the account's access, also `Me.subscription` in `GET /auth/me` (`null` = no access). `currentPeriodEnd: null` = no end date.
+- `AdminPlan = Plan & { isActive, isDefault, sortOrder, restrictLibraries, libraryIds: string[], subscriberCount, createdAt, updatedAt }` — `subscriberCount` = accounts that have the level now.
+- `CreatePlanRequest = { slug, name, description? (default null), maxStreams? (1–20, default 2), maxProfiles? (1–10, default 5), maxQuality? ('480p' | '720p' | '1080p' | '2160p', default '1080p'), downloadsEnabled? (default false), maxDownloadDevices? (0–50, default 0), restrictLibraries? (default false), libraryIds? (default []), isActive? (default true), isDefault? (default false), sortOrder? (default 0) }` — `slug` lowercase letters, digits and dashes (max 40), `name` max 60, `description` max 1000 characters.
+- `InvitePreview = { serverName, planName, accessDays: number | null, expiresAt: string | null }`
+- `AdminInvite = { id, note, planId, planName, accessDays: number | null, maxUses, uses, expiresAt: string | null, revokedAt: string | null, status: 'active' | 'used_up' | 'expired' | 'revoked', createdBy: { id, email } | null, createdAt }`
+- `CreateInviteRequest = { planId, note? (max 120, default null), maxUses? (1–100, default 1), expiresInDays? (1–365, or null = never; default 14), accessDays? (1–3650, or null = no end date; default null) }` — `note` says who the link is for ("Mom", "The Smiths"); `accessDays` counts from the day someone joins.
+- `CreatedInvite = { invite: AdminInvite, code, url }` — `url` = `${PUBLIC_URL}/invite/<code>`.
 
-Billing behaviour (schemas in `packages/contracts/src/billing.ts`, incl. the admin `/admin/plans` and
-`/admin/users/{id}/subscription` routes, which the billing module implements):
-- `checkout`, `change-plan`, `cancel`, `resume` and `portal` answer `403 forbidden` from a restricted (kids or below
-  18+) profile session (reading `/billing/subscription` and `/billing/invoices` is allowed); profile-less and 18+
-  profile sessions of the account may manage billing. When the account's email changes (`PATCH /auth/account`) the Stripe customer's email
-  follows; without Stripe keys or a Stripe customer nothing is sent.
-- Current subscription (`/billing/subscription`, `/auth/me`): the newest non-ended subscription, preferring one that
-  grants access; manual/free grants past `currentPeriodEnd` count as ended. `cancelAtPeriodEnd` is also true when a
-  cancellation is scheduled for a date at Stripe (`cancel_at`); `resume` clears either.
-- Checkout `409 conflict` while the account has any Stripe subscription (even unpaid — use portal/change-plan) or a
-  valid manual grant; a free subscription does not block (upgrade path; it ends when the paid one starts). The free
-  trial (`plan.trialDays`) is offered on the first paid subscription only, and once per payment method across all
-  accounts: Checkout always collects a card, and a trialing subscription whose card (Stripe fingerprint) already
-  started a trial on another account is canceled as soon as its webhook arrives (audit `billing.trial_reused`;
-  subscribing again then starts without a trial). Stripe failures → `502 payment_provider_error`.
-- `change-plan`: Stripe → paid plans in the currency the subscription is billed in (else `409`), only while the
-  subscription is `active` (`409` during a trial — a trial belongs to the plan it started on — and while `past_due` /
-  unpaid). The change is paid first (`proration_behavior: always_invoice`, `payment_behavior: pending_if_incomplete`):
-  when the charge fails Stripe keeps it pending, the plan stays as it was and the answer is `402 payment_required`
-  (audit `subscription.change_plan_payment_failed`); paying that invoice later applies the change (webhook).
-  Manual/free → free plans only (paid plans go through checkout, `409`). `cancel`: Stripe → at period end; manual/free → ends now.
-  `portal`: `409` when the account has no Stripe customer. `invoices?limit=` 1–100 (default 24), newest first, `[]`
-  for non-Stripe accounts.
-- Webhook → `{ received: true, duplicate?: true, ignored?: true }`; `400 invalid_signature`; `503
-  billing_not_configured` until the Stripe secret key and webhook secret are set (Stripe retries). Subscribe the
-  endpoint to exactly the six events above. Events for subscriptions the configured key cannot see are ignored.
-- Admin: `GET /admin/plans` → `AdminPlan[]` (incl. inactive, `subscriberCount` of entitled subscriptions,
-  `libraryIds`, Stripe ids); `DELETE` → `409` with `details.subscriptionCount` when the plan ever had subscribers. Grant
-  `?force=true` cancels a Stripe subscription at Stripe first (without it `409`, `details.stripeSubscriptionIds`);
-  revoke → `404` when nothing is active.
-- Jobs: `billing.expire-grants` (hourly) ends expired grants; `billing.reconcile` (6-hourly) re-reads live Stripe
-  subscriptions, ends local ones Stripe no longer knows (re-checked for 35 days in case the key was wrong) and prunes
-  `stripe_events` older than 30 days.
+Access behaviour:
+- Where access comes from (`provider`): `manual` — given by an admin (`POST /admin/users/{id}/subscription`, or
+  `planId` on `POST /admin/users`) or by an invite link; `free` — the default level, given at sign-up while sign-ups
+  are open; `stripe` — bought on a server running an older version, which could sell plans. Such rows keep giving
+  access until `currentPeriodEnd` and are never renewed. Vyntrix writes only the statuses `active` and `canceled`;
+  `trialing`, `past_due` and the others come from those older versions (`trialing`, `active` and `past_due` give
+  access).
+- An account has at most one live access row: giving it a level (admin or invite link) ends the one it had. The
+  current access (`/auth/me` `subscription`, the admin user list and detail) is the newest row that has not ended,
+  preferring one that gives access; a row past its `currentPeriodEnd` counts as ended at once, even before the
+  hourly job marks it. After every change the account's entitlements are re-read, and an account that lost access
+  has its streams stopped (stop reason `subscription_ended`).
+- Default level: at most one level has `isDefault`; setting it on one level takes it from the other (two admins at
+  the same moment → `409`). An inactive level cannot be the default (`400`), and deactivating the default level
+  clears it. While `registration.open` is on, `POST /auth/register` gives new accounts the default level (provider
+  `free`), or no access when no level is the default. When the `plans` table is empty at start-up the server creates
+  two levels, **Family** (4 screens, 5 profiles, 4K) and **Friends** (2 screens, 3 profiles, 1080p); neither is the
+  default.
+- `restrictLibraries: true` needs at least one library in `libraryIds` (`400`); unknown library ids → `400` with
+  `details.unknownLibraryIds`.
+- Invite links: the code is 128 random bits (URL-safe text). The server stores only its SHA-256 hash, so the link
+  is returned once, by `POST /admin/invites`. Using a link (`POST /auth/register` with `inviteCode`, or
+  `POST /invites/redeem`) takes one use inside a transaction that locks the link's row, so its last use cannot be
+  taken twice. The new access ends `accessDays` after joining (`null` = no end date) and carries the note "Joined
+  with an invite link …". `status` is worked out when the list is read: `revoked`, else `expired`, else `used_up`
+  (`uses ≥ maxUses`), else `active`. A link that is unknown, used up, expired, revoked or points at an inactive level
+  answers `404 invite_invalid` everywhere (one answer for all, so nothing tells which links exist).
+- Audit log: `plan.create`, `plan.update`, `plan.delete`, `subscription.grant`, `subscription.revoke`,
+  `invite.create`, `invite.revoke`, `invite.redeem`; `user.register` records the level and invite an account got.
+- Job: `access.expire` (hourly) ends access past its `currentPeriodEnd`, whatever its provider, and stops the
+  streams of accounts that lost access.
 
-## catalog (module: `catalog`) — all **entitled** unless noted; results are filtered by the profile's maturity level and the plan's libraries
+Access errors:
+
+| Status | Code | When |
+|---|---|---|
+| 403 | `subscription_required` | **entitled** routes for an account without access: the server owner has to give it some (an admin, or an invite link) |
+| 403 | `content_not_in_plan` | `POST /playback/start` for a title in a library the account's access level does not include |
+| 403 | `forbidden` | `POST /auth/register` while sign-ups are closed and no invite code was sent; `POST /invites/redeem` from a restricted profile session |
+| 404 | `invite_invalid` | `GET /invites/{code}`, `POST /invites/redeem`, `POST /auth/register` with `inviteCode`: the link is unknown, used up, expired, revoked or its level is inactive |
+| 409 | `conflict` | `POST /invites/redeem` by an owner or admin; `DELETE /admin/plans/{id}` for a level accounts have (or had); a taken slug; two admins changing the default level at once |
+
+Servers that sold plans also answered `billing_not_configured`, `payment_provider_error`, `payment_required` and
+`invalid_signature`; those codes no longer exist.
+
+## catalog (module: `catalog`) — all **entitled** unless noted; results are filtered by the profile's maturity level and the libraries of the account's access level
 
 | Method | Path | Description |
 |---|---|---|
@@ -241,7 +267,7 @@ Billing behaviour (schemas in `packages/contracts/src/billing.ts`, incl. the adm
 - `TitleDetail = TitleCard & { overview, tagline, originalTitle, releaseDate, endDate, status, countries, studios, voteAverage, trailerYoutubeKey, cast: CreditPerson[] (top 15), crew: CreditPerson[] (directors/creators/writers), seasons: SeasonSummary[] (shows), playTarget: PlayTarget \| null, userState: TitleUserState, availableQualities: Quality[], audioLanguages: string[], subtitleLanguages: string[], collections: { id, name }[] }`
 
 Catalog behaviour (schemas in `packages/contracts/src/catalog.ts`):
-- Every route is **entitled** and filtered by `titleVisibility()`: profile maturity, plan libraries, enabled
+- Every route is **entitled** and filtered by `titleVisibility()`: profile maturity, the access level's libraries, enabled
   library, not hidden, at least one present media file. Invisible titles answer 404 (`/titles/*`, `PUT /my-list`,
   `PUT .../rating`, `/people/{id}` with no visible title).
 - **Row ids** are self-describing and resolvable by `GET /catalog/rows/{rowId}`: `continue`, `top10`, `mylist`,
@@ -274,9 +300,9 @@ Catalog behaviour (schemas in `packages/contracts/src/catalog.ts`):
 
 | Method | Path | Description |
 |---|---|---|
-| POST | `/playback/start` | `{ titleId, episodeId?, mediaFileId?, startPositionMs?, audioStreamIndex?, subtitle?: { kind: 'embedded'\|'external', id: string } \| null, maxQuality?, capabilities: ClientCapabilities }` → `PlaybackInfo`. Enforces subscription, maturity (403 `maturity_restricted`), plan libraries (403 `content_not_in_plan`), plan `maxQuality`, and `maxStreams` (409 `stream_limit_reached` with `details.activeSessions`). 503 `transcode_limit_reached` (`details.maxConcurrent`) when a transcode is needed and every transcoder slot is busy; 415 `unsupported_media` when the file cannot be played directly and the client does not support HLS (`details.reasons`), or an HLS stream would be needed for a file of unknown duration, or the stored file is not one of the accepted video containers (a manifest such as DASH / HLS found in a library is never opened); 404 when no playable file is left (or the title / file was deleted while the start ran); 401 when the device, profile or account was deleted while the start ran (the client refreshes and finds out which). |
-| POST | `/playback/{sessionId}/progress` | **account** (no profile / subscription check) + the session must belong to the account (404 otherwise; also when its profile / title was deleted while the request ran — the session goes with it). `{ positionMs, state: 'playing'\|'paused'\|'buffering', bandwidthKbps? }` → `{ ok: true, stop?: { reason } }` — heartbeat every 10s; persists resume point; `stop` instructs the client to halt (see stop reasons below). A heartbeat for an ended session answers `stop` with the reason it ended. |
-| POST | `/playback/{sessionId}/stop` | **account** + session ownership only (so a lapsed subscription or a killed stream still saves its final position; 404 as for `progress`). `{ positionMs }` → `{ ok: true, nextEpisode: NextEpisode \| null }`; saves the final resume point (also when the session had already ended — unless it was `replaced` by a newer stream on the device, whose resume point wins) and ends the session (history). |
+| POST | `/playback/start` | `{ titleId, episodeId?, mediaFileId?, startPositionMs?, audioStreamIndex?, subtitle?: { kind: 'embedded'\|'external', id: string } \| null, maxQuality?, capabilities: ClientCapabilities }` → `PlaybackInfo`. Enforces access (403 `subscription_required`), maturity (403 `maturity_restricted`), the access level's libraries (403 `content_not_in_plan`), its `maxQuality`, and `maxStreams` (409 `stream_limit_reached` with `details.activeSessions`). 503 `transcode_limit_reached` (`details.maxConcurrent`) when a transcode is needed and every transcoder slot is busy; 415 `unsupported_media` when the file cannot be played directly and the client does not support HLS (`details.reasons`), or an HLS stream would be needed for a file of unknown duration, or the stored file is not one of the accepted video containers (a manifest such as DASH / HLS found in a library is never opened); 404 when no playable file is left (or the title / file was deleted while the start ran); 401 when the device, profile or account was deleted while the start ran (the client refreshes and finds out which). |
+| POST | `/playback/{sessionId}/progress` | **account** (no profile / access check) + the session must belong to the account (404 otherwise; also when its profile / title was deleted while the request ran — the session goes with it). `{ positionMs, state: 'playing'\|'paused'\|'buffering', bandwidthKbps? }` → `{ ok: true, stop?: { reason } }` — heartbeat every 10s; persists resume point; `stop` instructs the client to halt (see stop reasons below). A heartbeat for an ended session answers `stop` with the reason it ended. |
+| POST | `/playback/{sessionId}/stop` | **account** + session ownership only (so ended access or a killed stream still saves its final position; 404 as for `progress`). `{ positionMs }` → `{ ok: true, nextEpisode: NextEpisode \| null }`; saves the final resume point (also when the session had already ended — unless it was `replaced` by a newer stream on the device, whose resume point wins) and ends the session (history). |
 | POST | `/playback/{sessionId}/switch` | **entitled**; visibility is judged by the session's own profile. `{ audioStreamIndex?, subtitle?, maxQuality?, positionMs }` → `PlaybackInfo` (new stream URL; reuses the session slot). 410 `stream_ended` for an ended session; when the session cannot keep its slot (409 `stream_limit_reached`) or a switch into transcoding finds no free transcoder (503 `transcode_limit_reached`) the session is stopped. |
 | GET | `/playback/next/{titleId}?episodeId=` | → `NextEpisode \| null` |
 | PUT | `/playback/progress` | offline sync: `{ items: { titleId, episodeId?, positionMs, durationMs, watchedAt }[] }` → `{ ok: true }` |
@@ -288,7 +314,7 @@ Catalog behaviour (schemas in `packages/contracts/src/catalog.ts`):
 
 - `transcoding.alwaysTranscode` (boolean, default `false`, env `ALWAYS_TRANSCODE`) skips direct play and direct
   stream for every client with HLS: each stream is a transcode, capped at `transcoding.alwaysTranscodeMaxQuality`
-  (`480p` … `2160p`, default `1080p`) as well as the plan and a viewer's `maxQuality` (reason `transcode_forced`).
+  (`480p` … `2160p`, default `1080p`) as well as the access level's and a viewer's `maxQuality` (reason `transcode_forced`).
   Clients without HLS still get the original file.
 - Transcodes are H.264 (High, 8-bit) + AAC. With the admin setting `transcoding.allowHevcOutput` and a hardware
   accelerator (`transcoding.hwAccel` vaapi / qsv / nvenc / videotoolbox; HEVC is never encoded in software), clients
@@ -322,8 +348,8 @@ Playback errors (besides the auth / entitlement ones):
 
 Stop reasons (`progress` → `stop.reason`; also stored as the session's end reason): `stopped` (the client's own
 `stop`), `replaced` (a new stream started on the same device), `timeout` (no heartbeat within
-`playback.heartbeatTimeoutSeconds`), `killed_by_admin`, `subscription_ended`, `stream_limit_reached` (the plan no
-longer covers this stream, or a stale stream could not win its slot back), `transcode_limit_reached` (a stale transcode
+`playback.heartbeatTimeoutSeconds`), `killed_by_admin`, `subscription_ended` (the account's access ended or was taken
+away), `stream_limit_reached` (the access level no longer covers this stream, or a stale stream could not win its slot back), `transcode_limit_reached` (a stale transcode
 could not get a transcoder back), `profile_deleted`, `library_deleted`, `account_disabled`, `account_deleted`.
 Signing a device out (`logout`, `device_revoked`, `sign_out_all`, `password_change`, `password_reset`,
 `refresh_token_reuse`, `profile_deleted` for a deleted restricted (kids / teen) profile) ends its streams with that reason too, but that
@@ -420,16 +446,17 @@ providers' hosts (`tmdb.org`, `themoviedb.org`, `thetvdb.com` and their subdomai
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/admin/stats` | → `{ users: { total, newLast30d }, subscriptions: { active, trialing, pastDue, canceledLast30d, byPlan: { planId, name, count }[] }, revenue: { mrrCents, currency }, library: { movies, shows, episodes, files, totalSizeBytes, unmatched }, streams: { active, transcoding }, plays: { last24h, last7d }, topTitles: { titleId, title, plays }[] }` |
-| GET | `/admin/users?q=&cursor` | page of `{ id, email, displayName, role, createdAt, lastLoginAt, disabled, subscription: { planName, status, provider, currentPeriodEnd } \| null, profileCount, deviceCount }` |
-| GET | `/admin/users/{id}` | user detail incl. profiles, devices, subscription history, recent activity |
+| GET | `/admin/stats` | → `{ users: { total, newLast30d, disabled }, access: { active, waiting, endedLast30d, byPlan: { planId, name, count }[] }, library: { movies, shows, episodes, files, totalSizeBytes, unmatched }, streams: { active, transcoding }, plays: { last24h, last7d }, topTitles: { titleId, title, plays }[] }` |
+| GET | `/admin/users?q=&cursor` | page of `{ id, email, displayName, role, createdAt, lastLoginAt, disabled, subscription: { id, planId, planName, status, provider, currentPeriodEnd } \| null, profileCount, deviceCount }` (`subscription` = the account's current access) |
+| GET | `/admin/users/{id}` | user detail incl. profiles, devices, access history, recent activity |
 | PATCH | `/admin/users/{id}` | `{ role? (owner only may grant admin), disabled?, displayName? }` |
-| POST | `/admin/users` | create user `{ email, password, displayName?, role?, planId? }` |
+| POST | `/admin/users` | create user `{ email, password, displayName?, role?, planId? }` (`planId`: an access level to give the account) |
 | DELETE | `/admin/users/{id}` | delete (owner cannot be deleted) |
-| POST | `/admin/users/{id}/subscription` | grant/replace manual subscription `{ planId, currentPeriodEnd?: string \| null, note? }` |
-| DELETE | `/admin/users/{id}/subscription` | revoke manual subscription / cancel Stripe subscription immediately |
-| GET/POST | `/admin/plans` | list (incl. inactive, with subscriber counts) / create `{ slug, name, description, priceCents, currency, interval, trialDays, maxStreams, maxProfiles, maxQuality, downloadsEnabled, maxDownloadDevices, restrictLibraries, libraryIds, features, isActive, isFeatured, sortOrder }` (syncs Stripe Product/Price when Stripe configured) |
-| PATCH/DELETE | `/admin/plans/{id}` | update (price change creates a new Stripe Price) / delete (only without subscribers; else deactivate) |
+| POST | `/admin/users/{id}/subscription` | give an account an access level, replacing its access `{ planId, currentPeriodEnd?: string \| null, note? }` (see **access**) |
+| DELETE | `/admin/users/{id}/subscription` | take an account's access away now (see **access**) |
+| GET/POST | `/admin/plans` | access levels: list (incl. inactive, with account counts) / create (see **access**) |
+| PATCH/DELETE | `/admin/plans/{id}` | update / delete an access level (delete only when no account ever had it; else deactivate) |
+| GET/POST/DELETE | `/admin/invites[/{id}]` | invite links: list / make (the link is shown once) / revoke (see **access**) |
 | GET | `/admin/titles?q=&type=&libraryId=&status=&cursor` | page of titles with metadata status |
 | GET/PATCH | `/admin/titles/{id}` | edit `{ title, overview, year, contentRating, maturityLevel, isLocked, isHidden, genres: string[] }` |
 | PATCH | `/admin/episodes/{id}` | `{ name?, overview?, introStartMs?, introEndMs?, creditsStartMs? }` |
@@ -443,8 +470,8 @@ providers' hosts (`tmdb.org`, `themoviedb.org`, `thetvdb.com` and their subdomai
 | GET | `/admin/audit?cursor` | audit log page |
 | GET | `/admin/jobs` | queue overview `{ name, queued, active, failed, lastCompletedAt }[]` |
 
-Admin behaviour (schemas in `packages/contracts/src/admin.ts`; plans/grants, libraries and metadata matching are
-documented in their own sections):
+Admin behaviour (schemas in `packages/contracts/src/admin.ts`; access levels, access and invite links, libraries and
+metadata matching are documented in their own sections):
 - Every route is **admin** (`authenticate` + `requireAdmin`), so a restricted profile session of a staff account gets
   `403 forbidden` (`details.reason: 'restricted_profile'`) everywhere; staff sign in to the dashboard without a
   profile or with an 18+ one. The check is one primary-key lookup of the session and its profiles per request.
@@ -458,12 +485,12 @@ documented in their own sections):
   role never changes and the owner cannot be disabled or deleted; nobody disables or deletes their own account.
   Role changes apply immediately — access tokens minted with the old role answer `401` (clients refresh and get the
   new role). Disabling revokes every session (tokens rejected at once) and stops the user's streams. Deleting ends
-  the user's subscriptions first (Stripe canceled immediately). `POST /admin/users` creates the default profile like
-  registration and, with `planId`, a manual grant.
-- `GET /admin/users/{id}` → user + `entitlements`, `profiles`, `devices` (incl. revoked), `subscriptions` (history
-  with plan names), `recentActivity` (last 20 `watch_history` entries), `activeSessions`. `subscription` (list and
-  detail) is the same row `GET /billing/subscription` shows: newest non-terminal, entitled rows first, manual/free
-  grants past their end date excluded. A `PATCH`/`DELETE` racing a concurrent role change of the target answers `409`.
+  the user's access first (and stops their streams). `POST /admin/users` creates the default profile like
+  registration and, with `planId`, gives the account that access level (provider `manual`).
+- `GET /admin/users/{id}` → user + `entitlements`, `profiles`, `devices` (incl. revoked), `subscriptions` (the access
+  history with level names, `provider`, `status`, period, `canceledAt`, `note`, `grantedBy`), `recentActivity` (last
+  20 `watch_history` entries), `activeSessions`. `subscription` (list and detail) is the same row `GET /auth/me`
+  shows: newest non-terminal, entitled rows first, rows past their end date excluded. A `PATCH`/`DELETE` racing a concurrent role change of the target answers `409`.
 - Title edits lock the title (`isLocked: true`) unless the request sends `isLocked: false` (toggling `isHidden` alone
   does not lock); `contentRating` recomputes `maturityLevel` via `maturityFromRating()` unless `maturityLevel` is
   given; `genres` replaces the genres by name (matched/created by slug). Episode markers: intro start/end set
@@ -494,17 +521,18 @@ documented in their own sections):
   derived from the name (`-2`, `-3` … when taken) and regenerated on rename; `titleIds` (ordered, de-duplicated,
   must exist → else `400`) replaces the items.
 - Settings: `GET` also returns `fields` (`{ key, secret, public, envVar, envOverridden, default }`). Besides the
-  server, metadata, mail and transcoding keys: `billing.automaticTax` (boolean, default `false`: Stripe Tax on
-  Checkout), `transcoding.allowHevcOutput`, `transcoding.alwaysTranscode` and `transcoding.alwaysTranscodeMaxQuality` (see playback) and the public legal texts `legal.operatorName`,
+  server, metadata, mail and transcoding keys: `registration.open` (boolean, default `false`: anyone may sign up;
+  off, people join with an invite link, see **access**), `transcoding.allowHevcOutput`, `transcoding.alwaysTranscode` and `transcoding.alwaysTranscodeMaxQuality` (see playback) and the public legal texts `legal.operatorName`,
   `legal.contactEmail` (an e-mail address or `''`), `legal.termsMarkdown`, `legal.privacyMarkdown` (≤ 100 000
   characters each), `legal.termsUrl`, `legal.privacyUrl` (`http(s)` URL or `''`), served by `GET /system/legal`. `PATCH` validates
   everything before saving: unknown keys / invalid values `400`, secrets changed by a non-owner `403`, env-overridden
-  keys `409` (re-sending the displayed value is ignored). String values are trimmed (a blank secret clears it),
-  `billing.currency` is stored lower-case (`^[a-z]{3}$`) and `metadata.country` upper-case (`^[A-Z]{2}$`). Changes are
-  audit-logged without secret values.
-- Stats: `subscriptions.*` count entitled subscriptions (expired manual grants excluded); `canceledLast30d` counts
-  accounts canceled in the last 30 days that hold no entitled subscription now; MRR sums paying (active/past_due)
-  Stripe subscriptions at their plan price (yearly / 12, trials and grants excluded) in the `billing.currency`;
-  `library` also has `unmatchedTitles` and `missingFiles`; `topTitles` (max 10, last 7 days) include `viewers`.
+  keys `409` (re-sending the displayed value is ignored). String values are trimmed (a blank secret clears it) and
+  `metadata.country` is stored upper-case (`^[A-Z]{2}$`). Changes are audit-logged without secret values.
+- Stats: `access.active` counts viewer accounts (role `user`; staff always have access) that may watch now;
+  `access.waiting` enabled viewer accounts without access, waiting for an admin to give them a level;
+  `access.endedLast30d` accounts whose access ended in the last 30 days and that have none now; `access.byPlan`
+  accounts per access level (every active level, plus inactive levels that accounts still have). Access past its end
+  date never counts. `users.disabled` counts disabled accounts; `library` also has `unmatchedTitles` and
+  `missingFiles`; `topTitles` (max 10, last 7 days) include `viewers`.
 - Jobs: read from pg-boss' `pgboss.queue` / `pgboss.job` tables (internal `__pgboss__*` queues hidden; `queued`
   includes deferred and retrying jobs, plus `completed` counts); `[]` when jobs run in-process.

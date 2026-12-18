@@ -73,8 +73,9 @@ function headline(error: PlaybackError): string {
     case 'stream_limit_reached':
       return 'All your screens are in use';
     case 'subscription_required':
+      return 'Your access has ended';
     case 'content_not_in_plan':
-      return 'Not included in your membership';
+      return 'Not included in your access';
     case 'maturity_restricted':
       return 'Not available on this profile';
     case 'network':

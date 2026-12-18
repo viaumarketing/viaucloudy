@@ -1,5 +1,5 @@
 export * from './auth';
-export * from './billing';
+export * from './access';
 export * from './media';
 export * from './activity';
 export * from './system';

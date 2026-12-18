@@ -11,24 +11,27 @@ import {
   SETTINGS_SECTIONS,
   settingsServerErrors,
   validateSection,
-  webhookUrl,
   type SecretDraft,
 } from './settings-model';
 
 const metadata = sectionDef('metadata');
-const payments = sectionDef('payments');
 const email = sectionDef('email');
 const transcoding = sectionDef('transcoding');
 const general = sectionDef('general');
 
 describe('settings sections', () => {
-  it('follow the NAS guides: Metadata, Payments, Email, Transcoding, Legal, General with their labels', () => {
-    expect(SETTINGS_SECTIONS.map((s) => s.title)).toEqual(['Metadata', 'Payments', 'Email', 'Transcoding', 'Legal', 'General']);
+  it('follow the NAS guides: Metadata, Email, Transcoding, Legal, General with their labels (no payments)', () => {
+    expect(SETTINGS_SECTIONS.map((s) => s.title)).toEqual(['Metadata', 'Email', 'Transcoding', 'Legal', 'General']);
+    expect(SETTINGS_SECTIONS.flatMap((s) => s.fields.map((f) => f.key)).filter((k) => k.startsWith('billing.'))).toEqual([]);
     expect(metadata.fields.map((f) => f.label)).toEqual(['TMDB API key', 'TheTVDB API key', 'TheTVDB PIN', 'Metadata language', 'Country', 'Find intros and credits']);
-    expect(payments.fields.map((f) => f.label)).toEqual(['Publishable key', 'Secret key', 'Webhook signing secret', 'Currency', 'Automatic tax']);
     expect(transcoding.fields.map((f) => f.label)).toEqual(['Hardware acceleration', 'Maximum simultaneous transcodes', 'Preset', 'HEVC output', 'Always convert', 'Quality when always converting']);
     expect(transcoding.fields[0]!.options!.map((o) => o.label)).toEqual(['None', 'VAAPI', 'Quick Sync', 'NVENC', 'VideoToolbox']);
-    expect(general.fields.map((f) => f.label)).toEqual(['Server name', 'Registration open']);
+    expect(general.fields.map((f) => f.label)).toEqual(['Server name', 'Anyone can sign up']);
+    expect(general.fields[1]).toMatchObject({
+      key: 'registration.open',
+      description:
+        'Off: people join with an invite link (Admin → Invites). On: anyone who finds this server can create an account; they get the default access level, if you picked one.',
+    });
   });
 });
 
@@ -60,9 +63,9 @@ describe('secret handling', () => {
   });
 
   it('never sends the mask back even if it was pasted', () => {
-    const settings = makeSettings({ secretsSet: ['billing.stripeSecretKey'] });
-    const draft = { ...initialDraft(payments, settings), 'billing.stripeSecretKey': { mode: 'replace' as const, value: SETTINGS_SECRET_MASK } };
-    expect(buildSettingsPatch(payments, settings, draft, true)).toEqual({});
+    const settings = makeSettings({ secretsSet: ['mail.smtpUrl'] });
+    const draft = { ...initialDraft(email, settings), 'mail.smtpUrl': { mode: 'replace' as const, value: SETTINGS_SECRET_MASK } };
+    expect(buildSettingsPatch(email, settings, draft, true)).toEqual({});
   });
 
   it('makes secrets read-only for admins who are not the owner (owner-only rule)', () => {
@@ -73,16 +76,12 @@ describe('secret handling', () => {
     expect(buildSettingsPatch(metadata, settings, draft, false)).toEqual({ 'metadata.language': 'de' });
   });
 
-  it('validates replaced secrets by their known prefixes', () => {
+  it('validates replaced secrets by their format', () => {
     const settings = makeSettings();
-    const draft = {
-      ...initialDraft(payments, settings),
-      'billing.stripeSecretKey': { mode: 'replace' as const, value: 'pk_live_wrong' },
-      'billing.stripeWebhookSecret': { mode: 'replace' as const, value: 'whsec_abc' },
-    };
-    const errors = validateSection(payments, settings, draft, true);
-    expect(errors['billing.stripeSecretKey']).toMatch(/sk_ or rk_/);
-    expect(errors['billing.stripeWebhookSecret']).toBeUndefined();
+    const wrong = { ...initialDraft(email, settings), 'mail.smtpUrl': { mode: 'replace' as const, value: 'smtp.example.com' } };
+    expect(validateSection(email, settings, wrong, true)['mail.smtpUrl']).toMatch(/smtp:\/\/ or smtps:\/\//);
+    const right = { ...initialDraft(email, settings), 'mail.smtpUrl': { mode: 'replace' as const, value: 'smtps://u:p@smtp.example.com:465' } };
+    expect(validateSection(email, settings, right, true)['mail.smtpUrl']).toBeUndefined();
   });
 });
 
@@ -117,14 +116,12 @@ describe('environment-overridden settings', () => {
 });
 
 describe('plain settings', () => {
-  it('only sends changed values, normalised (country upper-case, currency lower-case, numbers as numbers)', () => {
+  it('only sends changed values, normalised (country upper-case, numbers as numbers)', () => {
     const settings = makeSettings();
     expect(buildSettingsPatch(metadata, settings, { ...initialDraft(metadata, settings), 'metadata.country': 'de ' }, true)).toEqual({ 'metadata.country': 'DE' });
-    expect(buildSettingsPatch(payments, settings, { ...initialDraft(payments, settings), 'billing.currency': 'EUR', 'billing.automaticTax': true }, true)).toEqual({
-      'billing.currency': 'eur',
-      'billing.automaticTax': true,
+    expect(buildSettingsPatch(general, settings, { ...initialDraft(general, settings), 'server.name': '  Cloud Nine ', 'registration.open': true }, true)).toEqual({
+      'registration.open': true,
     });
-    expect(buildSettingsPatch(general, settings, { ...initialDraft(general, settings), 'server.name': '  Cloud Nine ' }, true)).toEqual({});
   });
 
   it('validates numbers, codes, links and e-mail addresses', () => {
@@ -141,15 +138,11 @@ describe('plain settings', () => {
 
   it('maps server refusals to fields', () => {
     const invalid = new ApiError(400, 'validation_failed', 'Invalid setting values', {
-      invalid: [{ key: 'billing.currency', issues: [{ message: 'Expected a 3-letter ISO-4217 currency code' }] }],
+      invalid: [{ key: 'metadata.country', issues: [{ message: 'Expected a 2-letter country code' }] }],
     });
-    expect(settingsServerErrors(invalid)).toEqual({ 'billing.currency': 'Not accepted: Expected a 3-letter ISO-4217 currency code' });
+    expect(settingsServerErrors(invalid)).toEqual({ 'metadata.country': 'Not accepted: Expected a 2-letter country code' });
     const env = new ApiError(409, 'conflict', 'env', { envOverridden: ['mail.from'] });
     expect(settingsServerErrors(env)['mail.from']).toMatch(/environment variable/);
     expect(settingsServerErrors(new Error('x'))).toEqual({});
-  });
-
-  it('builds the Stripe webhook address from the public URL', () => {
-    expect(webhookUrl('https://watch.example.com/')).toBe('https://watch.example.com/api/v1/billing/webhook');
   });
 });

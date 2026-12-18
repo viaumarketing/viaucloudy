@@ -106,7 +106,7 @@ function TitleViewContent({
             description={
               isKidsProfile
                 ? 'It isn’t available on this profile. Ask a grown-up, or find something else to watch.'
-                : 'It may have been removed from the library, or it isn’t available on this profile or plan.'
+                : 'It may have been removed from the library, or it isn’t available on this profile or with your access.'
             }
             action={
               <Button asChild>

@@ -21,14 +21,11 @@ export const SystemInfo = z.object({
   version: z.string(),
   /** True while no account exists: the first registered account becomes the owner. */
   setupRequired: z.boolean(),
-  /** Whether new accounts may sign up (always true while `setupRequired`). */
+  /**
+   * Whether anyone may sign up (always true while `setupRequired`). With sign-ups closed, people join with an
+   * invite link from an admin.
+   */
   registrationOpen: z.boolean(),
-  billing: z.object({
-    /** Stripe is configured (secret key set) — paid plans can be purchased. */
-    enabled: z.boolean(),
-    publishableKey: z.string().nullable(),
-    currency: z.string(),
-  }),
   /** Which metadata providers have credentials configured. */
   metadata: z.object({ tmdb: z.boolean(), tvdb: z.boolean() }),
   publicUrl: z.string(),

@@ -10,7 +10,7 @@ import { userRoutes } from './users';
  * `admin` module — the dashboard API (role admin/owner, every route runs `authenticate` + `requireAdmin`):
  * stats, accounts, title/episode editing, curated collections, runtime settings, live streams, audit log and
  * job queues. Routes are mounted under /api/v1 (see docs/API.md, section "admin"). Plans and subscription
- * grants (billing), libraries/media files (library) and metadata matching (metadata) live in their modules.
+ * grants (access), libraries/media files (library) and metadata matching (metadata) live in their modules.
  */
 const adminModule: FastifyPluginAsyncZod = async (app) => {
   await app.register(statsRoutes);

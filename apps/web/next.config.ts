@@ -36,6 +36,14 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [{ source: '/api/:path*', destination: `${API_INTERNAL_URL}/api/:path*` }];
   },
+  /** Pages of the old storefront (servers no longer sell plans): old bookmarks and emails land somewhere useful. */
+  async redirects() {
+    return [
+      { source: '/plans', destination: '/', permanent: false },
+      { source: '/account/billing', destination: '/account', permanent: false },
+      { source: '/checkout/:path*', destination: '/account', permanent: false },
+    ];
+  },
   /**
    * The same baseline as deploy/caddy (which only adds them when missing), for deployments that reach the web
    * app without the proxy: no framing by other sites (sign-in and PIN pages), no MIME sniffing, no full URLs

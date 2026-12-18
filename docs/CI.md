@@ -84,7 +84,7 @@ them and nothing of them ends up in the published images.
 |---|---|---|
 | `1.2.3` | release `v1.2.3` | pinning an exact version |
 | `1.2`, `1` | release `v1.2.x` / `v1.x`, not for pre-releases (no `1`-style tag for `v0.*`) | patch / minor updates automatically |
-| `stable` | every non-pre-release (`v1.2.3`, not `v1.3.0-rc.1`) | "newest release" on a NAS; with an exact version, what `deploy/README.md` recommends to owners with paying customers |
+| `stable` | every non-pre-release (`v1.2.3`, not `v1.3.0-rc.1`) | "newest release" on a NAS; with an exact version, what `deploy/README.md` recommends for a server others rely on |
 | `latest` | every push to `main` | the newest code (may be unreleased); the default in `deploy/.env.example`, because it matches the files `install.sh` downloads from `main` and exists before the first release |
 | `sha-1a2b3c4` | every push | a specific commit |
 

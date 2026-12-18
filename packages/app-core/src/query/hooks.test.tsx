@@ -43,9 +43,8 @@ const queryCases: QueryCase[] = [
   ['useSystemInfo', () => hooks.useSystemInfo(), 'GET', '/system/info'],
   ['useLegalInfo', () => hooks.useLegalInfo(), 'GET', '/system/legal'],
   ['useHealth', () => hooks.useHealth(), 'GET', '/health'],
-  ['usePlans', () => hooks.usePlans(), 'GET', '/plans'],
-  ['useSubscription', () => hooks.useSubscription(), 'GET', '/billing/subscription'],
-  ['useInvoices', () => hooks.useInvoices({ limit: 5 }), 'GET', '/billing/invoices', { limit: '5' }],
+  ['useInvite', () => hooks.useInvite('AbCdEfGhIjKlMnOpQrStUv'), 'GET', '/invites/AbCdEfGhIjKlMnOpQrStUv'],
+  ['useAdminInvites', () => hooks.useAdminInvites(), 'GET', '/admin/invites'],
   ['useProfiles', () => hooks.useProfiles(), 'GET', '/profiles'],
   ['useAvatars', () => hooks.useAvatars(), 'GET', '/profiles/avatars'],
   ['useDevices', () => hooks.useDevices(), 'GET', '/devices'],
@@ -212,14 +211,27 @@ const mutationCases: MutationCase[] = [
   ],
   ['useRevokeDevice', hooks.useRevokeDevice as never, ID, 'DELETE', `/devices/${ID}`],
   ['useSignOutAllDevices', hooks.useSignOutAllDevices as never, undefined, 'POST', '/devices/sign-out-all'],
-  ['useCheckout', hooks.useCheckout as never, IDS.plan, 'POST', '/billing/checkout', { planId: IDS.plan }],
-  ['useBillingPortal', hooks.useBillingPortal as never, undefined, 'POST', '/billing/portal'],
-  ['useCancelSubscription', hooks.useCancelSubscription as never, undefined, 'POST', '/billing/cancel'],
-  ['useResumeSubscription', hooks.useResumeSubscription as never, undefined, 'POST', '/billing/resume'],
+  [
+    'useRedeemInvite',
+    hooks.useRedeemInvite as never,
+    'AbCdEfGhIjKlMnOpQrStUv',
+    'POST',
+    '/invites/redeem',
+    { code: 'AbCdEfGhIjKlMnOpQrStUv' },
+  ],
+  [
+    'useAdminCreateInvite',
+    hooks.useAdminCreateInvite as never,
+    { planId: IDS.plan, note: 'Mom' },
+    'POST',
+    '/admin/invites',
+    { planId: IDS.plan, note: 'Mom' },
+  ],
+  ['useAdminRevokeInvite', hooks.useAdminRevokeInvite as never, ID, 'DELETE', `/admin/invites/${ID}`],
   [
     'useAdminCreatePlan',
     hooks.useAdminCreatePlan as never,
-    { slug: 'gold', name: 'Gold', priceCents: 1999 },
+    { slug: 'gold', name: 'Gold' },
     'POST',
     '/admin/plans',
   ],
@@ -235,11 +247,10 @@ const mutationCases: MutationCase[] = [
   [
     'useAdminGrantSubscription',
     hooks.useAdminGrantSubscription as never,
-    { userId: ID, planId: IDS.plan, force: true },
+    { userId: ID, planId: IDS.plan, note: 'Cousin' },
     'POST',
     `/admin/users/${ID}/subscription`,
-    { planId: IDS.plan },
-    { force: 'true' },
+    { planId: IDS.plan, note: 'Cousin' },
   ],
   [
     'useAdminRevokeSubscription',
@@ -371,22 +382,19 @@ describe('every mutation hook hits its route', () => {
 });
 
 describe('invalidation rules', () => {
-  it('a plan change stores the subscription and refreshes me, invoices and the catalog', async () => {
+  it('joining with an invite link refreshes me and the catalog', async () => {
     const summary = makeSubscription({
-      plan: makePlan({ id: IDS.premium, name: 'Premium', maxQuality: '2160p' }),
+      plan: makePlan({ id: IDS.premium, name: 'Family', maxQuality: '2160p' }),
     });
-    const server = new FakeServer().on('POST', '/billing/change-plan', summary);
+    const server = new FakeServer().on('POST', '/invites/redeem', summary);
     const { wrapper, queryClient } = await adminContext(server);
-    queryClient.setQueryData(queryKeys.account.invoices(), []);
     queryClient.setQueryData(queryKeys.profile.home(P), { billboard: null, rows: [] });
     const meCalls = server.callsTo('GET', '/auth/me').length;
 
-    const { result } = renderHook(() => hooks.useChangePlan(), { wrapper });
-    await act(() => result.current.mutateAsync(IDS.premium));
-    expect(server.callsTo('POST', '/billing/change-plan')[0]!.body).toEqual({ planId: IDS.premium });
+    const { result } = renderHook(() => hooks.useRedeemInvite(), { wrapper });
+    await act(() => result.current.mutateAsync('AbCdEfGhIjKlMnOpQrStUv'));
+    expect(server.callsTo('POST', '/invites/redeem')[0]!.body).toEqual({ code: 'AbCdEfGhIjKlMnOpQrStUv' });
     expect(server.callsTo('GET', '/auth/me').length).toBe(meCalls + 1);
-    expect(queryClient.getQueryData(queryKeys.account.subscription())).toEqual(summary);
-    expect(queryClient.getQueryState(queryKeys.account.invoices())?.isInvalidated).toBe(true);
     expect(queryClient.getQueryState(queryKeys.profile.home(P))?.isInvalidated).toBe(true);
   });
 
@@ -515,7 +523,7 @@ describe('invalidation rules', () => {
     });
   });
 
-  it('granting yourself a subscription refreshes your own entitlements', async () => {
+  it('giving yourself an access level refreshes your own entitlements', async () => {
     const server = new FakeServer().on('POST', '/admin/users/:id/subscription', makeSubscription());
     const { wrapper } = await adminContext(server);
     const meCalls = server.callsTo('GET', '/auth/me').length;

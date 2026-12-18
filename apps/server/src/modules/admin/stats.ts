@@ -7,14 +7,11 @@ import { ADMIN_TAGS, SECURED } from './shared';
 
 const DAY = sql`interval '1 day'`;
 
-/**
- * A subscription that currently grants access — same rule as EntitlementService: an entitled status and, for
- * manual/free grants, not past their end date (Stripe subscriptions are trusted until Stripe says otherwise).
- */
+/** Access that counts now — same rule as EntitlementService: an entitled status, not past its end date. */
 export const entitledSubscription = (): SQL =>
   and(
     inArray(subscriptions.status, [...ENTITLED_STATUSES]),
-    or(eq(subscriptions.provider, 'stripe'), isNull(subscriptions.currentPeriodEnd), gt(subscriptions.currentPeriodEnd, sql`now()`)),
+    or(isNull(subscriptions.currentPeriodEnd), gt(subscriptions.currentPeriodEnd, sql`now()`)),
   )!;
 
 const n = (expr: SQL) => sql<number>`${expr}`.mapWith(Number);
@@ -23,9 +20,7 @@ const n = (expr: SQL) => sql<number>`${expr}`.mapWith(Number);
 export async function loadStats(app: FastifyInstance): Promise<AdminStats> {
   const db = app.db;
   const entitled = entitledSubscription();
-  const [currency, userAgg, subAgg, churned, byPlan, titleAgg, fileAgg, playAgg, topTitles, active] = await Promise.all([
-    app.services.settings.get('billing.currency'),
-
+  const [userAgg, accessAgg, ended, byPlan, titleAgg, fileAgg, playAgg, topTitles, active] = await Promise.all([
     db
       .select({
         total: count(),
@@ -34,16 +29,21 @@ export async function loadStats(app: FastifyInstance): Promise<AdminStats> {
       })
       .from(users),
 
-    db
-      .select({
-        active: n(sql`count(*) filter (where ${entitled} and ${subscriptions.status} = 'active')`),
-        trialing: n(sql`count(*) filter (where ${entitled} and ${subscriptions.status} = 'trialing')`),
-        pastDue: n(sql`count(*) filter (where ${entitled} and ${subscriptions.status} = 'past_due')`),
-      })
-      .from(subscriptions),
+    // Viewer accounts (staff always have access) that may watch now, and those waiting for an admin.
+    db.execute<{ active: string; waiting: string }>(sql`
+      select
+        count(*) filter (where has_access) as active,
+        count(*) filter (where not has_access and u.disabled_at is null) as waiting
+      from (
+        select u.id, u.disabled_at, exists (
+          select 1 from ${subscriptions} where ${subscriptions.userId} = u.id and ${entitled}
+        ) as has_access
+        from ${users} u
+        where u.role = 'user'
+      ) u`),
 
-    // Churn: accounts whose subscription was canceled in the last 30 days and that hold no entitled
-    // subscription now (plan switches / replaced grants cancel a row too, but those users are still customers).
+    // Accounts whose access ended in the last 30 days and that have none now (giving another level ends the
+    // previous row too, but those accounts still have access).
     db.execute<{ n: string }>(sql`
       select count(distinct s.user_id) as n
       from ${subscriptions} s
@@ -56,20 +56,16 @@ export async function loadStats(app: FastifyInstance): Promise<AdminStats> {
               ENTITLED_STATUSES.map((st) => sql`${st}`),
               sql`, `,
             )})
-            and (cur.provider = 'stripe' or cur.current_period_end is null or cur.current_period_end > now())
+            and (cur.current_period_end is null or cur.current_period_end > now())
         )`),
 
-    // Every purchasable plan, plus retired plans that still have subscribers.
+    // Every active level, plus inactive levels that accounts still have.
     db
       .select({
         planId: plans.id,
         name: plans.name,
         isActive: plans.isActive,
         count: n(sql`count(${subscriptions.id}) filter (where ${entitled})`),
-        // MRR: paying Stripe subscriptions only (no trials, no complimentary grants), yearly prices / 12.
-        mrr: sql<string | null>`sum(case when ${plans.interval} = 'year' then ${plans.priceCents}::numeric / 12 else ${plans.priceCents} end)
-          filter (where ${subscriptions.provider} = 'stripe' and ${subscriptions.status} in ('active', 'past_due'))`,
-        currency: plans.currency,
       })
       .from(plans)
       .leftJoin(subscriptions, eq(subscriptions.planId, plans.id))
@@ -125,20 +121,14 @@ export async function loadStats(app: FastifyInstance): Promise<AdminStats> {
     app.services.playback.activeSessions(),
   ]);
 
-  const mrr = byPlan
-    .filter((p) => p.currency.toLowerCase() === currency.toLowerCase() && p.mrr !== null)
-    .reduce((sum, p) => sum + Number(p.mrr), 0);
-
   return {
     users: { total: userAgg[0]?.total ?? 0, newLast30d: userAgg[0]?.newLast30d ?? 0, disabled: userAgg[0]?.disabled ?? 0 },
-    subscriptions: {
-      active: subAgg[0]?.active ?? 0,
-      trialing: subAgg[0]?.trialing ?? 0,
-      pastDue: subAgg[0]?.pastDue ?? 0,
-      canceledLast30d: Number(churned.rows[0]?.n ?? 0),
+    access: {
+      active: Number(accessAgg.rows[0]?.active ?? 0),
+      waiting: Number(accessAgg.rows[0]?.waiting ?? 0),
+      endedLast30d: Number(ended.rows[0]?.n ?? 0),
       byPlan: byPlan.filter((p) => p.isActive || p.count > 0).map((p) => ({ planId: p.planId, name: p.name, count: p.count })),
     },
-    revenue: { mrrCents: Math.round(mrr), currency: currency.toLowerCase() },
     library: {
       movies: titleAgg[0]?.movies ?? 0,
       shows: titleAgg[0]?.shows ?? 0,

@@ -129,8 +129,8 @@ const SERVER_SCREENS = [
 ] as const;
 
 /**
- * Which screens exist depends on the session (expo-router guards): signed out → sign in; no membership → a
- * neutral notice (no purchase flow in the app); no profile → "Who's watching?"; else the app.
+ * Which screens exist depends on the session (expo-router guards): signed out → sign in; no access → the
+ * "waiting for access" notice; no profile → "Who's watching?"; else the app.
  */
 function AppStack({ fontsReady }: { fontsReady: boolean }) {
   const session = useSession();

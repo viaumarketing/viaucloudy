@@ -2,7 +2,7 @@
   "name": "vyntrix",
   "private": true,
   "version": "0.1.0",
-  "description": "Vyntrix — self-hosted subscription streaming platform (media server, storefront, web, mobile and TV apps)",
+  "description": "Vyntrix — your own media server: stream your movies and shows to family and friends (server, web, phone and TV apps)",
   "packageManager": "pnpm@10.28.0",
   "engines": {
     "node": ">=22"

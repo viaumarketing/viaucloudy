@@ -1,15 +1,14 @@
 'use client';
 
-import { useAdminSettings, useAdminUpdateSettings, useMetadataStatus, useSession, useSystemInfo } from '@vyntrix/app-core';
+import { useAdminSettings, useAdminUpdateSettings, useMetadataStatus, useSession } from '@vyntrix/app-core';
 import type { AdminSettings, MetadataProviderStatus } from '@vyntrix/contracts';
-import { CircleCheck, CircleX, Copy, FlaskConical } from 'lucide-react';
+import { CircleCheck, CircleX, FlaskConical } from 'lucide-react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   Alert,
   Button,
   ErrorState,
-  Input,
   Skeleton,
   Tabs,
   TabsContent,
@@ -32,7 +31,6 @@ import {
   SETTINGS_SECTIONS,
   settingsServerErrors,
   validateSection,
-  webhookUrl,
   type DraftValue,
   type SectionDraft,
   type SettingsSectionDef,
@@ -44,7 +42,7 @@ const SAVE_ERRORS = {
   validation_failed: 'Some values were not accepted. Check the marked fields.',
 };
 
-/** Admin → Settings: Metadata, Payments, Email, Transcoding, Legal and General, each saved on its own. */
+/** Admin → Settings: Metadata, Email, Transcoding, Legal and General, each saved on its own. */
 export function SettingsView() {
   const settings = useAdminSettings();
   const pathname = usePathname();
@@ -59,7 +57,7 @@ export function SettingsView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- follow links to another section
   }, [fromUrl]);
 
-  // Phones show only some of the six tabs at once: keep the open one in view (also after following a link).
+  // Phones show only some of the tabs at once: keep the open one in view (also after following a link).
   const tabsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     tabsRef.current
@@ -219,7 +217,6 @@ function SectionForm({
       </section>
       <aside className="grid content-start gap-4">
         {def.id === 'metadata' && <MetadataTools />}
-        {def.id === 'payments' && <WebhookAddress />}
         {def.id === 'transcoding' && (
           <Alert variant="info" title="Check it in Now playing">
             Play something at a lower quality than the file to force a conversion. Now playing shows the hardware
@@ -228,8 +225,8 @@ function SectionForm({
         )}
         {def.id === 'legal' && (
           <Alert variant="info" title="Your own texts">
-            Subscription and cancellation terms, refunds, who runs the service and what data you keep. Get advice for
-            your situation: the server software does not come with legal texts.
+            House rules, who runs the server and what data you keep about the people you invite. Get advice for your
+            situation: the server software does not come with legal texts.
           </Alert>
         )}
       </aside>
@@ -292,44 +289,6 @@ function MetadataTools() {
         <p className="text-sm text-muted">Added libraries before the keys? Refresh every title now.</p>
         <RefreshAllMetadataButton size="sm" />
       </div>
-    </section>
-  );
-}
-
-function WebhookAddress() {
-  const system = useSystemInfo();
-  const { success, error } = useToast();
-  const url = system.data ? webhookUrl(system.data.publicUrl) : '';
-  return (
-    <section aria-labelledby="webhook-title" className="grid gap-3 rounded-xl border border-border bg-surface p-5">
-      <h3 id="webhook-title" className="font-semibold text-fg">
-        Stripe webhook
-      </h3>
-      <p className="text-sm text-muted">
-        In Stripe → Developers → Webhooks, add an endpoint with this address and the six events from the payments guide,
-        then paste its signing secret here.
-      </p>
-      <div className="flex gap-2">
-        <Input value={url} readOnly aria-label="Webhook address" className="font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
-        <Button
-          variant="secondary"
-          leftIcon={<Copy aria-hidden="true" />}
-          disabled={!url}
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(url);
-              success('Webhook address copied');
-            } catch {
-              error('Copy did not work', 'Select the address and copy it by hand.');
-            }
-          }}
-        >
-          Copy
-        </Button>
-      </div>
-      {system.data && !system.data.publicUrl.startsWith('https://') && (
-        <p className="text-xs text-warning">Stripe needs an https:// address that is reachable from the internet (PUBLIC_URL).</p>
-      )}
     </section>
   );
 }

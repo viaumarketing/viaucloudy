@@ -128,11 +128,12 @@ export function formatFileSize(
   return `${Number(value.toFixed(decimals))} ${units[unit]}`;
 }
 
+/** Vyntrix writes only `active` and `canceled`; the other statuses come from earlier versions that sold plans. */
 const STATUS_LABELS: Record<SubscriptionStatus, string> = {
   trialing: 'Free trial',
   active: 'Active',
   past_due: 'Payment overdue',
-  canceled: 'Canceled',
+  canceled: 'Ended',
   incomplete: 'Payment incomplete',
   incomplete_expired: 'Expired',
   unpaid: 'Unpaid',

@@ -9,7 +9,7 @@ import { jobInfo } from '../format';
 
 const num = (n: number) => n.toLocaleString('en');
 
-/** Admin → Jobs: the background queues (scans, metadata, billing clean-ups) and how they are doing. */
+/** Admin → Jobs: the background queues (scans, metadata, ending expired access) and how they are doing. */
 export function JobsView() {
   const jobs = useAdminJobs({ refetchInterval: 10_000 });
   const list = jobs.data ?? [];
@@ -92,7 +92,7 @@ export function JobsView() {
   return (
     <AdminPage
       title="Jobs"
-      description="Background work of the server: library scans, metadata refreshes and billing clean-ups. Failed jobs are retried automatically; the server log has the details."
+      description="Background work of the server: library scans, metadata refreshes and ending access past its end date. Failed jobs are retried automatically; the server log has the details."
       actions={
         <Button variant="secondary" leftIcon={<RefreshCw aria-hidden="true" />} loading={jobs.isFetching && !jobs.isPending} onClick={() => void jobs.refetch()}>
           Refresh

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SubscriptionSummary } from './billing';
+import { InviteCode, SubscriptionSummary } from './access';
 import { Id, IsoDateTime } from './common';
 import { Platform, Quality, UserRole } from './enums';
 import { Profile } from './profiles';
@@ -58,8 +58,11 @@ export const AuthTokens = z.object({
 });
 export type AuthTokens = z.infer<typeof AuthTokens>;
 
+/** What the account may do now, from its access level (see access.ts). */
 export const EntitlementsSummary = z.object({
+  /** May browse and play. False: the account has no access level; the server owner has to give one. */
   active: z.boolean(),
+  /** Name of the access level. */
   planName: z.string().nullable(),
   maxStreams: z.number().int(),
   maxProfiles: z.number().int(),
@@ -86,6 +89,11 @@ export const RegisterRequest = z.object({
   password: NewPassword,
   displayName: z.string().trim().min(1).max(60).optional(),
   device: DeviceInfo,
+  /**
+   * Code of an invite link. Lets the person join while sign-ups are closed, and gives the account the invite's
+   * access level. Unknown, used-up or expired codes → 404 `invite_invalid`.
+   */
+  inviteCode: InviteCode.optional(),
 });
 export type RegisterRequest = z.input<typeof RegisterRequest>;
 

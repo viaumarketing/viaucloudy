@@ -132,7 +132,7 @@ describe('ProfilesScreen', () => {
 
   it('respects the plan’s profile limit', async () => {
     setup({ me: makeMe({ profile: null, entitlements: { maxProfiles: 3 } }) });
-    const add = await screen.findByRole('button', { name: 'Add profile (your plan allows 3)' });
+    const add = await screen.findByRole('button', { name: 'Add profile (your account allows 3)' });
     expect(add).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(add);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

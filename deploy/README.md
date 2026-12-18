@@ -10,23 +10,23 @@
     "## 7. Troubleshooting"                 -> ../README.md#7-troubleshooting
                                                (linux, old-mac, omv, qnap, synology, truenas-scale, ugreen, unraid)
   This file links to these guide headings: hardware-transcoding.md#troubleshooting,
-  hardware-transcoding.md#when-transcoding-is-slow, payments.md#troubleshooting, payments.md#before-you-sell,
-  remote-access.md#another-reverse-proxy-in-front.
+  hardware-transcoding.md#when-transcoding-is-slow, remote-access.md#another-reverse-proxy-in-front.
   Guide file names are also listed in DOC_FILES in deploy/scripts/install.sh (copied into every install):
   update that list when you add, rename or remove a guide.
 -->
 # Installing Vyntrix on a NAS
 
-Vyntrix turns your NAS into your own subscription streaming service: a storefront where people choose a
-package and pay, a web player and TV/phone apps, and an admin dashboard for libraries, plans and users. It runs
-in Docker and reads your movie and TV folders **read-only**: it never changes, moves or deletes your files.
+Vyntrix turns your NAS into your own streaming service for family and friends: a website where the people you
+invite sign up and watch, TV and phone apps, and an admin dashboard for libraries, access levels and users. Nobody
+pays: you decide who may watch. It runs in Docker and reads your movie and TV folders **read-only**: it never
+changes, moves or deletes your files.
 
 **Step-by-step for your NAS:** [Synology](guides/synology.md) · [QNAP](guides/qnap.md) ·
 [UGREEN](guides/ugreen.md) · [Unraid](guides/unraid.md) · [TrueNAS SCALE](guides/truenas-scale.md) · [openmediavault](guides/omv.md) ·
 [Any Linux computer / Raspberry Pi](guides/linux.md) · [An old Mac (iMac 2010 and similar)](guides/old-mac.md)
 
 **After installing:** [Hardware transcoding](guides/hardware-transcoding.md) ·
-[Access from the internet](guides/remote-access.md) · [Payments with Stripe](guides/payments.md) ·
+[Access from the internet](guides/remote-access.md) ·
 [Posters and descriptions (TMDB / TheTVDB)](guides/metadata.md) · [Naming your files](guides/media-naming.md)
 
 On this page: [1. What you need](#1-what-you-need) · [2. Quick start](#2-quick-start-5-minutes) ·
@@ -38,8 +38,8 @@ Vyntrix runs as five small Docker containers that start together:
 
 | Container | What it does |
 |---|---|
-| `server` | Media server: scans your folders, streams and converts video, accounts and subscriptions |
-| `web` | The website: storefront, web player, admin dashboard, TV sign-in page |
+| `server` | Media server: scans your folders, streams and converts video, accounts and their access |
+| `web` | The website: sign-up and invite links, web player, admin dashboard, TV sign-in page |
 | `db` | PostgreSQL 16 database (only the server can reach it) |
 | `caddy` | The single entrance on port **8080**; also does HTTPS for your own domain |
 | `cloudflared` | Optional: Cloudflare Tunnel, for access from the internet without opening router ports |
@@ -49,18 +49,17 @@ Everything Vyntrix stores lives in **one folder** on the NAS (the "Vyntrix folde
 
 > **Read this first**
 >
-> - **You need the rights to what you sell.** Charging for access to movies and shows needs a streaming licence
->   for every title, in every country you sell to. Discs you bought, recordings and downloads do not include
->   one. Stripe's terms also forbid selling access to content without the rights holder's permission.
-> - **Posters and descriptions:** TMDB and TheTVDB are free only for non-commercial use. A paid service needs
->   their commercial licences ([metadata.md](guides/metadata.md)).
+> - **Your media, your responsibility.** Vyntrix is software: you decide what is on your server and who you share
+>   it with. Check what the law in your country allows.
+> - **Posters and descriptions:** TMDB and TheTVDB are free for non-commercial use, which fits a server you share
+>   for free ([metadata.md](guides/metadata.md)).
 > - **From the internet only over HTTPS.** Never forward port 8080, or your NAS's own admin ports, on your
 >   router: passwords would travel unencrypted. Use one of the ways in
 >   [remote-access.md](guides/remote-access.md). Cloudflare's terms limit video through its network (see there).
 > - **Keep `.env` and your backups private** (database password, API keys), and keep a copy of the backups off
 >   the NAS ([section 6](#6-backups-and-restore)).
-> - Paying customers also need your terms of use and privacy policy (your own texts, entered in **Admin →
->   Settings**), and subscriptions can create tax obligations ([payments.md](guides/payments.md#before-you-sell)).
+> - Where the law in your country asks for them, add terms of use and a privacy policy (your own texts, in
+>   **Admin → Settings → Legal**).
 
 ## 1. What you need
 
@@ -76,8 +75,8 @@ Everything Vyntrix stores lives in **one folder** on the NAS (the "Vyntrix folde
   0.25 GB (720p) to 0.4 GB (1080p) for each video being converted at that moment.
 - **Direct play or transcoding.** When a device can play a file as it is, Vyntrix simply sends the file
   ("direct play"). That costs almost no CPU. It converts ("transcodes") only when the device cannot play the
-  file, or when the viewer's plan allows a lower quality than the file has. A 1080p movie watched on the 720p
-  **Basic** plan is always converted. Without a GPU, one 1080p conversion keeps several CPU cores busy. A
+  file, or when the viewer's access level allows a lower quality than the file has. A 1080p movie watched with a
+  720p access level is always converted. Without a GPU, one 1080p conversion keeps several CPU cores busy. A
   Celeron, Atom or ARM NAS manages about one at a time.
 - **Hardware transcoding** (much faster, several viewers at once) works with Intel graphics (Quick Sync, found on
   most Intel Celeron, Pentium, Core and N-series NAS processors), AMD Radeon graphics and NVIDIA cards, on
@@ -166,16 +165,20 @@ Open **`http://NAS-IP:8080/setup`** in a browser (with your port, if you chose a
    folder. Inside Vyntrix your media folder is called **`/media`**, so the NAS folder `/volume1/video/Movies`
    is `/media/Movies`. Never mix movies and shows in one library. The first scan starts right away. Naming tips:
    [media-naming.md](guides/media-naming.md).
-4. **Plans and payments.** A new server has three monthly plans in US dollars: **Basic** (7.99, 720p, 1 screen),
-   **Standard** (13.99, 1080p, 2 screens) and **Premium** (19.99, 4K, 4 screens). Change names,
-   prices, currency and limits in **Admin → Plans & pricing**. The default currency for new plans is in
-   **Admin → Settings → Payments**. To take payments, connect Stripe: [payments.md](guides/payments.md). Family
-   and friends can get a free plan or a complimentary subscription (**Admin → Users**) without Stripe.
+4. **Access levels.** A new server has two: **Family** (4 screens at once, 5 profiles, up to 4K) and **Friends**
+   (2 screens, 3 profiles, up to 1080p). Change them or add your own (for example a "Kids" level with only the
+   kids' library) in **Admin → Access levels**: screens at a time, profiles, best quality and which libraries.
+   Nobody pays for anything.
 5. **E-mail (recommended):** **Admin → Settings → Email**. Enter your mail server as an address such as
    `smtps://user:password@smtp.example.com:465`, plus the sender. Without it, e-mails such as password resets are
    not sent; they are only written to the server log.
-6. **Who may sign up.** Sign-up is open, so customers can create an account and subscribe. For a private server,
-   switch off **Registration open** in **Admin → Settings** and create accounts in **Admin → Users**.
+6. **Invite people.** Sign-ups are closed, so strangers who find your server cannot make an account. In
+   **Admin → Invites** make an invite link: pick the access level, who it is for, how many people may use it (1 to
+   100), when the link stops working (1 to 365 days, or never) and how long their access lasts (or no end). Copy
+   the link (`PUBLIC_URL/invite/...`) right away: it is shown only once. People who open it sign up or sign in and
+   can watch at once. You can also create accounts and give them access in **Admin → Users**. To let anyone sign
+   up, switch on **Anyone can sign up** in **Admin → Settings → General**; new accounts then get the access level
+   you marked as the default, or wait until you give them access.
 7. **TVs** sign in with a code: the TV shows a code and the address **`PUBLIC_URL/activate`**, which viewers open
    on their phone or computer.
 
@@ -251,7 +254,8 @@ On Synology, Container Manager uses the Vyntrix folder itself, so `update.sh` wo
 | `1.2` | the newest 1.2.x release (bug fixes only) |
 | `1.2.3` | exactly this release |
 
-For a service with paying customers use `stable` or a fixed version. Switch with `update.sh --version 1.2.3`.
+For a server your family and friends rely on, use `stable` or a fixed version. Switch with
+`update.sh --version 1.2.3`.
 
 **Going back to an older version** only works with the backup made before the update (`update.sh` makes one;
 the database of the new version cannot be used by an older one). In this order:
@@ -286,7 +290,7 @@ Each backup is a folder `vyntrix-YYYYMMDD-HHMMSS` with:
 
 | File | Contains |
 |---|---|
-| `database.dump` | accounts, subscriptions, plans, libraries, watch history, dashboard settings |
+| `database.dump` | accounts and their access, access levels, invite links, libraries, watch history, dashboard settings |
 | `config.tar.gz` | the secret key that keeps everyone signed in, downloaded and uploaded artwork |
 | `settings.tar.gz` | your `.env`, the compose files and `caddy/` (contains passwords: keep backups private) |
 | `caddy-data.tar.gz` | HTTPS certificates, if Caddy has any |
@@ -317,6 +321,11 @@ or read files on the database container.
 `PUBLIC_URL` and `MEDIA_PATH` in `.env`. Libraries remember folders as `/media/...` paths, so keep the same folder
 layout inside your media folder.
 
+**From a version that sold plans** (before December 2026): updating, or restoring a backup made by such a version,
+keeps every account and its access. Access that was bought through Stripe ends when its paid period ends and is
+never renewed. Vyntrix no longer talks to Stripe, so it does **not** cancel those subscriptions there: cancel them
+yourself in the Stripe dashboard, or Stripe keeps charging those people.
+
 ## 7. Troubleshooting
 
 All commands run in the Vyntrix folder (`cd /volume1/docker/vyntrix`), with `sudo`.
@@ -345,8 +354,9 @@ Your NAS app shows the same in each container's **Log** tab. More detail: `LOG_L
 | Everyone gets "too many sign-in attempts" | All visitors seem to come from one address. Cloudflare Tunnel must point at `caddy:8090`, not 8080. A reverse proxy on the NAS must use port 8091 (`docker-compose.nas-proxy.yml`), one on another machine needs its address in `TRUSTED_PROXIES` ([remote-access.md](guides/remote-access.md#another-reverse-proxy-in-front)). Neither? `sudo docker compose logs server \| grep remoteAddress`: if every request comes from a `172.x.0.1` address, Docker's userland proxy hides the visitors' addresses (common for IPv6 visitors): set `"userland-proxy": false` in Docker's `daemon.json` and restart Docker, or let visitors connect over IPv4. |
 | HTTPS certificate fails | Ports 80/443 must reach the NAS from the internet and DNS must point at your IP: `docker compose logs caddy`. |
 | Caddy log says `permission denied` (`data/caddy`) | Caddy runs as root and keeps its certificates in `data/caddy`; another owner (e.g. after copying the folder) blocks it: `sudo chown -R root:root data/caddy`, then `sudo docker compose up -d`. |
-| Wrong address in e-mails, TV sign-in or after paying | `PUBLIC_URL` in `.env` must be the address people really use. Change it, then `sudo docker compose up -d`. |
-| Subscriptions are not activated after paying | Stripe cannot reach the webhook: [payments.md → Troubleshooting](guides/payments.md#troubleshooting). |
+| Wrong address in e-mails, invite links or TV sign-in | `PUBLIC_URL` in `.env` must be the address people really use. Change it, then `sudo docker compose up -d`. Invite links made before keep the old address: make new ones. |
+| "This invite link does not work any more" | The link was used up, has expired or was revoked, or its access level is inactive: **Admin → Invites** shows its status. Make a new link. |
+| Someone signed up but sees "Waiting for access" | Sign-ups are open and no access level is the default. Give them access in **Admin → Users**, or mark a level as the default in **Admin → Access levels**. |
 | Owner password forgotten and no e-mail set up | Click **Forgot password** on the sign-in page, then find the reset e-mail (with its link) in `sudo docker compose logs server`. |
 | `backup.sh` cannot find the database | The project name does not match: see [section 4](#4-using-your-nass-container-app), point 4. |
 
@@ -378,12 +388,12 @@ your NAS app):
 |---|---|---|
 | `POSTGRES_PASSWORD` | required | Database password, letters and digits only. Never change it after the first start |
 | `MEDIA_PATH` | required | Your media folder on the NAS, visible as `/media` inside Vyntrix (read-only) |
-| `PUBLIC_URL` | required | Address people use: `http://192.168.1.10:8080` or `https://watch.example.com`. Used in e-mails, TV sign-in and payment redirects |
+| `PUBLIC_URL` | required | Address people use: `http://192.168.1.10:8080` or `https://watch.example.com`. Used in e-mails, invite links and TV sign-in |
 | `HTTP_PORT` | `8080` | Port on the NAS for the website |
 | `PUID` / `PGID` | `1000` | User/group that owns the files Vyntrix writes; must be able to read `MEDIA_PATH` |
 | `TZ` | `Etc/UTC` | Time zone, e.g. `Europe/Amsterdam` |
 | `DATA_PATH` / `TRANSCODE_PATH` | `./data` / `./data/transcode` | Where data and conversion scratch files go (an SSD is best). Put `TRANSCODE_PATH` on a **different volume** from `DATA_PATH` (or use the tmpfs add-on, `docker-compose.tmpfs.yml`): `DATA_PATH` holds the database, and conversions that fill a shared disk would stop it too |
-| `VYNTRIX_VERSION` | `latest` | Version to run; with paying customers `stable` or a fixed release such as `1.2.3` ([Updates](#5-updates)) |
+| `VYNTRIX_VERSION` | `latest` | Version to run; for a server others rely on, `stable` or a fixed release such as `1.2.3` ([Updates](#5-updates)) |
 | `COMPOSE_FILE` | `docker-compose.yml` | Add-ons for the command line, separated by `:`, e.g. `docker-compose.yml:docker-compose.vaapi.yml` |
 | `COMPOSE_PROFILES`, `TUNNEL_TOKEN` | not set | Cloudflare Tunnel ([remote-access.md](guides/remote-access.md)). In the Cloudflare dashboard the tunnel's public hostname points at the service **`http://caddy:8090`**, not 8080: that internal entrance (never published on the NAS) trusts the visitor address Cloudflare reports |
 | `COMPOSE_PROJECT_NAME` | not set | Only when your NAS app uses another project name ([section 4](#4-using-your-nass-container-app)) |
@@ -392,7 +402,7 @@ your NAS app):
 | `NAS_PROXY_PORT` | `8091` | Port on the NAS's `127.0.0.1` for a reverse proxy on the NAS itself (`docker-compose.nas-proxy.yml`) |
 | `HW_ACCEL`, `VAAPI_DEVICE`, `RENDER_GID`, `NVIDIA_VISIBLE_DEVICES`, `TRANSCODE_TMPFS_SIZE` | not set | [Hardware transcoding](guides/hardware-transcoding.md) |
 | `ALWAYS_TRANSCODE` | not set (off) | `true` converts every stream instead of sending the original file (at most 1080p; change the quality in **Admin → Settings → Transcoding**). Also a switch there. Uses more NAS power: turn on hardware transcoding |
-| `TMDB_API_KEY`, `TVDB_API_KEY`, `TVDB_PIN`, `STRIPE_*`, `SMTP_URL`, `MAIL_FROM` | not set | Normally entered in **Admin → Settings**; set here, they win and are read-only there |
+| `TMDB_API_KEY`, `TVDB_API_KEY`, `TVDB_PIN`, `SMTP_URL`, `MAIL_FROM` | not set | Normally entered in **Admin → Settings**; set here, they win and are read-only there |
 | `BACKUP_PATH` | `./backups` | Default destination of `backup.sh` |
 | `LOG_LEVEL` | `info` | `debug` for troubleshooting |
 | `API_DOCS` | on | The public API reference at `PUBLIC_URL/api/docs` (and `/api/docs/json`). `false` switches it off (404); the apps do not use it |

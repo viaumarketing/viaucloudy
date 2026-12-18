@@ -49,8 +49,8 @@ function confirm(title: string, message: string, action: string, onConfirm: () =
 }
 
 /**
- * App settings (autoplay, mobile data quality), the account in read-only form (memberships are managed on the
- * website: no plans, prices or purchase links here), devices, about and sign out. Kids profiles only see the
+ * App settings (autoplay, mobile data quality), the account in read-only form (the server owner manages its
+ * access), devices, about and sign out. Kids profiles only see the
  * playback settings and About.
  */
 export default function SettingsScreen() {
@@ -122,11 +122,11 @@ export default function SettingsScreen() {
           {!isKidsProfile && me ? (
             <ListSection
               title="Account"
-              footer="Your membership is managed outside the app. Contact the person who runs this server with questions about your account."
+              footer="The server owner decides what your account can watch. Contact them with questions about your access."
             >
               <ListRow title="Email" subtitle={me.user.email} />
               <ListRow
-                title="Membership"
+                title="Access"
                 subtitle={
                   entitlements?.isStaff && !subscription
                     ? 'Server administrator'

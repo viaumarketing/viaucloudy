@@ -4,7 +4,6 @@ import { useSystemInfo } from '@vyntrix/app-core';
 import {
   ArrowLeft,
   Clapperboard,
-  CreditCard,
   LayoutDashboard,
   Layers,
   Library,
@@ -13,6 +12,8 @@ import {
   MonitorPlay,
   ScrollText,
   Settings,
+  ShieldCheck,
+  Ticket,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -38,7 +39,8 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { href: routes.adminTitles, label: 'Titles', icon: Clapperboard },
   { href: routes.adminCollections, label: 'Collections', icon: Layers },
   { href: routes.adminUsers, label: 'Users', icon: Users },
-  { href: routes.adminPlans, label: 'Plans & pricing', icon: CreditCard },
+  { href: routes.adminInvites, label: 'Invites', icon: Ticket },
+  { href: routes.adminPlans, label: 'Access levels', icon: ShieldCheck },
   { href: routes.adminSessions, label: 'Now playing', icon: MonitorPlay },
   { href: routes.adminJobs, label: 'Jobs', icon: ListChecks },
   { href: routes.adminSettings, label: 'Settings', icon: Settings },

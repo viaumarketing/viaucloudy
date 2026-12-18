@@ -89,7 +89,7 @@ computer, signed in to GitHub as an owner of the `viaumarketing` organisation:
 If **Public** cannot be selected, the organisation does not allow public packages yet: **github.com/viaumarketing
 → Settings → Packages → Package creation**, tick **Public**, **Save**, then try again.
 
-Public images contain only the built program. Your settings, passwords, keys, media and customer data stay on
+Public images contain only the built program. Your settings, passwords, keys, media and account data stay on
 your NAS and are never part of them. If you would rather keep the images private, skip this step and build them on
 the NAS instead: [Building the images on the NAS](#building-the-images-on-the-nas).
 

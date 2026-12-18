@@ -1,0 +1,53 @@
+import { useSession, useSessionStore, useSignOut } from '@vyntrix/app-core';
+import { useRouter } from 'expo-router';
+import { LogOut, RefreshCw, Users } from 'lucide-react-native';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { brand } from '../../lib/brand';
+import { Button } from '../../ui/Button';
+import { Logo } from '../../ui/Logo';
+import { Text } from '../../ui/Text';
+import { colors, safe, u } from '../../ui/theme';
+
+/**
+ * Signed in, but the account has no access to this server: the server owner gives it (an access level, or an
+ * invite link opened on a phone or computer). "Check again" reloads the account once it has access.
+ */
+export function NoAccessScreen() {
+  const router = useRouter();
+  const store = useSessionStore();
+  const { me } = useSession();
+  const signOut = useSignOut();
+  const [checking, setChecking] = useState(false);
+
+  const check = async () => {
+    setChecking(true);
+    await store.refreshMe();
+    setChecking(false);
+  };
+
+  return (
+    <View style={styles.screen} testID="no-access-screen">
+      <Logo width={300} />
+      <View style={styles.body}>
+        <Text variant="display" align="center">
+          Waiting for access
+        </Text>
+        <Text variant="bodyLarge" tone="muted" align="center" style={{ marginTop: u(20), maxWidth: u(1100) }}>
+          {`${me?.user.email ?? 'This account'} can’t watch on ${brand.name} right now. Ask the server owner to give your account access, then choose Check again.`}
+        </Text>
+        <View style={styles.actions}>
+          <Button label="Check again" icon={RefreshCw} variant="primary" size="lg" busy={checking} hasTVPreferredFocus onPress={() => void check()} />
+          <Button label="Switch profile" icon={Users} size="lg" onPress={() => router.push('/profiles')} />
+          <Button label="Sign out" icon={LogOut} size="lg" variant="ghost" busy={signOut.isPending} onPress={() => signOut.mutate()} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, paddingHorizontal: safe.x + u(24), paddingVertical: safe.y + u(16), backgroundColor: colors.background },
+  body: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  actions: { flexDirection: 'row', gap: u(24), marginTop: u(56) },
+});

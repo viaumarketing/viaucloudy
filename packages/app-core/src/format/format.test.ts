@@ -7,11 +7,8 @@ import {
   formatFileSize,
   formatMaturity,
   formatMaturityLevel,
-  formatMoney,
-  formatMonthlyEquivalent,
   formatPlatform,
   formatPlaybackTime,
-  formatPrice,
   formatQuality,
   formatRelativeTime,
   formatRemainingTime,
@@ -148,35 +145,6 @@ describe('titles & episodes', () => {
   });
 });
 
-describe('money', () => {
-  it('formats minor units with the plan currency', () => {
-    expect(formatMoney(999, 'usd')).toBe('$9.99');
-    expect(formatMoney(1250, 'eur', { locale: 'de-DE' })).toBe('12,50 €');
-    expect(formatMoney(1200, 'jpy')).toBe('¥1,200');
-    expect(formatMoney(1000, 'usd', { trimZeros: true })).toBe('$10');
-    expect(formatMoney(1050, 'usd', { trimZeros: true })).toBe('$10.50');
-  });
-
-  it('formats a price per interval', () => {
-    expect(formatPrice({ priceCents: 999, currency: 'usd', interval: 'month' })).toBe('$9.99/mo');
-    expect(
-      formatPrice({ priceCents: 9999, currency: 'usd', interval: 'year' }, { intervalStyle: 'long' }),
-    ).toBe('$99.99/year');
-    expect(formatPrice({ priceCents: 0, currency: 'usd', interval: 'month' })).toBe('Free');
-    expect(
-      formatPrice({ priceCents: 0, currency: 'usd', interval: 'month' }, { freeLabel: 'Included' }),
-    ).toBe('Included');
-    expect(formatPrice({ priceCents: 1499, currency: 'gbp', interval: 'month' }, { locale: 'en-GB' })).toBe(
-      '£14.99/mo',
-    );
-  });
-
-  it('shows the monthly equivalent of yearly plans', () => {
-    expect(formatMonthlyEquivalent({ priceCents: 9999, currency: 'usd', interval: 'year' })).toBe('$8.33/mo');
-    expect(formatMonthlyEquivalent({ priceCents: 999, currency: 'usd', interval: 'month' })).toBeNull();
-  });
-});
-
 describe('misc', () => {
   it('formats file sizes in binary units', () => {
     expect(formatFileSize(512)).toBe('512 B');
@@ -187,7 +155,9 @@ describe('misc', () => {
     expect(formatFileSize(null)).toBe('');
   });
 
-  it('labels subscription statuses and platforms', () => {
+  it('labels access statuses and platforms', () => {
+    expect(formatSubscriptionStatus('active')).toBe('Active');
+    expect(formatSubscriptionStatus('canceled')).toBe('Ended');
     expect(formatSubscriptionStatus('trialing')).toBe('Free trial');
     expect(formatSubscriptionStatus('past_due')).toBe('Payment overdue');
     expect(formatPlatform('tizen')).toBe('Samsung TV');

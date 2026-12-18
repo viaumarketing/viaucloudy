@@ -1,7 +1,7 @@
 # Vyntrix - Caddy reverse proxy: the single entry point of the stack.
 #
-#   /api/*        -> media server (server:4000): API, HLS playlists/segments, direct-play files, Stripe webhook
-#   everything    -> web app (web:3000): storefront, web player, admin, /activate
+#   /api/*        -> media server (server:4000): API, HLS playlists/segments, direct-play files
+#   everything    -> web app (web:3000): home page, invite links, web player, admin, /activate
 #
 # Two entrances, same website:
 #   SITE_ADDRESS (default ":8080")  published on the NAS (HTTP_PORT). Visitors connect directly, so their

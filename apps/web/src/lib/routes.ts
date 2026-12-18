@@ -1,17 +1,17 @@
 /** Every route of the web app in one place (links, redirects, guards). */
 export const routes = {
   home: '/',
-  plans: '/plans',
   signup: '/signup',
+  /** An invite link: `${publicUrl}/invite/<code>` (made in the admin dashboard). */
+  invite: (code: string) => `/invite/${encodeURIComponent(code)}`,
+  /** Signed in, but the account has no access level yet. */
+  noAccess: '/no-access',
   login: '/login',
   forgotPassword: '/forgot-password',
   resetPassword: '/reset-password',
-  checkoutSuccess: '/checkout/success',
-  checkoutCancel: '/checkout/cancel',
   account: '/account',
   accountProfiles: '/account/profiles',
   accountDevices: '/account/devices',
-  accountBilling: '/account/billing',
   activate: '/activate',
   setup: '/setup',
   about: '/about',
@@ -42,6 +42,7 @@ export const routes = {
   adminUsers: '/admin/users',
   adminUser: (id: string) => `/admin/users/${encodeURIComponent(id)}`,
   adminPlans: '/admin/plans',
+  adminInvites: '/admin/invites',
   adminSessions: '/admin/sessions',
   adminJobs: '/admin/jobs',
   adminSettings: '/admin/settings',
@@ -58,8 +59,7 @@ export const AUTH_PAGES: readonly string[] = [
 ];
 
 /** Why a guard sent the user somewhere; shown as a friendly notice on the target page. */
-export type Notice =
-  'signin_required' | 'session_expired' | 'subscription_required' | 'profile_required' | 'welcome';
+export type Notice = 'signin_required' | 'session_expired' | 'access_required' | 'profile_required' | 'welcome';
 
 export const NOTICE_MESSAGES: Record<Notice, { title: string; body: string }> = {
   signin_required: {
@@ -70,21 +70,21 @@ export const NOTICE_MESSAGES: Record<Notice, { title: string; body: string }> = 
     title: 'Your session expired',
     body: 'For your security you were signed out. Sign in again to pick up where you left off.',
   },
-  subscription_required: {
-    title: 'Choose a plan to start watching',
-    body: 'Your account does not have an active plan right now. Pick one below and you are ready to go.',
+  access_required: {
+    title: 'You don’t have access yet',
+    body: 'Your account can’t watch anything on this server right now. Ask the server owner to give you access.',
   },
   profile_required: { title: 'Who is watching?', body: 'Choose a profile to continue.' },
   welcome: {
-    title: 'Welcome to Vyntrix',
-    body: 'Your account is ready. Choose a plan to start watching.',
+    title: 'Welcome!',
+    body: 'Your account is ready. The server owner still needs to give you access before you can watch.',
   },
 };
 
 /** `/browse?x=1#y` → `/browse`. */
 export const pathOnly = (path: string): string => path.split(/[?#]/, 1)[0] ?? path;
 
-/** Routes of the streaming app: they need a plan (or staff) and a selected profile. */
+/** Routes of the streaming app: they need access (or staff) and a selected profile. */
 const WATCH_PREFIXES = ['/browse', '/my-list', '/search', '/title', '/person', '/watch', '/kids'];
 
 export const isWatchPath = (path: string): boolean => {

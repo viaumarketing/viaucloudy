@@ -5,7 +5,7 @@ import { AbstractPoster } from './brand-art';
 import { LaptopIllustration, PhoneIllustration, TabletIllustration, TvIllustration } from './devices';
 import { EmailCapture } from './email-capture';
 
-/** Shared section wrapper: consistent widths, spacing and heading ids across the storefront. */
+/** Shared section wrapper: consistent widths, spacing and heading ids across the public pages. */
 export function Section({
   id,
   eyebrow,
@@ -80,22 +80,19 @@ export function Hero({ brandName }: { brandName: string }) {
       <PosterWall />
       <div className="relative mx-auto flex max-w-4xl flex-col items-center px-4 pt-20 pb-24 text-center sm:px-6 sm:pt-32 sm:pb-36">
         <Badge variant="outline" className="mb-6 bg-bg/60 text-fg backdrop-blur">
-          <Sparkles aria-hidden="true" /> Movies and series, ready when you are
+          <Sparkles aria-hidden="true" /> A private media server
         </Badge>
         <h1
           id="hero-title"
           className="font-display text-4xl leading-[1.08] font-extrabold tracking-tight text-balance text-fg sm:text-6xl lg:text-7xl"
         >
-          Stories for every night in. <span className="text-brand-gradient">On every screen you own.</span>
+          Movies and shows for every night in. <span className="text-brand-gradient">On every screen you own.</span>
         </h1>
         <p className="mt-6 max-w-2xl text-lg text-pretty text-muted sm:text-xl">
-          {brandName} brings a whole library of movies and series to your TV, laptop, tablet and phone. Pick a
-          plan, make a profile for everyone at home and press play.
+          {brandName} shares a whole library of movies and series with family and friends, on the TV, laptop,
+          tablet and phone. Make a profile for everyone at home and press play.
         </p>
-        <EmailCapture
-          className="mt-10"
-          lead="Ready to start? Enter your email to create your account."
-        />
+        <EmailCapture className="mt-10" lead="New here? Enter your email to create your account." />
       </div>
     </section>
   );
@@ -105,7 +102,7 @@ const VALUE_PROPS: { icon: ReactNode; title: string; body: string }[] = [
   {
     icon: <MonitorPlay aria-hidden="true" />,
     title: 'Up to 4K picture',
-    body: 'Crisp HD, Full HD or 4K Ultra HD depending on your plan, on the screens that can show it.',
+    body: 'Crisp HD, Full HD or 4K Ultra HD, on the screens that can show it.',
   },
   {
     icon: <Users aria-hidden="true" />,
@@ -128,9 +125,9 @@ export function ValueProps() {
   return (
     <Section
       id="why"
-      eyebrow="Why members stay"
+      eyebrow="What you get"
       title="Everything you expect from streaming, nothing you don’t"
-      description="No adverts and no clutter: just the shows and films you came for, whenever you want them."
+      description="No adverts and no clutter: just the shows and films on this server, whenever you want them."
       className="border-t border-border bg-bg/40"
     >
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -209,8 +206,8 @@ export function FinalCta({ brandName }: { brandName: string }) {
           Tonight’s watch is one step away
         </h2>
         <p className="mt-4 max-w-xl text-base text-muted sm:text-lg">
-          Create your {brandName} account in under a minute, choose the plan that fits your home, and start
-          watching right away.
+          Sign in to pick up where you left off, or join {brandName} with the invite link the server owner sent
+          you.
         </p>
         <EmailCapture className="mt-8" lead="Enter your email to get started." />
       </div>

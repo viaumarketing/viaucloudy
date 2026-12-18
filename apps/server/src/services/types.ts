@@ -1,4 +1,5 @@
 import type { MetadataProvider, SubscriptionSummary, TitleType } from '@vyntrix/contracts';
+import type { DbOrTx } from '../db/client';
 
 /**
  * Cross-module service interfaces. Modules depend on these interfaces (via `app.services`), never on each
@@ -101,14 +102,19 @@ export interface ActiveSessionInfo {
   transcode: { videoCodec: string | null; audioCodec: string | null; hwAccel: string | null; speed: number | null } | null;
 }
 
-/** Implemented by modules/billing (cross-module surface; customer/admin billing routes live in the module). */
-export interface BillingService {
-  /** True when a Stripe secret key is configured (paid plans can be sold). */
-  isStripeConfigured(): Promise<boolean>;
+/** What an account got when it was created (see AccessService.grantOnSignup). */
+export interface SignupAccess {
+  subscriptionId: string;
+  planId: string;
+  /** The invite link it joined with; null = the default level. */
+  inviteId: string | null;
+}
+
+/** Implemented by modules/access (cross-module surface; admin and invite routes live in the module). */
+export interface AccessService {
   /**
-   * Grant (or replace) a manual, complimentary subscription — e.g. admin "create user with plan".
-   * Cancels the user's other manual/free subscriptions. Refuses (409) when the user has a live Stripe
-   * subscription unless `force`, which cancels it immediately at Stripe. Audit-logged when `actorUserId` is set.
+   * Give an account an access level (replaces the access it has) — e.g. admin "create user with a level".
+   * Audit-logged.
    */
   grantManualSubscription(input: {
     userId: string;
@@ -116,18 +122,15 @@ export interface BillingService {
     currentPeriodEnd?: Date | null;
     note?: string | null;
     actorUserId?: string | null;
-    force?: boolean;
     ip?: string;
   }): Promise<SubscriptionSummary>;
-  /**
-   * End every current subscription of a user now (manual/free revoked, Stripe canceled immediately) — e.g.
-   * before deleting an account so Stripe stops billing. Returns how many subscriptions were ended.
-   */
+  /** End every live access row of a user now. Returns how many were ended. */
   revokeSubscriptions(userId: string, opts?: { actorUserId?: string | null; ip?: string }): Promise<number>;
   /**
-   * Copies an account's new email address to its Stripe customer (receipts, invoices, Billing Portal). No-op
-   * without Stripe keys or when the account has no Stripe customer yet. Never throws: a failure is logged and
-   * audit-logged (`billing.customer_email_sync_failed`), the email change itself stands.
+   * Inside the registration transaction: the invite's level when `inviteCode` is given (404 `invite_invalid`
+   * when the link cannot be used), otherwise the default level if the owner picked one. Null = no access yet.
    */
-  syncCustomerEmail(userId: string, email: string): Promise<void>;
+  grantOnSignup(tx: DbOrTx, userId: string, opts: { inviteCode?: string }): Promise<SignupAccess | null>;
+  /** Throws 404 `invite_invalid` unless the invite link can be used now (a cheap check before signing up). */
+  checkInvite(code: string): Promise<void>;
 }

@@ -42,7 +42,7 @@ jobs:
           - image: server
             title: Vyntrix server
             # Keep in sync with the LABELs in the Dockerfiles (metadata-action labels override them).
-            description: 'Vyntrix media server and API: library scanning, metadata, HLS streaming with hardware transcoding, accounts and subscriptions'
+            description: 'Vyntrix media server and API: library scanning, metadata, HLS streaming with hardware transcoding, accounts and access for family and friends'
           - image: web
             title: Vyntrix web
             description: Vyntrix website - storefront, web player and admin dashboard (Next.js).

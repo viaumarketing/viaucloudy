@@ -59,10 +59,10 @@ describe('decide', () => {
     ).toEqual({ type: 'allow' });
   });
 
-  it('sends accounts without a plan to the plans page before asking for a profile', () => {
+  it('sends accounts without access to the no-access page before asking for a profile', () => {
     expect(decide('watch', signedIn({ profile: null, entitlements: { active: false } }), '/browse')).toEqual({
       type: 'redirect',
-      to: '/plans?notice=subscription_required&next=%2Fbrowse',
+      to: '/no-access?notice=access_required&next=%2Fbrowse',
     });
   });
 
@@ -108,23 +108,23 @@ describe('decide', () => {
 });
 
 describe('postAuthDestination', () => {
-  it('sends new members without a plan to plans (welcome after sign-up)', () => {
+  it('sends new members without access to the no-access page (welcome after sign-up)', () => {
     const session = signedIn({ profile: null, entitlements: { active: false } });
-    expect(postAuthDestination(session, null)).toBe('/plans?notice=subscription_required');
-    expect(postAuthDestination(session, null, { welcome: true })).toBe('/plans?notice=welcome');
+    expect(postAuthDestination(session, null)).toBe('/no-access?notice=access_required');
+    expect(postAuthDestination(session, null, { welcome: true })).toBe('/no-access?notice=welcome');
     expect(postAuthDestination(session, '/browse')).toBe(
-      '/plans?notice=subscription_required&next=%2Fbrowse',
+      '/no-access?notice=access_required&next=%2Fbrowse',
     );
   });
 
-  it('sends subscribers to the profile picker, keeping next', () => {
+  it('sends accounts with access to the profile picker, keeping next', () => {
     expect(postAuthDestination(signedIn({ profile: null }), '/my-list')).toBe('/profiles?next=%2Fmy-list');
   });
 
   it('honours non-watch destinations directly', () => {
     expect(
-      postAuthDestination(signedIn({ profile: null, entitlements: { active: false } }), '/account/billing'),
-    ).toBe('/account/billing');
+      postAuthDestination(signedIn({ profile: null, entitlements: { active: false } }), '/invite/abcdefgh12'),
+    ).toBe('/invite/abcdefgh12');
     expect(postAuthDestination(signedIn({ role: 'owner', profile: null }), '/admin')).toBe('/admin');
   });
 

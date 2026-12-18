@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DataTable } from '@/components/ui';
-import { systemInfo } from '../../../test/billing-fixtures';
+import { systemInfo } from '../../../test/access-fixtures';
 import { FakeApi } from '../../../test/fake-api';
 import { makeMe, makeProfile } from '../../../test/fixtures';
 import { navigation, setLocation } from '../../../test/navigation';

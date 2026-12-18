@@ -1,7 +1,7 @@
 'use client';
 
 import { useSession } from '@vyntrix/app-core';
-import { CreditCard, LayoutGrid, MonitorSmartphone, Users } from 'lucide-react';
+import { LayoutGrid, MonitorSmartphone, Users } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
@@ -15,7 +15,6 @@ const NAV = [
   { href: routes.account, label: 'Overview', icon: LayoutGrid },
   { href: routes.accountProfiles, label: 'Profiles', icon: Users },
   { href: routes.accountDevices, label: 'Devices', icon: MonitorSmartphone },
-  { href: routes.accountBilling, label: 'Plan & billing', icon: CreditCard },
 ] as const;
 
 /** Frame of the account pages: heading, who is signed in, and the section navigation. */

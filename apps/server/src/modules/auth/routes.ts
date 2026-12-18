@@ -17,7 +17,7 @@ import { auditLog, passwordResetTokens, profiles, sessions, users } from '../../
 import { randomToken } from '../../lib/crypto';
 import { AppError, errors } from '../../lib/errors';
 import { hashPassword, verifyPassword } from '../../lib/passwords';
-import { getSubscriptionSummary } from '../billing/summary';
+import { getSubscriptionSummary } from '../access/summary';
 import { createDefaultProfile, defaultProfileName, serializeProfile } from '../profiles/service';
 import {
   buildAuthTokens,
@@ -53,6 +53,9 @@ export const PIN_DAILY_MAX_FAILURES = 20;
 export const PIN_DAILY_WINDOW_MS = 24 * 60 * 60_000;
 
 const perMinute = (max: number) => ({ rateLimit: { max, timeWindow: '1 minute' } });
+
+const registrationClosed = () =>
+  errors.forbidden('Sign-ups are closed on this server. Ask the server owner for an invite link.');
 
 const accountRoutes: FastifyPluginAsyncZod = async (app) => {
   const limits = app.config.authRateLimits;
@@ -96,15 +99,17 @@ const accountRoutes: FastifyPluginAsyncZod = async (app) => {
       config: perMinute(limits.register),
     },
     async (request, reply) => {
-      const { email, password, displayName, device } = request.body;
+      const { email, password, displayName, device, inviteCode } = request.body;
       const ctx = clientContext(request);
 
-      // Cheap pre-check before spending argon2 time; re-checked authoritatively under the lock below.
+      // Cheap pre-checks before spending argon2 time; re-checked authoritatively under the lock below.
       const [anyUser] = await app.db.select({ id: users.id }).from(users).limit(1);
-      if (anyUser && !(await app.services.settings.get('registration.open'))) {
-        throw errors.forbidden('Registration is closed on this server');
+      if (inviteCode) {
+        await app.services.access.checkInvite(inviteCode);
+      } else if (anyUser && !(await app.services.settings.get('registration.open'))) {
+        throw registrationClosed();
       }
-      // "Already registered" (409) tells whether an address has an account. The storefront needs that answer
+      // "Already registered" (409) tells whether an address has an account. The sign-up form needs that answer
       // ("sign in instead"), so it is not hidden, but a client address gets only a few of them per hour: after
       // that every sign-up from it answers 429 (also for new addresses, or 200 vs 429 would be the oracle).
       const addressKey = clientAddressKey(request.ip);
@@ -128,8 +133,8 @@ const accountRoutes: FastifyPluginAsyncZod = async (app) => {
           await tx.execute(sql`select pg_advisory_xact_lock(${REGISTRATION_LOCK_KEY})`);
           const [existing] = await tx.select({ id: users.id }).from(users).limit(1);
           const isFirstUser = !existing;
-          if (!isFirstUser && !(await app.services.settings.get('registration.open'))) {
-            throw errors.forbidden('Registration is closed on this server');
+          if (!isFirstUser && !inviteCode && !(await app.services.settings.get('registration.open'))) {
+            throw registrationClosed();
           }
           const [dup] = await tx.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
           if (dup) throw conflict();
@@ -144,24 +149,26 @@ const accountRoutes: FastifyPluginAsyncZod = async (app) => {
               lastLoginAt: new Date(),
             })
             .returning();
+          // The owner has full access; everyone else gets the invite's level or the default level, if any.
+          const access = isFirstUser ? null : await app.services.access.grantOnSignup(tx, user!.id, { inviteCode });
           // The only profile of a brand-new account has no PIN, so it is selected right away.
           const profile = await createDefaultProfile(tx, user!.id, defaultProfileName(displayName, email), language);
           const session = await createSession(tx, { userId: user!.id, device, profileId: profile.id, ctx });
-          return { user: user!, session };
+          return { user: user!, session, access };
         });
       } catch (err) {
         if (isUniqueViolation(err)) throw conflict();
         throw err;
       }
 
-      const { user, session } = created;
+      const { user, session, access } = created;
       await app.services.audit.record({
         actorUserId: user.id,
         action: 'user.register',
         targetType: 'user',
         targetId: user.id,
         ip: ctx.ip,
-        meta: { role: user.role, platform: device.platform },
+        meta: { role: user.role, platform: device.platform, planId: access?.planId ?? null, inviteId: access?.inviteId ?? null },
       });
       return buildAuthTokens(app, reply, ctx, {
         user,
@@ -440,8 +447,6 @@ const accountRoutes: FastifyPluginAsyncZod = async (app) => {
               `If you did not make this change, contact the server owner right away.`,
           })
           .catch((err: unknown) => request.log.warn({ err }, 'failed to send email-change notice'));
-        // Receipts and the Billing Portal follow the new address. Never fails the request.
-        await app.services.billing.syncCustomerEmail(user.id, updated.email);
         await app.services.audit.record({
           actorUserId: user.id,
           action: 'user.email_change',

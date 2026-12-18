@@ -1,7 +1,6 @@
 'use client';
 
-import { formatPrice, useAdminGrantSubscription, useAdminPlans } from '@vyntrix/app-core';
-import { ApiError } from '@vyntrix/api-client';
+import { formatQuality, useAdminGrantSubscription, useAdminPlans } from '@vyntrix/app-core';
 import type { AdminUserDetail } from '@vyntrix/contracts';
 import { useEffect, useState, type FormEvent } from 'react';
 import {
@@ -20,7 +19,8 @@ import {
   Textarea,
   useToast,
 } from '@/components/ui';
-import { describeError } from '@/lib/errors';
+import { refusalMessage } from '../errors';
+import { preferredPlanId, sortPlans } from '../plans/plan-form';
 import { grantEndFromDateInput } from './user-rules';
 
 const todayInput = () => {
@@ -28,7 +28,7 @@ const todayInput = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-/** Grant complimentary plan: a manual subscription with an optional end date (replaces an existing grant). */
+/** Give access: an access level with an optional end date and note (replaces the access the account has). */
 export function GrantDialog({
   user,
   open,
@@ -46,23 +46,29 @@ export function GrantDialog({
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [dateError, setDateError] = useState<string | null>(null);
-  const [stripeConflict, setStripeConflict] = useState(false);
-  const active = (plans.data ?? []).filter((p) => p.isActive || p.id === user.subscription?.planId);
+  // Inactive levels cannot be given to anyone new; the account's own level stays listed so it can be kept.
+  const levels = sortPlans((plans.data ?? []).filter((p) => p.isActive || p.id === user.subscription?.planId));
+  const name = user.displayName ?? user.email;
+  const startLevel = user.subscription?.planId ?? preferredPlanId(plans.data ?? []);
 
   useEffect(() => {
     if (!open) return;
-    setPlanId(user.subscription?.planId ?? '');
+    setPlanId('');
     setEndDate('');
     setNote('');
     setError(null);
     setDateError(null);
-    setStripeConflict(false);
-  }, [open, user.subscription?.planId]);
+  }, [open]);
   useEffect(() => {
-    if (open && !planId && active.length > 0) setPlanId(active.find((p) => p.isFeatured)?.id ?? active[0]!.id);
-  }, [open, planId, active]);
+    if (open && !planId && startLevel) setPlanId(startLevel);
+  }, [open, planId, startLevel]);
 
-  const send = (force: boolean) => {
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!planId) {
+      setError('Choose an access level.');
+      return;
+    }
     const end = grantEndFromDateInput(endDate);
     if (end === 'past' || end === 'invalid') {
       setDateError(end === 'past' ? 'Choose a date in the future, or leave it empty.' : 'Enter a valid date.');
@@ -71,65 +77,38 @@ export function GrantDialog({
     setDateError(null);
     setError(null);
     grant.mutate(
-      { userId: user.id, planId, currentPeriodEnd: end, note: note.trim() || null, force },
+      { userId: user.id, planId, currentPeriodEnd: end, note: note.trim() || null },
       {
         onSuccess: (summary) => {
-          success('Complimentary plan granted', `${user.displayName ?? user.email} now has ${summary.plan.name}.`);
+          success('Access given', `${name} now has ${summary.plan.name}.`);
           onOpenChange(false);
         },
-        onError: (err) => {
-          if (err instanceof ApiError && err.code === 'conflict' && !force) {
-            setStripeConflict(true);
-            return;
-          }
-          setError(describeError(err).message);
-        },
+        onError: (err) => setError(refusalMessage(err, { not_found: 'This access level no longer exists. Choose another one.' })),
       },
     );
-  };
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (!planId) {
-      setError('Choose a plan.');
-      return;
-    }
-    send(false);
   };
 
   return (
     <Dialog open={open} onOpenChange={(next) => !grant.isPending && onOpenChange(next)}>
       <DialogContent size="lg">
         <DialogHeader>
-          <DialogTitle>Grant complimentary plan</DialogTitle>
+          <DialogTitle>Give access</DialogTitle>
           <DialogDescription>
-            {user.displayName ?? user.email} gets the plan’s screens, quality and libraries without paying. A previous
-            complimentary plan is replaced.
+            {name} gets the screens, picture quality and libraries of the level you choose.
+            {user.subscription ? ` This replaces ${user.subscription.planName}.` : ''}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} noValidate className="grid gap-4">
           {error && <Alert variant="danger">{error}</Alert>}
-          {stripeConflict && (
-            <Alert
-              variant="warning"
-              title="This member pays through Stripe"
-              action={
-                <Button size="sm" variant="danger" loading={grant.isPending} onClick={() => send(true)}>
-                  Cancel Stripe and grant
-                </Button>
-              }
-            >
-              Granting cancels their Stripe subscription right away (no refund is made automatically).
-            </Alert>
-          )}
-          <FormField label="Plan" required>
+          <FormField label="Access level" required>
             <Select
               value={planId}
-              placeholder={plans.isPending ? 'Loading plans…' : 'Choose a plan'}
+              placeholder={plans.isPending ? 'Loading access levels…' : 'Choose an access level'}
               onValueChange={setPlanId}
-              options={active.map((p) => ({
+              options={levels.map((p) => ({
                 value: p.id,
                 label: p.name,
-                description: `${formatPrice(p)} · ${p.maxStreams} ${p.maxStreams === 1 ? 'screen' : 'screens'} · ${p.maxQuality}${p.isActive ? '' : ' · inactive'}`,
+                description: `${p.maxStreams} ${p.maxStreams === 1 ? 'screen' : 'screens'} · ${formatQuality(p.maxQuality)}${p.isActive ? '' : ' · inactive'}`,
               }))}
             />
           </FormField>
@@ -143,8 +122,8 @@ export function GrantDialog({
             <DialogClose asChild>
               <Button variant="ghost">Cancel</Button>
             </DialogClose>
-            <Button type="submit" loading={grant.isPending && !stripeConflict} disabled={!planId}>
-              Grant plan
+            <Button type="submit" loading={grant.isPending} disabled={!planId}>
+              Give access
             </Button>
           </DialogFooter>
         </form>

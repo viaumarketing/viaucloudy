@@ -1,4 +1,5 @@
-import type { AdminUserSubscription, SubscriptionProvider, UserRole } from '@vyntrix/contracts';
+import type { AdminUser, SubscriptionProvider, UserRole } from '@vyntrix/contracts';
+import { routes } from '@/lib/routes';
 
 export interface StaffPermissions {
   canChangeRole: boolean;
@@ -50,33 +51,42 @@ export function staffPermissions(
 
 export const ROLE_LABELS: Record<UserRole, string> = { owner: 'Owner', admin: 'Admin', user: 'Member' };
 
+/**
+ * How the account got its access: `manual` from staff or an invite link, `free` the default level at sign-up,
+ * `stripe` bought when servers could still sell plans (an earlier version; kept until that period ends).
+ */
 const PROVIDER_LABELS: Record<SubscriptionProvider, string> = {
-  stripe: 'Stripe',
-  manual: 'Complimentary',
-  free: 'Free plan',
+  manual: 'Given',
+  free: 'Default level',
+  stripe: 'Bought earlier',
 };
 
 export const formatProvider = (provider: SubscriptionProvider): string => PROVIDER_LABELS[provider] ?? provider;
 
-/** Client-side subscription filter of the members table (the API filters by text, role and status only). */
-export const SUBSCRIPTION_FILTERS = ['any', 'subscribed', 'none', 'stripe', 'manual', 'free'] as const;
-export type SubscriptionFilter = (typeof SUBSCRIPTION_FILTERS)[number];
+/** Client-side access filter of the users table (the API filters by text, role and status only). */
+export const ACCESS_FILTERS = ['any', 'with', 'none'] as const;
+export type AccessFilter = (typeof ACCESS_FILTERS)[number];
 
-export function matchesSubscriptionFilter(
-  subscription: Pick<AdminUserSubscription, 'provider'> | null,
-  filter: SubscriptionFilter,
-): boolean {
+export const isAccessFilter = (value: unknown): value is AccessFilter =>
+  typeof value === 'string' && (ACCESS_FILTERS as readonly string[]).includes(value);
+
+/**
+ * `with`: the account has access now. `none`: a member without access, waiting for the owner (staff always have
+ * access to their own server, so they never wait).
+ */
+export function matchesAccessFilter(user: Pick<AdminUser, 'subscription' | 'role'>, filter: AccessFilter): boolean {
   switch (filter) {
-    case 'any':
-      return true;
-    case 'subscribed':
-      return subscription !== null;
+    case 'with':
+      return user.subscription !== null;
     case 'none':
-      return subscription === null;
+      return user.subscription === null && user.role === 'user';
     default:
-      return subscription?.provider === filter;
+      return true;
   }
 }
+
+/** `/admin/users?access=none`: members waiting for access (the dashboard links here). */
+export const adminUsersWaitingHref = (): string => `${routes.adminUsers}?access=none`;
 
 /**
  * `<input type="date">` value → end of that day in the viewer's time zone as ISO, or null for no end date.

@@ -10,7 +10,6 @@ const COLUMNS = [
   {
     title: 'Discover',
     links: [
-      { href: routes.plans, label: 'Plans & pricing' },
       { href: routes.about, label: 'About' },
       { href: routes.help, label: 'Help centre' },
     ],
@@ -32,7 +31,7 @@ const COLUMNS = [
   },
 ] as const;
 
-/** Storefront footer: navigation, legal links and the metadata providers' required attribution (with TMDB's logo). */
+/** Public footer: navigation, legal links and the metadata providers' required attribution (with TMDB's logo). */
 export function MarketingFooter() {
   const brandName = useBrandName();
   const operator = useOperatorName();

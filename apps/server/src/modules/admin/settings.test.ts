@@ -35,7 +35,7 @@ describe('admin settings', () => {
     expect(s.envOverridden).toEqual([]);
     const tmdb = s.fields.find((f) => f.key === 'metadata.tmdbApiKey')!;
     expect(tmdb).toMatchObject({ secret: true, public: false, envVar: 'TMDB_API_KEY', envOverridden: false, default: '' });
-    expect(s.fields.find((f) => f.key === 'registration.open')).toMatchObject({ secret: false, public: true, envVar: null, default: true });
+    expect(s.fields.find((f) => f.key === 'registration.open')).toMatchObject({ secret: false, public: true, envVar: null, default: false });
 
     await t.app.services.settings.set('metadata.tmdbApiKey', 'tmdb-secret-value');
     const after = await get(admin.token);
@@ -92,51 +92,49 @@ describe('admin settings', () => {
     expect((await req('PATCH', '/admin/settings', owner.token, ['server.name'])).statusCode).toBe(400);
   });
 
-  it('normalizes input: trims strings, lowercase currency, uppercase country; rejects malformed codes', async () => {
+  it('normalizes input: trims strings, uppercase country; rejects malformed codes', async () => {
     const res = await req('PATCH', '/admin/settings', admin.token, {
       'server.name': '  Home Cinema  ',
-      'billing.currency': ' EUR ',
       'metadata.country': 'gb',
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json<AdminSettings>().values).toMatchObject({ 'server.name': 'Home Cinema', 'billing.currency': 'eur', 'metadata.country': 'GB' });
-    expect((await req('GET', '/system/info')).json().billing.currency).toBe('eur');
+    expect(res.json<AdminSettings>().values).toMatchObject({ 'server.name': 'Home Cinema', 'metadata.country': 'GB' });
+    expect((await req('GET', '/system/info')).json().name).toBe('Home Cinema');
 
     const bad = await req('PATCH', '/admin/settings', admin.token, {
       'server.name': '   ',
-      'billing.currency': 'e1r',
       'metadata.country': '1x',
     });
     expect(bad.statusCode).toBe(400);
-    expect(bad.json().error.details.invalid.map((i: { key: string }) => i.key)).toEqual(['server.name', 'billing.currency', 'metadata.country']);
-    expect(await t.app.services.settings.get('billing.currency')).toBe('eur');
+    expect(bad.json().error.details.invalid.map((i: { key: string }) => i.key)).toEqual(['server.name', 'metadata.country']);
+    expect(await t.app.services.settings.get('metadata.country')).toBe('GB');
   });
 
   it('secrets: owner only, mask leaves unchanged, empty string clears, values never logged', async () => {
     // Admins cannot set or clear secrets (no oracle either: same answer whatever the value).
     for (const value of ['guess', '']) {
-      const res = await req('PATCH', '/admin/settings', admin.token, { 'billing.stripeSecretKey': value });
+      const res = await req('PATCH', '/admin/settings', admin.token, { 'metadata.tmdbApiKey': value });
       expect(res.statusCode).toBe(403);
     }
     // ... but a whole-form save that echoes the mask is fine.
-    const echo = await req('PATCH', '/admin/settings', admin.token, { 'billing.stripeSecretKey': SETTINGS_SECRET_MASK, 'server.name': 'Form' });
+    const echo = await req('PATCH', '/admin/settings', admin.token, { 'metadata.tmdbApiKey': SETTINGS_SECRET_MASK, 'server.name': 'Form' });
     expect(echo.statusCode).toBe(200);
 
-    const set = await req('PATCH', '/admin/settings', owner.token, { 'billing.stripeSecretKey': '  sk_test_123secret  ', 'metadata.tvdbApiKey': 'tvdb-key' });
+    const set = await req('PATCH', '/admin/settings', owner.token, { 'metadata.tmdbApiKey': '  sk_test_123secret  ', 'metadata.tvdbApiKey': 'tvdb-key' });
     expect(set.statusCode).toBe(200);
-    expect(set.json<AdminSettings>().values['billing.stripeSecretKey']).toBe(SETTINGS_SECRET_MASK);
-    expect(set.json<AdminSettings>().secretsSet.sort()).toEqual(['billing.stripeSecretKey', 'metadata.tvdbApiKey']);
-    expect(await t.app.services.settings.get('billing.stripeSecretKey')).toBe('sk_test_123secret');
+    expect(set.json<AdminSettings>().values['metadata.tmdbApiKey']).toBe(SETTINGS_SECRET_MASK);
+    expect(set.json<AdminSettings>().secretsSet.sort()).toEqual(['metadata.tmdbApiKey', 'metadata.tvdbApiKey']);
+    expect(await t.app.services.settings.get('metadata.tmdbApiKey')).toBe('sk_test_123secret');
 
     // Mask → unchanged.
-    await req('PATCH', '/admin/settings', owner.token, { 'billing.stripeSecretKey': SETTINGS_SECRET_MASK });
-    expect(await t.app.services.settings.get('billing.stripeSecretKey')).toBe('sk_test_123secret');
+    await req('PATCH', '/admin/settings', owner.token, { 'metadata.tmdbApiKey': SETTINGS_SECRET_MASK });
+    expect(await t.app.services.settings.get('metadata.tmdbApiKey')).toBe('sk_test_123secret');
 
     // '' → cleared.
-    const cleared = await req('PATCH', '/admin/settings', owner.token, { 'billing.stripeSecretKey': '' });
-    expect(cleared.json<AdminSettings>().values['billing.stripeSecretKey']).toBe('');
+    const cleared = await req('PATCH', '/admin/settings', owner.token, { 'metadata.tmdbApiKey': '' });
+    expect(cleared.json<AdminSettings>().values['metadata.tmdbApiKey']).toBe('');
     expect(cleared.json<AdminSettings>().secretsSet).toEqual(['metadata.tvdbApiKey']);
-    expect(await t.app.services.settings.get('billing.stripeSecretKey')).toBe('');
+    expect(await t.app.services.settings.get('metadata.tmdbApiKey')).toBe('');
 
     // A whitespace-only value clears too (it is never a real key).
     const blank = await req('PATCH', '/admin/settings', owner.token, { 'metadata.tvdbApiKey': '   ' });
@@ -145,8 +143,8 @@ describe('admin settings', () => {
 
     const entries = await t.db.select().from(auditLog).where(eq(auditLog.action, 'admin.settings.update'));
     const metas = entries.map((e) => JSON.parse(e.meta!));
-    expect(metas.map((m) => m.secrets)).toContainEqual({ 'billing.stripeSecretKey': 'updated', 'metadata.tvdbApiKey': 'updated' });
-    expect(metas.map((m) => m.secrets)).toContainEqual({ 'billing.stripeSecretKey': 'cleared' });
+    expect(metas.map((m) => m.secrets)).toContainEqual({ 'metadata.tmdbApiKey': 'updated', 'metadata.tvdbApiKey': 'updated' });
+    expect(metas.map((m) => m.secrets)).toContainEqual({ 'metadata.tmdbApiKey': 'cleared' });
     const everything = JSON.stringify(entries);
     expect(everything).not.toContain('sk_test_123secret');
     expect(everything).not.toContain('tvdb-key');

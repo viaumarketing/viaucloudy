@@ -19,7 +19,7 @@ export interface LoginFormProps {
 
 type Field = 'email' | 'password';
 
-/** Sign in with email + password; <GuestOnly> continues to `next` (or plans / profiles) once signed in. */
+/** Sign in with email + password; <GuestOnly> continues to `next` (or "waiting for access" / profiles) once signed in. */
 export function LoginForm({ next, notice }: LoginFormProps) {
   const signIn = useSignIn();
   const brandName = useBrandName();

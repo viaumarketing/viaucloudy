@@ -10,7 +10,7 @@ import { createDb, type DbHandle } from './db/client';
 import { AppLogController, serializeRequest } from './lib/request-log';
 import adminModule from './modules/admin';
 import authModule from './modules/auth';
-import billingModule from './modules/billing';
+import accessModule from './modules/access';
 import catalogModule from './modules/catalog';
 import devicesModule from './modules/devices';
 import libraryModule from './modules/library';
@@ -91,7 +91,7 @@ export async function buildApp(opts: BuildAppOptions = {}) {
   if (config.apiDocs) {
     await app.register(swagger, {
       openapi: {
-        info: { title: 'Vyntrix API', version: APP_VERSION, description: 'Media server, catalog, playback and billing API' },
+        info: { title: 'Vyntrix API', version: APP_VERSION, description: 'Media server, catalog, playback and access API' },
         components: { securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } } },
       },
       transform: jsonSchemaTransform,
@@ -107,7 +107,7 @@ export async function buildApp(opts: BuildAppOptions = {}) {
       await api.register(authModule);
       await api.register(profilesModule);
       await api.register(devicesModule);
-      await api.register(billingModule);
+      await api.register(accessModule);
       await api.register(metadataModule);
       await api.register(libraryModule);
       await api.register(markersModule);

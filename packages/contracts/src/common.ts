@@ -6,7 +6,6 @@ import { z } from 'zod';
  *  - All ids are UUID strings.
  *  - All timestamps are ISO-8601 strings (UTC).
  *  - Durations / positions are integer milliseconds.
- *  - Money is integer minor units (cents) + ISO-4217 currency code (lowercase, Stripe style).
  */
 
 export const Id = z.string().uuid();
@@ -44,16 +43,8 @@ export const ErrorCodes = {
   contentNotInPlan: 'content_not_in_plan',
   comingSoon: 'coming_soon',
   maturityRestricted: 'maturity_restricted',
-  billingNotConfigured: 'billing_not_configured',
-  /** Stripe (or another payment provider) request failed; retry later. */
-  paymentProviderError: 'payment_provider_error',
-  /**
-   * HTTP 402: a charge the request depends on was declined (e.g. the prorated invoice of a plan upgrade) and
-   * nothing was changed. Ask the customer to update the payment method (billing portal) and retry.
-   */
-  paymentRequired: 'payment_required',
-  /** Stripe webhook: missing or invalid `Stripe-Signature` header — HTTP 400. */
-  invalidSignature: 'invalid_signature',
+  /** Invite link unknown, revoked, expired or used up — HTTP 404. */
+  inviteInvalid: 'invite_invalid',
   metadataNotConfigured: 'metadata_not_configured',
   /** TMDB / TVDB request failed (outage, rejected credentials); retry later or fix the key. */
   metadataProviderError: 'metadata_provider_error',

@@ -55,20 +55,14 @@ export const kidsProfile = () =>
 export function makePlan(overrides: Partial<Plan> = {}): Plan {
   return {
     id: IDS.plan,
-    slug: 'standard',
-    name: 'Standard',
+    slug: 'friends',
+    name: 'Friends',
     description: 'Two screens in Full HD',
-    priceCents: 999,
-    currency: 'usd',
-    interval: 'month',
-    trialDays: 0,
     maxStreams: 2,
     maxProfiles: 5,
     maxQuality: '1080p',
     downloadsEnabled: false,
     maxDownloadDevices: 0,
-    features: [],
-    isFeatured: true,
     libraryNames: null,
     ...overrides,
   };
@@ -78,11 +72,9 @@ export function makeSubscription(overrides: Partial<SubscriptionSummary> = {}): 
   return {
     id: IDS.sub,
     plan: makePlan(),
-    provider: 'stripe',
+    provider: 'manual',
     status: 'active',
     currentPeriodEnd: '2026-12-26T00:00:00.000Z',
-    cancelAtPeriodEnd: false,
-    trialEnd: null,
     ...overrides,
   };
 }

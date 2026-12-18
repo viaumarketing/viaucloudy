@@ -8,11 +8,11 @@ import type { JobQueue } from './jobs';
 import { Mailer } from './mailer';
 import { SettingsService } from './settings';
 import type { MarkersService } from '../modules/markers/service';
-import type { BillingService, LibraryService, MetadataService, PlaybackService } from './types';
+import type { AccessService, LibraryService, MetadataService, PlaybackService } from './types';
 
 /**
  * Service container available as `app.services`. Core services are created in createCoreServices();
- * module services (metadata, library, playback, billing) are attached by their module plugin during registration
+ * module services (metadata, library, playback, access) are attached by their module plugin during registration
  * (see src/app.ts) — they are typed as definitely-present because app.ts registers every module.
  */
 export interface Services {
@@ -27,11 +27,11 @@ export interface Services {
   metadata: MetadataService;
   library: LibraryService;
   playback: PlaybackService;
-  billing: BillingService;
+  access: AccessService;
   markers: MarkersService;
 }
 
-export type CoreServices = Omit<Services, 'metadata' | 'library' | 'playback' | 'billing' | 'markers'>;
+export type CoreServices = Omit<Services, 'metadata' | 'library' | 'playback' | 'access' | 'markers'>;
 
 export function createCoreServices(deps: {
   config: AppConfig;

@@ -18,7 +18,11 @@ describe('auth module', () => {
     t = await createTestContext();
   });
   afterAll(() => t.close());
-  beforeEach(() => t.reset());
+  beforeEach(async () => {
+    await t.reset();
+    // Sign-ups are closed by default (people join with invite links); these tests exercise open sign-ups.
+    await t.app.services.settings.set('registration.open', true);
+  });
 
   const post = async (url: string, payload?: unknown, headers: Record<string, string> = {}) => {
     const res = await t.app.inject({ method: 'POST', url: `/api/v1${url}`, payload: payload as object, headers });
@@ -94,8 +98,8 @@ describe('auth module', () => {
       expect(dup.json().error.code).toBe('conflict');
     });
 
-    it('rejects registration when closed, except for the very first account', async () => {
-      await t.app.services.settings.set('registration.open', false);
+    it('rejects registration when closed (the default), except for the very first account', async () => {
+      await t.app.services.settings.reset(['registration.open']);
       const first = await register('owner@example.com');
       expect(first.statusCode).toBe(200);
       expect(first.json<AuthTokens>().user.role).toBe('owner');

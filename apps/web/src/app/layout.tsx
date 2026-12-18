@@ -7,7 +7,7 @@ import { brand, colors } from '@vyntrix/design-tokens';
 import { getServerBrandName } from '@/lib/brand-server';
 import { Providers } from './providers';
 
-const description = `${brand.tagline} Pick a plan, then watch on the web, your phone, tablet and TV.`;
+const description = `${brand.tagline} Watch on the web, your phone, tablet and TV.`;
 
 /** Absolute base for Open Graph URLs: the deployment's public URL (same variable as the media server). */
 function siteUrl(): URL {

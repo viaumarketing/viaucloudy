@@ -1,14 +1,10 @@
-import type { AdminPlan, BillingInterval, CreatePlanInput, Quality, UpdatePlanInput } from '@vyntrix/contracts';
+import type { AdminPlan, CreatePlanInput, Quality, UpdatePlanInput } from '@vyntrix/contracts';
 
-/** Plan editor fields, as typed (numbers stay strings until validated). */
+/** Access level editor fields, as typed (numbers stay strings until validated). */
 export interface PlanFormValues {
   name: string;
   slug: string;
   description: string;
-  price: string;
-  currency: string;
-  interval: BillingInterval;
-  trialDays: string;
   maxStreams: string;
   maxProfiles: string;
   maxQuality: Quality;
@@ -16,43 +12,15 @@ export interface PlanFormValues {
   maxDownloadDevices: string;
   restrictLibraries: boolean;
   libraryIds: string[];
-  /** One feature per line. */
-  features: string;
-  isFeatured: boolean;
   isActive: boolean;
+  /** New accounts that sign up on their own get this level (at most one level; only an active one). */
+  isDefault: boolean;
   sortOrder: string;
 }
 
 export type PlanFormErrors = Partial<Record<keyof PlanFormValues, string>>;
 
-/** Digits after the decimal point of a currency (USD 2, JPY 0, BHD 3). */
-export function currencyDigits(currency: string): number {
-  try {
-    return new Intl.NumberFormat('en', { style: 'currency', currency: currency.toUpperCase() }).resolvedOptions()
-      .maximumFractionDigits ?? 2;
-  } catch {
-    return 2;
-  }
-}
-
-/** "7.99" / "7,99" / "8" → minor units (799 / 799 / 800); null when it is not a valid amount. */
-export function parsePrice(text: string, currency: string): number | null {
-  const value = text.trim().replace(/\s/g, '').replace(',', '.');
-  const digits = currencyDigits(currency);
-  const pattern = digits === 0 ? /^\d+$/ : new RegExp(`^\\d+(\\.\\d{1,${digits}})?$`);
-  if (!pattern.test(value)) return null;
-  const [whole, fraction = ''] = value.split('.');
-  return Number(whole) * 10 ** digits + Number(fraction.padEnd(digits, '0') || 0);
-}
-
-/** Minor units → the editable amount ("7.99"; "1200" for zero-decimal currencies). */
-export function formatPriceInput(cents: number, currency: string): string {
-  const digits = currencyDigits(currency);
-  if (digits === 0) return String(cents);
-  return (cents / 10 ** digits).toFixed(digits);
-}
-
-/** "Movies & More" → "movies-more" (the URL-safe plan id). */
+/** "Movies & More" → "movies-more" (the level's short id). */
 export function slugify(name: string): string {
   return name
     .normalize('NFKD')
@@ -64,21 +32,11 @@ export function slugify(name: string): string {
     .replace(/-+$/g, '');
 }
 
-export const parseFeatures = (text: string): string[] =>
-  text
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean);
-
-export function emptyPlanForm(currency = 'usd', sortOrder = 0): PlanFormValues {
+export function emptyPlanForm(sortOrder = 0): PlanFormValues {
   return {
     name: '',
     slug: '',
     description: '',
-    price: '',
-    currency,
-    interval: 'month',
-    trialDays: '0',
     maxStreams: '2',
     maxProfiles: '5',
     maxQuality: '1080p',
@@ -86,9 +44,8 @@ export function emptyPlanForm(currency = 'usd', sortOrder = 0): PlanFormValues {
     maxDownloadDevices: '0',
     restrictLibraries: false,
     libraryIds: [],
-    features: '',
-    isFeatured: false,
     isActive: true,
+    isDefault: false,
     sortOrder: String(sortOrder),
   };
 }
@@ -98,10 +55,6 @@ export function planToForm(plan: AdminPlan): PlanFormValues {
     name: plan.name,
     slug: plan.slug,
     description: plan.description ?? '',
-    price: formatPriceInput(plan.priceCents, plan.currency),
-    currency: plan.currency,
-    interval: plan.interval,
-    trialDays: String(plan.trialDays),
     maxStreams: String(plan.maxStreams),
     maxProfiles: String(plan.maxProfiles),
     maxQuality: plan.maxQuality,
@@ -109,9 +62,8 @@ export function planToForm(plan: AdminPlan): PlanFormValues {
     maxDownloadDevices: String(plan.maxDownloadDevices),
     restrictLibraries: plan.restrictLibraries,
     libraryIds: [...plan.libraryIds],
-    features: plan.features.join('\n'),
-    isFeatured: plan.isFeatured,
     isActive: plan.isActive,
+    isDefault: plan.isDefault,
     sortOrder: String(plan.sortOrder),
   };
 }
@@ -122,25 +74,18 @@ const intIn = (text: string, min: number, max: number): number | null => {
   return n >= min && n <= max ? n : null;
 };
 
-/** Mirrors CreatePlanRequest / UpdatePlanRequest (packages/contracts billing.ts). */
+/** Mirrors CreatePlanRequest / UpdatePlanRequest (packages/contracts access.ts). */
 export function validatePlanForm(values: PlanFormValues): PlanFormErrors {
   const errors: PlanFormErrors = {};
   const name = values.name.trim();
-  if (!name) errors.name = 'Give the plan a name, for example “Standard”.';
+  if (!name) errors.name = 'Give the level a name, for example “Family”.';
   else if (name.length > 60) errors.name = 'Use at most 60 characters.';
   const slug = values.slug.trim();
-  if (!slug) errors.slug = 'Enter a plan id, for example “standard”.';
+  if (!slug) errors.slug = 'Enter a short id, for example “family”.';
   else if (slug.length > 40 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
     errors.slug = 'Use lowercase letters, digits and dashes (at most 40).';
   }
   if (values.description.trim().length > 1000) errors.description = 'Use at most 1,000 characters.';
-  const currency = values.currency.trim().toLowerCase();
-  if (!/^[a-z]{3}$/.test(currency)) errors.currency = 'Use a 3-letter currency code such as usd or eur.';
-  const price = parsePrice(values.price, /^[a-z]{3}$/.test(currency) ? currency : 'usd');
-  if (price === null) {
-    errors.price = values.price.trim() ? 'Enter an amount such as 9.99 (0 for a free plan).' : 'Enter a price (0 for a free plan).';
-  } else if (price > 10_000_000) errors.price = 'That price is too high.';
-  if (intIn(values.trialDays, 0, 730) === null) errors.trialDays = 'Use 0 to 730 days.';
   if (intIn(values.maxStreams, 1, 20) === null) errors.maxStreams = 'Use 1 to 20 screens.';
   if (intIn(values.maxProfiles, 1, 10) === null) errors.maxProfiles = 'Use 1 to 10 profiles.';
   if (values.downloadsEnabled && intIn(values.maxDownloadDevices, 1, 50) === null) {
@@ -149,24 +94,17 @@ export function validatePlanForm(values: PlanFormValues): PlanFormErrors {
   if (values.restrictLibraries && values.libraryIds.length === 0) {
     errors.libraryIds = 'Choose at least one library, or include all libraries.';
   }
-  const features = parseFeatures(values.features);
-  if (features.length > 20) errors.features = 'Use at most 20 features.';
-  else if (features.some((f) => f.length > 160)) errors.features = 'Each feature can have at most 160 characters.';
+  if (values.isDefault && !values.isActive) errors.isDefault = 'Only an active level can be the default.';
   if (intIn(values.sortOrder, -100_000, 100_000) === null) errors.sortOrder = 'Use a whole number.';
   return errors;
 }
 
 /** Validated form → POST /admin/plans body. Call only when `validatePlanForm` found nothing. */
 export function toCreatePlanInput(values: PlanFormValues): CreatePlanInput {
-  const currency = values.currency.trim().toLowerCase();
   return {
     slug: values.slug.trim(),
     name: values.name.trim(),
     description: values.description.trim() || null,
-    priceCents: parsePrice(values.price, currency) ?? 0,
-    currency,
-    interval: values.interval,
-    trialDays: Number(values.trialDays),
     maxStreams: Number(values.maxStreams),
     maxProfiles: Number(values.maxProfiles),
     maxQuality: values.maxQuality,
@@ -174,14 +112,13 @@ export function toCreatePlanInput(values: PlanFormValues): CreatePlanInput {
     maxDownloadDevices: values.downloadsEnabled ? Number(values.maxDownloadDevices) : 0,
     restrictLibraries: values.restrictLibraries,
     libraryIds: values.restrictLibraries ? values.libraryIds : [],
-    features: parseFeatures(values.features),
     isActive: values.isActive,
-    isFeatured: values.isFeatured,
+    isDefault: values.isActive && values.isDefault,
     sortOrder: Number(values.sortOrder),
   };
 }
 
-/** Only the fields that differ from the plan (PATCH /admin/plans/{id}). */
+/** Only the fields that differ from the level (PATCH /admin/plans/{id}). */
 export function toUpdatePlanInput(plan: AdminPlan, values: PlanFormValues): UpdatePlanInput {
   const next = toCreatePlanInput(values);
   const patch: Record<string, unknown> = {};
@@ -194,6 +131,20 @@ export function toUpdatePlanInput(plan: AdminPlan, values: PlanFormValues): Upda
   return patch as UpdatePlanInput;
 }
 
-/** A price, currency or interval change creates a new Stripe Price (existing subscribers keep the old one). */
-export const changesStripePrice = (patch: UpdatePlanInput): boolean =>
-  patch.priceCents !== undefined || patch.currency !== undefined || patch.interval !== undefined;
+/** "3 accounts", "1 account", "No accounts". */
+export const formatAccountCount = (n: number): string =>
+  n === 0 ? 'No accounts' : `${n.toLocaleString('en')} ${n === 1 ? 'account' : 'accounts'}`;
+
+/** Levels in the order the owner chose (sort order, then name). */
+export const sortPlans = <T extends Pick<AdminPlan, 'sortOrder' | 'name'>>(plans: readonly T[]): T[] =>
+  [...plans].sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
+
+/** Levels that can be given to someone new (active ones), in the owner's order. */
+export const activePlans = <T extends Pick<AdminPlan, 'isActive' | 'sortOrder' | 'name'>>(plans: readonly T[]): T[] =>
+  sortPlans(plans.filter((p) => p.isActive));
+
+/** The level a form starts with: the default level when it is active, else the first active one ('' for none). */
+export function preferredPlanId(plans: readonly AdminPlan[]): string {
+  const active = activePlans(plans);
+  return (active.find((p) => p.isDefault) ?? active[0])?.id ?? '';
+}

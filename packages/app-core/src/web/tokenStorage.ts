@@ -58,7 +58,7 @@ function defaultMarkerStorage(): MarkerStorage | null {
  * JavaScript cannot see the httpOnly cookie, so a marker in localStorage (no token, just "1") records that
  * this browser signed in: it is set whenever tokens are issued and removed on sign-out or a rejected refresh.
  * Without it the bootstrap skips `POST /auth/refresh`, which would only answer 401 to every visitor of the
- * storefront (one failed request and a console error per page load). Where localStorage is unavailable the
+ * public pages (one failed request and a console error per page load). Where localStorage is unavailable the
  * bootstrap always asks the server.
  */
 export function createWebTokenStorage(options: WebTokenStorageOptions = {}): TokenStorage {

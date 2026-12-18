@@ -1,6 +1,6 @@
 import { AdminApi } from './admin';
 import { AuthApi } from './auth';
-import { BillingApi } from './billing';
+import { AccessApi } from './access';
 import { CatalogApi } from './catalog';
 import { DevicesApi } from './devices';
 import { HttpClient, type ApiClientOptions } from './http';
@@ -30,7 +30,7 @@ export class ApiClient {
   readonly auth: AuthApi;
   readonly profiles: ProfilesApi;
   readonly devices: DevicesApi;
-  readonly billing: BillingApi;
+  readonly access: AccessApi;
   readonly catalog: CatalogApi;
   readonly playback: PlaybackApi;
   readonly library: LibraryApi;
@@ -43,7 +43,7 @@ export class ApiClient {
     this.auth = new AuthApi(this.http);
     this.profiles = new ProfilesApi(this.http);
     this.devices = new DevicesApi(this.http);
-    this.billing = new BillingApi(this.http);
+    this.access = new AccessApi(this.http);
     this.catalog = new CatalogApi(this.http);
     this.playback = new PlaybackApi(this.http);
     this.library = new LibraryApi(this.http);
@@ -64,4 +64,4 @@ export class ApiClient {
 
 export const createApiClient = (options: ApiClientOptions) => new ApiClient(options);
 
-export { AdminApi, AuthApi, BillingApi, CatalogApi, DevicesApi, LibraryApi, MetadataApi, PlaybackApi, ProfilesApi, SystemApi };
+export { AccessApi, AdminApi, AuthApi, CatalogApi, DevicesApi, LibraryApi, MetadataApi, PlaybackApi, ProfilesApi, SystemApi };

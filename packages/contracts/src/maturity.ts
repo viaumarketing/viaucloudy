@@ -29,7 +29,7 @@ export const ADULT_MATURITY: MaturityLevel = 18;
 /**
  * A **restricted** profile has parental restrictions: a kids profile, or any profile below 18+ (e.g. a teen's
  * 13+). Sessions on one are for watching: the server refuses profile management (beyond personalising and
- * tightening the own profile), TV sign-in approval, billing changes and the admin API from them (403
+ * tightening the own profile), TV sign-in approval, invite links and the admin API from them (403
  * `forbidden` with `details: RESTRICTED_PROFILE_DETAILS`). Clients hide those controls for such sessions.
  */
 export const isRestrictedProfile = (p: { isKids: boolean; maturityLevel: number }): boolean =>

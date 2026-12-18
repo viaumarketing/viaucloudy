@@ -4,7 +4,7 @@ import { useLegalInfo, useSession } from '@vyntrix/app-core';
 import { ExternalLink, FileText, Settings } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect } from 'react';
-import { ContactOperator } from '@/components/billing/plan-notices';
+import { ContactOwner } from '@/components/access/owner-contact';
 import { Button, EmptyState, ErrorState, Skeleton, SkeletonText } from '@/components/ui';
 import { useOperatorName } from '@/lib/brand';
 import { routes } from '@/lib/routes';
@@ -96,7 +96,7 @@ function NotPublished({ kind }: { kind: LegalKind }) {
         description={
           <>
             {operator} hasn’t added its {what} to this site yet. If you have a question about{' '}
-            {kind === 'privacy' ? 'your data' : 'the service'} in the meantime, <ContactOperator subject={LEGAL_TITLES[kind]} />.
+            {kind === 'privacy' ? 'your data' : 'the service'} in the meantime, <ContactOwner subject={LEGAL_TITLES[kind]} />.
           </>
         }
         action={

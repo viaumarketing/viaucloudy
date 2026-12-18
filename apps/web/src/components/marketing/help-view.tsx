@@ -1,10 +1,10 @@
 'use client';
 
-import { formatPrice, formatQuality, usePlans, useSystemInfo } from '@vyntrix/app-core';
-import { Baby, CreditCard, Gauge, LifeBuoy, MonitorSmartphone, Tv, Users } from 'lucide-react';
+import { formatQuality, useSession, useSystemInfo } from '@vyntrix/app-core';
+import { Baby, Gauge, LifeBuoy, MonitorSmartphone, Ticket, Tv, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
-import { ContactOperator, useOperatorContact } from '@/components/billing/plan-notices';
+import { ContactOwner, useOwnerContact } from '@/components/access/owner-contact';
 import { useBrandName } from '@/lib/brand';
 import { routes } from '@/lib/routes';
 import { FaqList, type FaqItem } from './faq';
@@ -20,11 +20,11 @@ interface Topic {
 export function HelpView() {
   const brandName = useBrandName();
   const system = useSystemInfo();
-  const plans = usePlans();
-  const { email } = useOperatorContact();
+  const session = useSession();
+  const { email } = useOwnerContact();
   const [hash, setHash] = useState<string | null>(null);
 
-  // Open the question a link points at (`/help#change-plan`).
+  // Open the question a link points at (`/help#get-access`).
   useEffect(() => {
     const read = () => setHash(window.location.hash.replace(/^#/, '') || null);
     read();
@@ -33,8 +33,8 @@ export function HelpView() {
   }, []);
 
   const activation = system.data?.activationUrl?.replace(/^https?:\/\//, '') ?? null;
-  const billingEnabled = system.data?.billing.enabled ?? false;
-  const planQualities = plans.data ?? [];
+  // What the signed-in account's access level allows (staff: everything, so no numbers).
+  const mine = session.me && session.me.entitlements.active && !session.isStaff ? session.me.entitlements : null;
 
   const topics: Topic[] = [
     {
@@ -60,8 +60,9 @@ export function HelpView() {
           question: 'How many screens can watch at the same time?',
           answer: (
             <p>
-              It depends on your plan — see <Link href={routes.plans}>plans</Link>. If you hit the limit, the
-              player tells you which profiles are watching; stop one of them, or upgrade for more screens.
+              It depends on the access level the server owner gave your account
+              {mine ? <> — yours allows {mine.maxStreams} at a time</> : null}. If you hit the limit, the player
+              tells you which profiles are watching; stop one of them, or ask the server owner for more screens.
             </p>
           ),
         },
@@ -150,8 +151,8 @@ export function HelpView() {
           question: 'Why can’t I add another profile?',
           answer: (
             <p>
-              Each plan includes a number of profiles. Delete one you no longer use or choose a plan with more
-              profiles.
+              Your access level includes a number of profiles{mine ? <> ({mine.maxProfiles} for your account)</> : null}.
+              Delete one you no longer use, or ask the server owner for more.
             </p>
           ),
         },
@@ -168,7 +169,7 @@ export function HelpView() {
           answer: (
             <p>
               A profile with a simpler home screen that only shows titles rated for the age you choose (up to
-              “older kids”). Kids profiles can’t change plans, approve TVs or change other profiles.
+              “older kids”). Kids profiles can’t use invite links, approve TVs or change other profiles.
             </p>
           ),
         },
@@ -190,20 +191,15 @@ export function HelpView() {
       icon: <Gauge aria-hidden="true" />,
       items: [
         {
-          id: 'quality-by-plan',
+          id: 'quality',
           question: 'What picture quality do I get?',
           answer: (
             <>
-              <p>The best quality depends on your plan{planQualities.length ? ':' : '.'}</p>
-              {planQualities.length > 0 && (
-                <ul className="grid list-disc gap-1 pl-5">
-                  {planQualities.map((plan) => (
-                    <li key={plan.id}>
-                      <strong>{plan.name}</strong> ({formatPrice(plan)}): up to {formatQuality(plan.maxQuality, 'long')}
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <p>
+                The best quality depends on the access level the server owner gave you
+                {mine ? <>: yours goes up to {formatQuality(mine.maxQuality, 'long')}</> : null}. It also depends
+                on the quality of the video files on the server.
+              </p>
               <p>
                 You also need a screen and connection that can show it: about 5 Mbps for HD, 15 Mbps for 4K.
               </p>
@@ -233,53 +229,53 @@ export function HelpView() {
       ],
     },
     {
-      id: 'billing',
-      title: 'Plans & billing',
-      icon: <CreditCard aria-hidden="true" />,
+      id: 'access',
+      title: 'Access & invites',
+      icon: <Ticket aria-hidden="true" />,
       items: [
         {
-          id: 'pay',
-          question: 'How do I pay?',
-          answer: billingEnabled ? (
+          id: 'cost',
+          question: 'Do I have to pay?',
+          answer: (
             <p>
-              Choose a plan on the <Link href={routes.plans}>plans page</Link> and pay by card through our
-              secure payment partner. Your card details never touch {brandName}.
-            </p>
-          ) : (
-            <p>
-              Online payment isn’t available yet. To get a plan, <ContactOperator subject={`${brandName} plan`} />{' '}
-              and they can add it to your account.
+              No. {brandName} is a private media server: the person who runs it shares their movies and shows and
+              decides who can watch. There is nothing to buy here.
             </p>
           ),
         },
         {
-          id: 'change-plan',
-          question: 'How do I change my plan?',
+          id: 'get-access',
+          question: 'How do I get access?',
+          answer: (
+            <>
+              <p>
+                Ask the server owner for an invite link. Open it to create your account, or sign in first and join
+                with the account you already have.
+              </p>
+              <p>
+                Already have an account? The owner can also give it access directly. Not sure who that is?{' '}
+                <ContactOwner subject={`Access to ${brandName}`} />.
+              </p>
+            </>
+          ),
+        },
+        {
+          id: 'invite-not-working',
+          question: 'My invite link doesn’t work',
           answer: (
             <p>
-              Go to <Link href={routes.account}>Account</Link> and choose Change plan. You’ll see exactly what
-              changes before you confirm. Upgrades apply right away; the price difference is settled on your
-              next bill.
+              Invite links can expire, be used up or be cancelled by the server owner. Ask them for a new one. You
+              can paste a new link on your <Link href={routes.account}>Account</Link> page.
             </p>
           ),
         },
         {
-          id: 'cancel',
-          question: 'How do I cancel?',
+          id: 'access-ended',
+          question: 'My access has ended',
           answer: (
             <p>
-              Go to <Link href={routes.account}>Account</Link> and choose Cancel plan. A paid plan keeps
-              working until the end of the period you paid for, and you can resume it until then.
-            </p>
-          ),
-        },
-        {
-          id: 'invoices',
-          question: 'Where are my receipts?',
-          answer: (
-            <p>
-              Under <Link href={routes.accountBilling}>Account › Plan &amp; billing</Link>. Manage billing opens
-              the payment page where you can update your card and download invoices.
+              Access can have an end date. Your profiles, lists and history are kept: ask the server owner to give
+              you access again, or use a new invite link on your <Link href={routes.account}>Account</Link> page.
             </p>
           ),
         },
@@ -296,7 +292,7 @@ export function HelpView() {
           <LifeBuoy aria-hidden="true" />
         </span>
         <h1 className="font-display text-4xl font-extrabold tracking-tight text-fg sm:text-5xl">Help centre</h1>
-        <p className="mt-4 text-lg text-muted">Answers about devices, profiles, TV sign-in, picture quality and billing.</p>
+        <p className="mt-4 text-lg text-muted">Answers about devices, profiles, TV sign-in, picture quality and access.</p>
       </header>
 
       <div className="mt-12 grid gap-10 lg:grid-cols-[14rem_1fr]">
@@ -336,10 +332,10 @@ export function HelpView() {
               {email ? (
                 <>
                   Write to <a href={`mailto:${email}?subject=${encodeURIComponent(`${brandName} help`)}`}>{email}</a> —
-                  the people who run {brandName} can look into your account and fix most things.
+                  the server owner can look into your account and fix most things.
                 </>
               ) : (
-                <>Ask the people who run {brandName} — they can look into your account and fix most things.</>
+                <>Ask the server owner — they can look into your account and fix most things.</>
               )}
             </p>
           </section>

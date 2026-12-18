@@ -85,7 +85,7 @@ describe('session gate', () => {
     expect(gateRedirect(out, 'signIn')).toBeNull();
     expect(gateRedirect(out, 'signInEmail')).toBeNull();
   });
-  it('asks for a profile, then a membership, then browses', () => {
+  it('asks for a profile, then access, then browses', () => {
     expect(gateRedirect({ ...signedIn, needsProfile: true }, 'home')).toBe('/profiles');
     expect(gateRedirect({ ...signedIn, isEntitled: false }, 'home')).toBe('/no-membership');
     expect(gateRedirect({ ...signedIn, isEntitled: false }, 'profiles')).toBeNull();

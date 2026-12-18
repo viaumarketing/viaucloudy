@@ -16,7 +16,7 @@ import {
   useSession,
 } from '@vyntrix/app-core';
 import type { AdminUserDetail } from '@vyntrix/contracts';
-import { Gift, Lock, MonitorSmartphone, ShieldBan, ShieldCheck, Trash2 } from 'lucide-react';
+import { KeyRound, Lock, MonitorSmartphone, ShieldBan, ShieldCheck, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -44,7 +44,7 @@ const USER_ERRORS = {
   conflict: 'Someone changed this account at the same time. Reload and try again.',
 };
 
-/** Admin → Users → one member: subscription (grant / revoke), role, disable / enable, devices, streams, delete. */
+/** Admin → Users → one member: access (give / take away), role, disable / enable, devices, streams, delete. */
 export function UserDetailView({ userId }: { userId: string }) {
   const user = useAdminUser(userId);
   const back = { href: routes.adminUsers, label: 'Users' };
@@ -118,6 +118,7 @@ function UserDetail({ user }: { user: AdminUserDetail }) {
           {user.entitlements.active && !user.entitlements.isStaff && (
             <Badge variant="outline">Can watch: {user.entitlements.planName}</Badge>
           )}
+          {!user.entitlements.active && !user.entitlements.isStaff && <Badge variant="warning">No access</Badge>}
         </>
       }
       actions={
@@ -153,16 +154,16 @@ function UserDetail({ user }: { user: AdminUserDetail }) {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Panel
-          title="Subscription"
+          title="Access"
           className="lg:col-span-2"
           actions={
             <>
-              <Button size="sm" leftIcon={<Gift aria-hidden="true" />} onClick={() => setGranting(true)}>
-                {sub?.provider === 'manual' ? 'Change complimentary plan' : 'Grant complimentary plan'}
+              <Button size="sm" leftIcon={<KeyRound aria-hidden="true" />} onClick={() => setGranting(true)}>
+                {sub ? 'Change access' : 'Give access'}
               </Button>
               {sub && (
                 <Button size="sm" variant="ghost" className="text-danger hover:text-danger" onClick={() => setConfirm('revoke')}>
-                  Revoke
+                  Take away
                 </Button>
               )}
             </>
@@ -172,41 +173,37 @@ function UserDetail({ user }: { user: AdminUserDetail }) {
             <div className="grid gap-4">
               <div className="flex flex-wrap items-center gap-3">
                 <p className="font-display text-xl font-bold text-fg">{sub.planName}</p>
-                <Badge variant={sub.status === 'past_due' ? 'warning' : 'success'}>{formatSubscriptionStatus(sub.status)}</Badge>
+                <Badge variant={sub.status === 'active' ? 'success' : 'warning'}>{formatSubscriptionStatus(sub.status)}</Badge>
                 <Badge variant="outline">{formatProvider(sub.provider)}</Badge>
-                {sub.cancelAtPeriodEnd && <Badge variant="warning">Ends at period end</Badge>}
               </div>
               <Facts
                 items={[
-                  {
-                    label: sub.provider === 'stripe' ? 'Renews / ends' : 'Ends',
-                    value: sub.currentPeriodEnd ? formatDate(sub.currentPeriodEnd) : 'No end date',
-                  },
+                  { label: 'Ends', value: sub.currentPeriodEnd ? formatDate(sub.currentPeriodEnd) : 'No end date' },
                   {
                     label: 'Limits',
-                    value: `${user.entitlements.maxStreams} screens · ${user.entitlements.maxProfiles} profiles · ${formatQuality(user.entitlements.maxQuality)}${user.entitlements.downloadsEnabled ? ' · downloads' : ''}`,
+                    value: `${user.entitlements.maxStreams} ${user.entitlements.maxStreams === 1 ? 'screen' : 'screens'} · ${user.entitlements.maxProfiles} ${user.entitlements.maxProfiles === 1 ? 'profile' : 'profiles'} · ${formatQuality(user.entitlements.maxQuality)}${user.entitlements.downloadsEnabled ? ' · downloads' : ''}`,
                   },
                 ]}
               />
             </div>
+          ) : user.role === 'user' ? (
+            <Alert variant="warning" title="No access">
+              {name} can sign in but cannot watch anything yet: they are waiting for you to give them an access level.
+            </Alert>
           ) : (
-            <p className="text-sm text-muted">
-              {user.role === 'user'
-                ? 'No plan. This member cannot watch until they subscribe or you grant a complimentary plan.'
-                : 'Staff can always watch on their own server; a plan is not needed.'}
-            </p>
+            <p className="text-sm text-muted">Owners and admins can always watch on their own server. They do not need an access level.</p>
           )}
           {user.subscriptions.length > 0 && (
             <div className="mt-6">
               <h3 className="mb-2 text-sm font-semibold text-fg">History</h3>
               <DataTable
-                caption="Subscription history"
+                caption="Access history"
                 className="bg-transparent"
                 rowKey={(s) => s.id}
                 data={user.subscriptions}
                 columns={[
-                  { id: 'plan', header: 'Plan', rowHeader: true, cell: (s) => s.planName },
-                  { id: 'provider', header: 'Type', cell: (s) => formatProvider(s.provider) },
+                  { id: 'plan', header: 'Access level', rowHeader: true, cell: (s) => s.planName },
+                  { id: 'provider', header: 'How', cell: (s) => formatProvider(s.provider) },
                   { id: 'status', header: 'Status', cell: (s) => formatSubscriptionStatus(s.status) },
                   {
                     id: 'period',
@@ -215,7 +212,7 @@ function UserDetail({ user }: { user: AdminUserDetail }) {
                     cell: (s) => (
                       <span className="text-xs whitespace-nowrap text-muted">
                         {s.currentPeriodStart ? formatDate(s.currentPeriodStart) : formatDate(s.createdAt)} –{' '}
-                        {s.canceledAt ? formatDate(s.canceledAt) : s.currentPeriodEnd ? formatDate(s.currentPeriodEnd) : 'open'}
+                        {s.canceledAt ? formatDate(s.canceledAt) : s.currentPeriodEnd ? formatDate(s.currentPeriodEnd) : 'no end date'}
                       </span>
                     ),
                   },
@@ -251,7 +248,7 @@ function UserDetail({ user }: { user: AdminUserDetail }) {
                     patch({ role }, role === 'admin' ? `${name} is now an admin` : `${name} is no longer an admin`);
                   }}
                   options={[
-                    { value: 'user', label: 'Member', description: 'Watches with a plan' },
+                    { value: 'user', label: 'Member', description: 'Watches with an access level' },
                     { value: 'admin', label: 'Admin', description: 'Manages this dashboard (no secret keys)' },
                   ]}
                 />
@@ -274,7 +271,6 @@ function UserDetail({ user }: { user: AdminUserDetail }) {
                 { label: 'Last sign-in', value: user.lastLoginAt ? formatRelativeTime(user.lastLoginAt) : 'Never' },
                 { label: 'E-mail verified', value: user.emailVerifiedAt ? formatDate(user.emailVerifiedAt) : 'Not yet' },
                 { label: 'Country', value: user.country ?? '—' },
-                { label: 'Stripe customer', value: <span className="font-mono text-xs">{user.stripeCustomerId ?? '—'}</span> },
                 { label: 'Disabled since', value: user.disabledAt ? formatDate(user.disabledAt) : '', hidden: !user.disabledAt },
               ]}
             />
@@ -316,7 +312,7 @@ function UserDetail({ user }: { user: AdminUserDetail }) {
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Panel title="Profiles" description={`${user.profiles.length} of ${user.entitlements.maxProfiles} allowed by the plan`}>
+        <Panel title="Profiles" description={`${user.profiles.length} of ${user.entitlements.maxProfiles} allowed by their access level`}>
           <ul className="grid grid-cols-1 gap-2">
             {user.profiles.map((p) => (
               <li key={p.id} className="flex items-center gap-3">
@@ -406,24 +402,20 @@ function UserDetail({ user }: { user: AdminUserDetail }) {
       <ConfirmDialog
         open={confirm === 'revoke'}
         onOpenChange={(open) => !open && setConfirm(null)}
-        title={`Revoke ${sub?.planName ?? 'the subscription'}?`}
-        description={
-          sub?.provider === 'stripe'
-            ? 'Their Stripe subscription is canceled right away, without a refund. They lose access now.'
-            : 'They lose access now. You can grant a plan again at any time.'
-        }
-        confirmLabel="Revoke"
+        title={`Take away ${sub?.planName ?? 'access'} from ${name}?`}
+        description="They cannot watch anything from now on. You can give them access again at any time."
+        confirmLabel="Take away access"
         variant="danger"
         loading={revoke.isPending}
         onConfirm={() =>
           revoke.mutate(user.id, {
             onSuccess: () => {
               setConfirm(null);
-              success('Subscription revoked', `${name} no longer has a plan.`);
+              success('Access taken away', `${name} can no longer watch.`);
             },
             onError: (err) => {
               setConfirm(null);
-              error('The subscription was not revoked', describeError(err, { not_found: 'There is no active subscription to revoke.' }).message);
+              error('Access was not taken away', describeError(err, { not_found: 'This account has no access to take away.' }).message);
             },
           })
         }
@@ -432,7 +424,7 @@ function UserDetail({ user }: { user: AdminUserDetail }) {
         open={confirm === 'disable'}
         onOpenChange={(open) => !open && setConfirm(null)}
         title={`Disable ${name}?`}
-        description="They are signed out on every device at once, their streams stop, and they cannot sign in until you enable the account again. Their subscription is not canceled."
+        description="They are signed out on every device at once, their streams stop, and they cannot sign in until you enable the account again. Their access level stays as it is."
         confirmLabel="Disable account"
         variant="danger"
         loading={updateUser.isPending}
@@ -442,7 +434,7 @@ function UserDetail({ user }: { user: AdminUserDetail }) {
         open={confirm === 'delete'}
         onOpenChange={(open) => !open && setConfirm(null)}
         title={`Delete ${name}?`}
-        description="The account, its profiles, watch history and My List are deleted for good. Subscriptions end first (Stripe is canceled immediately). This cannot be undone."
+        description="The account, its profiles, watch history and My List are deleted for good. This cannot be undone."
         confirmLabel="Delete account"
         variant="danger"
         loading={deleteUser.isPending}

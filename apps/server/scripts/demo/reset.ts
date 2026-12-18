@@ -7,9 +7,9 @@ import type { DemoAccount } from './catalog/accounts';
 const KEEP = ['settings'];
 
 /**
- * Wipe all application data (accounts, libraries, titles, activity, subscriptions, plans …) so the seed starts
- * from an empty server. Settings survive. Run it before building the app: the billing module re-creates the
- * default plans on start-up when the plans table is empty.
+ * Wipe all application data (accounts, libraries, titles, activity, access levels …) so the seed starts
+ * from an empty server. Settings survive. Run it before building the app: the access module re-creates the
+ * default access levels on start-up when the plans table is empty.
  */
 export async function resetAppData(db: Db): Promise<string[]> {
   const rows = await db.execute<{ tablename: string }>(sql`select tablename from pg_tables where schemaname = 'public' order by tablename`);

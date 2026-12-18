@@ -1,7 +1,7 @@
 import type { RouteName } from '../lib/router';
 
 /**
- * Where the session sends the viewer: signed out → sign in, no profile → "Who's watching?", no membership →
+ * Where the session sends the viewer: signed out → sign in, no profile → "Who's watching?", no access →
  * the notice, otherwise browsing. Pure (unit tested); the app applies it on every session or route change.
  */
 export interface GateInput {
@@ -36,7 +36,7 @@ export const DEEP_LINK_ROUTES: ReadonlySet<RouteName> = new Set(['title', 'perso
 /**
  * What Back does once there is no previous screen: browsing screens other than Home go to Home — so does "Who's
  * watching?" opened to switch profiles while a profile is already watching —, every other first screen (Home, sign-in,
- * the profile choice after signing in, the membership notice) asks to leave the app, as Samsung and LG require.
+ * the profile choice after signing in, the access notice) asks to leave the app, as Samsung and LG require.
  */
 export function backFallback(input: GateInput, route: RouteName): 'home' | 'exit' {
   const browsing = input.status === 'signedIn' && !input.needsProfile && input.isEntitled;

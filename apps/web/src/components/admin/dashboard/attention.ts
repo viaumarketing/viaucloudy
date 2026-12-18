@@ -9,6 +9,7 @@ import type {
 import { resolveBrandName } from '@/lib/brand';
 import { routes } from '@/lib/routes';
 import { adminSettingsHref, adminTitlesHref } from '../links';
+import { adminUsersWaitingHref } from '../users/user-rules';
 
 export interface AttentionItem {
   id: string;
@@ -34,9 +35,9 @@ export interface AttentionInput {
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
 
 /**
- * What the owner should look at, most important first: problems (unmatched titles, failed scans and jobs,
- * overdue payments), then setup steps that are still open (metadata keys, payments, e-mail, legal texts).
- * Items whose data has not loaded yet are left out rather than guessed.
+ * What the owner should look at, most important first: problems and decisions (people waiting for access,
+ * unmatched titles, failed scans and jobs), then setup steps that are still open (metadata keys, e-mail, legal
+ * texts). Items whose data has not loaded yet are left out rather than guessed.
  */
 export function attentionItems(input: AttentionInput): AttentionItem[] {
   const problems: AttentionItem[] = [];
@@ -54,6 +55,17 @@ export function attentionItems(input: AttentionInput): AttentionItem[] {
     });
   }
 
+  if (stats && stats.access.waiting > 0) {
+    const n = stats.access.waiting;
+    problems.push({
+      id: 'waiting-for-access',
+      kind: 'problem',
+      title: `${plural(n, 'person', 'people')} ${n === 1 ? 'is' : 'are'} waiting for access`,
+      description: 'They have an account but cannot watch yet. Give them an access level.',
+      href: adminUsersWaitingHref(),
+      actionLabel: 'Give access',
+    });
+  }
   if (stats && stats.library.unmatchedTitles > 0) {
     problems.push({
       id: 'unmatched-titles',
@@ -119,16 +131,6 @@ export function attentionItems(input: AttentionInput): AttentionItem[] {
       actionLabel: 'Open jobs',
     });
   }
-  if (stats && stats.subscriptions.pastDue > 0) {
-    problems.push({
-      id: 'past-due',
-      kind: 'problem',
-      title: `${plural(stats.subscriptions.pastDue, 'payment')} overdue`,
-      description: 'Stripe is retrying the card. Members keep access until Stripe gives up.',
-      href: routes.adminUsers,
-      actionLabel: 'Open users',
-    });
-  }
 
   if (system && !system.metadata.tmdb) {
     setup.push({
@@ -138,16 +140,6 @@ export function attentionItems(input: AttentionInput): AttentionItem[] {
       description: 'Without a TMDB API key titles get no posters or descriptions.',
       href: adminSettingsHref('metadata'),
       actionLabel: 'Add keys',
-    });
-  }
-  if (system && !system.billing.enabled) {
-    setup.push({
-      id: 'payments',
-      kind: 'setup',
-      title: 'Payments are not set up',
-      description: 'Connect Stripe to sell plans. Free plans and complimentary subscriptions work without it.',
-      href: adminSettingsHref('payments'),
-      actionLabel: 'Set up payments',
     });
   }
   if (settings && !settings.secretsSet.includes('mail.smtpUrl')) {
@@ -165,7 +157,7 @@ export function attentionItems(input: AttentionInput): AttentionItem[] {
       id: 'legal',
       kind: 'setup',
       title: 'Terms of use and privacy policy are missing',
-      description: 'Paying customers need your own texts before you sell subscriptions.',
+      description: 'Tell the people you invite the house rules and what data you keep about them.',
       href: adminSettingsHref('legal'),
       actionLabel: 'Add texts',
     });

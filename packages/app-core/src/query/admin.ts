@@ -75,7 +75,7 @@ export function useAdminUsers(filters: AdminUserFilters = {}, options?: Infinite
   });
 }
 
-/** GET /admin/users/{id} — profiles, devices, subscription history, activity, live streams. */
+/** GET /admin/users/{id} — profiles, devices, access history, activity, live streams. */
 export function useAdminUser(userId: string | null | undefined, options?: QueryOptions<AdminUserDetail>) {
   const api = useApi();
   const scope = useAdminScope();
@@ -314,7 +314,7 @@ export function useAdminSettings(options?: QueryOptions<AdminSettings>) {
   });
 }
 
-/** PATCH /admin/settings — server name / billing / metadata settings surface in system info and provider status. */
+/** PATCH /admin/settings — server name / sign-ups / metadata settings surface in system info and provider status. */
 export function useAdminUpdateSettings() {
   const api = useApi();
   const queryClient = useQueryClient();

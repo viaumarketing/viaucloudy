@@ -180,7 +180,7 @@ export function UpNextCard({ upNext, onPlay, onDismiss }: { upNext: UpNext; onPl
   );
 }
 
-/** Copy for the viewer per error code (TV wording: no "choose a plan" call to action). */
+/** Copy for the viewer per error code. */
 export function playbackErrorCopy(error: PlaybackError): { title: string; message: string } {
   const comingSoon = comingSoonMessage(error);
   if (comingSoon) return { title: 'Coming soon', message: comingSoon };
@@ -194,12 +194,12 @@ export function playbackErrorCopy(error: PlaybackError): { title: string; messag
       return {
         title: 'Too many screens in use',
         message: who
-          ? `Your plan allows ${error.streamLimit?.maxStreams ?? others.length} at a time. Watching now: ${who}. Stop one of them to watch here.`
+          ? `Your account can watch on ${error.streamLimit?.maxStreams ?? others.length} at a time. Watching now: ${who}. Stop one of them to watch here.`
           : error.message,
       };
     }
     case 'subscription_required':
-      return { title: 'Your membership isn’t active', message: 'Once your membership is active again you can keep watching.' };
+      return { title: 'Your access has ended', message: 'Ask the server owner to give your account access again, then keep watching.' };
     case 'unsupported_media':
       return { title: 'Can’t play this here', message: 'This video can’t be played on this device. The server may need transcoding enabled.' };
     case 'network':

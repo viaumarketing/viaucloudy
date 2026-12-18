@@ -8,8 +8,8 @@ import { Logo } from '../../ui/Logo';
 import './auth.css';
 
 /**
- * A signed-in account without an active membership. TV stores allow no purchase flow (reader-app rules): a neutral
- * notice, no plans, prices or links to buy — memberships are managed on the operator's website.
+ * A signed-in account without access to the server: the server owner gives it (an access level, or an invite link
+ * opened on a phone or computer). "Check again" reloads the account once it has access.
  */
 export function NoMembershipScreen() {
   const { me } = useSession();
@@ -22,10 +22,10 @@ export function NoMembershipScreen() {
     <div className="screen notice-screen" data-testid="no-membership-screen">
       <Logo width={300} />
       <div className="notice-body">
-        <h1 className="t-display">Your account has no active membership</h1>
+        <h1 className="t-display">Waiting for access</h1>
         <p className="t-body-lg t-muted">
           {me?.user.email ? <strong className="t-primary">{me.user.email}</strong> : 'This account'} can’t watch right
-          now. Once the membership is active again, choose Check again.
+          now. Ask the server owner to give your account access, then choose Check again.
         </p>
         <FocusGroup className="row notice-actions" focusKey="membership-actions">
           <Button

@@ -38,9 +38,9 @@ export interface PlaybackError {
 
 const MESSAGES: Record<PlaybackErrorCode, string> = {
   stream_limit_reached:
-    'Your plan’s screens are all in use. Stop watching on another device to continue here.',
-  subscription_required: 'Your subscription isn’t active. Choose a plan to keep watching.',
-  content_not_in_plan: 'This title isn’t included in your plan.',
+    'All the screens your access allows are in use. Stop watching on another device to continue here.',
+  subscription_required: 'Your account doesn’t have access to this server right now. Ask the server owner to give you access.',
+  content_not_in_plan: 'This title isn’t included in your access. Ask the server owner if you’d like to watch it.',
   coming_soon: 'This isn’t available yet. Check back on its release date.',
   maturity_restricted: 'This title isn’t available on this profile.',
   profile_required: 'Choose a profile to start watching.',
@@ -112,7 +112,7 @@ export function mapPlaybackError(err: unknown): PlaybackError {
       return make(code, {
         cause: err,
         streamLimit: err.details,
-        message: `Your plan allows ${n} screen${n === 1 ? '' : 's'} at a time. Stop watching on another device to continue here.`,
+        message: `Your access allows ${n} screen${n === 1 ? '' : 's'} at a time. Stop watching on another device to continue here.`,
       });
     }
     return make(code, { cause: err });

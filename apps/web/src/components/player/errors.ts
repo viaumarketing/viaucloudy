@@ -131,7 +131,9 @@ function describe(error: PlaybackError, ctx: DescribeContext): ErrorView {
       const sessions = error.streamLimit?.activeSessions ?? [];
       const max = error.streamLimit?.maxStreams;
       const allowance =
-        max === undefined ? 'Your plan’s screens are all in use.' : `Your plan streams on ${max} screen${max === 1 ? '' : 's'} at a time.`;
+        max === undefined
+          ? 'All the screens your account can use are busy.'
+          : `Your account can watch on ${max} screen${max === 1 ? '' : 's'} at a time.`;
       return {
         icon: 'screens',
         title: 'Too many screens are watching',
@@ -148,21 +150,21 @@ function describe(error: PlaybackError, ctx: DescribeContext): ErrorView {
     case 'subscription_required':
       return {
         icon: 'plan',
-        title: 'Your plan isn’t active',
+        title: 'Your access has ended',
         message: ctx.isKidsProfile
-          ? 'Ask a grown-up on this account to pick a plan. Your place in the story is saved.'
-          : 'Choose a plan to keep watching. Your progress is saved, so you can pick up right here.',
+          ? 'Ask a grown-up on this account to talk to the server owner. Your place in the story is saved.'
+          : 'Your account can’t watch on this server right now. Ask the server owner to give you access again. Your progress is saved.',
         actions: ctx.isKidsProfile
           ? [back]
-          : [link('See plans', withParams(routes.plans, { notice: 'subscription_required' }), true), back],
+          : [link('What can I do?', withParams(routes.noAccess, { notice: 'access_required' }), true), back],
         autoRetry: false,
       };
     case 'content_not_in_plan':
       return {
         icon: 'plan',
-        title: 'Not included in your plan',
-        message: 'This title is in a library your current plan doesn’t cover. Upgrade your plan to watch it.',
-        actions: ctx.isKidsProfile ? [back] : [link('Compare plans', routes.plans, true), back],
+        title: 'Not included in your access',
+        message: 'This title is in a library your account can’t open. Ask the server owner if you’d like to watch it.',
+        actions: ctx.isKidsProfile ? [back] : [link('Browse titles', routes.browse, true), back],
         autoRetry: false,
       };
     case 'maturity_restricted':

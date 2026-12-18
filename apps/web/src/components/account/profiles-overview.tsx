@@ -8,10 +8,10 @@ import { ProfileEditorDialog, type ProfileEditorTarget } from '@/components/prof
 import { Alert, Avatar, Badge, Button, EmptyState, ErrorState, Skeleton } from '@/components/ui';
 import { routes } from '@/lib/routes';
 
-/** " Your plan allows 5 profiles." — without a plan, how to get more (lapsed accounts keep one profile). */
+/** " Your account allows 5 profiles." — without access, how to get it (accounts whose access ended keep one profile). */
 export function profileAllowance(max: number, entitled: boolean): string {
-  if (!entitled) return ' Choose a plan to add profiles for everyone at home.';
-  return max > 0 ? ` Your plan allows ${max} ${max === 1 ? 'profile' : 'profiles'}.` : '';
+  if (!entitled) return ' Once the server owner gives your account access, you can add profiles for everyone at home.';
+  return max > 0 ? ` Your account allows ${max} ${max === 1 ? 'profile' : 'profiles'}.` : '';
 }
 
 /**

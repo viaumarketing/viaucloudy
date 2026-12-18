@@ -82,7 +82,7 @@ export {
 export { CacheTransaction, mapTitleObjects } from './query/catalogCache';
 export * from './query/system';
 export * from './query/account';
-export * from './query/billing';
+export * from './query/access';
 export * from './query/catalog';
 export * from './query/playback';
 export * from './query/admin';
@@ -126,7 +126,6 @@ export { PLATFORM_CAPABILITIES, type PlatformCapabilities } from './capabilities
 // Formatting
 export * from './format/time';
 export * from './format/media';
-export * from './format/money';
 
 // Utilities
 export { errorCode, isAbortError, isApiError, isRestrictedProfileError, isTransientError } from './lib/errors';

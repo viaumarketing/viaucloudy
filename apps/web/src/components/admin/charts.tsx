@@ -71,7 +71,7 @@ export interface BarDatum {
 }
 
 /**
- * Horizontal bar chart for one measure (e.g. subscribers per plan). Bars are drawn with HTML so labels wrap and
+ * Horizontal bar chart for one measure (e.g. people per access level). Bars are drawn with HTML so labels wrap and
  * stay readable at any width. Each bar is a list item that reads as "label: value" (the bar itself is
  * decorative), and linked labels are ordinary, visible links for keyboard users.
  */
@@ -86,7 +86,7 @@ export function BarChart({
   data: ReadonlyArray<BarDatum>;
   /** Names the chart (the list's accessible name). */
   caption: string;
-  /** What the values count ("Subscribers"), for screen readers. */
+  /** What the values count ("People"), for screen readers. */
   unit: string;
   loading?: boolean;
   empty?: ReactNode;
@@ -153,7 +153,7 @@ export interface Segment {
 }
 
 /**
- * One bar split into parts (e.g. active / trial / past due) with a legend that names every part and its value,
+ * One bar split into parts (e.g. with access / waiting for access) with a legend that names every part and its value,
  * so color is never the only cue.
  */
 export function SegmentedBar({

@@ -194,13 +194,13 @@ function AccountSection() {
     <section data-testid="settings-account">
       <SectionTitle>Account</SectionTitle>
       <SettingRow label="Email" value={me.user.email} />
-      <SettingRow label="Membership" value={ent.isStaff && !sub ? 'Server owner' : (ent.planName ?? 'None')} />
+      <SettingRow label="Access" value={ent.isStaff && !sub ? 'Server owner' : (ent.planName ?? 'None — ask the server owner')} />
       {sub ? <SettingRow label="Status" value={formatSubscriptionStatus(sub.status)} /> : null}
       {sub?.currentPeriodEnd ? (
-        <SettingRow label={sub.cancelAtPeriodEnd ? 'Ends on' : 'Renews on'} value={formatDate(sub.currentPeriodEnd)} />
+        <SettingRow label="Ends on" value={formatDate(sub.currentPeriodEnd)} />
       ) : null}
       <SettingRow label="Includes" value={`Up to ${formatQuality(ent.maxQuality)} · ${ent.maxStreams} ${ent.maxStreams === 1 ? 'screen' : 'screens'} at a time`} />
-      <p className="t-small t-subtle settings-note">Your membership and devices are managed on the website.</p>
+      <p className="t-small t-subtle settings-note">The server owner manages your access. Your devices are managed on the website.</p>
       <div className="settings-actions">
         <Button label="Sign out of this TV" icon={LogOut} onPress={() => setConfirm(true)} testId="settings-sign-out" focusKey="settings-sign-out" />
       </div>

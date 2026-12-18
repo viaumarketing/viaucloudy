@@ -1,8 +1,8 @@
 # Security
 
-This page is for **operators**: the people who run Vyntrix on their own NAS and sell subscriptions with it. It
-explains how the software protects your customers' accounts, their payments, your media and the NAS itself, what
-stays your job, which limits are accepted on purpose, and how to report a vulnerability.
+This page is for **operators**: the people who run Vyntrix on their own NAS and share it with family and friends.
+It explains how the software protects the accounts of the people you share with, your invite links, your media and
+the NAS itself, what stays your job, which limits are accepted on purpose, and how to report a vulnerability.
 
 On this page: [Reporting a vulnerability](#reporting-a-vulnerability) ·
 [What Vyntrix protects](#what-vyntrix-protects) · [Your responsibilities](#your-responsibilities) ·
@@ -19,8 +19,8 @@ If you found a weakness in a Vyntrix service:
 
 - **Do not open a public issue** or post details in a forum. Send them privately to the contact above.
 - Describe what you found, the steps to reproduce it, and the version (open `https://<site>/api/v1/health` and copy
-  `version`). Leave out passwords, payment details and other people's data.
-- Only test against accounts you own. Do not access other customers' data, disrupt the service or run load tests.
+  `version`). Leave out passwords and other people's data.
+- Only test against accounts you own. Do not access other people's data, disrupt the service or run load tests.
 
 Operators who receive a report: confirm it, check whether the newest Vyntrix version already fixes it
 ([updates](deploy/README.md#5-updates)), and pass software problems on to the Vyntrix maintainers privately: through
@@ -46,8 +46,8 @@ Security fixes are made in the newest version. Run `stable` or a recent fixed ve
   per account. A reset signs the account out everywhere and stops its streams.
 - **Email change** needs the current password, notifies the old address and voids open reset links.
 - **The owner:** the first account on a new server becomes the owner (also when many sign-ups arrive at once). Nobody
-  can become owner later, and the owner cannot be demoted, disabled or deleted. Sign-up can be closed
-  (**Admin → Settings → General → Registration open**).
+  can become owner later, and the owner cannot be demoted, disabled or deleted. After that, sign-ups are closed by
+  default: people join with an invite link ([below](#invite-links-and-sign-ups)) or get an account from an admin.
 
 ### Sessions and tokens
 
@@ -74,44 +74,54 @@ only for the account that approved it and only once. Kids and teen profiles cann
 
 ### Profiles and parental controls
 
-- Maturity levels and plan libraries are enforced **on the server** for every list, search result, title page and
-  playback, not just hidden in the apps.
+- Maturity levels and the libraries of each access level are enforced **on the server** for every list, search
+  result, title page and playback, not just hidden in the apps.
 - **Restricted profiles** (kids profiles and every profile below 18+) are for watching: they cannot add, delete or
-  loosen profiles, approve TV codes, change billing or use the admin dashboard, not even on the owner's or an
+  loosen profiles, approve TV codes, use invite links or use the admin dashboard, not even on the owner's or an
   admin's account (the server refuses them on every admin route, not just the website).
 - **Profile PINs** are 4 digits, stored hashed. Setting or removing one needs the account password. Wrong PINs are
   limited to 5 per profile in 15 minutes and 20 in 24 hours (the daily count survives restarts). Setting or changing
   a PIN sends every other device that had an 18+ profile open back to "Who's watching?"; devices that had a kids or
   teen profile open are signed out instead (a device without a profile counts as a grown-up's sign-in).
 - **A PIN locks a profile, not a device.** A device sent back to "Who's watching?" (also when the 18+ profile it had
-  open is deleted) keeps the account's grown-up rights: adding profiles, approving TV codes, managing the subscription
+  open is deleted) keeps the account's grown-up rights: adding profiles, approving TV codes, using invite links
   and, on a staff account, the admin dashboard. Sign a device out under **Account → Devices** to take those away.
 
-### Payments (Stripe)
+### Invite links and sign-ups
 
-- **Card details never reach your NAS:** customers pay on Stripe Checkout and manage cards in the Stripe customer
-  portal.
-- **Access comes only from Stripe's signed messages.** The webhook checks Stripe's signature on the exact bytes
-  received, ignores repeats, and re-reads the subscription from Stripe before changing anything; a reconcile job
-  re-syncs every 6 hours. The "payment successful" page grants nothing by itself. Without a webhook secret the
-  webhook refuses everything.
-- **Prices come from your plans,** never from the browser: checkout accepts only a plan id.
-- **Plan changes are paid first.** An upgrade whose payment fails keeps the old plan; plan changes wait until a
-  free trial has ended and an overdue invoice is paid.
-- **One free trial per account and per card.** A trial started with a card that already had one is cancelled at
-  once and audit-logged (`billing.trial_reused`).
-- **Losing access is immediate.** Only Stripe subscriptions that are `trialing`, `active` or `past_due`, and
-  complimentary or free plans that have not ended, give access. When access ends (cancelled, unpaid, expired or
-  revoked), the account's streams stop.
-- The Stripe secret key and webhook secret can only be changed by the owner and are never shown again.
+Nobody pays for anything on a Vyntrix server: the owner decides who may watch. Each account gets an **access level**
+(screens at a time, profiles, best quality, libraries) from an admin, from an invite link, or, when sign-ups are
+open, from the default level.
+
+- **Sign-ups are closed by default.** Only the very first account (the owner) can sign up on its own. Everyone else
+  joins with an invite link or gets an account from an admin (**Admin → Users**). The owner can open sign-ups
+  (**Admin → Settings → General → Anyone can sign up**); new accounts then get the default access level if one is
+  set, otherwise no access until an admin gives them some.
+- **Invite codes are long and stored only as a hash.** Each link carries 128 random bits. The server keeps only
+  their SHA-256 hash and shows the link once, when an admin makes it, so the database or a backup cannot be used to
+  join.
+- **A link is used exactly as often as allowed.** Joining takes one use of the link inside a database transaction
+  that locks the link's row, so two people can never take its last use at the same moment. A link can also expire
+  (after 1 to 365 days, 14 by default, or never) and be revoked in **Admin → Invites**; revoking it keeps the access
+  of the people who already joined.
+- **One answer for every link that does not work.** Unknown, used-up, expired and revoked links (and links to an
+  inactive access level) all answer the same `404 invite_invalid`, so the answer does not tell which links exist.
+- **Rate limits:** looking up a link (the invite page) is limited to 30 requests a minute and using one with a
+  signed-in account to 10 a minute, per visitor address. Signing up with a link has the normal sign-up limits.
+- **Who can use one:** an invite link used with an existing account replaces that account's access. Staff accounts
+  cannot use invite links (they always have full access), and neither can kids or teen profiles.
+- **Losing access is immediate.** Access with an end date ends on that date (the hourly `access.expire` job also
+  marks it ended). When access ends or an admin takes it away, the account's streams stop.
+- Access bought from servers running older versions, which could sell plans through Stripe, still counts until its
+  paid period ends; Vyntrix never renews it.
 
 ### Media and streaming
 
 - Every video request needs a **stream token** tied to one playback session of one account. It stops working when
   that playback ends: on stop, on sign-out, within about 3 minutes after the player stops sending heartbeats (with
-  the default settings), or when the subscription ends.
-- **Plan limits are enforced on the server:** maximum quality (a 720p plan gets a 720p stream even when it asks for
-  4K), number of screens, libraries and maturity.
+  the default settings), or when the account's access ends.
+- **Access-level limits are enforced on the server:** maximum quality (a 720p level gets a 720p stream even when it
+  asks for 4K), number of screens, libraries and maturity.
 - Stream tokens are masked in the server's and Caddy's logs.
 
 ### The NAS: files, programs and network
@@ -142,10 +152,10 @@ only for the account that approved it and only once. Kids and teen profiles cann
 | | Owner | Admin |
 |---|:---:|:---:|
 | Libraries, titles, metadata fixes, collections, non-secret settings | yes | yes |
-| Plans and prices; grant, revoke or cancel subscriptions (including a Stripe subscription, at once) | yes | yes |
-| See customers' email addresses, IP addresses, devices, watch history and the audit log | yes | yes |
-| Disable or delete customers, stop streams | yes | yes |
-| Change secrets (Stripe keys, TMDB / TheTVDB keys, mail server) | yes | no (values are always masked) |
+| Access levels and invite links; give or take away an account's access | yes | yes |
+| See users' email addresses, IP addresses, devices, watch history and the audit log | yes | yes |
+| Disable or delete accounts, stop streams | yes | yes |
+| Change secrets (TMDB / TheTVDB keys, mail server) | yes | no (values are always masked) |
 | Create, promote, demote, disable or delete admins | yes | no |
 | Any of the above from a device on a kids or teen (below 18+) profile | no | no |
 
@@ -167,14 +177,14 @@ device, sign it out under **Account → Devices** of that staff account, or chan
 other device.
 
 Admin changes are written to the audit log (**Admin → Audit log**). Give the admin role only to people you would
-trust with your customer list and your revenue.
+trust with the list of everyone you share with, and with their viewing history.
 
 ### Apps
 
 - An address typed without `https://` falls back to plain `http://` only for home-network addresses. An explicit
   `http://` address on the internet asks first and then shows a **Not secure** badge.
 - Sessions are stored per exact server address, so a session created over HTTPS is never sent over HTTP.
-- The phone, tablet and TV apps sell nothing (reader-app model) and never write tokens to logs; media links carry
+- The phone, tablet and TV apps have nothing to buy and never write tokens to logs; media links carry
   only the short-lived stream token. Links that open the apps cannot change the server or sign anyone in or out.
 
 ## Your responsibilities
@@ -183,12 +193,12 @@ trust with your customer list and your revenue.
 
 - `.env` (database password, keys), `data/config/secret.key` and the backups are secret. The installer, the server
   and `backup.sh` create them readable only by their owner; keep it that way and never paste them anywhere.
-- The settings table, and therefore every backup, holds your TMDB / TheTVDB, Stripe and mail-server keys in plain
-  text, plus your customers' password hashes and emails. Store backups encrypted or on a private disk.
+- The settings table, and therefore every backup, holds your TMDB / TheTVDB and mail-server keys in plain text,
+  plus the password hashes and emails of everyone with an account. Store backups encrypted or on a private disk.
 - **Without a mail server, password-reset emails (with their link) are written to the server log.** Set up email
   (**Admin → Settings → Email**), and treat `docker compose logs` output as secret: never post it unedited in a
   support request.
-- If something leaked: change the key at its source (Stripe, TMDB, TheTVDB, mail provider) and enter the new one.
+- If something leaked: change the key at its source (TMDB, TheTVDB, mail provider) and enter the new one.
   Replacing `secret.key` (or `JWT_SECRET`) ends all access and stream tokens but does **not** sign anyone out, since
   sign-ins are kept in the database; to lock out one account, reset its password or disable it in **Admin → Users**.
 
@@ -203,7 +213,7 @@ trust with your customer list and your revenue.
 
 ### Updates
 
-- Use `VYNTRIX_VERSION=stable` or a fixed version for a paid service, and update with `scripts/update.sh`
+- Use `VYNTRIX_VERSION=stable` or a fixed version for a server others rely on, and update with `scripts/update.sh`
   ([deploy/README.md](deploy/README.md#5-updates)); it makes a backup first.
 - Keep the NAS operating system and Docker up to date as well, and switch off NAS services you do not use.
 
@@ -213,28 +223,27 @@ trust with your customer list and your revenue.
   ([deploy/README.md](deploy/README.md#6-backups-and-restore)). Try a restore now and then.
 - **Only restore backups you made yourself.** A backup replaces every account, password and setting.
 
-### Staff and customer data
+### Staff, invite links and the people you share with
 
 - Use an email you keep and a long, unique password for the owner account. Vyntrix has no two-factor sign-in,
   so protect the owner's mailbox as well: it can reset the owner's password.
 - Keep the number of admins small, remove the role when someone leaves, and look at the audit log.
-- For a private server, close sign-up and create accounts in **Admin → Users**.
-- You are responsible for your customers' personal data (emails, IP addresses, devices, viewing history): publish a
-  privacy policy (**Admin → Settings → Legal**), answer deletion requests (**Admin → Users →** the member **→ Delete
-  account**), and follow the data-protection law of the countries you sell to.
-
-### Payments
-
-- Start in Stripe test mode, follow [payments.md](deploy/guides/payments.md), and keep the webhook secret set.
-- Your Stripe retry settings decide how long an overdue (`past_due`) customer keeps watching.
+- Keep sign-ups closed unless you want anyone who finds your server to get an account. Invite people with links
+  (**Admin → Invites**) or create their accounts in **Admin → Users**.
+- Treat an invite link like a key: send it only to the person it is for, prefer links that work once and expire
+  soon, and revoke the ones you no longer need.
+- You are responsible for the personal data of the people you share with (emails, IP addresses, devices, viewing
+  history): publish a privacy policy where the law asks for one (**Admin → Settings → Legal**), delete accounts when
+  asked (**Admin → Users →** the person **→ Delete account**), and follow your country's data-protection law.
 
 ## Accepted limits
 
 These are known and accepted, by design or as normal for this kind of software:
 
-- **No DRM.** Streams are protected by accounts and short-lived tokens, not by encryption tied to a device. A
-  subscriber can record what they watch, and a stream link works for as long as its playback session lives. Many
-  studios require DRM before they license content: check your licences.
+- **No DRM.** Streams are protected by accounts and short-lived tokens, not by encryption tied to a device. Anyone
+  you share with can record what they watch, and a stream link works for as long as its playback session lives.
+- **An invite link works for whoever has it** until it is used up, expires or is revoked. The link itself cannot be
+  shown again (only its hash is stored), but a copy that was forwarded can still be used.
 - **No two-factor sign-in, and email addresses are not verified at sign-up.**
 - **Profiles share one account.** PINs and restricted profiles are household controls, not a security boundary
   between people who share the account; any of its devices can, for example, sign out the others.
@@ -275,6 +284,10 @@ The review confirmed **19 findings: 8 medium and 11 low, none high or critical**
 fixed**, each with an automated regression test, and the affected apps were updated to match. One fix adds a
 database table (migration `0003_trial_payment_fingerprints`, applied automatically at start-up). A follow-up of
 authz-1 closed the same gap in the admin API (last row; not counted in the 19).
+
+Since this review (December 2026), servers no longer sell plans: the billing module and its Stripe code, where
+billing-1 to billing-3 were found, have been removed. Access levels and invite links came after the review and were
+not part of it; their protections are described in [Invite links and sign-ups](#invite-links-and-sign-ups).
 
 | Id | Severity | Problem (fixed) | Fix |
 |---|---|---|---|

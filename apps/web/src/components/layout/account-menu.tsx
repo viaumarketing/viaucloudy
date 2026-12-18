@@ -4,7 +4,6 @@ import { useSession } from '@vyntrix/app-core';
 import {
   ChevronDown,
   CircleQuestionMark,
-  CreditCard,
   LayoutDashboard,
   LogOut,
   MonitorSmartphone,
@@ -24,7 +23,7 @@ import {
 import { routes } from '@/lib/routes';
 import { useSignOutAction } from './use-sign-out';
 
-/** Storefront account menu (signed in): account pages, admin for staff, sign out. */
+/** Account menu (signed in): account pages, admin for staff, sign out. */
 export function AccountMenu() {
   const { user, profile, isStaff, isRestrictedProfile } = useSession();
   const signOut = useSignOutAction();
@@ -60,9 +59,6 @@ export function AccountMenu() {
         )}
         <DropdownMenuItem asChild icon={<MonitorSmartphone />}>
           <Link href={routes.accountDevices}>Devices</Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild icon={<CreditCard />}>
-          <Link href={routes.accountBilling}>Billing</Link>
         </DropdownMenuItem>
         {isStaff && !isRestrictedProfile && (
           <DropdownMenuItem asChild icon={<LayoutDashboard />}>

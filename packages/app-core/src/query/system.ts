@@ -4,7 +4,7 @@ import { useApi } from '../client/context';
 import { queryKeys } from './keys';
 import type { QueryOptions } from './options';
 
-/** GET /system/info — server name, setup state, billing/metadata availability, activation URL. Public. */
+/** GET /system/info — server name, setup state, sign-ups, metadata availability, activation URL. Public. */
 export function useSystemInfo(options?: QueryOptions<SystemInfo>) {
   const api = useApi();
   return useQuery({

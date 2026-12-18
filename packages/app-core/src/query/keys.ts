@@ -11,8 +11,8 @@ import type { AdminCollectionKind, CatalogType, MatchCandidatesQuery } from '@vy
  * Query keys for every cached API resource. Four scopes, each a key prefix that can be invalidated or removed
  * as a whole:
  *
- *   ['vc', 'public', …]               no auth (system info, plans, avatars) — survives sign-out
- *   ['vc', 'account', …]              the signed-in account (profiles, devices, subscription …)
+ *   ['vc', 'public', …]               no auth (system info, invite links, avatars) — survives sign-out
+ *   ['vc', 'account', …]              the signed-in account (profiles, devices …)
  *   ['vc', 'profile', profileId, …]   catalog data as seen by one profile (maturity + plan filtered)
  *   ['vc', 'admin', …]                admin dashboard
  *
@@ -34,7 +34,7 @@ const publicKeys = {
   systemInfo: () => [ROOT, 'public', 'system-info'] as const,
   legal: () => [ROOT, 'public', 'legal'] as const,
   health: () => [ROOT, 'public', 'health'] as const,
-  plans: () => [ROOT, 'public', 'plans'] as const,
+  invite: (code: string) => [ROOT, 'public', 'invite', code] as const,
   avatars: () => [ROOT, 'public', 'avatars'] as const,
 };
 
@@ -42,9 +42,6 @@ const accountKeys = {
   all: [ROOT, 'account'] as const,
   profiles: () => [ROOT, 'account', 'profiles'] as const,
   devices: () => [ROOT, 'account', 'devices'] as const,
-  subscription: () => [ROOT, 'account', 'subscription'] as const,
-  invoicesAll: () => [ROOT, 'account', 'invoices'] as const,
-  invoices: (limit?: number) => [ROOT, 'account', 'invoices', compact({ limit })] as const,
   deviceCode: (userCode: string) => [ROOT, 'account', 'device-code', userCode.trim().toUpperCase()] as const,
 };
 
@@ -101,6 +98,7 @@ const adminKeys = {
     [ROOT, 'admin', 'users', 'list', compact(filters)] as const,
   user: (userId: string) => [ROOT, 'admin', 'users', 'detail', userId] as const,
   plans: () => [ROOT, 'admin', 'plans'] as const,
+  invites: () => [ROOT, 'admin', 'invites'] as const,
   titlesAll: () => [ROOT, 'admin', 'titles'] as const,
   titles: (filters: Filters<AdminTitleListOptions> = {}) =>
     [ROOT, 'admin', 'titles', 'list', compact(filters)] as const,

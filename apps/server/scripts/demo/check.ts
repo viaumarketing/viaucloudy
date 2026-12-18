@@ -5,7 +5,7 @@ import { DEMO_PASSWORD, type DemoAccount } from './catalog/accounts';
 
 /**
  * End-to-end checks of a seeded demo server through its public HTTP API, the way a client app uses it: sign in
- * as subscribers, load the home page, open a title, start playback and fetch the stream, check the Kids
+ * as viewers, load the home page, open a title, start playback and fetch the stream, check the Kids
  * profile's catalog, a PIN-locked profile, a lapsed account and the artwork endpoint.
  *
  * Used by `scripts/dev-stack.sh check` (against a running stack) and by the seed's vitest test (in-process).
@@ -45,7 +45,7 @@ function expect(condition: unknown, message: string): asserts condition {
 }
 
 const DEVICE_NAME = 'Vyntrix demo check';
-const PLAN_RANK: ReadonlyArray<NonNullable<DemoAccount['plan']>> = ['basic', 'standard', 'premium'];
+const PLAN_RANK: ReadonlyArray<NonNullable<DemoAccount['plan']>> = ['one-screen', 'friends', 'family'];
 
 export async function runDemoChecks(opts: DemoCheckOptions): Promise<DemoCheckResult[]> {
   const fetchImpl = opts.fetch ?? ((...args: Parameters<typeof fetch>) => globalThis.fetch(...args));
@@ -99,11 +99,11 @@ export async function runDemoChecks(opts: DemoCheckOptions): Promise<DemoCheckRe
 
     // Values later checks build on (assigned inside the check callbacks).
     const found: { subscriber?: ApiClient; movie?: TitleCard } = {};
-    await check('subscriber sign-in', async () => {
-      // The most generous plan first: more stream slots, so a session left over by an aborted run cannot block us.
+    await check('viewer sign-in', async () => {
+      // The most generous level first: more stream slots, so a session left over by an aborted run cannot block us.
       const candidates = opts.accounts.filter((a) => a.role === 'user' && a.plan !== null && a.profiles.some((p) => p.activity && !p.pin && !p.isKids));
       const spec = candidates.sort((a, b) => PLAN_RANK.indexOf(b.plan!) - PLAN_RANK.indexOf(a.plan!))[0];
-      expect(spec, 'the demo accounts have no subscriber with activity');
+      expect(spec, 'the demo accounts have no viewer with activity');
       const profileSpec = spec.profiles.find((p) => p.activity && !p.pin && !p.isKids)!;
       found.subscriber = (await signIn(spec, profileSpec.name)).api;
       return `${spec.email} (${spec.plan}) → profile ${profileSpec.name}`;
@@ -209,7 +209,7 @@ export async function runDemoChecks(opts: DemoCheckOptions): Promise<DemoCheckRe
     });
 
     await check('lapsed account', async () => {
-      const a = account((x) => x.role === 'user' && x.plan === null, 'account without a subscription');
+      const a = account((x) => x.role === 'user' && x.plan === null, 'account without access');
       const { api } = await signIn(a, a.profiles[0]!.name);
       const code = await api.catalog.home().then(
         () => null,

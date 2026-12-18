@@ -1,6 +1,6 @@
 # Access from the internet
 
-Out of the box Vyntrix answers on your home network at `http://NAS-IP:8080`. To let customers, family or
+Out of the box Vyntrix answers on your home network at `http://NAS-IP:8080`. To let family, friends or
 your own phone in from anywhere, pick one of these:
 
 | | A. Cloudflare Tunnel | B. Tailscale | C. Own domain + port forwarding |
@@ -11,11 +11,11 @@ your own phone in from anywhere, pick one of these:
 | Needs a domain | yes (on Cloudflare) | no | yes (any provider) |
 | HTTPS | Cloudflare | not needed (encrypted VPN) | Caddy, automatic (Let's Encrypt) |
 | Video travels through | Cloudflare's network, [see the terms note](#cloudflare-terms-and-media-caveats) | directly or via Tailscale relays | directly |
-| Best for | trying it out, small services | family and friends | a public subscription service |
+| Best for | sharing without router changes | a few people who install Tailscale | sharing on your own domain |
 
 After switching, always set **`PUBLIC_URL`** in `.env` to the new address and apply it
 (`sudo docker compose up -d`, or re-create the project/app in your NAS app). Vyntrix uses it in e-mails,
-for the TV sign-in page (`PUBLIC_URL/activate`) and for Stripe's return pages.
+for invite links (`PUBLIC_URL/invite/...`) and for the TV sign-in page (`PUBLIC_URL/activate`).
 
 **Safety first:**
 
@@ -24,7 +24,7 @@ for the TV sign-in page (`PUBLIC_URL/activate`) and for Stripe's return pages.
 - **Never forward your NAS's own admin ports** (for example Synology 5000/5001, QNAP 8080/443, TrueNAS and
   Unraid 80/443) and turn on two-step sign-in for the NAS administrators. Keep the NAS system and Vyntrix
   updated.
-- Use a long, unique password for the Vyntrix owner account: it controls payments and all accounts.
+- Use a long, unique password for the Vyntrix owner account: it controls all accounts and invite links.
 
 [A. Cloudflare Tunnel](#option-a-cloudflare-tunnel) · [B. Tailscale](#option-b-tailscale) ·
 [C. Own domain](#option-c-your-own-domain-with-automatic-https) ·
@@ -82,8 +82,8 @@ works as described above.
 - **Video through Cloudflare.** Cloudflare's Service-Specific Terms for its free and self-serve plans do not
   allow serving video or a disproportionate amount of large files through its network, unless you use a
   Cloudflare product made for that (such as Cloudflare Stream). Traffic through a tunnel to a public hostname goes
-  through that network. Read the current terms at cloudflare.com and decide for yourself. For a public service
-  with paying customers, [option C](#option-c-your-own-domain-with-automatic-https) avoids the question.
+  through that network. Read the current terms at cloudflare.com and decide for yourself.
+  [Option C](#option-c-your-own-domain-with-automatic-https) avoids the question.
 - **Nothing is cached.** Vyntrix marks streams as private, so Cloudflare does not cache them: every viewer's
   video comes from your NAS, and your **upload** speed limits how many people can watch at once.
 - **100-second limit.** Cloudflare gives up if your NAS takes more than 100 seconds to start answering (error
@@ -114,8 +114,8 @@ reach Vyntrix. Nothing is exposed to the internet, and you need no domain.
 
 Samsung and LG TVs cannot run Tailscale (Android TV / Google TV and Apple TV have a Tailscale app). They can
 watch at home through the LAN address. Tailscale connections reach Vyntrix directly, so each device's own
-address is seen: nothing to configure for the sign-in limit. Online payments need option A or C: Stripe cannot
-reach a Tailscale address.
+address is seen: nothing to configure for the sign-in limit. Invite links only open on devices that are in your
+tailnet.
 
 ## Option C: Your own domain with automatic HTTPS
 
@@ -188,7 +188,7 @@ addresses, port 8091 cannot tell visitors from that network apart from Docker's 
 
 - **`PUBLIC_URL`**: the one address people use, without a trailing slash, for example
   `https://watch.example.com`. Wrong values show up as TV sign-in codes pointing to the wrong address, links in
-  e-mails that do not open, or Stripe returning to the wrong page after payment.
+  e-mails and invite links that do not open.
 - **`TRUST_PROXY`**: already set in `docker-compose.yml`, so the media server uses the visitor address that
   Caddy passes on. This is safe because only Caddy can reach the media server and Caddy always replaces that
   address with the one it checked itself. You do not need to change it.

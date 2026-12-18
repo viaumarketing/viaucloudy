@@ -13,6 +13,8 @@ export interface SignInInput {
 
 export interface SignUpInput extends SignInInput {
   displayName?: string;
+  /** The code of an invite link: lets the person in when sign-ups are closed, and gives the invite's access. */
+  inviteCode?: string;
 }
 
 export type ProfileSelectionFailure = 'pin_required' | 'invalid_pin' | 'rate_limited';
@@ -106,6 +108,7 @@ export class SessionStore extends ExternalStore<SessionState> {
           email: input.email,
           password: input.password,
           ...(input.displayName ? { displayName: input.displayName } : {}),
+          ...(input.inviteCode ? { inviteCode: input.inviteCode } : {}),
         }),
       );
       return this.loadMe(epoch);

@@ -1,7 +1,7 @@
 import { boolean, index, integer, pgTable, smallint, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { createdAt, pk, ts, updatedAt } from './_shared';
 
-/** An account (the paying customer / household). Owns profiles, devices, subscription. */
+/** An account (a viewer or household). Owns profiles, devices and its access (subscriptions). */
 export const users = pgTable(
   'users',
   {
@@ -15,15 +15,11 @@ export const users = pgTable(
     country: text('country'), // ISO-3166 alpha-2, optional
     emailVerifiedAt: ts('email_verified_at'),
     disabledAt: ts('disabled_at'),
-    stripeCustomerId: text('stripe_customer_id'),
     lastLoginAt: ts('last_login_at'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [
-    uniqueIndex('users_email_uq').on(t.email),
-    uniqueIndex('users_stripe_customer_uq').on(t.stripeCustomerId),
-  ],
+  (t) => [uniqueIndex('users_email_uq').on(t.email)],
 );
 
 /** A signed-in client installation (browser, phone, TV ...). */

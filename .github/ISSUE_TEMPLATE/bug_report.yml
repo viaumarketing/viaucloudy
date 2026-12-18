@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting! Please **remove passwords, API keys, Stripe keys and email addresses** from anything you paste.
+        Thanks for reporting! Please **remove passwords, API keys and email addresses** from anything you paste.
 
   - type: textarea
     id: what-happened

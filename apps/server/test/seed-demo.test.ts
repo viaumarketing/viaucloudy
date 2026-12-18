@@ -6,7 +6,7 @@ import { and, count, eq, isNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { maturityFromRating, type HomeResponse, type TitleCardPage } from '@vyntrix/contracts';
 import { auditLog, collections, devices, mediaFiles, myList, plans, sessions, subscriptions, titles, users, watchHistory, watchProgress } from '../src/db/schema';
-import { BillingModuleService } from '../src/modules/billing/service';
+import { AccessModuleService } from '../src/modules/access/service';
 import { LAPSED_GRANT_NOTE } from '../scripts/demo/accounts';
 import { DEMO_SEED_DEVICE_NAME, injectFetch } from '../scripts/demo/api';
 import { DEMO_ACCOUNTS, DEMO_CATALOG } from '../scripts/demo/catalog';
@@ -100,12 +100,12 @@ const catalog: DemoCatalog = {
 const accounts: DemoAccount[] = [
   { key: 'owner', email: 'owner@vyntrix.test', displayName: 'Owner', role: 'owner', plan: null, purpose: 'owner', profiles: [{ name: 'Owner', avatar: 'avatar-01' }] },
   {
-    key: 'standard',
-    email: 'standard@vyntrix.test',
+    key: 'friend',
+    email: 'friend@vyntrix.test',
     displayName: 'Stella',
     role: 'user',
-    plan: 'standard',
-    purpose: 'subscriber',
+    plan: 'friends',
+    purpose: 'viewer',
     profiles: [
       {
         name: 'Stella',
@@ -119,13 +119,13 @@ const accounts: DemoAccount[] = [
       },
     ],
   },
-  { key: 'lapsed', email: 'lapsed@vyntrix.test', displayName: 'Leo', role: 'user', plan: null, lapsedPlan: 'basic', purpose: 'lapsed', profiles: [{ name: 'Leo', avatar: 'avatar-03' }] },
+  { key: 'lapsed', email: 'lapsed@vyntrix.test', displayName: 'Leo', role: 'user', plan: null, lapsedPlan: 'one-screen', purpose: 'lapsed', profiles: [{ name: 'Leo', avatar: 'avatar-03' }] },
   {
     key: 'family',
     email: 'family@vyntrix.test',
     displayName: 'Family',
     role: 'user',
-    plan: 'premium',
+    plan: 'family',
     purpose: 'family',
     profiles: [
       { name: 'Marco', avatar: 'avatar-04' },
@@ -195,7 +195,7 @@ describe('demo seed', () => {
     expect(results.filter((r) => !r.ok)).toEqual([]);
     expect(results.map((r) => r.name)).toEqual([
       'health',
-      'subscriber sign-in',
+      'viewer sign-in',
       'home rows',
       'title detail + artwork',
       'playback (browser)',
@@ -218,8 +218,8 @@ describe('demo seed', () => {
     }
   });
 
-  it('creates subscribers whose home rows have content', async () => {
-    const { status, token } = await login('standard@vyntrix.test', 'Stella');
+  it('creates viewers whose home rows have content', async () => {
+    const { status, token } = await login('friend@vyntrix.test', 'Stella');
     expect(status).toBe(200);
     const home = (await t.app.inject({ method: 'GET', url: '/api/v1/catalog/home', headers: t.bearer(token) })).json<HomeResponse>();
     const kinds = home.rows.map((r) => r.kind);
@@ -284,18 +284,18 @@ describe('demo seed', () => {
   }, 60_000);
 
   it('finishes a lapsed account whose run was interrupted before the grant was ended', async () => {
-    const billing = t.app.services.billing as BillingModuleService;
+    const access = t.app.services.access as AccessModuleService;
     const [lapsed] = await t.db.select().from(users).where(eq(users.email, 'lapsed@vyntrix.test'));
-    const [standard] = await t.db.select().from(plans).where(eq(plans.slug, 'standard'));
+    const [friends] = await t.db.select().from(plans).where(eq(plans.slug, 'friends'));
     const live = () => t.db.select().from(subscriptions).where(and(eq(subscriptions.userId, lapsed!.id), eq(subscriptions.status, 'active')));
-    await billing.grantManualSubscription({ userId: lapsed!.id, planId: standard!.id, note: LAPSED_GRANT_NOTE });
+    await access.grantManualSubscription({ userId: lapsed!.id, planId: friends!.id, note: LAPSED_GRANT_NOTE });
     await seedDemo(t.app, { mediaDir, catalog, accounts, artworkCacheDir: null });
     expect(await live()).toEqual([]);
     // A grant an admin made afterwards is theirs: the seed leaves it alone.
-    await billing.grantManualSubscription({ userId: lapsed!.id, planId: standard!.id, note: 'Comped by support' });
+    await access.grantManualSubscription({ userId: lapsed!.id, planId: friends!.id, note: 'Given by the owner' });
     await seedDemo(t.app, { mediaDir, catalog, accounts, artworkCacheDir: null });
     expect(await live()).toHaveLength(1);
-    await billing.revokeSubscriptions(lapsed!.id);
+    await access.revokeSubscriptions(lapsed!.id);
   }, 60_000);
 
   it('only lets --reset wipe empty or demo databases', async () => {
@@ -352,7 +352,7 @@ describe('demo catalog data', () => {
       }
     }
     expect(DEMO_ACCOUNTS.map((a) => a.email)).toEqual(
-      expect.arrayContaining(['owner@vyntrix.test', 'basic@vyntrix.test', 'standard@vyntrix.test', 'premium@vyntrix.test', 'lapsed@vyntrix.test']),
+      expect.arrayContaining(['owner@vyntrix.test', 'single@vyntrix.test', 'friend@vyntrix.test', 'full@vyntrix.test', 'lapsed@vyntrix.test']),
     );
   });
 

@@ -1,20 +1,26 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
-import { systemInfo } from '../../../test/billing-fixtures';
-import { FakeApi } from '../../../test/fake-api';
+import type { AdminPlan } from '@vyntrix/contracts';
+import { describe, expect, it, vi } from 'vitest';
+import { systemInfo } from '../../../test/access-fixtures';
+import { FakeApi, Reply } from '../../../test/fake-api';
 import { makeMe } from '../../../test/fixtures';
 import { setLocation } from '../../../test/navigation';
 import { renderApp } from '../../../test/render';
 import {
   ADMIN_IDS,
   makeActiveSession,
+  makeAdminInvite,
   makeAdminPlan,
+  makeAdminStats,
   makeAdminTitle,
   makeAdminUser,
+  makeBasicPlan,
   makeLibrary,
   makeSettings,
 } from './admin.fixtures';
+import { DashboardView } from './dashboard/dashboard-view';
+import { InvitesView } from './invites/invites-view';
 import { LibrariesView } from './libraries/libraries-view';
 import { PlansView } from './plans/plans-view';
 import { SessionsView } from './sessions/sessions-view';
@@ -85,13 +91,21 @@ describe('<SettingsView>', () => {
   });
 
   it('keeps secrets read-only for admins who are not the owner', async () => {
-    setLocation('/admin/settings?section=payments');
+    setLocation('/admin/settings?section=metadata');
     renderApp(<SettingsView />, { api: settingsApi(), me: admin() });
-    const panel = await screen.findByRole('tabpanel', { name: 'Payments' });
-    expect(within(panel).getAllByText('Only the owner can change secret keys.')).toHaveLength(2);
+    const panel = await screen.findByRole('tabpanel', { name: 'Metadata' });
+    expect(within(panel).getAllByText('Only the owner can change secret keys.')).toHaveLength(3);
     expect(within(panel).queryByRole('button', { name: /Replace/ })).toBeNull();
-    expect(within(panel).getByRole('textbox', { name: /Publishable key/ })).toBeEnabled();
-    await waitFor(() => expect(screen.getByLabelText('Webhook address')).toHaveValue(`${systemInfo().publicUrl}/api/v1/billing/webhook`));
+    expect(within(panel).getByRole('textbox', { name: /Metadata language/ })).toBeEnabled();
+  });
+
+  it('has no payments section any more', async () => {
+    setLocation('/admin/settings?section=payments');
+    renderApp(<SettingsView />, { api: settingsApi(), me: owner() });
+    const tabs = await screen.findByRole('tablist', { name: 'Settings sections' });
+    expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Metadata', 'Email', 'Transcoding', 'Legal', 'General']);
+    expect(screen.getByRole('tabpanel', { name: 'Metadata' })).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/Stripe|currency/i);
   });
 
   it('validates before saving and persists normal fields', async () => {
@@ -105,42 +119,204 @@ describe('<SettingsView>', () => {
     expect(await within(panel).findByText('Enter a name.')).toBeInTheDocument();
     expect(lastCall(api, 'PATCH', '/admin/settings')).toBeUndefined();
     await userEvent.type(name, 'Rivera Cinema');
-    await userEvent.click(within(panel).getByRole('switch', { name: 'Registration open' }));
+    const signUps = within(panel).getByRole('switch', { name: 'Anyone can sign up' });
+    expect(signUps).toHaveAccessibleDescription(expect.stringContaining('Off: people join with an invite link (Admin → Invites).'));
+    await userEvent.click(signUps);
     await userEvent.click(within(panel).getByRole('button', { name: 'Save changes' }));
     await screen.findByText('General settings saved');
-    expect(lastCall(api, 'PATCH', '/admin/settings')?.body).toEqual({ 'server.name': 'Rivera Cinema', 'registration.open': false });
+    expect(lastCall(api, 'PATCH', '/admin/settings')?.body).toEqual({ 'server.name': 'Rivera Cinema', 'registration.open': true });
   });
 });
 
-describe('<PlansView>', () => {
-  it('lists plans with Stripe status and validates the edit form', async () => {
-    let plan = makeAdminPlan();
+describe('<PlansView> (access levels)', () => {
+  const plansApi = () => {
+    let plans = [makeAdminPlan(), makeBasicPlan()];
     const api = new FakeApi()
       .on('GET', '/system/info', () => systemInfo())
       .on('GET', '/admin/libraries', () => [makeLibrary()])
-      .on('GET', '/admin/plans', () => [plan, makeAdminPlan({ id: ADMIN_IDS.basicPlan, slug: 'basic', name: 'Basic', priceCents: 0, isFeatured: false, subscriberCount: 0, sortOrder: 0 })])
+      .on('GET', '/admin/plans', () => plans)
       .on('PATCH', `/admin/plans/${ADMIN_IDS.standardPlan}`, ({ body }) => {
-        plan = { ...plan, ...(body as object) };
-        return plan;
+        const patch = body as Partial<AdminPlan>;
+        if (patch.isDefault) plans = plans.map((p) => ({ ...p, isDefault: false }));
+        plans = plans.map((p) => (p.id === ADMIN_IDS.standardPlan ? { ...p, ...patch } : p));
+        return plans.find((p) => p.id === ADMIN_IDS.standardPlan);
       });
+    return api;
+  };
+
+  it('lists levels with what they allow and how many accounts have them, with no prices', async () => {
+    renderApp(<PlansView />, { api: plansApi(), me: owner() });
+    expect(screen.getByRole('heading', { level: 1, name: 'Access levels' })).toBeInTheDocument();
+    expect(screen.getByText(/Viewers never pay/)).toBeInTheDocument();
+    const family = await screen.findByRole('article', { name: 'Family' });
+    expect(within(family).getByText('3 accounts')).toBeInTheDocument();
+    expect(within(family).getByText('Up to Full HD')).toBeInTheDocument();
+    expect(within(family).getByText('All libraries')).toBeInTheDocument();
+    const friends = screen.getByRole('article', { name: 'Friends' });
+    expect(within(friends).getByText('1 account')).toBeInTheDocument();
+    expect(within(friends).getByText('Default for new sign-ups')).toBeInTheDocument();
+    expect(within(friends).getByText('Movies')).toBeInTheDocument();
+    // Friends (sort order 0) comes first.
+    expect(screen.getAllByRole('article').map((a) => a.getAttribute('aria-labelledby'))).toEqual([`plan-${ADMIN_IDS.basicPlan}`, `plan-${ADMIN_IDS.standardPlan}`]);
+    expect(document.body).not.toHaveTextContent(/\$|price|Stripe|subscriber/i);
+  });
+
+  it('makes a level the default for new sign-ups', async () => {
+    const api = plansApi();
     renderApp(<PlansView />, { api, me: owner() });
-    const card = await screen.findByRole('article', { name: 'Standard' });
-    expect(within(card).getByText('$13.99/month')).toBeInTheDocument();
-    expect(within(card).getByText(/Stripe sync: not connected/)).toBeInTheDocument();
-    expect(screen.getByText('Payments are not set up')).toBeInTheDocument();
-    await userEvent.click(within(card).getByRole('button', { name: 'Edit Standard' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Edit Standard' });
-    const price = within(dialog).getByRole('textbox', { name: 'Price' });
-    await userEvent.clear(price);
-    await userEvent.type(price, '14,4x');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save plan' }));
-    expect(await within(dialog).findByText('Enter an amount such as 9.99 (0 for a free plan).')).toBeInTheDocument();
-    expect(lastCall(api, 'PATCH', `/admin/plans/${ADMIN_IDS.standardPlan}`)).toBeUndefined();
-    await userEvent.clear(price);
-    await userEvent.type(price, '14.49');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save plan' }));
-    await screen.findByText('Standard saved');
-    expect(lastCall(api, 'PATCH', `/admin/plans/${ADMIN_IDS.standardPlan}`)?.body).toEqual({ priceCents: 1449 });
+    await userEvent.click(within(await screen.findByRole('article', { name: 'Family' })).getByRole('button', { name: 'Edit Family' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Family' });
+    expect(within(dialog).queryByRole('textbox', { name: /Price|Currency/ })).toBeNull();
+    const isDefault = within(dialog).getByRole('switch', { name: 'Default for new sign-ups' });
+    expect(isDefault).not.toBeChecked();
+    await userEvent.click(isDefault);
+    await waitFor(() => expect(isDefault).toHaveAccessibleDescription('People who sign up on their own get this level instead of Friends.'));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await screen.findByText('Family saved');
+    expect(lastCall(api, 'PATCH', `/admin/plans/${ADMIN_IDS.standardPlan}`)?.body).toEqual({ isDefault: true });
+    await waitFor(() => expect(within(screen.getByRole('article', { name: 'Family' })).getByText('Default for new sign-ups')).toBeInTheDocument());
+    expect(within(screen.getByRole('article', { name: 'Friends' })).queryByText('Default for new sign-ups')).toBeNull();
+  });
+
+  it('does not let an inactive level be the default, and shows the server’s reason when it refuses', async () => {
+    const api = plansApi().on('PATCH', `/admin/plans/${ADMIN_IDS.standardPlan}`, () => {
+      throw Reply.error(409, 'conflict', 'Another level was made the default meanwhile; reload and try again');
+    });
+    renderApp(<PlansView />, { api, me: owner() });
+    await userEvent.click(within(await screen.findByRole('article', { name: 'Family' })).getByRole('button', { name: 'Edit Family' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Family' });
+    const isDefault = within(dialog).getByRole('switch', { name: 'Default for new sign-ups' });
+    await userEvent.click(within(dialog).getByRole('switch', { name: 'Active' }));
+    expect(isDefault).toBeDisabled();
+    expect(isDefault).toHaveAccessibleDescription('Only an active level can be the default.');
+    await userEvent.click(within(dialog).getByRole('switch', { name: 'Active' }));
+    await userEvent.click(isDefault);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    expect(await within(dialog).findByText('Another level was made the default meanwhile; reload and try again.')).toBeInTheDocument();
+  });
+});
+
+describe('<InvitesView>', () => {
+  const invitesApi = (initial = [makeAdminInvite()]) => {
+    let invites = initial;
+    const api = new FakeApi()
+      .on('GET', '/system/info', () => systemInfo())
+      .on('GET', '/admin/plans', () => [makeAdminPlan(), makeBasicPlan(), makeAdminPlan({ id: 'aaaaaaaa-0000-4000-8000-000000000003', slug: 'old', name: 'Old', isActive: false })])
+      .on('GET', '/admin/invites', () => invites)
+      .on('POST', '/admin/invites', ({ body }) => {
+        const input = body as { planId: string; note: string | null; maxUses: number; expiresInDays: number | null; accessDays: number | null };
+        const invite = makeAdminInvite({
+          id: '99999999-0000-4000-8000-000000000002',
+          note: input.note,
+          planId: input.planId,
+          planName: input.planId === ADMIN_IDS.basicPlan ? 'Friends' : 'Family',
+          maxUses: input.maxUses,
+          uses: 0,
+          accessDays: input.accessDays,
+          expiresAt: input.expiresInDays === null ? null : '2026-12-04T10:00:00.000Z',
+        });
+        invites = [invite, ...invites];
+        return { invite, code: 'k3yC0de-For-Mom_123', url: 'https://watch.example.com/invite/k3yC0de-For-Mom_123' };
+      })
+      .on('DELETE', `/admin/invites/${ADMIN_IDS.invite}`, () => {
+        invites = invites.map((i) => (i.id === ADMIN_IDS.invite ? { ...i, status: 'revoked' as const, revokedAt: '2026-11-21T10:00:00.000Z' } : i));
+        return { ok: true };
+      });
+    return api;
+  };
+
+  it('lists invite links with who they are for, level, uses, expiry, access length, status and creator', async () => {
+    const api = invitesApi([
+      makeAdminInvite(),
+      makeAdminInvite({ id: '99999999-0000-4000-8000-000000000003', note: null, planName: 'Friends', uses: 1, maxUses: 1, status: 'used_up', accessDays: 30, expiresAt: null }),
+      makeAdminInvite({ id: '99999999-0000-4000-8000-000000000004', note: 'The Smiths', status: 'expired' }),
+      makeAdminInvite({ id: '99999999-0000-4000-8000-000000000005', note: 'Neighbors', status: 'revoked', revokedAt: '2026-11-21T10:00:00.000Z' }),
+    ]);
+    renderApp(<InvitesView />, { api, me: owner() });
+    const table = await screen.findByRole('table', { name: 'Invite links' });
+    await within(table).findByText('Grandma');
+    const rows = within(table).getAllByRole('row');
+    const grandma = rows.find((r) => r.textContent?.includes('Grandma'))!;
+    expect(grandma).toHaveTextContent('Family');
+    expect(within(grandma).getAllByText(/1 of 5/).length).toBeGreaterThan(0);
+    expect(grandma).toHaveTextContent('Dec 4, 2026');
+    expect(grandma).toHaveTextContent('No end date');
+    expect(grandma).toHaveTextContent('Active');
+    expect(grandma).toHaveTextContent('owner@example.test');
+    const used = rows.find((r) => r.textContent?.includes('Friends invite'))!;
+    expect(used).toHaveTextContent('Used up');
+    expect(used).toHaveTextContent('Never');
+    expect(used).toHaveTextContent('30 days');
+    expect(rows.find((r) => r.textContent?.includes('The Smiths'))).toHaveTextContent('Expired');
+    expect(rows.find((r) => r.textContent?.includes('Neighbors'))).toHaveTextContent('Revoked');
+    // Only working links can be revoked.
+    expect(within(table).getAllByRole('button', { name: /^Revoke/ })).toHaveLength(1);
+    expect(screen.getByText('1 active link · 4 in total')).toBeInTheDocument();
+  });
+
+  it('makes a link and shows it once, with a Copy button', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const api = invitesApi([]);
+    renderApp(<InvitesView />, { api, me: owner() });
+    await userEvent.click((await screen.findAllByRole('button', { name: 'New invite link' }))[0]!);
+    const dialog = await screen.findByRole('dialog', { name: 'New invite link' });
+    // Starts with the default level; inactive levels are not offered.
+    await waitFor(() => expect(within(dialog).getByRole('combobox', { name: /Access level/ })).toHaveTextContent('Friends (default)'));
+    await userEvent.click(within(dialog).getByRole('combobox', { name: /Access level/ }));
+    expect(screen.queryByRole('option', { name: /Old/ })).toBeNull();
+    await userEvent.click(await screen.findByRole('option', { name: /Family/ }));
+    expect(within(dialog).getByRole('textbox', { name: 'How many people can use it' })).toHaveValue('1');
+    expect(within(dialog).getByRole('textbox', { name: 'Link expires after' })).toHaveValue('14');
+    expect(within(dialog).getByRole('checkbox', { name: 'No end date' })).toBeChecked();
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Who is it for?' }), 'Mom');
+    const uses = within(dialog).getByRole('textbox', { name: 'How many people can use it' });
+    await userEvent.clear(uses);
+    await userEvent.type(uses, '101');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Make invite link' }));
+    expect(await within(dialog).findByText('Use 1 to 100 people.')).toBeInTheDocument();
+    expect(lastCall(api, 'POST', '/admin/invites')).toBeUndefined();
+    await userEvent.clear(uses);
+    await userEvent.type(uses, '2');
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'No end date' }));
+    const days = within(dialog).getByRole('textbox', { name: 'Access lasts' });
+    await userEvent.clear(days);
+    await userEvent.type(days, '90');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Make invite link' }));
+
+    const ready = await screen.findByRole('dialog', { name: 'Your invite link is ready' });
+    expect(lastCall(api, 'POST', '/admin/invites')?.body).toEqual({ planId: ADMIN_IDS.standardPlan, note: 'Mom', maxUses: 2, expiresInDays: 14, accessDays: 90 });
+    expect(within(ready).getByText('Copy it now')).toBeInTheDocument();
+    expect(within(ready).getByText(/For safety the link is shown only once/)).toBeInTheDocument();
+    expect(within(ready).getByRole('textbox', { name: 'Invite link' })).toHaveValue('https://watch.example.com/invite/k3yC0de-For-Mom_123');
+    await userEvent.click(within(ready).getByRole('button', { name: 'Copy' }));
+    expect(writeText).toHaveBeenCalledWith('https://watch.example.com/invite/k3yC0de-For-Mom_123');
+    expect(await within(ready).findByRole('button', { name: 'Copied' })).toBeInTheDocument();
+    await screen.findByText('Invite link copied');
+    await userEvent.click(within(ready).getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // The list shows the new link, never its address.
+    expect(await screen.findByText('Mom')).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('k3yC0de');
+  });
+
+  it('revokes a link after saying that people who joined keep their access', async () => {
+    const api = invitesApi();
+    renderApp(<InvitesView />, { api, me: owner() });
+    await userEvent.click(await screen.findByRole('button', { name: 'Revoke Grandma' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Revoke the invite link for Grandma?' });
+    expect(confirm).toHaveTextContent('People who already joined keep their access.');
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Revoke link' }));
+    await screen.findByText('Invite link revoked');
+    expect(api.calls.some((c) => c.method === 'DELETE' && c.path === `/admin/invites/${ADMIN_IDS.invite}`)).toBe(true);
+    const table = screen.getByRole('table', { name: 'Invite links' });
+    await waitFor(() => expect(within(table).queryByRole('button', { name: 'Revoke Grandma' })).toBeNull());
+    expect(within(table).getByText('Revoked')).toBeInTheDocument();
+  });
+
+  it('invites people from an empty page', async () => {
+    renderApp(<InvitesView />, { api: invitesApi([]), me: owner() });
+    expect(await screen.findByText('No invite links yet')).toBeInTheDocument();
   });
 });
 
@@ -198,29 +374,61 @@ describe('<TitlesView>', () => {
 });
 
 describe('<UsersView>', () => {
-  it('filters by subscription and links to the member page', async () => {
-    const api = new FakeApi().on('GET', '/admin/users', () => ({
+  const usersApi = () =>
+    new FakeApi().on('GET', '/admin/users', () => ({
       items: [
         makeAdminUser(),
         makeAdminUser({
           id: 'dddddddd-0000-4000-8000-000000000002',
           email: 'kai@example.test',
           displayName: 'Kai',
-          subscription: { id: 'ssssssss-0000-4000-8000-000000000001', planId: ADMIN_IDS.standardPlan, planName: 'Standard', status: 'active', provider: 'manual', currentPeriodEnd: null, cancelAtPeriodEnd: false },
+          subscription: { id: 'ssssssss-0000-4000-8000-000000000001', planId: ADMIN_IDS.standardPlan, planName: 'Family', status: 'active', provider: 'manual', currentPeriodEnd: '2027-01-31T12:00:00.000Z' },
         }),
+        makeAdminUser({ id: 'dddddddd-0000-4000-8000-000000000003', email: 'ada@example.test', displayName: 'Ada', role: 'admin' }),
       ],
       nextCursor: null,
-      total: 2,
+      total: 3,
     }));
-    renderApp(<UsersView />, { api, me: owner() });
+
+  it('shows each account’s access and filters by it', async () => {
+    setLocation('/admin/users');
+    renderApp(<UsersView />, { api: usersApi(), me: owner() });
     const table = await screen.findByRole('table', { name: 'Members' });
     expect(await within(table).findByRole('link', { name: 'Kai' })).toHaveAttribute('href', '/admin/users/dddddddd-0000-4000-8000-000000000002');
-    expect(within(table).getByText('Complimentary · Active')).toBeInTheDocument();
-    expect(screen.getByText(/2 accounts/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('combobox', { name: 'Subscription' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Complimentary' }));
+    expect(within(table).getByText('Given · until Jan 31, 2027')).toBeInTheDocument();
+    expect(within(table).getAllByText('No access').length).toBeGreaterThan(0);
+    expect(screen.getByText(/3 accounts/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Access' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Has access' }));
     await waitFor(() => expect(within(table).queryByRole('link', { name: 'June' })).toBeNull());
     expect(within(table).getByRole('link', { name: 'Kai' })).toBeInTheDocument();
+    expect(window.location.search).toBe('?access=with');
+  });
+
+  it('opens on the people waiting for access from the dashboard link (staff never wait)', async () => {
+    setLocation('/admin/users?access=none');
+    renderApp(<UsersView />, { api: usersApi(), me: owner() });
+    const table = await screen.findByRole('table', { name: 'Members' });
+    expect(await within(table).findByRole('link', { name: 'June' })).toBeInTheDocument();
+    expect(within(table).queryByRole('link', { name: 'Kai' })).toBeNull();
+    expect(within(table).queryByRole('link', { name: 'Ada' })).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Access' })).toHaveTextContent('Waiting for access');
+  });
+
+  it('adds a member with an access level, starting with the default one', async () => {
+    setLocation('/admin/users');
+    const api = usersApi()
+      .on('GET', '/admin/plans', () => [makeAdminPlan(), makeBasicPlan()])
+      .on('POST', '/admin/users', ({ body }) => makeAdminUser({ email: (body as { email: string }).email }));
+    renderApp(<UsersView />, { api, me: owner() });
+    await userEvent.click(await screen.findByRole('button', { name: 'Add member' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add member' });
+    await waitFor(() => expect(within(dialog).getByRole('combobox', { name: 'Access level' })).toHaveTextContent('Friends'));
+    await userEvent.type(within(dialog).getByRole('textbox', { name: /E-mail/ }), 'mo@example.test');
+    await userEvent.type(within(dialog).getByLabelText(/Password/), 'a-long-enough-password-1');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add member' }));
+    await screen.findByText('Member added');
+    expect(lastCall(api, 'POST', '/admin/users')?.body).toMatchObject({ email: 'mo@example.test', role: 'user', planId: ADMIN_IDS.basicPlan });
   });
 });
 
@@ -273,5 +481,34 @@ describe('<LibrariesView>', () => {
       isEnabled: true,
     });
     expect(await screen.findByText('Waiting to scan…')).toBeInTheDocument();
+  });
+});
+
+describe('<DashboardView>', () => {
+  it('shows who has access and who is waiting, with no money figures', async () => {
+    const stats = makeAdminStats({ access: { ...makeAdminStats().access, waiting: 2 } });
+    const api = new FakeApi()
+      .on('GET', '/system/info', () => systemInfo())
+      .on('GET', '/admin/stats', () => stats)
+      .on('GET', '/admin/libraries', () => [makeLibrary()])
+      .on('GET', '/admin/jobs', () => [])
+      .on('GET', '/admin/titles', () => ({ items: [], nextCursor: null }))
+      .on('GET', '/admin/audit', () => ({ items: [], nextCursor: null }));
+    renderApp(<DashboardView />, { api, me: owner() });
+    const numbers = await screen.findByRole('region', { name: 'Key numbers' });
+    const withAccess = await within(numbers).findByRole('link', { name: /People with access/ });
+    await waitFor(() => expect(withAccess).toHaveTextContent('4'));
+    expect(withAccess).toHaveAttribute('href', '/admin/plans');
+    const waiting = within(numbers).getByRole('link', { name: /Waiting for access/ });
+    expect(waiting).toHaveTextContent('2');
+    expect(waiting).toHaveAttribute('href', '/admin/users?access=none');
+    expect(within(numbers).getByText('Access ended').parentElement!.parentElement).toHaveTextContent('1');
+    const chart = screen.getByRole('list', { name: 'People per access level' });
+    expect(within(chart).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      expect.stringContaining('Friends: 1 person'),
+      expect.stringContaining('Family: 3 people'),
+    ]);
+    expect(await screen.findByText('2 people are waiting for access')).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/MRR|Revenue|Subscri|Payments/i);
   });
 });

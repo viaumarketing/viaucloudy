@@ -93,9 +93,6 @@ services:
       - TMDB_API_KEY
       - TVDB_API_KEY
       - TVDB_PIN
-      - STRIPE_SECRET_KEY
-      - STRIPE_PUBLISHABLE_KEY
-      - STRIPE_WEBHOOK_SECRET
       - SMTP_URL
       - MAIL_FROM
       - CORS_ORIGINS

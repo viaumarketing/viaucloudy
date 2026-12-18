@@ -4,7 +4,7 @@ import type { App } from '../../src/app';
 import type { Db } from '../../src/db/client';
 import { devices, subscriptions, users } from '../../src/db/schema';
 import { DEMO_SEED_DEVICE_NAME, demoClient, isApiError, type ApiClient } from './api';
-import type { DemoAccount, DemoProfile } from './catalog/accounts';
+import { DEMO_LEVELS, type DemoAccount, type DemoProfile } from './catalog/accounts';
 
 /**
  * Demo accounts, created through the public API like a real admin would: the owner registers (first account on
@@ -67,7 +67,7 @@ async function findUser(admin: ApiClient, email: string): Promise<AdminUser | nu
 type PlanRef = { id: string; slug: string };
 
 /** Note on the grant that a "lapsed" account gets and immediately loses (identifies the seed's own grant). */
-export const LAPSED_GRANT_NOTE = 'Demo: subscription that has since lapsed';
+export const LAPSED_GRANT_NOTE = 'Demo: access that has since ended';
 
 /**
  * A lapsed account is created in three requests (create, grant, revoke). When a run was interrupted between the
@@ -81,20 +81,20 @@ async function finishLapse(app: App, admin: ApiClient, user: AdminUser): Promise
     .from(subscriptions)
     .where(and(eq(subscriptions.id, user.subscription.id), eq(subscriptions.note, LAPSED_GRANT_NOTE)));
   if (!grant) return false;
-  await admin.billing.adminRevokeSubscription(user.id);
+  await admin.access.adminRevokeSubscription(user.id);
   return true;
 }
 
 async function createAccount(admin: ApiClient, spec: DemoAccount, password: string, plans: Map<string, PlanRef>): Promise<string> {
   const plan = spec.plan ? plans.get(spec.plan) : undefined;
-  if (spec.plan && !plan) throw new DemoSeedError(`Plan "${spec.plan}" does not exist`);
+  if (spec.plan && !plan) throw new DemoSeedError(`Access level "${spec.plan}" does not exist`);
   const user = await admin.admin.createUser({ email: spec.email, password, displayName: spec.displayName, role: 'user', planId: plan?.id });
   if (spec.lapsedPlan) {
     const lapsed = plans.get(spec.lapsedPlan);
-    if (!lapsed) throw new DemoSeedError(`Plan "${spec.lapsedPlan}" does not exist`);
-    // A grant that is then revoked leaves an ended subscription in the account's history.
-    await admin.billing.adminGrantSubscription(user.id, { planId: lapsed.id, note: LAPSED_GRANT_NOTE });
-    await admin.billing.adminRevokeSubscription(user.id);
+    if (!lapsed) throw new DemoSeedError(`Access level "${spec.lapsedPlan}" does not exist`);
+    // A grant that is then revoked leaves ended access in the account's history.
+    await admin.access.adminGrantSubscription(user.id, { planId: lapsed.id, note: LAPSED_GRANT_NOTE });
+    await admin.access.adminRevokeSubscription(user.id);
   }
   return user.id;
 }
@@ -141,8 +141,15 @@ export async function ensureAccounts(
   /** Called for every session the seed opens, as soon as it is open (so a failed run can still sign it out). */
   onSignedIn: (session: { api: ApiClient; userId: string }) => void = () => undefined,
 ): Promise<SeededAccount[]> {
-  // Admin listing: includes plans an admin has since deactivated (still grantable).
-  const plans = new Map<string, PlanRef>((await owner.api.billing.adminListPlans()).map((p) => [p.slug, p]));
+  // Admin listing: includes levels an admin has since deactivated (still grantable).
+  let levels = await owner.api.access.adminListPlans();
+  const missing = DEMO_LEVELS.filter((level) => !levels.some((l) => l.slug === level.slug));
+  for (const level of missing) await owner.api.access.adminCreatePlan(level);
+  if (missing.length) {
+    levels = await owner.api.access.adminListPlans();
+    log(`  added the demo access levels: ${missing.map((l) => l.slug).join(', ')}`);
+  }
+  const plans = new Map<string, PlanRef>(levels.map((p) => [p.slug, p]));
   const out: SeededAccount[] = [];
   for (const spec of specs) {
     let userId: string;

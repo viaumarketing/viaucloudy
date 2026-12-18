@@ -17,19 +17,13 @@ const publicUrlOrEmpty = z.union([z.literal(''), z.url({ protocol: /^https?$/ })
  */
 export const SETTINGS = {
   'server.name': { schema: z.string().min(1).max(60), default: 'Vyntrix', public: true },
-  'registration.open': { schema: z.boolean(), default: true, public: true },
+  /** Anyone may sign up. Off by default: people join with an invite link from an admin. */
+  'registration.open': { schema: z.boolean(), default: false, public: true },
   'metadata.tmdbApiKey': { schema: z.string(), default: '', secret: true, env: 'TMDB_API_KEY' },
   'metadata.tvdbApiKey': { schema: z.string(), default: '', secret: true, env: 'TVDB_API_KEY' },
   'metadata.tvdbPin': { schema: z.string(), default: '', secret: true, env: 'TVDB_PIN' },
   'metadata.language': { schema: z.string().min(2).max(5), default: 'en' },
   'metadata.country': { schema: z.string().length(2), default: 'US' },
-  'billing.stripeSecretKey': { schema: z.string(), default: '', secret: true, env: 'STRIPE_SECRET_KEY' },
-  'billing.stripeWebhookSecret': { schema: z.string(), default: '', secret: true, env: 'STRIPE_WEBHOOK_SECRET' },
-  'billing.stripePublishableKey': { schema: z.string(), default: '', public: true, env: 'STRIPE_PUBLISHABLE_KEY' },
-  'billing.currency': { schema: z.string().length(3), default: 'usd', public: true },
-  /** Stripe Tax on Checkout (automatic_tax + required billing address). Needs Stripe Tax set up in the Stripe account. */
-  'billing.automaticTax': { schema: z.boolean(), default: false },
-  // Legal pages (GET /system/legal): the operator's own texts, or links to where they are published.
   'legal.operatorName': { schema: z.string().max(200), default: '', public: true },
   'legal.contactEmail': { schema: z.union([z.literal(''), z.email().max(254)]), default: '', public: true },
   'legal.termsMarkdown': { schema: z.string().max(LEGAL_TEXT_MAX), default: '', public: true },

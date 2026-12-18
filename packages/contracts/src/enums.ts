@@ -44,10 +44,10 @@ export const QUALITY_MAX_HEIGHT: Record<Quality, number> = {
 export const qualityAtMost = (a: Quality, cap: Quality): Quality =>
   QUALITY_ORDER.indexOf(a) <= QUALITY_ORDER.indexOf(cap) ? a : cap;
 
-export const BillingInterval = z.enum(['month', 'year']);
-export type BillingInterval = z.infer<typeof BillingInterval>;
-
-/** Mirrors Stripe subscription statuses (plus `manual` grants made by an admin). */
+/**
+ * Status of an account's access. Vyntrix writes only `active` and `canceled`; the others come from earlier
+ * versions, which sold plans through Stripe, and are kept so old records still read.
+ */
 export const SubscriptionStatus = z.enum([
   'trialing',
   'active',
@@ -63,6 +63,7 @@ export type SubscriptionStatus = z.infer<typeof SubscriptionStatus>;
 /** Statuses that grant access to content. */
 export const ENTITLED_STATUSES: readonly SubscriptionStatus[] = ['trialing', 'active', 'past_due'];
 
+/** Where an account's access came from (see `SubscriptionSummary.provider`). */
 export const SubscriptionProvider = z.enum(['stripe', 'manual', 'free']);
 export type SubscriptionProvider = z.infer<typeof SubscriptionProvider>;
 

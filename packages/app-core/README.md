@@ -81,13 +81,13 @@ kept; `session.bootstrap()` retries).
 ```tsx
 const { status, me, profile, needsProfile, isEntitled, isStaff, isOwner, isKidsProfile } = useSession();
 if (needsProfile) return <WhoIsWatching />;
-if (!isEntitled) return <ChoosePlan />;
+if (!isEntitled) return <WaitingForAccess />;
 ```
 
 `useSessionState()` returns the raw state without the derived flags (`deriveSession(state)` adds them).
 
 Actions on `useSessionStore()` (or the mutation hooks `useSignIn`, `useSignUp`, `useSignOut`, `useSelectProfile`):
-`bootstrap()`, `signIn({ email, password })`, `signUp({ email, password, displayName })`, `signOut()`,
+`bootstrap()`, `signIn({ email, password })`, `signUp({ email, password, displayName, inviteCode })`, `signOut()`,
 `selectProfile(id, { pin })` → `{ ok: true, me } | { ok: false, reason: 'pin_required' | 'invalid_pin' | 'rate_limited' | 'superseded' }`,
 `refreshMe()` (never rejects), `patchMe(fn)`. Bootstrap: web refreshes via the cookie then loads `/auth/me`; native
 uses the stored access token (refreshed transparently on 401) or the stored refresh token. A refresh that fails —
@@ -133,7 +133,7 @@ elsewhere forward `onTokens` and `onSessionExpired` yourself.
 
 A stale token is replaced on its own as well. The server refuses an access token that names a profile deleted or
 PIN-locked on another device since (403 `forbidden` with `details.reason: 'restricted_profile'`, failing closed),
-also on account, billing and TV-code routes. While the session is signed in and shows no restricted profile (not
+also on account, invite and TV-code routes. While the session is signed in and shows no restricted profile (not
 while it is loading or in `error`: nothing tells such a refusal apart then), such a refusal makes the client refresh
 the token once (the new one carries the session's current selection, usually none), reload `/auth/me` and send the
 request again, so a grown-up is never told "not available on a restricted profile" for a profile that is gone. If
@@ -199,16 +199,16 @@ part of every key) or **admin** (owner/admin). Infinite hooks page with the serv
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | system             | `useSystemInfo`, `useLegalInfo`, `useHealth`                                                                                                                                                                                               |                                                                                                                                                                                                                                                 |
 | account            | `useProfiles`, `useAvatars`, `useDevices`, `useDeviceCodeInfo(userCode)`                                                                                                                                                                   | `useForgotPassword`, `useResetPassword`, `useChangePassword`, `useUpdateAccount`, `useApproveDeviceCode`, `useCreateProfile`, `useUpdateProfile`, `useSetProfilePin`, `useDeleteProfile`, `useRevokeDevice`, `useSignOutAllDevices`             |
-| billing            | `usePlans`, `useSubscription`, `useInvoices`, `useAdminPlans`                                                                                                                                                                              | `useCheckout` (→ `{ url }`), `useBillingPortal`, `useChangePlan`, `useCancelSubscription`, `useResumeSubscription`, `useAdminCreatePlan`, `useAdminUpdatePlan`, `useAdminDeletePlan`, `useAdminGrantSubscription`, `useAdminRevokeSubscription` |
+| access             | `useInvite(code)`, `useAdminPlans`, `useAdminInvites`                                                                                                                                                                                      | `useRedeemInvite`, `useAdminCreatePlan`, `useAdminUpdatePlan`, `useAdminDeletePlan`, `useAdminGrantSubscription`, `useAdminRevokeSubscription`, `useAdminCreateInvite` (→ `{ invite, code, url }`), `useAdminRevokeInvite`                      |
 | catalog            | `useHome(type)`, `useRow(rowId, { seed })`∞, `useNewAndPopular`, `useBrowse(filters)`∞, `useGenres`, `useTitle`, `useSeason`, `useSimilar`, `useSearch(q, { debounceMs })`, `usePerson`, `useMyList`∞, `useHistory`∞, `usePrefetchTitle()` | `useSetInMyList` / `useAddToMyList` / `useRemoveFromMyList`, `useRateTitle`, `useHideFromContinueWatching` (all optimistic with rollback)                                                                                                       |
 | playback           | `useNextEpisode`, `usePlayback`                                                                                                                                                                                                            | `useSyncOfflineProgress`                                                                                                                                                                                                                        |
 | admin              | `useAdminStats`, `useAdminUsers`∞, `useAdminUser`, `useAdminTitles`∞, `useAdminTitle`, `useAdminCollections`, `useAdminCollection`, `useAdminSettings`, `useAdminSessions` (polls), `useAdminAudit`∞, `useAdminJobs`                       | `useAdminCreateUser`, `useAdminUpdateUser`, `useAdminDeleteUser`, `useAdminUpdateTitle`, `useAdminUpdateEpisode`, `useAdminCreate/Update/DeleteCollection`, `useAdminUpdateSettings`, `useAdminStopSession`                                     |
 | library / metadata | `useLibraries`, `useLibrary`, `useScanStatus` (poll while scanning), `useFolderBrowser`, `useMediaFiles`∞, `useMetadataStatus`, `useMatchCandidates`                                                                                       | `useCreateLibrary`, `useUpdateLibrary`, `useDeleteLibrary`, `useScanLibrary`, `useScanAllLibraries`, `useAssignMediaFile`, `useIgnoreMediaFile`, `useApplyMatch`, `useRefreshTitleMetadata`, `useRefreshAllMetadata`                            |
 
-∞ = `useInfiniteQuery`. Mutations invalidate what they change, e.g. plan changes refresh `me`, the subscription,
-invoices and every profile's catalog; profile maturity edits invalidate that profile's catalog; admin title /
-collection / library edits invalidate the viewers' catalog; finishing playback refreshes Continue Watching, the
-title's progress and history. My List / rating changes patch `userState` in every cached card and detail at once;
+∞ = `useInfiniteQuery`. Mutations invalidate what they change, e.g. using an invite link (or an admin changing their
+own access) refreshes `me` and every profile's catalog; profile maturity edits invalidate that profile's catalog;
+admin title / collection / library edits invalidate the viewers' catalog; finishing playback refreshes Continue
+Watching, the title's progress and history. My List / rating changes patch `userState` in every cached card and detail at once;
 a failure rolls back only its own change (overlapping toggles keep theirs) and the listings are re-synced once the
 last one settled. Hooks that keep previous results while new ones load (browse, search, seasons, match candidates)
 never show another profile's or title's data (`keepPreviousWithin(prefix)` / `usePreviousDataWithin` for your own).
@@ -283,10 +283,10 @@ devicePixelRatio (`{ platform: 'tizen' | 'webos' }` merges with the TV profile a
 
 `formatRuntime(112)` "1h 52m" · `formatYearRange(2019, 2023)` "2019-2023" · `formatTitleYears(title)` ·
 `formatEpisodeCode(1, 3)` "S1:E3" · `formatEpisodeLabel` · `formatSeasonName` · `formatMaturity(13, 'PG-13')` ·
-`formatMaturityLevel(7)` "Older kids (7+)" · `formatPrice(plan)` "$9.99/mo" · `formatMoney(1250, 'eur', { locale })` ·
-`formatMonthlyEquivalent` · `formatRelativeTime(date)` "3 minutes ago" · `formatDate` · `formatQuality('2160p')` "4K" ·
-`formatFileSize(bytes)` "1.4 GB" · `formatPlaybackTime(ms)` "1:02:09" · `formatRemainingTime` · `formatSubscriptionStatus`
-· `formatPlatform` · `formatDurationMs(ms)` "1h 52m".
+`formatMaturityLevel(7)` "Older kids (7+)" · `formatRelativeTime(date)` "3 minutes ago" · `formatDate` ·
+`formatQuality('2160p')` "4K" · `formatFileSize(bytes)` "1.4 GB" · `formatPlaybackTime(ms)` "1:02:09" ·
+`formatRemainingTime` · `formatSubscriptionStatus` (an access row's status) · `formatPlatform` ·
+`formatDurationMs(ms)` "1h 52m".
 
 `useDebouncedValue(value, delayMs)` is the debounce `useSearch` uses, for your own search-as-you-type fields.
 

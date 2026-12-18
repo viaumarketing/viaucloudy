@@ -16,7 +16,6 @@ const systemInfo = {
   version: '1.2.0',
   setupRequired: false,
   registrationOpen: false,
-  billing: { enabled: false, publishableKey: null, currency: 'usd' },
   metadata: { tmdb: true, tvdb: false },
   publicUrl: 'https://watch.example.com',
   activationUrl: 'https://watch.example.com/activate',

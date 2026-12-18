@@ -1,9 +1,10 @@
 'use client';
 
-import { useSignUp, useSystemInfo } from '@vyntrix/app-core';
-import { UserRoundPlus } from 'lucide-react';
+import { ApiError } from '@vyntrix/api-client';
+import { useInvite, useSignUp, useSystemInfo } from '@vyntrix/app-core';
+import { Ticket, UserRoundPlus } from 'lucide-react';
 import Link from 'next/link';
-import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { GuestOnly } from '@/components/guards/guard';
 import {
   Alert,
@@ -27,14 +28,21 @@ export interface SignupFormProps {
   next: string | null;
   /** Pre-fills the email field (the landing page's "Get started" form). */
   initialEmail?: string | null;
-  /** Shown above the form (e.g. the plan picked on the pricing page). */
-  aside?: ReactNode;
+  /** From an invite link: works while sign-ups are closed and gives the invite's access level. */
+  inviteCode?: string | null;
 }
 
-/** Create an account; then plans (no subscription yet) or profiles (staff / already subscribed). */
-export function SignupForm({ next, initialEmail, aside }: SignupFormProps) {
+const inviteGone = (error: unknown) =>
+  error instanceof ApiError && (error.code === 'invite_invalid' || error.status === 404);
+
+/**
+ * Create an account; then the profiles (staff, or with access from an invite / the default level) or the
+ * "waiting for access" page.
+ */
+export function SignupForm({ next, initialEmail, inviteCode = null }: SignupFormProps) {
   const signUp = useSignUp();
   const system = useSystemInfo();
+  const invite = useInvite(inviteCode);
   const brandName = useBrandName();
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState(initialEmail?.trim() ?? '');
@@ -49,6 +57,12 @@ export function SignupForm({ next, initialEmail, aside }: SignupFormProps) {
   const termsRef = useRef<HTMLButtonElement>(null);
   const termsErrorId = useId();
 
+  // The first account becomes the owner: an invite has nothing to add there.
+  const setupRequired = system.data?.setupRequired ?? false;
+  const invalidInvite = !!inviteCode && !setupRequired && (inviteGone(invite.error) || inviteGone(signUp.error));
+  const usableInvite = inviteCode && invite.isSuccess && !setupRequired && !invalidInvite ? inviteCode : null;
+  const closed = !!system.data && !system.data.registrationOpen && !setupRequired && !usableInvite;
+
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     const found = collectErrors<Field>({
@@ -62,18 +76,23 @@ export function SignupForm({ next, initialEmail, aside }: SignupFormProps) {
     if (first) return refs[first].current?.focus();
     if (found.terms) return termsRef.current?.focus();
     signUp.mutate(
-      { email: email.trim(), password, displayName: displayName.trim() || undefined },
+      {
+        email: email.trim(),
+        password,
+        displayName: displayName.trim() || undefined,
+        ...(usableInvite ? { inviteCode: usableInvite } : {}),
+      },
       { onError: (err) => setErrors(fieldErrors(err)) },
     );
   };
 
-  if (system.isPending) return <FullPageSpinner />;
-  const closed = system.data && !system.data.registrationOpen && !system.data.setupRequired;
+  if (system.isPending || (inviteCode && invite.isPending)) return <FullPageSpinner />;
 
   const failure = signUp.error
     ? describeError(signUp.error, {
         conflict: 'An account with this email already exists. Sign in instead, or reset your password.',
-        forbidden: 'This server is not accepting new accounts right now.',
+        forbidden: 'Sign-ups are closed on this server. Ask the server owner for an invite link.',
+        invite_invalid: 'This invite link doesn’t work any more. Ask the server owner for a new one.',
         rate_limited: 'Too many sign-up attempts. Wait a few minutes and try again.',
       }).message
     : null;
@@ -83,9 +102,13 @@ export function SignupForm({ next, initialEmail, aside }: SignupFormProps) {
       {closed ? (
         <div className="mx-auto max-w-lg px-4 py-16">
           <EmptyState
-            icon={<UserRoundPlus aria-hidden="true" />}
-            title="Sign-ups are closed"
-            description={`New accounts on ${brandName} are created by the people who run it. If you already have an account, sign in.`}
+            icon={invalidInvite ? <Ticket aria-hidden="true" /> : <UserRoundPlus aria-hidden="true" />}
+            title={invalidInvite ? 'This invite link doesn’t work' : 'Sign-ups are closed'}
+            description={
+              invalidInvite
+                ? 'It may have expired, been used up or been cancelled. Ask the server owner for a new link. If you already have an account, sign in.'
+                : `To join ${brandName}, ask the server owner for an invite link. If you already have an account, sign in.`
+            }
             action={
               <Button asChild>
                 <Link href={loginHref(next)}>Sign in</Link>
@@ -96,7 +119,11 @@ export function SignupForm({ next, initialEmail, aside }: SignupFormProps) {
       ) : (
         <AuthCard
           title="Create your account"
-          description="One account for every screen. You can choose a plan right after."
+          description={
+            usableInvite
+              ? `You’re joining ${invite.data?.serverName ?? brandName} with an invite link.`
+              : 'One account for every screen: TV, computer, phone and tablet.'
+          }
           footer={
             <>
               Already have an account?{' '}
@@ -113,8 +140,20 @@ export function SignupForm({ next, initialEmail, aside }: SignupFormProps) {
                 <Link href={routes.setup}>setup wizard</Link> walks you through it.
               </Alert>
             )}
-            {aside}
-            {failure && <Alert variant="danger">{failure}</Alert>}
+            {usableInvite && invite.data && (
+              <Alert variant="success" title={`Invite: ${invite.data.planName} access`}>
+                {invite.data.accessDays === null
+                  ? 'Your account gets access as soon as it’s created.'
+                  : `Your account gets access for ${invite.data.accessDays} day${invite.data.accessDays === 1 ? '' : 's'} as soon as it’s created.`}
+              </Alert>
+            )}
+            {invalidInvite && !closed && (
+              <Alert variant="warning" title="This invite link doesn’t work">
+                It may have expired or been used up. You can still create an account; the server owner then gives
+                it access.
+              </Alert>
+            )}
+            {failure && !inviteGone(signUp.error) && <Alert variant="danger">{failure}</Alert>}
           </div>
           <form noValidate onSubmit={onSubmit} className="grid gap-4" aria-label="Create account">
             <FormField

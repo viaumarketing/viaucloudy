@@ -37,19 +37,19 @@ describe('describePlaybackError', () => {
     ]);
   });
 
-  it('subscription required → plans (grown-ups) or ask a grown-up (kids)', () => {
+  it('no access → the no-access page (grown-ups) or ask a grown-up (kids)', () => {
     const view = describePlaybackError(api(403, 'subscription_required'), ctx);
-    expect(view.actions[0]).toMatchObject({ kind: 'link', href: '/plans?notice=subscription_required' });
+    expect(view.message).toMatch(/server owner/);
+    expect(view.actions[0]).toMatchObject({ kind: 'link', href: '/no-access?notice=access_required' });
     const kid = describePlaybackError(api(403, 'subscription_required'), kids);
     expect(kid.message).toMatch(/grown-up/);
     expect(kid.actions.every((a) => a.kind !== 'link')).toBe(true);
   });
 
-  it('content not in plan → compare plans', () => {
-    expect(describePlaybackError(api(403, 'content_not_in_plan'), ctx).actions[0]).toMatchObject({
-      label: 'Compare plans',
-      href: '/plans',
-    });
+  it('content not in the access level → ask the owner, browse other titles', () => {
+    const view = describePlaybackError(api(403, 'content_not_in_plan'), ctx);
+    expect(view.message).toMatch(/server owner/);
+    expect(view.actions[0]).toMatchObject({ label: 'Browse titles', href: '/browse' });
   });
 
   it('maturity restricted → switch profile and come back (kids: find something else)', () => {

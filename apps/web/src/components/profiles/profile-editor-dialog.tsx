@@ -182,7 +182,7 @@ export function ProfileEditorDialog({ target, onOpenChange, canDelete, restricte
   const failureMessage = failure
     ? describeError(failure, {
         conflict: 'Another profile already uses that name.',
-        profile_limit_reached: 'Your plan does not allow more profiles. Upgrade your plan to add one.',
+        profile_limit_reached: 'Your account can’t have more profiles. Ask the server owner if you need more.',
         forbidden: 'This change is not available on a restricted profile. Switch to another profile first.',
       }).message
     : null;

@@ -3,7 +3,6 @@
 import {
   flattenPages,
   formatFileSize,
-  formatMoney,
   formatRelativeTime,
   useAdminAudit,
   useAdminJobs,
@@ -18,11 +17,13 @@ import {
 import {
   ArrowRight,
   CircleCheck,
-  CreditCard,
   Film,
   HardDrive,
+  Hourglass,
   MonitorPlay,
+  ShieldCheck,
   TriangleExclamationPoint,
+  UserMinus,
   Users,
   Wrench,
 } from 'lucide-react';
@@ -33,11 +34,12 @@ import { routes } from '@/lib/routes';
 import { AdminPage, Panel, ProgressBar } from '../admin-ui';
 import { BarChart, SegmentedBar, StatCard } from '../charts';
 import { auditActionLabel } from '../format';
+import { adminUsersWaitingHref } from '../users/user-rules';
 import { attentionItems, type AttentionItem } from './attention';
 
 const count = (n: number) => n.toLocaleString('en');
 
-/** Admin home: headline numbers, what needs attention, subscriptions and viewing charts, recent activity. */
+/** Admin home: headline numbers, what needs attention, access and viewing charts, recent activity. */
 export function DashboardView() {
   const { user } = useSession();
   const stats = useAdminStats({ refetchInterval: 30_000 });
@@ -76,14 +78,12 @@ export function DashboardView() {
     );
   }
 
-  const subscribers = s ? s.subscriptions.active + s.subscriptions.trialing + s.subscriptions.pastDue : 0;
-
   return (
     <AdminPage
       title={greeting}
       description={`Your server at a glance${system.data ? `: ${system.data.name}` : ''}.`}
     >
-      <section aria-label="Key numbers" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5 [&>*:last-child]:col-span-2 xl:[&>*:last-child]:col-span-1">
+      <section aria-label="Key numbers" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
         <StatCard
           label="Members"
           icon={<Users />}
@@ -93,25 +93,28 @@ export function DashboardView() {
           href={routes.adminUsers}
         />
         <StatCard
-          label="Subscriptions"
-          icon={<CreditCard />}
+          label="People with access"
+          icon={<ShieldCheck />}
           loading={loading}
-          value={s ? count(subscribers) : ''}
-          hint={
-            s
-              ? s.subscriptions.trialing > 0
-                ? `${count(s.subscriptions.trialing)} on a free trial`
-                : `${count(s.subscriptions.canceledLast30d)} canceled in 30 days`
-              : undefined
-          }
+          value={s ? count(s.access.active) : ''}
+          hint="Can watch right now"
           href={routes.adminPlans}
         />
         <StatCard
-          label="Revenue (MRR)"
-          icon={<CreditCard />}
+          label="Waiting for access"
+          icon={<Hourglass />}
+          tone={s && s.access.waiting > 0 ? 'warning' : 'default'}
           loading={loading}
-          value={s ? formatMoney(s.revenue.mrrCents, s.revenue.currency, { trimZeros: true }) : ''}
-          hint={system.data && !system.data.billing.enabled ? 'Payments are not set up yet' : 'Paying Stripe subscriptions'}
+          value={s ? count(s.access.waiting) : ''}
+          hint={s ? (s.access.waiting > 0 ? 'Give them an access level' : 'Nobody is waiting') : undefined}
+          href={adminUsersWaitingHref()}
+        />
+        <StatCard
+          label="Access ended"
+          icon={<UserMinus />}
+          loading={loading}
+          value={s ? count(s.access.endedLast30d) : ''}
+          hint="In the last 30 days"
         />
         <StatCard
           label="Streams now"
@@ -196,22 +199,34 @@ export function DashboardView() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Panel title="Subscribers by plan" description="Members with access right now">
+        <Panel
+          title="People per access level"
+          description="Accounts with access right now"
+          actions={
+            <Button asChild variant="ghost" size="sm">
+              <Link href={routes.adminPlans}>Access levels</Link>
+            </Button>
+          }
+        >
           <div className="grid gap-6">
             <BarChart
-              caption="Subscribers by plan"
-              unit="Subscribers"
+              caption="People per access level"
+              unit="People"
               loading={loading}
-              data={(s?.subscriptions.byPlan ?? []).map((p) => ({ id: p.planId, label: p.name, value: p.count }))}
-              empty="No plans yet."
+              data={(s?.access.byPlan ?? []).map((p) => ({
+                id: p.planId,
+                label: p.name,
+                value: p.count,
+                valueLabel: `${count(p.count)} ${p.count === 1 ? 'person' : 'people'}`,
+              }))}
+              empty="No access levels yet."
             />
             {s && (
               <SegmentedBar
-                caption="Subscriptions by status"
+                caption="Accounts with and without access"
                 segments={[
-                  { id: 'active', label: 'Active', value: s.subscriptions.active, colorClass: 'bg-primary' },
-                  { id: 'trialing', label: 'Free trial', value: s.subscriptions.trialing, colorClass: 'bg-secondary' },
-                  { id: 'past_due', label: 'Payment overdue', value: s.subscriptions.pastDue, colorClass: 'bg-highlight' },
+                  { id: 'active', label: 'With access', value: s.access.active, colorClass: 'bg-primary' },
+                  { id: 'waiting', label: 'Waiting for access', value: s.access.waiting, colorClass: 'bg-highlight' },
                 ]}
               />
             )}

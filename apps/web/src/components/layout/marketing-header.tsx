@@ -1,6 +1,6 @@
 'use client';
 
-import { useSession } from '@vyntrix/app-core';
+import { useSession, useSystemInfo } from '@vyntrix/app-core';
 import { Menu } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -15,17 +15,22 @@ import { routes } from '@/lib/routes';
 import { AccountMenu } from './account-menu';
 
 const LINKS = [
-  { href: routes.plans, label: 'Plans' },
+  { href: routes.about, label: 'About' },
   { href: routes.help, label: 'Help' },
 ] as const;
 
-/** Storefront header: logo, Plans, and sign-in / "Get started" — or "Open <brand>" + account menu. */
+/**
+ * Public header: logo, About, Help, and sign-in (plus "Get started" while anyone may sign up) — or
+ * "Open <brand>" + account menu.
+ */
 export function MarketingHeader() {
   const session = useSession();
+  const system = useSystemInfo();
+  const signupOpen = !!system.data && (system.data.registrationOpen || system.data.setupRequired);
   const brandName = useBrandName();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
-  // No plan → plans; no profile yet → "Who's watching?"; else the profile's home.
+  // No access → "waiting for access"; no profile yet → "Who's watching?"; else the profile's home.
   const openHref = postAuthDestination(session);
 
   return (
@@ -66,12 +71,14 @@ export function MarketingHeader() {
             </>
           ) : (
             <>
-              <Button asChild variant="ghost" size="sm">
+              <Button asChild variant={signupOpen ? 'ghost' : 'primary'} size="sm">
                 <Link href={routes.login}>Sign in</Link>
               </Button>
-              <Button asChild size="sm">
-                <Link href={routes.signup}>Get started</Link>
-              </Button>
+              {signupOpen && (
+                <Button asChild size="sm">
+                  <Link href={routes.signup}>Get started</Link>
+                </Button>
+              )}
             </>
           )}
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
@@ -94,11 +101,7 @@ export function MarketingHeader() {
                     Open {brandName}
                   </Link>
                 )}
-                {[
-                  ...LINKS,
-                  { href: routes.about, label: 'About' },
-                  { href: routes.activate, label: 'Activate a TV' },
-                ].map((link) => (
+                {[...LINKS, { href: routes.activate, label: 'Activate a TV' }].map((link) => (
                   <Link
                     key={link.href}
                     href={link.href}

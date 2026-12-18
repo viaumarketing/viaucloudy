@@ -163,14 +163,14 @@ const AUDIT_ACTIONS: Record<string, string> = {
   'admin.user.create': 'Created an account',
   'admin.user.update': 'Edited an account',
   'admin.user.delete': 'Deleted an account',
-  'billing.customer_email_sync_failed': 'Stripe e-mail update failed',
-  'billing.duplicate_subscription': 'Duplicate Stripe subscription',
-  'billing.reconcile_missing': 'Stripe subscription not found',
   'demo.seed': 'Demo data loaded',
   'device.revoke': 'Signed out a device',
   'device.sign_out_all': 'Signed out every device',
   'device_code.approve': 'Approved a TV sign-in',
   'device_code.deny': 'Denied a TV sign-in',
+  'invite.create': 'Invite link created',
+  'invite.redeem': 'Joined with an invite link',
+  'invite.revoke': 'Invite link revoked',
   'library.create': 'Added a library',
   'library.update': 'Edited a library',
   'library.delete': 'Deleted a library',
@@ -181,20 +181,16 @@ const AUDIT_ACTIONS: Record<string, string> = {
   'metadata.match': 'Fixed a match',
   'metadata.refresh': 'Refreshed metadata',
   'metadata.refresh_all': 'Refreshed all metadata',
-  'plan.create': 'Created a plan',
-  'plan.update': 'Edited a plan',
-  'plan.delete': 'Deleted a plan',
+  'plan.create': 'Access level created',
+  'plan.update': 'Access level updated',
+  'plan.delete': 'Access level deleted',
   'profile.delete': 'Deleted a profile',
   'profile.pin_failed': 'Wrong profile PIN',
   'profile.pin_set': 'Set a profile PIN',
   'profile.pin_removed': 'Removed a profile PIN',
   'session.token_reuse': 'Sign-in token reused (session revoked)',
-  'subscription.cancel': 'Canceled a subscription',
-  'subscription.change_plan': 'Changed plan',
-  'subscription.grant': 'Granted a complimentary plan',
-  'subscription.resume': 'Resumed a subscription',
-  'subscription.revoke': 'Revoked a subscription',
-  'subscription.start_free': 'Started a free plan',
+  'subscription.grant': 'Access given',
+  'subscription.revoke': 'Access taken away',
   'user.email_change': 'Changed e-mail address',
   'user.login': 'Signed in',
   'user.login_failed': 'Failed sign-in',
@@ -215,7 +211,7 @@ export function auditActionLabel(action: string): string {
 
 /** Audit actions that point at a problem (shown in red/amber in the log). */
 export function auditActionTone(action: string): 'danger' | 'warning' | 'neutral' {
-  if (/token_reuse|duplicate_subscription|reconcile_missing|sync_failed/.test(action)) return 'danger';
+  if (/token_reuse/.test(action)) return 'danger';
   if (/failed|delete|revoke|stop/.test(action)) return 'warning';
   return 'neutral';
 }
@@ -226,13 +222,13 @@ export const AUDIT_ACTION_FILTERS: ReadonlyArray<{ value: string; label: string 
   { value: 'library', label: 'Libraries' },
   { value: 'media_file', label: 'Files (assign / ignore)' },
   { value: 'metadata', label: 'Metadata' },
-  { value: 'plan', label: 'Plans' },
-  { value: 'subscription', label: 'Subscriptions' },
+  { value: 'plan', label: 'Access levels' },
+  { value: 'subscription', label: 'Access given / taken away' },
+  { value: 'invite', label: 'Invite links' },
   { value: 'user', label: 'Accounts & sign-ins' },
   { value: 'user.login_failed', label: 'Failed sign-ins' },
   { value: 'device', label: 'Devices' },
   { value: 'profile', label: 'Profiles' },
-  { value: 'billing', label: 'Billing problems' },
   { value: 'session', label: 'Security' },
 ];
 
@@ -250,13 +246,9 @@ const JOBS: Record<string, { label: string; description: string }> = {
     label: 'Running shows',
     description: 'Daily: new episodes of shows still airing, and titles whose lookup failed.',
   },
-  'billing.expire-grants': {
-    label: 'Expire complimentary plans',
-    description: 'Hourly: ends complimentary subscriptions past their end date.',
-  },
-  'billing.reconcile': {
-    label: 'Stripe reconciliation',
-    description: 'Every 6 hours: re-reads live Stripe subscriptions.',
+  'access.expire': {
+    label: 'End expired access',
+    description: 'Hourly: ends access whose end date has passed.',
   },
   'playback.reap': {
     label: 'Stream clean-up',

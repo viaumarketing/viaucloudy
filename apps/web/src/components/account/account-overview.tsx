@@ -3,17 +3,15 @@
 import { ArrowRight, MonitorSmartphone, Tv, Users } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { InvoicesList } from '@/components/billing/invoices-list';
-import { MembershipCard } from '@/components/billing/membership-card';
+import { AccessCard } from '@/components/access/access-card';
 import { routes } from '@/lib/routes';
 import { AccountDetails, AccountSecurity } from './account-details';
 
-/** `/account`: membership first, then recent invoices, account details, security and shortcuts. */
+/** `/account`: the account's access first, then account details, security and shortcuts. */
 export function AccountOverview() {
   return (
     <div className="grid gap-6">
-      <MembershipCard />
-      <InvoicesList limit={5} title="Recent payments" hideWhenEmpty showAllLink />
+      <AccessCard />
       <div className="grid gap-6 lg:grid-cols-[3fr_2fr] lg:items-start">
         <AccountDetails />
         <div className="grid content-start gap-6">

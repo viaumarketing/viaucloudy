@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Device, DeviceCodeInfo } from '@vyntrix/contracts';
 import { describe, expect, it } from 'vitest';
-import { emptyLegal, systemInfo } from '../../../test/billing-fixtures';
+import { emptyLegal, systemInfo } from '../../../test/access-fixtures';
 import { FakeApi, Reply } from '../../../test/fake-api';
 import { accessTokenFor, IDS, kidsProfile, makeMe, makeProfile, teenProfile } from '../../../test/fixtures';
 import { setLocation } from '../../../test/navigation';
@@ -420,11 +420,13 @@ describe('<AccountSecurity>', () => {
 });
 
 describe('profileAllowance', () => {
-  it('names the plan’s limit, or how to get more profiles without a plan', () => {
-    expect(profileAllowance(5, true)).toBe(' Your plan allows 5 profiles.');
-    expect(profileAllowance(1, true)).toBe(' Your plan allows 1 profile.');
-    // A lapsed account keeps one profile: "Your plan allows 1 profile" would describe a plan it does not have.
-    expect(profileAllowance(1, false)).toBe(' Choose a plan to add profiles for everyone at home.');
+  it('names the account’s limit, or how to get more profiles without access', () => {
+    expect(profileAllowance(5, true)).toBe(' Your account allows 5 profiles.');
+    expect(profileAllowance(1, true)).toBe(' Your account allows 1 profile.');
+    // An account whose access ended keeps one profile: "allows 1 profile" would describe access it does not have.
+    expect(profileAllowance(1, false)).toBe(
+      ' Once the server owner gives your account access, you can add profiles for everyone at home.',
+    );
   });
 });
 

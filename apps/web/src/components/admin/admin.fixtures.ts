@@ -1,8 +1,10 @@
 import {
   SETTINGS_SECRET_MASK,
   type AdminActiveSession,
+  type AdminInvite,
   type AdminPlan,
   type AdminSettings,
+  type AdminStats,
   type AdminTitle,
   type AdminTitleDetail,
   type AdminUser,
@@ -13,14 +15,11 @@ import {
 
 /** Settings as GET /admin/settings returns them (secrets masked). */
 export function makeSettings(overrides: { values?: Record<string, unknown>; envOverridden?: string[]; secretsSet?: string[] } = {}): AdminSettings {
-  const secrets = ['metadata.tmdbApiKey', 'metadata.tvdbApiKey', 'metadata.tvdbPin', 'billing.stripeSecretKey', 'billing.stripeWebhookSecret', 'mail.smtpUrl'];
+  const secrets = ['metadata.tmdbApiKey', 'metadata.tvdbApiKey', 'metadata.tvdbPin', 'mail.smtpUrl'];
   const env: Record<string, string> = {
     'metadata.tmdbApiKey': 'TMDB_API_KEY',
     'metadata.tvdbApiKey': 'TVDB_API_KEY',
     'metadata.tvdbPin': 'TVDB_PIN',
-    'billing.stripeSecretKey': 'STRIPE_SECRET_KEY',
-    'billing.stripeWebhookSecret': 'STRIPE_WEBHOOK_SECRET',
-    'billing.stripePublishableKey': 'STRIPE_PUBLISHABLE_KEY',
     'mail.smtpUrl': 'SMTP_URL',
     'mail.from': 'MAIL_FROM',
     'transcoding.hwAccel': 'HW_ACCEL',
@@ -29,12 +28,9 @@ export function makeSettings(overrides: { values?: Record<string, unknown>; envO
   const envOverridden = overrides.envOverridden ?? [];
   const values: Record<string, unknown> = {
     'server.name': 'Cloud Nine',
-    'registration.open': true,
+    'registration.open': false,
     'metadata.language': 'en',
     'metadata.country': 'US',
-    'billing.stripePublishableKey': '',
-    'billing.currency': 'usd',
-    'billing.automaticTax': false,
     'legal.operatorName': '',
     'legal.contactEmail': '',
     'legal.termsMarkdown': '',
@@ -68,6 +64,7 @@ export function makeSettings(overrides: { values?: Record<string, unknown>; envO
 export const ADMIN_IDS = {
   basicPlan: 'aaaaaaaa-0000-4000-8000-000000000001',
   standardPlan: 'aaaaaaaa-0000-4000-8000-000000000002',
+  invite: '99999999-0000-4000-8000-000000000001',
   movies: 'bbbbbbbb-0000-4000-8000-000000000001',
   shows: 'bbbbbbbb-0000-4000-8000-000000000002',
   title: 'cccccccc-0000-4000-8000-000000000001',
@@ -81,30 +78,81 @@ const NOW = '2026-11-20T10:00:00.000Z';
 export function makeAdminPlan(overrides: Partial<AdminPlan> = {}): AdminPlan {
   return {
     id: ADMIN_IDS.standardPlan,
-    slug: 'standard',
-    name: 'Standard',
+    slug: 'family',
+    name: 'Family',
     description: 'Two screens in Full HD.',
-    priceCents: 1399,
-    currency: 'usd',
-    interval: 'month',
-    trialDays: 0,
     maxStreams: 2,
     maxProfiles: 5,
     maxQuality: '1080p',
     downloadsEnabled: false,
     maxDownloadDevices: 0,
-    features: ['Watch on 2 screens at once', 'Full HD'],
-    isFeatured: true,
     libraryNames: null,
     isActive: true,
+    isDefault: false,
     sortOrder: 1,
     restrictLibraries: false,
     libraryIds: [],
-    stripeProductId: null,
-    stripePriceId: null,
     subscriberCount: 3,
     createdAt: NOW,
     updatedAt: NOW,
+    ...overrides,
+  };
+}
+
+/** A second level: one screen, movies only, the default for new sign-ups. */
+export const makeBasicPlan = (overrides: Partial<AdminPlan> = {}): AdminPlan =>
+  makeAdminPlan({
+    id: ADMIN_IDS.basicPlan,
+    slug: 'friends',
+    name: 'Friends',
+    description: null,
+    maxStreams: 1,
+    maxProfiles: 2,
+    maxQuality: '720p',
+    restrictLibraries: true,
+    libraryIds: [ADMIN_IDS.movies],
+    libraryNames: ['Movies'],
+    isDefault: true,
+    sortOrder: 0,
+    subscriberCount: 1,
+    ...overrides,
+  });
+
+export function makeAdminInvite(overrides: Partial<AdminInvite> = {}): AdminInvite {
+  return {
+    id: ADMIN_IDS.invite,
+    note: 'Grandma',
+    planId: ADMIN_IDS.standardPlan,
+    planName: 'Family',
+    accessDays: null,
+    maxUses: 5,
+    uses: 1,
+    expiresAt: '2026-12-04T10:00:00.000Z',
+    revokedAt: null,
+    status: 'active',
+    createdBy: { id: 'dddddddd-0000-4000-8000-0000000000ff', email: 'owner@example.test' },
+    createdAt: NOW,
+    ...overrides,
+  };
+}
+
+/** GET /admin/stats with quiet numbers (nothing that needs attention unless overridden). */
+export function makeAdminStats(overrides: Partial<AdminStats> = {}): AdminStats {
+  return {
+    users: { total: 6, newLast30d: 2, disabled: 0 },
+    access: {
+      active: 4,
+      waiting: 0,
+      endedLast30d: 1,
+      byPlan: [
+        { planId: ADMIN_IDS.basicPlan, name: 'Friends', count: 1 },
+        { planId: ADMIN_IDS.standardPlan, name: 'Family', count: 3 },
+      ],
+    },
+    library: { movies: 12, shows: 3, episodes: 40, files: 52, totalSizeBytes: 50 * 1024 ** 3, unmatched: 0, unmatchedTitles: 0, missingFiles: 0 },
+    streams: { active: 1, transcoding: 0 },
+    plays: { last24h: 3, last7d: 20 },
+    topTitles: [],
     ...overrides,
   };
 }

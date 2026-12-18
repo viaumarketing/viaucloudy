@@ -4,7 +4,7 @@ import { isWatchPath, loginHref, pathOnly, routes, safeNext, withParams } from '
 /**
  * What a route needs:
  *  - `account`: signed in (account pages, "Who's watching?", TV activation);
- *  - `watch`: signed in + an active plan (staff always) + a selected profile (the streaming app);
+ *  - `watch`: signed in + access to the server (staff always) + a selected profile (the streaming app);
  *  - `staff`: signed in as owner/admin, not from a restricted (kids or below 18+) profile (admin dashboard).
  */
 export type Requirement = 'account' | 'watch' | 'staff';
@@ -36,7 +36,7 @@ export interface DecideOptions {
  * Pure routing decision for a protected route. `path` is where the user is (pathname + search), used as `next`.
  *
  * Signed out → /login?next (with a notice; "session expired" after expiry) — except right after an explicit
- * sign-out, which lands on the home page. Watch routes check the plan before the profile: there is no point
+ * sign-out, which lands on the home page. Watch routes check access before the profile: there is no point
  * picking a profile on an account that cannot play anything.
  */
 export function decide(
@@ -62,7 +62,7 @@ export function decide(
 
   if (requirement === 'staff') {
     if (!session.isStaff) return { type: 'forbidden', reason: 'not_staff' };
-    // Restricted sessions are for watching only (the API refuses their profile and billing management too).
+    // Restricted sessions are for watching only (the API refuses their profile management too).
     if (session.isRestrictedProfile) return { type: 'forbidden', reason: 'restricted_profile' };
     return { type: 'allow' };
   }
@@ -70,7 +70,7 @@ export function decide(
   if (!session.isEntitled) {
     return {
       type: 'redirect',
-      to: withParams(routes.plans, { notice: 'subscription_required', next: safeNext(path) }),
+      to: withParams(routes.noAccess, { notice: 'access_required', next: safeNext(path) }),
     };
   }
   if (session.needsProfile)
@@ -81,7 +81,7 @@ export function decide(
 
 /**
  * Where to go after signing in / up / picking a profile. A `next` outside the streaming app (account, admin,
- * activation, plans) is honoured as is; watch routes need a plan first, then a profile.
+ * activation, invite links) is honoured as is; watch routes need access first, then a profile.
  */
 export function postAuthDestination(
   session: Pick<SessionView, 'isEntitled' | 'needsProfile' | 'isKidsProfile'>,
@@ -91,8 +91,8 @@ export function postAuthDestination(
   const target = safeNext(next);
   if (target && !isWatchPath(target)) return target;
   if (!session.isEntitled) {
-    return withParams(routes.plans, {
-      notice: options.welcome ? 'welcome' : 'subscription_required',
+    return withParams(routes.noAccess, {
+      notice: options.welcome ? 'welcome' : 'access_required',
       next: target,
     });
   }

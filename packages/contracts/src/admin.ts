@@ -7,8 +7,8 @@ import { ImageSet } from './media';
 
 /**
  * Contracts for the `admin` domain (role admin/owner). Owned by apps/server/src/modules/admin. See docs/API.md,
- * section "admin". Plans + subscription grants live in billing.ts, libraries/media files in library.ts and
- * metadata matching in metadata.ts (those routes belong to the billing / library / metadata modules).
+ * section "admin". Access levels, access grants and invite links live in access.ts, libraries/media files in
+ * library.ts and metadata matching in metadata.ts (those routes belong to the access / library / metadata modules).
  */
 
 /**
@@ -44,23 +44,15 @@ export type AdminTopTitle = z.infer<typeof AdminTopTitle>;
 
 export const AdminStats = z.object({
   users: z.object({ total: Count, newLast30d: Count, disabled: Count }),
-  subscriptions: z.object({
-    /** Entitled subscriptions by status (expired manual grants excluded). */
+  access: z.object({
+    /** Accounts (not staff) that may watch now. */
     active: Count,
-    trialing: Count,
-    pastDue: Count,
-    canceledLast30d: Count,
-    /** Entitled subscriptions per plan (every active plan, plus inactive plans that still have subscribers). */
+    /** Accounts (not staff, not disabled) without access: they wait for an admin to give them a level. */
+    waiting: Count,
+    /** Access that ended in the last 30 days. */
+    endedLast30d: Count,
+    /** Accounts per access level (every active level, plus inactive levels that accounts still have). */
     byPlan: z.array(z.object({ planId: Id, name: z.string(), count: Count })),
-  }),
-  revenue: z.object({
-    /**
-     * Monthly recurring revenue in minor units: paying (active / past_due) Stripe subscriptions at their plan
-     * price, yearly plans divided by 12. Trials and complimentary grants are excluded; only plans priced in
-     * `currency` (the `billing.currency` setting) are summed.
-     */
-    mrrCents: Count,
-    currency: z.string(),
   }),
   library: z.object({
     movies: Count,
@@ -87,7 +79,7 @@ export type AdminStats = z.infer<typeof AdminStats>;
 // Users — /admin/users
 // ---------------------------------------------------------------------------------------------------------
 
-/** The user's current (most recent non-terminal) subscription. */
+/** The account's current access (most recent one that has not ended). */
 export const AdminUserSubscription = z.object({
   id: Id,
   planId: Id,
@@ -95,7 +87,6 @@ export const AdminUserSubscription = z.object({
   status: SubscriptionStatus,
   provider: SubscriptionProvider,
   currentPeriodEnd: IsoDateTime.nullable(),
-  cancelAtPeriodEnd: z.boolean(),
 });
 export type AdminUserSubscription = z.infer<typeof AdminUserSubscription>;
 
@@ -157,19 +148,16 @@ export const AdminUserDevice = z.object({
 });
 export type AdminUserDevice = z.infer<typeof AdminUserDevice>;
 
-/** One row of the subscription history (newest first). */
+/** One row of the access history (newest first). */
 export const AdminSubscriptionRecord = z.object({
   id: Id,
   planId: Id,
   planName: z.string(),
   provider: SubscriptionProvider,
   status: SubscriptionStatus,
-  stripeSubscriptionId: z.string().nullable(),
   currentPeriodStart: IsoDateTime.nullable(),
   currentPeriodEnd: IsoDateTime.nullable(),
-  cancelAtPeriodEnd: z.boolean(),
   canceledAt: IsoDateTime.nullable(),
-  trialEnd: IsoDateTime.nullable(),
   note: z.string().nullable(),
   grantedBy: z.object({ id: Id, email: z.string() }).nullable(),
   createdAt: IsoDateTime,
@@ -233,7 +221,6 @@ export type AdminActiveSessionList = z.infer<typeof AdminActiveSessionList>;
 export const AdminUserDetail = AdminUser.extend({
   country: z.string().nullable(),
   emailVerifiedAt: IsoDateTime.nullable(),
-  stripeCustomerId: z.string().nullable(),
   updatedAt: IsoDateTime,
   /** What the account may do right now (staff are always entitled). */
   entitlements: EntitlementsSummary,
@@ -252,7 +239,7 @@ export const AdminAssignableRole = z.enum(['admin', 'user']);
 export type AdminAssignableRole = z.infer<typeof AdminAssignableRole>;
 
 /**
- * POST /admin/users. Only the owner may create admins. `planId` grants a manual (complimentary) subscription.
+ * POST /admin/users. Only the owner may create admins. `planId` gives the account that access level.
  * A default profile is created like on registration. 409 `conflict` on duplicate email.
  */
 export const AdminCreateUserRequest = z.object({

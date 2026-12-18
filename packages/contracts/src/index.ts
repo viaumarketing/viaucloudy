@@ -7,7 +7,7 @@ export * from './auth';
 export * from './profiles';
 export * from './devices';
 export * from './system';
-export * from './billing';
+export * from './access';
 export * from './catalog';
 export * from './playback';
 export * from './library';

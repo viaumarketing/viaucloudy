@@ -1,7 +1,7 @@
 'use client';
 
-import { useSession } from '@vyntrix/app-core';
-import { ArrowRight } from 'lucide-react';
+import { useSession, useSystemInfo } from '@vyntrix/app-core';
+import { ArrowRight, Ticket } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useId, useRef, useState, type FormEvent } from 'react';
@@ -24,10 +24,12 @@ export interface EmailCaptureProps {
 
 /**
  * "Enter your email → Get started": hands the address to the sign-up form. Signed-in visitors get a button into
- * the app (or to plans / profiles, wherever they need to go next) instead.
+ * the app (or to "waiting for access" / profiles, wherever they need to go next) instead. While sign-ups are
+ * closed (the default: people join with invite links) it offers to sign in and explains how to join.
  */
 export function EmailCapture({ lead, align = 'center', className }: EmailCaptureProps) {
   const session = useSession();
+  const system = useSystemInfo();
   const brandName = useBrandName();
   const router = useRouter();
   const [email, setEmail] = useState('');
@@ -36,7 +38,7 @@ export function EmailCapture({ lead, align = 'center', className }: EmailCapture
   const inputId = useId();
   const messageId = useId();
 
-  if (session.isLoading) {
+  if (session.isLoading || (!session.isSignedIn && system.isPending)) {
     return (
       <div className={cn('flex w-full max-w-xl flex-col gap-3', align === 'center' && 'items-center', className)}>
         {lead && <Skeleton className="h-5 w-64" />}
@@ -56,6 +58,23 @@ export function EmailCapture({ lead, align = 'center', className }: EmailCapture
             <ArrowRight aria-hidden="true" />
           </Link>
         </Button>
+      </div>
+    );
+  }
+
+  if (system.data && !system.data.registrationOpen && !system.data.setupRequired) {
+    return (
+      <div className={cn('flex flex-col gap-3', align === 'center' ? 'items-center text-center' : 'items-start', className)}>
+        <Button asChild size="xl">
+          <Link href={routes.login}>
+            Sign in
+            <ArrowRight aria-hidden="true" />
+          </Link>
+        </Button>
+        <p className="flex max-w-md items-start gap-2 text-sm text-muted">
+          <Ticket className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>New here? Open the invite link the server owner sent you to create your account.</span>
+        </p>
       </div>
     );
   }

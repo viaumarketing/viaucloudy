@@ -3,8 +3,8 @@ import { SETTINGS_SECRET_MASK, type AdminSettings } from '@vyntrix/contracts';
 import type { SettingsSection } from '../links';
 
 /**
- * Admin → Settings, grouped exactly as the NAS guides describe it (deploy/README.md, deploy/guides/*.md):
- * Metadata, Payments, Email, Transcoding, Legal, General. Pure logic: field definitions, the draft a form edits,
+ * Admin → Settings, grouped as the NAS guides describe it (deploy/README.md, deploy/guides/*.md):
+ * Metadata, Email, Transcoding, Legal, General. Pure logic: field definitions, the draft a form edits,
  * validation, and the PATCH body (secrets are never echoed: they are kept, replaced or cleared).
  */
 
@@ -32,9 +32,6 @@ export interface SettingsSectionDef {
   description: string;
   fields: SettingField[];
 }
-
-const prefixed = (prefixes: string[], label: string) => (value: string) =>
-  prefixes.some((p) => value.startsWith(p)) ? null : `This does not look like a ${label} (it starts with ${prefixes.join(' or ')}).`;
 
 const isHttpUrl = (value: string) => {
   try {
@@ -92,52 +89,6 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
         kind: 'boolean',
         description:
           'After each scan, find where episodes’ intros and end credits are, for Skip intro and Next episode: from chapter names, else from the theme music episodes share. Markers you set by hand are kept.',
-      },
-    ],
-  },
-  {
-    id: 'payments',
-    title: 'Payments',
-    description: 'Sell plans with Stripe. Free plans and complimentary subscriptions work without it.',
-    fields: [
-      {
-        key: 'billing.stripePublishableKey',
-        label: 'Publishable key',
-        kind: 'text',
-        placeholder: 'pk_test_…',
-        description: 'Stripe dashboard → Developers → API keys.',
-        validate: (v) => (v === '' ? null : prefixed(['pk_'], 'publishable key')(v)),
-      },
-      {
-        key: 'billing.stripeSecretKey',
-        label: 'Secret key',
-        kind: 'secret',
-        placeholder: 'sk_test_…',
-        description: 'Gives full access to your Stripe account: never share it.',
-        validate: prefixed(['sk_', 'rk_'], 'Stripe secret key'),
-      },
-      {
-        key: 'billing.stripeWebhookSecret',
-        label: 'Webhook signing secret',
-        kind: 'secret',
-        placeholder: 'whsec_…',
-        description: 'From the webhook endpoint you created in Stripe for the address below.',
-        validate: prefixed(['whsec_'], 'webhook signing secret'),
-      },
-      {
-        key: 'billing.currency',
-        label: 'Currency',
-        kind: 'text',
-        description: 'The default currency for new plans, e.g. usd or eur. Each plan has its own currency.',
-        maxLength: 3,
-        normalize: (v) => v.toLowerCase(),
-        validate: (v) => (/^[a-zA-Z]{3}$/.test(v) ? null : 'Use a 3-letter currency code such as usd or eur.'),
-      },
-      {
-        key: 'billing.automaticTax',
-        label: 'Automatic tax',
-        kind: 'boolean',
-        description: 'Stripe Tax adds sales tax / VAT on Checkout and asks for the billing address. Set up Stripe Tax first.',
       },
     ],
   },
@@ -221,7 +172,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
         key: 'transcoding.alwaysTranscodeMaxQuality',
         label: 'Quality when always converting',
         kind: 'select',
-        description: 'The highest quality of those converted streams. Plans and viewers can still pick lower. 1080p suits most TVs and networks.',
+        description: 'The highest quality of those converted streams. Access levels and viewers can still pick lower. 1080p suits most TVs and networks.',
         options: [
           { value: '480p', label: '480p', description: 'Up to about 1.5 Mbit/s' },
           { value: '720p', label: '720p', description: 'Up to about 3 Mbit/s' },
@@ -240,7 +191,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
         key: 'legal.operatorName',
         label: 'Operator name',
         kind: 'text',
-        description: 'Your name or company, as the party customers contract with.',
+        description: 'Your name or the name of your group: who runs this server.',
         maxLength: 200,
       },
       {
@@ -268,7 +219,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
         key: 'legal.privacyMarkdown',
         label: 'Privacy policy (Markdown)',
         kind: 'textarea',
-        description: 'What personal data you keep: accounts, watch history, payments via Stripe.',
+        description: 'What personal data you keep: accounts and watch history.',
         maxLength: 100_000,
       },
       {
@@ -283,7 +234,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
   {
     id: 'general',
     title: 'General',
-    description: 'The name of your service and who may sign up.',
+    description: 'The name of your server and who may make an account.',
     fields: [
       {
         key: 'server.name',
@@ -295,9 +246,10 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
       },
       {
         key: 'registration.open',
-        label: 'Registration open',
+        label: 'Anyone can sign up',
         kind: 'boolean',
-        description: 'Off: only you can create accounts (Users → Add member). Existing members can still sign in.',
+        description:
+          'Off: people join with an invite link (Admin → Invites). On: anyone who finds this server can create an account; they get the default access level, if you picked one.',
       },
     ],
   },
@@ -325,7 +277,7 @@ export interface FieldState {
   readOnlyReason: string | null;
 }
 
-/** The sender example uses the service's own name (`server.name`), as customers see it in their inbox. */
+/** The sender example uses the service's own name (`server.name`), as people see it in their inbox. */
 export function fieldWithBrand(field: SettingField, brandName: string): SettingField {
   return field.key === 'mail.from' ? { ...field, placeholder: `${brandName} <no-reply@example.com>` } : field;
 }
@@ -468,6 +420,3 @@ export function settingsServerErrors(error: unknown): Record<string, string> {
   }
   return out;
 }
-
-/** `${publicUrl}/api/v1/billing/webhook` — the endpoint URL to enter in Stripe. */
-export const webhookUrl = (publicUrl: string): string => `${publicUrl.replace(/\/+$/, '')}/api/v1/billing/webhook`;

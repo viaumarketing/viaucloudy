@@ -124,7 +124,7 @@ export function QualityPanel({
             testId={`quality-${q}`}
           />
         ))}
-        <p className="t-small t-subtle panel-note">Lower qualities use less bandwidth. Your plan sets the highest.</p>
+        <p className="t-small t-subtle panel-note">Lower qualities use less bandwidth. Your access level sets the highest.</p>
       </div>
     </PanelShell>
   );

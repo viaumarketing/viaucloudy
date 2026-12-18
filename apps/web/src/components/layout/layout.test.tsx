@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { systemInfo } from '../../../test/access-fixtures';
 import { FakeApi } from '../../../test/fake-api';
 import { IDS, kidsProfile, lockedProfile, makeMe, makeProfile, makeTokens } from '../../../test/fixtures';
 import { navigation, setLocation } from '../../../test/navigation';
@@ -13,18 +14,26 @@ import { WatchHeader } from './watch-header';
 const openLink = () => screen.findByRole('link', { name: 'Open Vyntrix' });
 
 describe('<MarketingHeader>', () => {
-  it('offers sign-in and sign-up to visitors', async () => {
-    renderApp(<MarketingHeader />);
+  it('offers sign-in and sign-up to visitors while anyone may sign up', async () => {
+    renderApp(<MarketingHeader />, { api: new FakeApi().on('GET', '/system/info', () => systemInfo()) });
     expect(await screen.findByRole('link', { name: 'Get started' })).toHaveAttribute('href', '/signup');
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
   });
 
-  it('opens the plans page for an account without a plan (not the profile picker)', async () => {
-    renderApp(<MarketingHeader />, { me: makeMe({ profile: null, entitlements: { active: false } }) });
-    expect(await openLink()).toHaveAttribute('href', '/plans?notice=subscription_required');
+  it('offers only sign-in while sign-ups are closed (people join with invite links)', async () => {
+    const api = new FakeApi().on('GET', '/system/info', () => systemInfo({ registrationOpen: false }));
+    renderApp(<MarketingHeader />, { api });
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+    await waitFor(() => expect(api.calls.some((c) => c.path === '/system/info')).toBe(true));
+    expect(screen.queryByRole('link', { name: 'Get started' })).not.toBeInTheDocument();
   });
 
-  it('opens "Who’s watching?" for a subscriber without a profile, else the profile’s home', async () => {
+  it('opens the no-access page for an account without access (not the profile picker)', async () => {
+    renderApp(<MarketingHeader />, { me: makeMe({ profile: null, entitlements: { active: false } }) });
+    expect(await openLink()).toHaveAttribute('href', '/no-access?notice=access_required');
+  });
+
+  it('opens "Who’s watching?" for an account with access but without a profile, else the profile’s home', async () => {
     const { unmount } = renderApp(<MarketingHeader />, { me: makeMe({ profile: null }) });
     expect(await openLink()).toHaveAttribute('href', '/profiles');
     unmount();
@@ -33,7 +42,7 @@ describe('<MarketingHeader>', () => {
   });
 
   it('signs out from the account menu and goes home', async () => {
-    setLocation('/plans');
+    setLocation('/help');
     const { session } = renderApp(<MarketingHeader />, { me: makeMe() });
     await userEvent.click(await screen.findByRole('button', { name: /account menu/i }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
@@ -136,7 +145,6 @@ describe('<AdminShell>', () => {
       version: '0.1.0',
       setupRequired: false,
       registrationOpen: true,
-      billing: { enabled: false, publishableKey: null, currency: 'usd' },
       metadata: { tmdb: false, tvdb: false },
       publicUrl: 'http://localhost:3000',
       activationUrl: 'http://localhost:3000/activate',

@@ -2,7 +2,7 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys, useSession, useSignUp, useSystemInfo } from '@vyntrix/app-core';
-import { ArrowRight, Check, CreditCard, FolderOpen, KeyRound, Users } from 'lucide-react';
+import { ArrowRight, Check, FolderOpen, KeyRound, Ticket, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Logo } from '@/components/brand/logo';
@@ -75,7 +75,7 @@ type Field = 'displayName' | 'email' | 'password' | 'confirm';
 
 /**
  * First-run wizard: while the server has no account (`setupRequired`), registers the owner (the first account
- * becomes `owner`), then points to libraries, metadata / payment keys and plans.
+ * becomes `owner`), then points to libraries, metadata keys and invite links.
  */
 export function SetupWizard() {
   const system = useSystemInfo();
@@ -183,12 +183,12 @@ export function SetupWizard() {
                 tabIndex={-1}
                 className="outline-none font-display text-3xl font-extrabold tracking-tight"
               >
-                Let’s set up your streaming service
+                Let’s set up your media server
               </h1>
               <p className="text-muted">
                 <strong className="text-fg">{system.data.name}</strong> is running (version{' '}
                 {system.data.version}) but has no owner yet. The account you create now runs this server:
-                libraries, plans, members and settings.
+                libraries, who can watch, and settings.
               </p>
             </div>
             <Button
@@ -320,16 +320,16 @@ export function SetupWizard() {
               <NextStep
                 href={routes.adminSettings}
                 icon={<KeyRound aria-hidden="true" />}
-                title="Connect metadata and payments"
+                title="Connect metadata"
               >
-                Add TMDB / TheTVDB keys for artwork and details, and Stripe keys to sell plans.
+                Add TMDB / TheTVDB keys for posters, artwork and details.
               </NextStep>
               <NextStep
-                href={routes.adminPlans}
-                icon={<CreditCard aria-hidden="true" />}
-                title="Review plans & pricing"
+                href={routes.adminInvites}
+                icon={<Ticket aria-hidden="true" />}
+                title="Invite family and friends"
               >
-                Decide what Basic, Standard and Premium include and cost.
+                Send them an invite link. Access levels decide how many screens, which quality and which libraries.
               </NextStep>
               <NextStep href={routes.profiles} icon={<Users aria-hidden="true" />} title="Start watching">
                 Pick your profile — owners can always watch on their own server.

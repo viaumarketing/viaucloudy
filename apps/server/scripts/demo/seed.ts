@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import type { App } from '../../src/app';
-import { BillingModuleService } from '../../src/modules/billing/service';
+import { AccessModuleService } from '../../src/modules/access/service';
 import { MetadataModuleService } from '../../src/modules/metadata/service';
 import { InlineJobQueue } from '../../src/services/jobs';
 import { DemoSeedError, ensureAccounts, ensureOwner, forgetSeedDevices, signOutAll } from './accounts';
@@ -59,7 +59,7 @@ export interface SeedDemoResult {
 
 /**
  * Seeds a complete demo server into `app` (built with the in-process job queue): sample media → libraries +
- * real scan → fictional metadata and generated artwork → accounts, profiles, subscriptions → viewing activity,
+ * real scan → fictional metadata and generated artwork → accounts, profiles, access levels → viewing activity,
  * My List, ratings, a collection. Idempotent: re-running only adds what is missing.
  */
 export async function seedDemo(app: App, opts: SeedDemoOptions): Promise<SeedDemoResult> {
@@ -75,10 +75,10 @@ export async function seedDemo(app: App, opts: SeedDemoOptions): Promise<SeedDem
   if (!(jobs instanceof InlineJobQueue)) {
     throw new DemoSeedError('seedDemo needs an app built with the in-process job queue (buildApp({ jobs: "inline" }))');
   }
-  // The seed uses module internals (default plans, the image store) that the cross-module interfaces hide.
-  const { billing, metadata: metadataService } = app.services;
-  if (!(billing instanceof BillingModuleService) || !(metadataService instanceof MetadataModuleService)) {
-    throw new DemoSeedError('seedDemo needs the billing and metadata modules registered (buildApp)');
+  // The seed uses module internals (default levels, the image store) that the cross-module interfaces hide.
+  const { access, metadata: metadataService } = app.services;
+  if (!(access instanceof AccessModuleService) || !(metadataService instanceof MetadataModuleService)) {
+    throw new DemoSeedError('seedDemo needs the access and metadata modules registered (buildApp)');
   }
   await mkdir(mediaDir, { recursive: true });
   if (!(await insideMediaRoots(mediaDir, app.config.mediaRoots))) {
@@ -95,7 +95,7 @@ export async function seedDemo(app: App, opts: SeedDemoOptions): Promise<SeedDem
   jobs.autoRun = false;
   const opened: Array<{ api: ApiClient | null; userId: string }> = [];
   try {
-    await billing.plans.ensureDefaults();
+    await access.levels.ensureDefaults();
     const ownerSpec = specs.find((s) => s.role === 'owner');
     if (!ownerSpec) throw new DemoSeedError('The demo accounts need an owner');
     const owner = await ensureOwner(app, ownerSpec, password);

@@ -41,7 +41,6 @@ describe('system module', () => {
       version: expect.any(String),
       setupRequired: true,
       registrationOpen: true,
-      billing: { enabled: false, publishableKey: null, currency: 'usd' },
       metadata: { tmdb: false, tvdb: false },
       publicUrl: 'http://localhost:8080',
       activationUrl: 'http://localhost:8080/activate',
@@ -59,15 +58,14 @@ describe('system module', () => {
   it('exposes public settings but never secrets', async () => {
     await t.app.services.settings.setMany({
       'server.name': 'Family Cinema',
-      'billing.stripeSecretKey': 'sk_test_supersecret',
-      'billing.stripePublishableKey': 'pk_test_123',
-      'billing.currency': 'eur',
+      'metadata.tmdbApiKey': 'tmdb-supersecret',
+      'mail.smtpUrl': 'smtp://user:smtp-supersecret@mail.example.com',
     });
     const res = await t.app.inject({ method: 'GET', url: '/api/v1/system/info' });
     const info = res.json<SystemInfo>();
     expect(info.name).toBe('Family Cinema');
-    expect(info.billing).toEqual({ enabled: true, publishableKey: 'pk_test_123', currency: 'eur' });
-    expect(res.body).not.toContain('sk_test_supersecret');
+    expect(info).not.toHaveProperty('billing');
+    expect(res.body).not.toContain('supersecret');
   });
 
   it('reports metadata provider status from the metadata service', async () => {

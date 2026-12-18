@@ -34,9 +34,9 @@ both apps identical; align native modules with the installed Expo's `bundledNati
   scheme-less key move over once for an https server (`withLegacyTokenStorage` from app-core); an http server never
   inherits them, so viewers of an `http://` server sign in once more after updating.
 - **Restricted profiles** (kids, or below 18+ such as a teen's 13+) are for watching: the server refuses profile
-  management, TV-code approval, billing changes and the admin API from them (403 `forbidden` with
+  management, TV-code approval, using invite links and the admin API from them (403 `forbidden` with
   `details.reason: 'restricted_profile'`, `isRestrictedProfileError` in app-core). The apps offer none of these
-  (profiles, memberships and devices are managed on the website, which hides them for restricted profiles too; its
+  (profiles, invite links and devices are managed on the website, which hides them for restricted profiles too; its
   admin dashboard shows "Switch to a grown-up profile"). When only the server refuses the profile (its token names a
   profile deleted or PIN-locked on another device since), every app re-reads the session first and sends the request
   again (`createAppClient` wires `SessionStore.recoverRefusedProfile`): after such a change it continues without a
@@ -76,15 +76,17 @@ both apps identical; align native modules with the installed Expo's `bundledNati
 
 ### What it does
 
-- **Server address.** A build with a server baked in (`EXPO_PUBLIC_SERVER_URL`) goes straight to sign-in.
-  Otherwise the first launch asks for the server address (`watch.example.com`, `192.168.1.20:8080`, a pasted web
-  page or `/api/v1` URL), checks it with `GET /api/v1/system/info` (https; http as well only for a home-network
-  address, see [Shared rules](#shared-rules-of-the-apps)) and remembers it. "Change server" on the sign-in screen
+- **Server address.** A build with a server baked in (`EXPO_PUBLIC_SERVER_URL`, or the brand's `server.url`) goes
+  straight to sign-in. The default Vyntrix brand has none, because everyone runs their own server: the first launch
+  asks for the server address (`watch.example.com`, `192.168.1.20:8080`, a pasted web page or `/api/v1` URL),
+  checks it with `GET /api/v1/system/info` (https; http as well only for a home-network address, see
+  [Shared rules](#shared-rules-of-the-apps)) and remembers it. "Change server" on the sign-in screen
   and in Settings switches servers; sessions are stored per server URL.
 - **Sign in** with email and password. "Forgot password?" opens the web app's `/forgot-password` page in the
-  in-app browser. There is no sign-up and no purchase flow (see [Store rules](#store-rules-reader-app)).
-- **No membership.** A signed-in account without an active subscription sees a neutral "Your account has no
-  active membership" screen with "Check again" and "Sign out": no plans, prices or links to buy.
+  in-app browser. There is no sign-up in the app (accounts are made on the server's website, with an invite link or
+  while sign-ups are open) and nothing to buy (see [Store rules](#store-rules)).
+- **Waiting for access.** A signed-in account without access sees "Waiting for access": ask the server owner to give
+  the account access (or open the invite link they sent), then "Check again". "Sign out" is there too.
 - **Who's watching?** Profile picker with PIN-locked profiles (four-digit PIN sheet, wrong PIN / rate-limit
   messages) and Kids profiles. "Switch profile" from the avatar in the top bar or the profile tab.
 - **Tabs.** Home (billboard, Continue Watching, Top 10, My List, new arrivals, genre rows; Shows / Movies
@@ -106,16 +108,17 @@ both apps identical; align native modules with the installed Expo's `bundledNati
   Heartbeats, resume points, stream limits and server stop instructions are handled by app-core's
   `PlaybackController` through an expo-video `PlayerAdapter` (`src/player/expoVideoAdapter.ts`).
 - **Settings.** Autoplay next episode (a profile setting, synced to every device), mobile data quality (Save data
-  480p + bitrate cap / Standard 720p / High 1080p / Best available; Wi-Fi always gets the plan's best), the account
-  in read-only form (email, membership, what the plan includes), devices (sign one out, or all others), the
-  server, About (versions, the operator's Terms and Privacy Policy, TMDB and TheTVDB attribution), sign out.
+  480p + bitrate cap / Standard 720p / High 1080p / Best available; Wi-Fi always gets the best the access level
+  allows), the account in read-only form (email, its access and what the level includes), devices (sign one out,
+  or all others), the server, About (versions, the operator's Terms and Privacy Policy, TMDB and TheTVDB
+  attribution), sign out.
 - **Kids mode.** Kids profiles get a kid-focused Home (the server filters every listing by maturity), a yellow
   accent and a "Kids" badge, no New & Hot tab, and no account, devices, sign-out or server settings.
 - **Tablets.** More cards per row, wider gutters, the full logo, wide billboard with the overview, and two-pane
   title details (details left, episodes / More like this right) on screens 900 dp and wider. All orientations;
   iPad multitasking is supported.
 - **Downloads** are not offered: the server has no download / offline-licence API yet (only
-  `PUT /playback/progress` for syncing offline progress, and the plans' `downloadsEnabled` flag). The app shows no
+  `PUT /playback/progress` for syncing offline progress, and the access levels' `downloadsEnabled` flag). The app shows no
   download buttons until it does.
 
 ### Project layout
@@ -140,7 +143,7 @@ in the app): `/` Home, `/new`, `/search?q=`, `/me`, `/title/{id}`, `/person/{id}
 `/watch/{titleId}?episode={episodeId}&t={seconds}&from={path}` (`t=0` starts over; without `episode` the server
 picks the episode to resume), `/profiles`, `/settings`, `/settings/devices`, `/settings/about`, `/sign-in`,
 `/server`, `/no-membership`. Access is decided by expo-router guards in `src/app/_layout.tsx`
-(signed out → sign in; no membership → notice; no profile → picker); a link opened while signed out or before a
+(signed out → sign in; no access → "Waiting for access"; no profile → picker); a link opened while signed out or before a
 profile is picked is followed afterwards, on top of Home (so "back" leads Home).
 
 ### Run it
@@ -193,9 +196,9 @@ Everything that names or colours the app comes from `brands/$APP_BRAND/` (defaul
    | `android.package` | Android application id (Play Console) |
    | `colors` | `background` (splash + app), `primary`, `primaryFill` (fills behind white labels: keep ≥ 4.5:1 with white), `secondary` (gradient), `adaptiveIconBackground` |
    | `assets` | Paths, relative to the brand folder: `icon` (1024 × 1024 PNG, no transparency), `adaptiveForeground` / `adaptiveBackground` / `adaptiveMonochrome` (1024 × 1024, logo inside the central 66 %), `splash` (square, transparent), `favicon` (web) |
-   | `server.url` | Optional server to bake in (`EXPO_PUBLIC_SERVER_URL` overrides it); null asks on first launch |
-   | `server.allowCleartextHttp` | Android: allow `http://` servers (a NAS on the home network). Set false for an https-only build (recommended for a brand whose server is only reached over the internet) |
-   | `links.support` | Optional help page shown in About (never a purchase page) |
+   | `server.url` | Optional server to bake in (`EXPO_PUBLIC_SERVER_URL` overrides it); null asks on first launch (the default brand: everyone runs their own server) |
+   | `server.allowCleartextHttp` | Android: allow `http://` servers (a NAS on the home network, e.g. `http://192.168.1.20:8080`; on in the default brand). Set false for an https-only build (recommended for a brand whose server is only reached over the internet) |
+   | `links.support` | Optional help page shown in About |
 
 3. Put the in-app logo PNGs in the brand folder and point `index.ts` at them (`logo` horizontal, for dark
    backgrounds, with its aspect ratio; `mark` square). Metro resolves `import … from '@brand'` to
@@ -238,28 +241,25 @@ eas submit --profile production --platform android        # Play Console, intern
 - The native projects are generated at build time (continuous native generation): `ios/` and `android/` are not
   committed. `npx expo prebuild` creates them locally if you want to inspect them.
 
-### Store rules (reader app)
+### Store rules
 
-Vyntrix sells memberships on the operator's website (Stripe). The apps follow the **reader app** model: they
-let existing members sign in and watch, and never sell anything.
+There is nothing to buy in Vyntrix: everyone runs their own server and shares it with family and friends for free.
+The apps let people sign in to a server and watch.
 
-- **No in-app purchase, no prices, no plan comparison, no buttons or links to buy**, and no wording that asks
-  people to subscribe — on iOS and Android alike. Accounts are created and paid for on the website; the app has no
-  sign-up. A signed-in account without a membership sees a neutral notice. Links the app does open are the
-  password reset page, the operator's Terms / Privacy Policy and an optional help page.
-- **Apple (App Store Review Guidelines 3.1.3(a) "Reader" apps):** video subscription apps may let users access
-  previously purchased content without in-app purchase. Do not add an external purchase link unless you apply
-  for and implement the External Link Account Entitlement. Give App Review a demo account with an active
-  membership in "App Review Information" and say that memberships are managed outside the app. Account deletion:
-  apps that create accounts must offer deletion in the app; this app creates none — mention in the review notes
-  where members delete their account (website / operator).
-- **Google Play (Payments policy):** the app must not lead users to a payment method other than Google Play
-  Billing for digital content; consumption-only apps that sell nothing in the app are fine. Fill in the Data
-  safety form (email address, device name, viewing activity; no analytics or crash-reporting SDKs are included)
-  and give an account deletion URL (the operator's website or contact address).
-- **Content and metadata.** You need distribution rights for every title in every country you publish to; TMDB
-  and TheTVDB require attribution (About screen) and commercial licences for commercial use. Set the age
-  ratings questionnaire (IARC / App Store) to the most mature content on your server.
+- **No in-app purchase, no prices and no buttons or links to buy**, on iOS and Android alike. The app has no
+  sign-up: accounts are made on the server's website (with an invite link, or while the owner has sign-ups open).
+  A signed-in account without access sees "Waiting for access". Links the app does open are the password reset
+  page, the operator's Terms / Privacy Policy and an optional help page.
+- **Apple:** give App Review a demo account that has access in "App Review Information", and say that the app
+  connects to the viewer's own media server, where accounts are made. Account deletion: apps that create accounts
+  must offer deletion in the app; this app creates none — mention in the review notes where people delete their
+  account (the server's website, or its owner).
+- **Google Play:** fill in the Data safety form (email address, device name, viewing activity; no analytics or
+  crash-reporting SDKs are included) and give an account deletion URL (the server's website or its owner's contact
+  address).
+- **Content and metadata.** The app brings no content of its own: it shows what is on the server it connects to.
+  TMDB and TheTVDB require attribution (About screen) and commercial licences for commercial use. Set the age
+  ratings questionnaire (IARC / App Store) to the most mature content the app may show.
 - **Privacy & export compliance:** HTTPS only uses standard encryption (`ITSAppUsesNonExemptEncryption = false`
   is set); the iOS local-network prompt explains why the app talks to the local network.
 
@@ -306,7 +306,7 @@ remote (D-pad, Select, Back / Menu, Play-Pause). It is designed at 1920 × 1080 
   like this, and Cast & crew (person pages).
 - **Search**: keyboard grid on the left, results as you type on the right (debounced `GET /search`), people,
   suggestions; popular titles before anything is typed. **My List** grid. **Settings**: profile (switch profile,
-  autoplay next episode), account (membership summary, sign out), this TV (device name, platform, version,
+  autoplay next episode), account (access summary, sign out), this TV (device name, platform, version,
   server, change server), About (versions, operator, Terms / Privacy addresses, TMDB and TheTVDB attribution).
 - **Kids profiles**: a smaller rail (Search, Home, My List, Settings), the server's kid-focused rows, and no
   sign-out / change-server (Settings shows Profile and About only).
@@ -315,18 +315,18 @@ remote (D-pad, Select, Back / Menu, Play-Pause). It is designed at 1920 × 1080 
   Right seek (10 s steps that grow to 20, 30, 60 and 120 s while pressed repeatedly; the jump happens once the
   presses stop, with a "+1:30" preview), Up / Down show the controls. Controls shown: timeline (Left / Right
   seek), ±10 s, play / pause, Audio & subtitles and Quality panels, Next episode. Audio, quality (the title's own
-  qualities up to the plan's) and image subtitles switch through `POST /playback/{id}/switch`; text subtitles are
+  qualities up to the access level's) and image subtitles switch through `POST /playback/{id}/switch`; text subtitles are
   the server's WebVTT side-loads, which the app draws itself over the video (`src/player/webvtt.ts`,
   `features/player/Subtitles.tsx`: expo-video takes no external text tracks), so the profile's preferred
   subtitles show from the start and switching them never reloads the stream.
   Skip intro / Skip credits and the next-episode countdown (Play now / Watch credits) take focus when they appear.
   Back closes a panel, then hides the controls, then leaves (the final position is saved). Errors (screens in use
-  with who is watching — Try again once another screen stopped —, membership, unsupported media, network) offer
+  with who is watching — Try again once another screen stopped —, no access, unsupported media, network) offer
   Try again / Back.
 - **Capabilities** (`src/lib/playbackEnv.ts`): `buildCapabilities('android_tv' | 'fire_tv' | 'apple_tv')` from
   `src/lib/platform.ts` — Fire TV is recognised by its `AFT…` model names / Amazon manufacturer (Fire OS has no
   Google Play services; nothing in the app needs them). The UI resolution is not used as a cap (Android TV draws
-  its UI at 1080p on 4K panels); the plan's quality cap and the viewer's choice in the Quality panel apply.
+  its UI at 1080p on 4K panels); the access level's quality cap and the viewer's choice in the Quality panel apply.
 
 ### Project layout
 
@@ -335,7 +335,7 @@ apps/tv
   app.config.ts            white-label Expo config (brand.json, EXPO_PUBLIC_SERVER_URL, @react-native-tvos/config-tv)
   brands/<brand>/          brand.json, index.ts (in-app logo), assets/ (TV launcher art, generated)
   scripts/generate-tv-assets.mjs   renders the default brand's TV art from packages/design-tokens/assets
-  src/app/                 expo-router routes: index (gate), sign-in, sign-in/email, profiles, no-plan,
+  src/app/                 expo-router routes: index (gate), sign-in, sign-in/email, profiles, no-access,
                            (browse)/{home,shows,movies,search,my-list,settings}, title/[id], person/[id], watch/[titleId]
   src/features/            screens: auth, shell (session gate, nav rail), browse, title, search, settings, player, keyboard …
   src/tv/                  focus kit: Focusable, back/menu handling, focus memory, remote events, TV primitives
@@ -422,7 +422,7 @@ As for the phone app, everything that names or colours the app comes from `brand
 | Field | Use |
 |---|---|
 | `name`, `slug`, `scheme` | App name on the launcher and in the stores, EAS project slug, deep-link scheme |
-| `ios.bundleIdentifier`, `ios.appleTeamId` | tvOS bundle id and team. Use the iOS app's bundle id instead to sell both as one App Store record (universal purchase) |
+| `ios.bundleIdentifier`, `ios.appleTeamId` | tvOS bundle id and team. Use the iOS app's bundle id instead to publish both as one App Store record (universal purchase) |
 | `android.package` | Application id for Google Play (TV) and the Amazon Appstore |
 | `colors` | `background`, `primary`, `primaryFill` (fills behind white labels, ≥ 4.5:1 with white), `secondary`, `focusRing` (≥ 3:1 on every surface) |
 | `assets.icon`, `assets.splash` | Store icon (1024 × 1024, opaque) and splash mark (transparent) |
@@ -430,7 +430,7 @@ As for the phone app, everything that names or colours the app comes from `brand
 | `assets.androidTvIcon` | Android TV launcher icon (square) |
 | `assets.appleTv.*` | Layered app icon — `iconBack` / `iconFront` at 1280 × 768, `iconSmallBack` / `iconSmallFront` at 400 × 240, `iconSmall2xBack` / `iconSmall2xFront` at 800 × 480 (back opaque, front transparent; tvOS shifts the layers for the focus parallax) — and Top Shelf `topShelf` 1920 × 720, `topShelf2x` 3840 × 1440, `topShelfWide` 2320 × 720, `topShelfWide2x` 4640 × 1440 |
 | `server.url`, `server.allowCleartextHttp` | Optional baked-in server; allow `http://` servers on Android |
-| `links.support` | Optional help page shown in About (never a purchase page) |
+| `links.support` | Optional help page shown in About |
 
 `brands/<brand>/index.ts` points at the in-app logo (`logo`, horizontal for dark backgrounds, with its aspect
 ratio) and `mark`. The Vyntrix defaults (plus the Fire TV store art below) are rendered from the shared SVGs by
@@ -469,8 +469,8 @@ eas submit --profile production --platform android      # Google Play, internal 
   no Google Play services, Firebase or Play Integrity, so the same APK runs on Fire OS.
 - **Apple TV (TestFlight / App Store):** the App Store Connect record needs the **tvOS** platform (a separate app,
   or the iOS app's record when the bundle id is shared). After `eas submit`, add testers in TestFlight; the
-  build runs on Apple TV through the TestFlight app. Review notes: a demo account with an active membership, and
-  that memberships are managed outside the app.
+  build runs on Apple TV through the TestFlight app. Review notes: a demo account that has access, and that
+  accounts are made on the server's website, not in the app.
 - Credentials, versioning (`appVersionSource: remote`, `autoIncrement`) and the monorepo upload work as for the
   phone app (see above). `ios/` and `android/` are generated at build time and not committed.
 
@@ -486,9 +486,8 @@ clears the stored token.
 
 ### Store rules and accessibility
 
-The TV app follows the same **reader app** rules as the phone app (see "Store rules" above): no sign-up, no
-prices, no purchase links or wording; an account without a membership sees a neutral notice with Check again,
-Switch profile and Sign out. All focusable elements have accessible names and roles (VoiceOver on tvOS, TalkBack
+The TV app follows the same store rules as the phone app (see "Store rules" above): no sign-up and nothing to
+buy; an account without access sees "Waiting for access" with Check again, Switch profile and Sign out. All focusable elements have accessible names and roles (VoiceOver on tvOS, TalkBack
 on Android TV), text uses the AA design-token colours at 10-foot sizes (body 27 px, titles 33 px at 1920 × 1080),
 and focus is shown by the white "lift" state, the outline ring and the zoom together, never by colour alone.
 
@@ -501,7 +500,7 @@ checks: server address with a wrong then a right address, code sign-in approved 
 session, email sign-in with a wrong password and the second symbols page, PIN profile with a wrong PIN, Kids rail /
 rows / settings / search, Home rows and row memory, rail traps, Back on rails, title page actions and rating,
 seasons opening on the season Play continues, Episodes, upcoming episodes, person pages, search as you type,
-long press on cards (My List), My List removal, Settings, profile switching, sign-out, no-membership notice,
+long press on cards (My List), My List removal, Settings, profile switching, sign-out, no-access notice,
 screens in use with Try again, server unreachable with Try again, and the player: direct play and HLS, preferred
 side-loaded subtitles, subtitles off / on, a quality switch, seek preview, Select / Back handling, heartbeats and
 stop, skip intro and the next-episode card).
@@ -528,7 +527,7 @@ a Vite + React web app operated entirely with the remote. Same screens and behav
   expired codes are replaced three times, then "Get a new code"; declined codes say so) or **with email** (on-screen
   keyboard with a password layer, show / hide password).
 - **Who's watching?** with PIN pad (the remote's number keys work too; wrong PIN shakes and clears) and Kids badge;
-  **no-membership** notice (Check again, Switch profile, Sign out — reader-app rules: no prices, no purchase links).
+  **Waiting for access** notice (Check again, Switch profile, Sign out).
 - **Browse** (Home, Shows, Movies) with the navigation rail (icons, expanding with labels while focused; entering it
   lands on the current section), the billboard (Play / Resume, More info, My List) and the rows of
   `GET /catalog/home`: the hero follows focus (art, details, synopsis of the focused card), the focused row moves up
@@ -539,7 +538,7 @@ a Vite + React web app operated entirely with the remote. Same screens and behav
   Episodes, My List, Rate (Not for me / I like this / Love this!); season tabs (opens on the season Play continues),
   episode cards with progress and "Coming Dec 3" for announced episodes, More like this, Cast & crew → person pages.
 - **Search** with the on-screen keyboard (results as you type, suggestions, people; popular titles before typing),
-  **My List** grid, **Settings** (Profile: switch, autoplay next episode; Account: membership summary, sign out of this
+  **My List** grid, **Settings** (Profile: switch, autoplay next episode; Account: access summary, sign out of this
   TV; This TV: device, platform, version, server, built-in player; About: operator, Terms / Privacy (readable on the
   TV when the operator wrote them), TMDB / TheTVDB attribution). **Kids profiles**: smaller rail (Search, Home, My List,
   Settings), kid-focused rows, Settings with Profile and About only.
@@ -548,7 +547,7 @@ a Vite + React web app operated entirely with the remote. Same screens and behav
   on the web player's adapter). Controls hidden: OK / Play-Pause toggle, Left / Right and Fast-forward / Rewind seek
   (10 s steps growing to 20, 30, 60, 120 s while pressed repeatedly; the jump happens once the presses stop, with a
   "+1:30" preview), Up / Down show the controls. Controls shown: timeline, ±10 s, Play / Pause, Audio & subtitles,
-  Quality (the title's qualities up to the plan's), Next episode. Skip intro / Skip credits and the up-next card (Play
+  Quality (the title's qualities up to the access level's), Next episode. Skip intro / Skip credits and the up-next card (Play
   now / Watch credits, autoplay countdown) take focus when they appear. Back closes a panel, hides the controls, then
   leaves (saving the position); Stop leaves too. Errors offer Try again / Back.
 
@@ -585,7 +584,7 @@ apps/tv-web
 - **Tizen** delivers media and number keys only after `tizen.tvinputdevice.registerKey()` (done at start, privilege
   `http://tizen.org/privilege/tv.inputdevice`); Return (10009) always arrives; Exit (10182) is handled by the TV.
 - **webOS** delivers Back (461) to the app only with `"disableBackHistoryAPI": true` in appinfo.json (set). On the
-  first screen (the first-run server screen, sign-in, Home, the profile choice after signing in, the membership
+  first screen (the first-run server screen, sign-in, Home, the profile choice after signing in, the access
   notice) Back opens "Leave Vyntrix?", whose Exit calls `PalmSystem.platformBack()` (webOS) or
   `tizen.application.getCurrentApplication().exit()` (Tizen) — Samsung and LG both require Back on the first screen to
   exit or ask.
@@ -703,8 +702,8 @@ Register as a seller at Samsung Apps TV Seller Office (TV app distribution needs
 approved by Samsung), create a **TV application**, and upload the `.wgt` signed with your Samsung certificate profile
 (public / partner privilege level as Samsung assigns), plus the 512 × 423 icon, 1920 × 1080 screenshots, descriptions,
 age rating, countries and supported model years (2020+ for this build). Samsung's certification runs the app on its
-TVs (Return / Exit key behaviour, launch time, playback, no dead ends; a demo account with an active membership goes
-in the test notes). Keep the reader-app rules (no purchase flow on the TV).
+TVs (Return / Exit key behaviour, launch time, playback, no dead ends; a demo account that has access goes in the
+test notes). Keep the store rules (nothing to buy on the TV).
 
 #### LG (webOS): developer install
 
@@ -723,7 +722,7 @@ in the test notes). Keep the reader-app rules (no purchase flow on the TV).
 Join the LG Seller Lounge (individual or company), register the app (webOS TV) — the app ID in `appinfo.json` must
 match the one you reserve there — and upload the `.ipk` with the store icons, 1920 × 1080 screenshots, descriptions,
 age rating and countries. LG's QA runs pre-test, function and content checks (Back key behaviour with
-`disableBackHistoryAPI`, exit, playback); give a demo account with an active membership in the notes. `requiredACG`
+`disableBackHistoryAPI`, exit, playback); give a demo account that has access in the notes. `requiredACG`
 is declared empty (the app calls no Luna services).
 
 ### Checks
@@ -747,7 +746,7 @@ zip, `ares-package` `.ipk`), and Playwright in Chromium at 1920 × 1080 (plus 12
 driven only with the keyboard (arrows, Enter, Backspace / Escape, and the remotes' media key codes 415 / 19 / 10252 /
 413 / 412 sent as `keyCode`s) against the demo server: server address (wrong, then right; Back → exit prompt; Change
 server → Back returns), code sign-in approved through the API, a declined code → Get a new code, email sign-in (wrong
-password, lapsed account → no-membership notice), PIN profile (wrong, then right, digits keys), Kids home / rail /
+password, lapsed account → no-access notice), PIN profile (wrong, then right, digits keys), Kids home / rail /
 settings, Home rows, hero, row memory, rail, Back chain and exit prompt, error states with Try again (home, title, My
 List, server unreachable), title page (My List, rating, episodes, seasons, More like this, cast → person), search typed
 on the on-screen keyboard (results, no results), My List (hold OK removes, focus stays in place), the My List and

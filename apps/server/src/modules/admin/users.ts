@@ -21,7 +21,7 @@ import { devices, episodes, plans, profiles, sessions, subscriptions, titles, us
 import { errors } from '../../lib/errors';
 import { hashPassword } from '../../lib/passwords';
 import { isUniqueViolation } from '../auth/util';
-import { expiredGrant, isEntitledSubscription, isTerminalStatus, TERMINAL_STATUSES } from '../billing/summary';
+import { endedByDate, isEntitledSubscription, isTerminalStatus, TERMINAL_STATUSES } from '../access/summary';
 import { avatarUrl, createDefaultProfile, defaultProfileName } from '../profiles/service';
 import { cursorOrderBy, cursorValues, decodeCursor, afterCursor, pageOf, type CursorOrder } from './cursor';
 import { actorOf, ADMIN_TAGS, containsPattern, episodeLabel, iso, qualified, SECURED, type AdminActor } from './shared';
@@ -62,8 +62,8 @@ const listColumns = {
 type ListRow = { user: AdminUserRow; profileCount: number; deviceCount: number };
 
 /**
- * Current subscription per user — the same row GET /billing/subscription and EntitlementService pick: the newest
- * non-terminal subscription, preferring one that grants access, ignoring manual/free grants past their end date
+ * Current access per user — the same row GET /auth/me and EntitlementService pick: the newest non-terminal
+ * access row, preferring one that grants access, ignoring rows past their end date
  * (they are over even before the hourly expiry job marks them canceled).
  */
 async function currentSubscriptions(db: Db, userIds: string[]): Promise<Map<string, AdminUserSubscription>> {
@@ -78,11 +78,10 @@ async function currentSubscriptions(db: Db, userIds: string[]): Promise<Map<stri
       status: subscriptions.status,
       provider: subscriptions.provider,
       currentPeriodEnd: subscriptions.currentPeriodEnd,
-      cancelAtPeriodEnd: subscriptions.cancelAtPeriodEnd,
     })
     .from(subscriptions)
     .innerJoin(plans, eq(plans.id, subscriptions.planId))
-    .where(and(inArray(subscriptions.userId, userIds), notInArray(subscriptions.status, [...TERMINAL_STATUSES]), not(expiredGrant(now))))
+    .where(and(inArray(subscriptions.userId, userIds), notInArray(subscriptions.status, [...TERMINAL_STATUSES]), not(endedByDate(now))))
     .orderBy(
       subscriptions.userId,
       sql`case when ${inArray(subscriptions.status, [...ENTITLED_STATUSES])} then 0 else 1 end`,
@@ -99,7 +98,6 @@ async function currentSubscriptions(db: Db, userIds: string[]): Promise<Map<stri
         status: r.status,
         provider: r.provider,
         currentPeriodEnd: iso(r.currentPeriodEnd),
-        cancelAtPeriodEnd: r.cancelAtPeriodEnd,
       },
     ]),
   );
@@ -226,12 +224,9 @@ async function loadUserDetail(app: FastifyInstance, userId: string): Promise<Adm
     planName,
     provider: sub.provider,
     status: sub.status,
-    stripeSubscriptionId: sub.stripeSubscriptionId,
     currentPeriodStart: iso(sub.currentPeriodStart),
     currentPeriodEnd: iso(sub.currentPeriodEnd),
-    cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
     canceledAt: iso(sub.canceledAt),
-    trialEnd: iso(sub.trialEnd),
     note: sub.note,
     grantedBy: sub.grantedByUserId && granterEmail ? { id: sub.grantedByUserId, email: granterEmail } : null,
     createdAt: sub.createdAt.toISOString(),
@@ -241,7 +236,7 @@ async function loadUserDetail(app: FastifyInstance, userId: string): Promise<Adm
   // live one, skipping terminal rows and expired grants.
   const now = new Date();
   const live = subscriptionRows.filter(
-    ({ sub }) => !isTerminalStatus(sub.status) && (sub.provider === 'stripe' || !sub.currentPeriodEnd || sub.currentPeriodEnd > now),
+    ({ sub }) => !isTerminalStatus(sub.status) && (!sub.currentPeriodEnd || sub.currentPeriodEnd > now),
   );
   const currentRow = live.find(({ sub }) => isEntitledSubscription(sub, now)) ?? live[0];
   const current = currentRow ? history.find((h) => h.id === currentRow.sub.id) : undefined;
@@ -258,13 +253,11 @@ async function loadUserDetail(app: FastifyInstance, userId: string): Promise<Adm
             status: current.status,
             provider: current.provider,
             currentPeriodEnd: current.currentPeriodEnd,
-            cancelAtPeriodEnd: current.cancelAtPeriodEnd,
           }
         : null,
     ),
     country: u.country,
     emailVerifiedAt: iso(u.emailVerifiedAt),
-    stripeCustomerId: u.stripeCustomerId,
     updatedAt: u.updatedAt.toISOString(),
     entitlements: {
       active: entitlements.active,
@@ -394,7 +387,7 @@ export const userRoutes: FastifyPluginAsyncZod = async (app) => {
       onRequest,
       schema: {
         tags: ADMIN_TAGS,
-        summary: 'Create an account (optionally with a complimentary plan)',
+        summary: 'Create an account (optionally with an access level)',
         security: SECURED,
         body: AdminCreateUserRequest,
         response: { 200: AdminUser },
@@ -427,11 +420,11 @@ export const userRoutes: FastifyPluginAsyncZod = async (app) => {
 
       if (body.planId) {
         try {
-          await app.services.billing.grantManualSubscription({
+          await app.services.access.grantManualSubscription({
             userId: user.id,
             planId: body.planId,
             actorUserId: actor.userId,
-            note: 'Granted when the account was created by an admin',
+            note: 'Given when an admin created the account',
             ip: actor.ip,
           });
         } catch (err) {
@@ -541,7 +534,7 @@ export const userRoutes: FastifyPluginAsyncZod = async (app) => {
       onRequest,
       schema: {
         tags: ADMIN_TAGS,
-        summary: 'Delete an account (ends its subscriptions first; the owner cannot be deleted)',
+        summary: 'Delete an account (ends its access first; the owner cannot be deleted)',
         security: SECURED,
         params: AdminIdParams,
         response: { 200: OkResponse },
@@ -554,8 +547,8 @@ export const userRoutes: FastifyPluginAsyncZod = async (app) => {
       if (target.id === actor.userId) throw errors.forbidden('You cannot delete your own account');
       if (target.role === 'admin' && actor.role !== 'owner') throw errors.forbidden('Only the owner can delete admins');
 
-      // Stop billing first: if Stripe cannot be reached the account is kept (and the admin can retry).
-      await app.services.billing.revokeSubscriptions(target.id, { actorUserId: actor.userId, ip: actor.ip });
+      // End its access first (stops its streams).
+      await app.services.access.revokeSubscriptions(target.id, { actorUserId: actor.userId, ip: actor.ip });
       try {
         await app.services.playback.stopUserSessions(target.id, 'account_deleted');
       } catch (err) {

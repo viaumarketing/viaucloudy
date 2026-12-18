@@ -23,7 +23,7 @@ FILES=(
 # Guides, copied for reading offline; replaced without a .bak, and a missing one is not an error.
 DOC_FILES=(
   README.md guides/synology.md guides/qnap.md guides/unraid.md guides/truenas-scale.md guides/omv.md
-  guides/ugreen.md guides/linux.md guides/hardware-transcoding.md guides/remote-access.md guides/payments.md guides/metadata.md
+  guides/ugreen.md guides/linux.md guides/hardware-transcoding.md guides/remote-access.md guides/metadata.md
   guides/media-naming.md guides/old-mac.md
 )
 

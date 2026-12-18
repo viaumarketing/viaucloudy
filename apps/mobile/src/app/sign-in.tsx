@@ -44,8 +44,8 @@ function signInError(error: unknown): string {
 }
 
 /**
- * Email + password sign-in. Accounts and memberships are created on the website (reader-app model): the app
- * offers no sign-up or purchase. "Forgot password" opens the web reset page.
+ * Email + password sign-in. Accounts are created on the website (with an invite link from the server owner):
+ * the app offers no sign-up. "Forgot password" opens the web reset page.
  */
 export default function SignInScreen() {
   const insets = useSafeAreaInsets();

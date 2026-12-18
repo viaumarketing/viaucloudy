@@ -217,14 +217,14 @@ function SpeedItems({ rate, onSelect }: { rate: number; onSelect: (rate: number)
 export type QualityChoice = 'auto' | Quality;
 
 export interface QualityMenuModel {
-  /** What the viewer picked (Auto = the best the plan and this device allow). */
+  /** What the viewer picked (Auto = the best the account's access level and this device allow). */
   choice: QualityChoice;
-  /** Choices besides Auto, best first (the title's qualities, capped by the plan). */
+  /** Choices besides Auto, best first (the title's qualities, capped by the access level). */
   options: Quality[];
   /** Quality of the stream playing now. */
   current: Quality | null;
   method: PlaybackMethod | null;
-  /** The plan's ceiling, when it is below the title's best file. */
+  /** The access level's ceiling, when it is below the title's best file. */
   planCap: Quality | null;
   planName: string | null;
 }
@@ -235,7 +235,7 @@ const METHOD_LABEL: Record<PlaybackMethod, string> = {
   transcode: 'converted for this device',
 };
 
-/** Auto + the qualities of the title (up to the plan's maximum), best first. */
+/** Auto + the qualities of the title (up to the access level's maximum), best first. */
 export function qualityOptions(available: readonly Quality[], planMax: Quality | null): Quality[] {
   const cap = planMax ? QUALITY_ORDER.indexOf(planMax) : QUALITY_ORDER.length - 1;
   return [...new Set(available)]

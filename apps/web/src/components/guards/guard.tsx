@@ -154,7 +154,7 @@ export interface GuestOnlyProps {
   /** Where to continue after signing in (validated). */
   next?: string | null;
   /**
-   * New account: the plans page greets with a welcome notice — only when the account was created on this page
+   * New account: the "waiting for access" page greets with a welcome notice — only when the account was created on this page
    * (someone already signed in who opens the sign-up page is not new).
    */
   welcome?: boolean;
@@ -163,7 +163,7 @@ export interface GuestOnlyProps {
 
 /**
  * Sign-in / sign-up pages: once the session is signed in (already, or by the form on this page), continue to
- * the destination (`next`, else plans / profiles / browse).
+ * the destination (`next`, else "waiting for access" / profiles / browse).
  */
 export function GuestOnly({ next, welcome, children }: GuestOnlyProps) {
   const session = useSession();

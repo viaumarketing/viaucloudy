@@ -23,7 +23,7 @@ export class SystemApi {
     }
   }
 
-  /** GET /system/info — public bootstrap info (server name, setup state, billing/metadata availability). */
+  /** GET /system/info — public bootstrap info (server name, setup state, sign-ups, metadata availability). */
   info(): Promise<SystemInfo> {
     return this.http.request<SystemInfo>('GET', '/system/info', { auth: false });
   }

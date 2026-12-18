@@ -28,7 +28,7 @@ describe('<Guard>', () => {
     expect(screen.queryByText('Members area')).not.toBeInTheDocument();
   });
 
-  it('sends accounts without a plan to /plans with a notice', async () => {
+  it('sends accounts without access to /no-access with a notice', async () => {
     setLocation('/browse');
     renderApp(
       <Guard require="watch">
@@ -38,12 +38,12 @@ describe('<Guard>', () => {
     );
     await waitFor(() =>
       expect(navigation.router.replace).toHaveBeenCalledWith(
-        '/plans?notice=subscription_required&next=%2Fbrowse',
+        '/no-access?notice=access_required&next=%2Fbrowse',
       ),
     );
   });
 
-  it('asks subscribers to pick a profile first', async () => {
+  it('asks accounts with access to pick a profile first', async () => {
     setLocation('/my-list');
     renderApp(
       <Guard require="watch">
@@ -125,8 +125,8 @@ describe('<Guard>', () => {
   });
 
   it('asks to sign in on a protected page opened after signing out', async () => {
-    setLocation('/plans');
-    const { session, rerender } = renderApp(<p>Plans</p>, { me: makeMe() });
+    setLocation('/help');
+    const { session, rerender } = renderApp(<p>Help</p>, { me: makeMe() });
     await waitFor(() => expect(session.getSnapshot().status).toBe('signedIn'));
     await act(() => session.signOut());
     // e.g. the footer's "Your account" link, clicked on the home page after signing out
@@ -371,9 +371,9 @@ describe('<GuestOnly>', () => {
       { me: makeMe({ profile: null, entitlements: { active: false } }) },
     );
     await waitFor(() =>
-      expect(navigation.router.replace).toHaveBeenCalledWith('/plans?notice=subscription_required'),
+      expect(navigation.router.replace).toHaveBeenCalledWith('/no-access?notice=access_required'),
     );
-    expect(navigation.router.replace).not.toHaveBeenCalledWith('/plans?notice=welcome');
+    expect(navigation.router.replace).not.toHaveBeenCalledWith('/no-access?notice=welcome');
   });
 
   it('moves signed-in users on to their destination', async () => {

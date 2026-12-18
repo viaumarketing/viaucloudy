@@ -29,8 +29,8 @@ const ALL = 'all';
 
 const TARGET_TYPES: ReadonlyArray<{ value: string; label: string }> = [
   { value: 'user', label: 'Accounts' },
-  { value: 'subscription', label: 'Subscriptions' },
-  { value: 'plan', label: 'Plans' },
+  { value: 'plan', label: 'Access levels' },
+  { value: 'invite', label: 'Invite links' },
   { value: 'title', label: 'Titles' },
   { value: 'episode', label: 'Episodes' },
   { value: 'collection', label: 'Collections' },
@@ -56,6 +56,8 @@ export function auditTargetHref(entry: Pick<AdminAuditEntry, 'targetType' | 'tar
       return routes.adminLibrary(entry.targetId);
     case 'plan':
       return routes.adminPlans;
+    case 'invite':
+      return routes.adminInvites;
     case 'collection':
       return routes.adminCollections;
     case 'settings':
@@ -67,7 +69,7 @@ export function auditTargetHref(entry: Pick<AdminAuditEntry, 'targetType' | 'tar
 
 const shortId = (id: string) => (id.length > 12 ? `${id.slice(0, 8)}…` : id);
 
-/** Admin → Audit log: every admin change, sign-in and billing event, newest first, with filters and details. */
+/** Admin → Audit log: every admin change, sign-in and invite link use, newest first, with filters and details. */
 export function AuditView() {
   const [action, setAction] = useState<string>(ALL);
   const [targetType, setTargetType] = useState<string>(ALL);
@@ -163,7 +165,7 @@ export function AuditView() {
   ];
 
   return (
-    <AdminPage title="Audit log" description="Everything staff changed, plus sign-ins and billing events. Newest first.">
+    <AdminPage title="Audit log" description="Everything staff changed, plus sign-ins and people joining with invite links. Newest first.">
       <Toolbar>
         <FormField label="Action" hideLabel className="w-full sm:w-52">
           <Select

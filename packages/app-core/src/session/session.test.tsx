@@ -369,6 +369,18 @@ describe('sign in / sign up / sign out', () => {
     expect(session.getSnapshot().status).toBe('signedIn');
   });
 
+  it('sends the invite code with the sign-up (and leaves it out without one)', async () => {
+    const server = new FakeServer()
+      .on('POST', '/auth/register', makeTokens())
+      .on('GET', '/auth/me', makeMe());
+    const { session } = setup({ server, bootstrap: false });
+    await session.signUp({ email: 'a@example.test', password: 'long-enough', inviteCode: 'abc-123_XYZ' });
+    await session.signUp({ email: 'b@example.test', password: 'long-enough' });
+    const [withCode, without] = server.callsTo('POST', '/auth/register');
+    expect(withCode!.body).toMatchObject({ email: 'a@example.test', inviteCode: 'abc-123_XYZ' });
+    expect(without!.body).not.toHaveProperty('inviteCode');
+  });
+
   it('signs out at once, revokes the session and clears tokens and the query cache', async () => {
     const storage = createMemoryTokenStorage({ accessToken: 'a', refreshToken: 'r' });
     const logout = deferred<unknown>();
@@ -439,13 +451,13 @@ describe('session expiry', () => {
       .on('GET', '/auth/me', makeMe())
       .on('GET', '/devices', apiError(401, 'unauthorized'));
     const { session, wrapper, queryClient } = setup({ server });
-    queryClient.setQueryData(queryKeys.public.plans(), []);
+    queryClient.setQueryData(queryKeys.public.legal(), { operatorName: null, contactEmail: null, terms: { markdown: null, url: null }, privacy: { markdown: null, url: null } });
     const { result } = renderHook(() => ({ session: useSession(), devices: useDevices() }), { wrapper });
 
     await waitFor(() => expect(result.current.session.status).toBe('signedOut'));
     expect(session.getSnapshot()).toEqual({ status: 'signedOut', reason: 'expired' });
     expect(server.callsTo('POST', '/auth/refresh')).toHaveLength(2);
-    expect(queryClient.getQueryData(queryKeys.public.plans())).toBeUndefined();
+    expect(queryClient.getQueryData(queryKeys.public.legal())).toBeUndefined();
   });
 
   it('a mutation hitting a revoked session signs out a provider-created store too', async () => {

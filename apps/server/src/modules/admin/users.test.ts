@@ -45,15 +45,15 @@ describe('admin users', () => {
       expect(page.items[1]!.subscription).toBeNull();
     });
 
-    it('shows the same current subscription as billing: expired grants are over, entitled rows win', async () => {
+    it('shows the same current access as /auth/me: access past its end date is over, entitled rows win', async () => {
       const gift = await t.createPlan({ slug: 'gift', name: 'Gift' });
       const premium = await t.createPlan({ slug: 'premium', name: 'Premium' });
-      // An expired complimentary grant (the hourly expiry job has not marked it canceled yet).
+      // Access past its end date (the hourly expiry job has not marked it canceled yet).
       const lapsed = await t.createUser({ email: 'lapsed@example.com', plan: null });
       await t.db
         .insert(subscriptions)
         .values({ userId: lapsed.user.id, planId: gift.id, provider: 'manual', status: 'active', currentPeriodEnd: new Date(Date.now() - 86_400_000) });
-      // An active grant plus a newer, unfinished Stripe checkout: the grant is what they have.
+      // Active access plus a newer, unfinished purchase from an earlier version: the access is what they have.
       const upgrading = await t.createUser({ email: 'upgrading@example.com', plan: null });
       await t.db.insert(subscriptions).values({ userId: upgrading.user.id, planId: gift.id, provider: 'manual', status: 'active' });
       await t.db
@@ -64,7 +64,7 @@ describe('admin users', () => {
       const byEmail = (e: string) => items.find((u) => u.email === e)!;
       expect(byEmail('lapsed@example.com').subscription).toBeNull();
       expect(byEmail('upgrading@example.com').subscription).toMatchObject({ planName: 'Gift', status: 'active' });
-      expect((await req('GET', '/billing/subscription', lapsed.token)).json()).toBeNull();
+      expect((await req('GET', '/auth/me', lapsed.token)).json().subscription).toBeNull();
 
       const lapsedDetail = (await req('GET', `/admin/users/${lapsed.user.id}`, admin.token)).json<AdminUserDetail>();
       expect(lapsedDetail.subscription).toBeNull();

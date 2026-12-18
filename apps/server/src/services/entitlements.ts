@@ -45,7 +45,7 @@ export const NO_ENTITLEMENTS: Entitlements = {
   subscriptionId: null,
   subscriptionStatus: null,
   maxStreams: 0,
-  maxProfiles: 1, // a non-subscriber can still create their first profile and browse the storefront
+  maxProfiles: 1, // an account without access can still have its first profile
   maxQuality: '480p',
   downloadsEnabled: false,
   maxDownloadDevices: 0,
@@ -55,8 +55,8 @@ export const NO_ENTITLEMENTS: Entitlements = {
 };
 
 /**
- * Entitlement resolution. The billing module keeps subscriptions up to date (Stripe webhooks, manual grants)
- * and MUST call `invalidate(userId)` after changing a user's subscription or a plan.
+ * Entitlement resolution: what an account may do, from its access level. The access module MUST call
+ * `invalidate(userId)` after changing a user's access, and `invalidate()` after changing a level.
  */
 export class EntitlementService {
   private cache = new Map<string, { value: Entitlements; expires: number }>();
@@ -89,7 +89,7 @@ export class EntitlementService {
       .innerJoin(plans, eq(plans.id, subscriptions.planId))
       .where(and(eq(subscriptions.userId, userId), inArray(subscriptions.status, [...ENTITLED_STATUSES])))
       .orderBy(desc(subscriptions.createdAt));
-    const current = rows.find((r) => !r.sub.currentPeriodEnd || r.sub.currentPeriodEnd > now || r.sub.provider === 'stripe');
+    const current = rows.find((r) => !r.sub.currentPeriodEnd || r.sub.currentPeriodEnd > now);
 
     if (!current) return isStaff ? { ...STAFF_ENTITLEMENTS, isStaff } : NO_ENTITLEMENTS;
 
@@ -117,7 +117,7 @@ export class EntitlementService {
       currentPeriodEnd: current.sub.currentPeriodEnd,
       isStaff,
     };
-    // Staff keep full access even if they also hold a (smaller) plan, e.g. for testing the storefront.
+    // Staff keep full access even if they also hold a (smaller) level, e.g. for trying it out.
     return isStaff ? { ...STAFF_ENTITLEMENTS, ...pickStaffSafe(fromPlan), isStaff } : fromPlan;
   }
 }

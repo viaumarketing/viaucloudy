@@ -86,7 +86,7 @@ const EnvSchema = z.object({
   PORT: z.coerce.number().int().default(4000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   DATABASE_URL: z.string().default('postgres://postgres:postgres@localhost:5432/vyntrix'),
-  /** Public base URL of the whole site (storefront + API), e.g. https://watch.example.com. */
+  /** Public base URL of the whole site (web app + API), e.g. https://watch.example.com. */
   PUBLIC_URL: z.string().url().default('http://localhost:8080'),
   /** Persistent app data: image cache, generated secrets, logs. Mounted volume on the NAS. */
   CONFIG_DIR: z.string().default(path.resolve('.data/config')),
@@ -107,9 +107,6 @@ const EnvSchema = z.object({
   TMDB_API_KEY: z.string().optional(),
   TVDB_API_KEY: z.string().optional(),
   TVDB_PIN: z.string().optional(),
-  STRIPE_SECRET_KEY: z.string().optional(),
-  STRIPE_WEBHOOK_SECRET: z.string().optional(),
-  STRIPE_PUBLISHABLE_KEY: z.string().optional(),
   SMTP_URL: z.string().optional(),
   MAIL_FROM: z.string().optional(),
   HW_ACCEL: z.enum(['none', 'vaapi', 'qsv', 'nvenc', 'videotoolbox']).optional(),
@@ -149,9 +146,6 @@ export interface AppConfig {
     | 'TMDB_API_KEY'
     | 'TVDB_API_KEY'
     | 'TVDB_PIN'
-    | 'STRIPE_SECRET_KEY'
-    | 'STRIPE_WEBHOOK_SECRET'
-    | 'STRIPE_PUBLISHABLE_KEY'
     | 'SMTP_URL'
     | 'MAIL_FROM'
     | 'HW_ACCEL'
@@ -221,9 +215,6 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env, overrides: P
       TMDB_API_KEY: env.TMDB_API_KEY,
       TVDB_API_KEY: env.TVDB_API_KEY,
       TVDB_PIN: env.TVDB_PIN,
-      STRIPE_SECRET_KEY: env.STRIPE_SECRET_KEY,
-      STRIPE_WEBHOOK_SECRET: env.STRIPE_WEBHOOK_SECRET,
-      STRIPE_PUBLISHABLE_KEY: env.STRIPE_PUBLISHABLE_KEY,
       SMTP_URL: env.SMTP_URL,
       MAIL_FROM: env.MAIL_FROM,
       HW_ACCEL: env.HW_ACCEL,

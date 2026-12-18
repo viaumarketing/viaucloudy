@@ -96,8 +96,8 @@ Vyntrix's images are built for 64-bit ARM (`arm64`) too, so it runs on a Raspber
   plan for about one at a time. Make conversions rare:
   - store movies as **H.264 or HEVC video with AAC audio** in MP4 or MKV. Most browsers, phones and TVs play
     these directly;
-  - set your plans' maximum quality to the quality of your files (a 1080p file on a 720p plan is always
-    converted), or keep a 720p copy next to the 1080p file ([media-naming.md](media-naming.md));
+  - set your access levels' maximum quality to the quality of your files (a 1080p file on a 720p level is
+    always converted), or keep a 720p copy next to the 1080p file ([media-naming.md](media-naming.md));
   - lower **Admin → Settings → Transcoding → maximum simultaneous transcodes** to 1.
 - **Cooling and power:** use the active cooler and the official 27 W power supply. A throttling Pi converts
   even slower.

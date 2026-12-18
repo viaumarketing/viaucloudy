@@ -15,15 +15,13 @@ const sameValue = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSO
 const isSet = (value: unknown): boolean => (typeof value === 'string' ? value.length > 0 : value !== null && value !== undefined);
 
 /**
- * Stricter admin-side input rules on top of the registry schemas: canonical casing (the API contract promises
- * lowercase ISO currencies; certification countries are upper-case ISO-3166) and letters only.
+ * Stricter admin-side input rules on top of the registry schemas: canonical casing (certification countries are
+ * upper-case ISO-3166) and letters only.
  */
 const NORMALIZE: Partial<Record<SettingKey, (value: string) => string>> = {
-  'billing.currency': (v) => v.toLowerCase(),
   'metadata.country': (v) => v.toUpperCase(),
 };
 const FORMAT: Partial<Record<SettingKey, { pattern: RegExp; message: string }>> = {
-  'billing.currency': { pattern: /^[a-z]{3}$/, message: 'Expected a 3-letter ISO-4217 currency code, e.g. "usd"' },
   'metadata.country': { pattern: /^[A-Z]{2}$/, message: 'Expected a 2-letter ISO-3166 country code, e.g. "US"' },
 };
 

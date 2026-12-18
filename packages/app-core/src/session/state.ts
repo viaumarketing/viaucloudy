@@ -35,7 +35,7 @@ export interface SessionView {
   profileId: string | null;
   /** Signed in but no profile selected yet → show "Who's watching?". */
   needsProfile: boolean;
-  /** Active subscription (or staff): may browse and play the catalog. */
+  /** Has access (an access level, or staff): may browse and play the catalog. */
   isEntitled: boolean;
   /** Owner or admin: may open the admin dashboard. */
   isStaff: boolean;

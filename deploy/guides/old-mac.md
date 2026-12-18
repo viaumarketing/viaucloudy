@@ -199,7 +199,7 @@ Make conversions rare:
 
 - store movies as **H.264 video with AAC audio** in MP4 or MKV: browsers, phones and TVs play these directly.
   4K and HEVC (H.265) files that do need converting are usually too much for these processors;
-- set your plans' maximum quality to the quality of your files (a 1080p movie on the 720p Basic plan is always
+- set your access levels' maximum quality to the quality of your files (a 1080p movie on a 720p level is always
   converted), or keep a 720p copy next to the 1080p file ([media-naming.md](media-naming.md));
 - **Admin → Now playing** shows each conversion's speed: at **1x** or more it plays smoothly.
 

@@ -8,7 +8,7 @@ import type { ClientCapabilities, HdrFormat, Platform } from '@vyntrix/contracts
  *
  * Codec names follow ffmpeg (`h264`, `hevc`, `vp9`, `av1`; `aac`, `ac3`, `eac3`, `opus`, `mp3`, `flac`).
  * `maxResolution` is the decode/display ceiling; the server compares it in landscape and also applies the
- * plan's quality cap.
+ * quality cap of the account's access level.
  */
 export type PlatformCapabilities = Omit<ClientCapabilities, 'platform' | 'maxBitrateKbps'>;
 

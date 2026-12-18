@@ -65,7 +65,6 @@ describe('server address (first launch)', () => {
       version: '1.0.0',
       setupRequired: false,
       registrationOpen: true,
-      billing: { enabled: false, publishableKey: null, currency: 'usd' },
       metadata: { tmdb: false, tvdb: false },
       publicUrl: 'http://nas.local:8080',
       activationUrl: 'http://nas.local:8080/activate',

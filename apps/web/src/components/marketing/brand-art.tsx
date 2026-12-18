@@ -210,7 +210,7 @@ export function SceneArt({ seed, width: w, height: h, kind, idPrefix }: ScenePro
   );
 }
 
-/** A 2:3 abstract poster tile (hero wall, plan teaser accents). Decorative. */
+/** A 2:3 abstract poster tile (hero wall). Decorative. */
 export function AbstractPoster({ seed, className }: { seed: number; className?: string }) {
   return (
     <svg

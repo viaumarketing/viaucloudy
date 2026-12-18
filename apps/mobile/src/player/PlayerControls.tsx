@@ -277,7 +277,7 @@ export function UpNextCard({
 }
 
 const STOP_COPY: Record<string, string> = {
-  subscription_required: 'Your account has no active membership right now.',
+  subscription_required: 'Your account doesn’t have access right now. Ask the server owner.',
 };
 
 /** Full-screen error with what to do next. */

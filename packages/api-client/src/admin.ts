@@ -67,7 +67,7 @@ const flag = (v: boolean | undefined): string | undefined => (v === undefined ? 
 
 /**
  * Client for the `admin` domain (see docs/API.md, section "admin"). Role admin/owner. Plans and subscription
- * grants are on `api.billing`, libraries/media files on `api.library`, metadata matching on `api.metadata`.
+ * grants are on `api.access`, libraries/media files on `api.library`, metadata matching on `api.metadata`.
  */
 export class AdminApi {
   constructor(protected readonly http: HttpClient) {}

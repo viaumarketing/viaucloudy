@@ -1,12 +1,16 @@
 import { ApiError } from '@vyntrix/api-client';
 import type { SystemInfo } from '@vyntrix/contracts';
 import { describe, expect, it } from 'vitest';
-import { ADMIN_IDS, makeAdminPlan, makeAdminTitleDetail, makeLibrary } from './admin.fixtures';
+import { systemInfo } from '../../../test/access-fixtures';
+import { ADMIN_IDS, makeAdminInvite, makeAdminPlan, makeAdminStats, makeAdminTitleDetail, makeBasicPlan, makeLibrary } from './admin.fixtures';
 import { auditTargetHref } from './audit/audit-view';
 import { moveItem } from './collections/title-picker';
 import { attentionItems } from './dashboard/attention';
+import { refusalMessage } from './errors';
 import {
+  AUDIT_ACTION_FILTERS,
   auditActionLabel,
+  auditActionTone,
   formatCodec,
   formatContainer,
   formatElapsed,
@@ -17,6 +21,15 @@ import {
   jobInfo,
   resolutionLabel,
 } from './format';
+import {
+  emptyInviteForm,
+  formatAccessDays,
+  formatInviteUses,
+  inviteName,
+  inviteStatusStyle,
+  toCreateInviteInput,
+  validateInviteForm,
+} from './invites/invite-form';
 import { shortenPath } from './libraries/folder-browser-dialog';
 import {
   emptyLibraryForm,
@@ -27,20 +40,20 @@ import {
   validateLibraryForm,
 } from './libraries/library-form';
 import {
-  changesStripePrice,
+  activePlans,
   emptyPlanForm,
-  parsePrice,
+  formatAccountCount,
   planToForm,
+  preferredPlanId,
   slugify,
   toCreatePlanInput,
   toUpdatePlanInput,
   validatePlanForm,
 } from './plans/plan-form';
-import { stripeSyncStatus } from './plans/plans-view';
 import { parseTitleFilters, titleFiltersToApi, titleFiltersToQuery } from './titles/title-filters';
 import { parseGenres, titleFormToPatch, titleToForm, validateTitleForm } from './titles/title-form';
 import { commonFolder } from './titles/title-media-files';
-import { grantEndFromDateInput, matchesSubscriptionFilter, staffPermissions } from './users/user-rules';
+import { adminUsersWaitingHref, formatProvider, grantEndFromDateInput, matchesAccessFilter, staffPermissions } from './users/user-rules';
 
 describe('format helpers', () => {
   it('names codecs, containers and resolutions as people know them', () => {
@@ -71,7 +84,6 @@ describe('format helpers', () => {
     expect(formatScanInterval(45)).toBe('Every 45 minutes');
     expect(formatElapsed(400)).toBe('under a second');
     expect(formatElapsed(125_000)).toBe('2 min 5 s');
-    expect(auditActionLabel('subscription.grant')).toBe('Granted a complimentary plan');
     expect(auditActionLabel('custom.thing_happened')).toBe('Custom thing happened');
     expect(jobInfo('library.scan').label).toBe('Library scans');
     expect(jobInfo('some.queue')).toEqual({ label: 'some.queue', description: null });
@@ -79,70 +91,136 @@ describe('format helpers', () => {
     expect(shortenPath(`/volume1/${'x'.repeat(80)}/Movies`, 20)).toBe(`…${'x'.repeat(12)}/Movies`);
   });
 
+  it('names access, invite and access level actions in plain words, with no billing left', () => {
+    expect(auditActionLabel('subscription.grant')).toBe('Access given');
+    expect(auditActionLabel('subscription.revoke')).toBe('Access taken away');
+    expect(auditActionLabel('plan.create')).toBe('Access level created');
+    expect(auditActionLabel('plan.update')).toBe('Access level updated');
+    expect(auditActionLabel('plan.delete')).toBe('Access level deleted');
+    expect(auditActionLabel('invite.create')).toBe('Invite link created');
+    expect(auditActionLabel('invite.revoke')).toBe('Invite link revoked');
+    expect(auditActionLabel('invite.redeem')).toBe('Joined with an invite link');
+    expect(auditActionTone('invite.revoke')).toBe('warning');
+    expect(auditActionTone('session.token_reuse')).toBe('danger');
+    expect(AUDIT_ACTION_FILTERS.map((f) => f.value)).toContain('invite');
+    expect(AUDIT_ACTION_FILTERS.map((f) => f.value)).not.toContain('billing');
+    expect(jobInfo('access.expire').label).toBe('End expired access');
+    expect(jobInfo('billing.reconcile')).toEqual({ label: 'billing.reconcile', description: null });
+  });
+
   it('links audit targets to their admin page', () => {
     expect(auditTargetHref({ targetType: 'user', targetId: 'u1' })).toBe('/admin/users/u1');
+    expect(auditTargetHref({ targetType: 'invite', targetId: 'i1' })).toBe('/admin/invites');
+    expect(auditTargetHref({ targetType: 'plan', targetId: 'p1' })).toBe('/admin/plans');
     expect(auditTargetHref({ targetType: 'device', targetId: 'd1' })).toBeNull();
     expect(auditTargetHref({ targetType: 'user', targetId: null })).toBeNull();
   });
 });
 
-describe('plan form', () => {
-  it('parses prices per currency (comma or dot, zero-decimal currencies)', () => {
-    expect(parsePrice('7.99', 'usd')).toBe(799);
-    expect(parsePrice('7,5', 'eur')).toBe(750);
-    expect(parsePrice('8', 'usd')).toBe(800);
-    expect(parsePrice('1200', 'jpy')).toBe(1200);
-    expect(parsePrice('12.5', 'jpy')).toBeNull();
-    expect(parsePrice('7.999', 'usd')).toBeNull();
-    expect(parsePrice('-1', 'usd')).toBeNull();
-    expect(parsePrice('abc', 'usd')).toBeNull();
-  });
-
-  it('validates like the API (slug, price, limits, libraries, features)', () => {
-    const values = { ...emptyPlanForm(), name: 'Family', slug: 'Family Plan', price: '', maxStreams: '0', trialDays: '900' };
-    const errors = validatePlanForm(values);
-    expect(Object.keys(errors).sort()).toEqual(['maxStreams', 'price', 'slug', 'trialDays']);
-    expect(validatePlanForm({ ...emptyPlanForm(), name: 'X', slug: 'x', price: '0', restrictLibraries: true })).toHaveProperty('libraryIds');
-    expect(validatePlanForm({ ...emptyPlanForm(), name: 'X', slug: 'x', price: '0', downloadsEnabled: true, maxDownloadDevices: '0' })).toHaveProperty(
+describe('access level form', () => {
+  it('validates like the API (name, short id, limits, libraries)', () => {
+    const values = { ...emptyPlanForm(), name: 'Family', slug: 'Family Level', maxStreams: '0', maxProfiles: '11' };
+    expect(Object.keys(validatePlanForm(values)).sort()).toEqual(['maxProfiles', 'maxStreams', 'slug']);
+    expect(validatePlanForm({ ...emptyPlanForm(), name: 'X', slug: 'x', restrictLibraries: true })).toHaveProperty('libraryIds');
+    expect(validatePlanForm({ ...emptyPlanForm(), name: 'X', slug: 'x', downloadsEnabled: true, maxDownloadDevices: '0' })).toHaveProperty(
       'maxDownloadDevices',
     );
-    expect(validatePlanForm({ ...emptyPlanForm(), name: 'X', slug: 'x', price: '0', features: Array.from({ length: 21 }, (_, i) => `f${i}`).join('\n') })).toHaveProperty(
-      'features',
-    );
-    expect(validatePlanForm({ ...emptyPlanForm(), name: 'Basic', slug: 'basic', price: '4.99' })).toEqual({});
+    expect(validatePlanForm({ ...emptyPlanForm(), name: 'Friends', slug: 'friends' })).toEqual({});
   });
 
-  it('builds the create request and slugs from names', () => {
+  it('only lets an active level be the default for new sign-ups', () => {
+    const base = { ...emptyPlanForm(), name: 'Family', slug: 'family' };
+    expect(validatePlanForm({ ...base, isDefault: true })).toEqual({});
+    expect(validatePlanForm({ ...base, isDefault: true, isActive: false })).toEqual({ isDefault: 'Only an active level can be the default.' });
+    expect(toCreatePlanInput({ ...base, isDefault: true })).toMatchObject({ isDefault: true, isActive: true });
+    expect(toCreatePlanInput({ ...base, isDefault: true, isActive: false })).toMatchObject({ isDefault: false, isActive: false });
+  });
+
+  it('builds the create request (no prices) and short ids from names', () => {
     expect(slugify('Movies & More!')).toBe('movies-more');
     expect(slugify('Économie')).toBe('economie');
-    const input = toCreatePlanInput({
-      ...emptyPlanForm('eur'),
-      name: ' Basic ',
-      slug: 'basic',
-      price: '4,99',
-      features: 'One screen\n\n HD \n',
+    const input = toCreatePlanInput({ ...emptyPlanForm(3), name: ' Family ', slug: 'family', downloadsEnabled: false, maxDownloadDevices: '3' });
+    expect(input).toEqual({
+      slug: 'family',
+      name: 'Family',
+      description: null,
+      maxStreams: 2,
+      maxProfiles: 5,
+      maxQuality: '1080p',
       downloadsEnabled: false,
-      maxDownloadDevices: '3',
+      maxDownloadDevices: 0,
+      restrictLibraries: false,
+      libraryIds: [],
+      isActive: true,
+      isDefault: false,
+      sortOrder: 3,
     });
-    expect(input).toMatchObject({ name: 'Basic', priceCents: 499, currency: 'eur', features: ['One screen', 'HD'], maxDownloadDevices: 0, libraryIds: [] });
   });
 
-  it('sends only what changed, and knows when Stripe gets a new price', () => {
+  it('sends only what changed', () => {
     const plan = makeAdminPlan();
     expect(toUpdatePlanInput(plan, planToForm(plan))).toEqual({});
-    const patch = toUpdatePlanInput(plan, { ...planToForm(plan), price: '14.49', trialDays: '7' });
-    expect(patch).toEqual({ priceCents: 1449, trialDays: 7 });
-    expect(changesStripePrice(patch)).toBe(true);
-    expect(changesStripePrice({ maxStreams: 3 })).toBe(false);
+    expect(toUpdatePlanInput(plan, { ...planToForm(plan), maxStreams: '4', isDefault: true })).toEqual({ maxStreams: 4, isDefault: true });
     const restricted = toUpdatePlanInput(plan, { ...planToForm(plan), restrictLibraries: true, libraryIds: [ADMIN_IDS.movies] });
     expect(restricted).toEqual({ restrictLibraries: true, libraryIds: [ADMIN_IDS.movies] });
+    // Deactivating the default level also stops it being the default.
+    const defaultPlan = makeAdminPlan({ isDefault: true });
+    expect(toUpdatePlanInput(defaultPlan, { ...planToForm(defaultPlan), isActive: false })).toEqual({ isActive: false, isDefault: false });
   });
 
-  it('describes the Stripe sync status', () => {
-    expect(stripeSyncStatus(makeAdminPlan({ priceCents: 0 }), true).label).toMatch(/free/);
-    expect(stripeSyncStatus(makeAdminPlan({ stripeProductId: 'prod_1', stripePriceId: 'price_1' }), true)).toMatchObject({ tone: 'success' });
-    expect(stripeSyncStatus(makeAdminPlan(), false)).toMatchObject({ tone: 'warning' });
-    expect(stripeSyncStatus(makeAdminPlan(), true).label).toMatch(/first sale/);
+  it('counts accounts and picks the level a form starts with', () => {
+    expect(formatAccountCount(3)).toBe('3 accounts');
+    expect(formatAccountCount(1)).toBe('1 account');
+    expect(formatAccountCount(0)).toBe('No accounts');
+    const family = makeAdminPlan();
+    const friends = makeBasicPlan();
+    expect(activePlans([family, friends]).map((p) => p.name)).toEqual(['Friends', 'Family']);
+    expect(preferredPlanId([family, friends])).toBe(ADMIN_IDS.basicPlan); // the default level
+    expect(preferredPlanId([family, makeBasicPlan({ isDefault: false })])).toBe(ADMIN_IDS.basicPlan); // first active
+    expect(preferredPlanId([family, makeBasicPlan({ isActive: false })])).toBe(ADMIN_IDS.standardPlan);
+    expect(preferredPlanId([makeAdminPlan({ isActive: false })])).toBe('');
+  });
+
+  it('shows the server’s own reason when it refuses a change', () => {
+    expect(refusalMessage(new ApiError(400, 'validation_failed', 'An inactive level cannot be the default'))).toBe(
+      'An inactive level cannot be the default.',
+    );
+    expect(refusalMessage(new ApiError(409, 'conflict', 'Another level was made the default meanwhile; reload and try again'))).toBe(
+      'Another level was made the default meanwhile; reload and try again.',
+    );
+    // Schema refusals list field issues (shown at the fields): the generic wording instead of "Request validation failed".
+    expect(refusalMessage(new ApiError(400, 'validation_failed', 'Request validation failed', [{ instancePath: '/name', message: 'x' }]))).toMatch(
+      /not valid/,
+    );
+    expect(refusalMessage(new ApiError(404, 'not_found', 'Access level not found'), { not_found: 'Gone.' })).toBe('Gone.');
+  });
+});
+
+describe('invite links', () => {
+  it('starts with one person, a 14-day link and access without an end date', () => {
+    const values = emptyInviteForm(ADMIN_IDS.standardPlan);
+    expect(validateInviteForm(values)).toEqual({});
+    expect(toCreateInviteInput(values)).toEqual({ planId: ADMIN_IDS.standardPlan, note: null, maxUses: 1, expiresInDays: 14, accessDays: null });
+  });
+
+  it('validates like the API and leaves out what is switched off', () => {
+    const bad = { ...emptyInviteForm(), maxUses: '101', expiresInDays: '0', noEndDate: false, accessDays: '4000', note: 'x'.repeat(121) };
+    expect(Object.keys(validateInviteForm(bad)).sort()).toEqual(['accessDays', 'expiresInDays', 'maxUses', 'note', 'planId']);
+    const open = { ...emptyInviteForm(ADMIN_IDS.basicPlan), note: ' Mom ', maxUses: '5', neverExpires: true, expiresInDays: '0', noEndDate: false, accessDays: '30' };
+    expect(validateInviteForm(open)).toEqual({});
+    expect(toCreateInviteInput(open)).toEqual({ planId: ADMIN_IDS.basicPlan, note: 'Mom', maxUses: 5, expiresInDays: null, accessDays: 30 });
+  });
+
+  it('describes uses, access length, status and name', () => {
+    const invite = makeAdminInvite();
+    expect(formatInviteUses(invite)).toBe('1 of 5');
+    expect(formatAccessDays(null)).toBe('No end date');
+    expect(formatAccessDays(1)).toBe('1 day');
+    expect(formatAccessDays(30)).toBe('30 days');
+    expect(inviteStatusStyle('used_up')).toEqual({ label: 'Used up', variant: 'info' });
+    expect(inviteStatusStyle('revoked').label).toBe('Revoked');
+    expect(inviteName(invite)).toBe('Grandma');
+    expect(inviteName(makeAdminInvite({ note: null }))).toBe('Family invite');
   });
 });
 
@@ -226,11 +304,16 @@ describe('users', () => {
     expect(staffPermissions(owner, { id: 'a', role: 'admin' })).toMatchObject({ canChangeRole: true, canDelete: true });
   });
 
-  it('filters by subscription on the client', () => {
-    expect(matchesSubscriptionFilter(null, 'none')).toBe(true);
-    expect(matchesSubscriptionFilter({ provider: 'manual' }, 'manual')).toBe(true);
-    expect(matchesSubscriptionFilter({ provider: 'stripe' }, 'manual')).toBe(false);
-    expect(matchesSubscriptionFilter({ provider: 'free' }, 'subscribed')).toBe(true);
+  it('filters by access on the client (staff never wait for access)', () => {
+    const sub = { id: 's', planId: ADMIN_IDS.standardPlan, planName: 'Family', status: 'active' as const, provider: 'manual' as const, currentPeriodEnd: null };
+    expect(matchesAccessFilter({ role: 'user', subscription: null }, 'none')).toBe(true);
+    expect(matchesAccessFilter({ role: 'admin', subscription: null }, 'none')).toBe(false);
+    expect(matchesAccessFilter({ role: 'user', subscription: sub }, 'none')).toBe(false);
+    expect(matchesAccessFilter({ role: 'user', subscription: sub }, 'with')).toBe(true);
+    expect(matchesAccessFilter({ role: 'user', subscription: null }, 'any')).toBe(true);
+    expect(adminUsersWaitingHref()).toBe('/admin/users?access=none');
+    expect(formatProvider('manual')).toBe('Given');
+    expect(formatProvider('free')).toBe('Default level');
   });
 
   it('turns the grant end date into the end of that day, refusing past days', () => {
@@ -250,30 +333,31 @@ describe('collections', () => {
 });
 
 describe('needs attention', () => {
-  const system = {
-    name: 'Cloud Nine',
-    version: '1.0.0',
-    setupRequired: false,
-    registrationOpen: true,
-    billing: { enabled: false, publishableKey: null, currency: 'usd' },
-    metadata: { tmdb: false, tvdb: false },
-    publicUrl: 'https://watch.example.com',
-    activationUrl: 'https://watch.example.com/activate',
-  };
+  const system: SystemInfo = systemInfo({ name: 'Cloud Nine', metadata: { tmdb: false, tvdb: false } });
   it('lists problems before open setup steps, and nothing it cannot know yet', () => {
     expect(attentionItems({})).toEqual([]);
     const items = attentionItems({
-      system: system as never,
+      system,
       libraries: [makeLibrary({ scan: { ...makeLibrary().scan, lastSummary: { libraryId: ADMIN_IDS.movies, filesSeen: 3, filesAdded: 0, filesUpdated: 0, filesMissing: 0, titlesAdded: 0, errors: 2, durationMs: 10 } } })],
       jobs: [{ name: 'library.scan', queued: 0, active: 0, failed: 4, completed: 1, lastCompletedAt: null }],
       hasFailedTitles: true,
     });
-    expect(items.map((i) => i.id)).toEqual(['failed-titles', `scan-errors-${ADMIN_IDS.movies}`, 'failed-jobs', 'metadata-keys', 'payments']);
-    expect(items.find((i) => i.id === 'payments')?.href).toBe('/admin/settings?section=payments');
+    expect(items.map((i) => i.id)).toEqual(['failed-titles', `scan-errors-${ADMIN_IDS.movies}`, 'failed-jobs', 'metadata-keys']);
     expect(attentionItems({ libraries: [] })[0]).toMatchObject({ id: 'no-libraries', href: '/admin/libraries?add=1' });
     // The operator's server name, not the software's.
-    expect(attentionItems({ libraries: [], system: system as SystemInfo })[0]?.description).toBe(
+    expect(attentionItems({ libraries: [], system })[0]?.description).toBe(
       'Point Cloud Nine at your movie and TV folders. The first scan starts right away.',
     );
+  });
+
+  it('asks the owner to give access to people who are waiting, first', () => {
+    expect(attentionItems({ stats: makeAdminStats() })).toEqual([]);
+    const one = attentionItems({ stats: makeAdminStats({ access: { ...makeAdminStats().access, waiting: 1 } }) });
+    expect(one[0]).toMatchObject({ id: 'waiting-for-access', kind: 'problem', title: '1 person is waiting for access', href: '/admin/users?access=none' });
+    const stats = makeAdminStats({
+      access: { ...makeAdminStats().access, waiting: 3 },
+      library: { ...makeAdminStats().library, unmatchedTitles: 2 },
+    });
+    expect(attentionItems({ stats }).map((i) => i.title)).toEqual(['3 people are waiting for access', '2 unmatched titles']);
   });
 });

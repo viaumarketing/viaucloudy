@@ -20,7 +20,7 @@ pnpm stack up              # seeded server + web app with demo accounts (see doc
 `pnpm stack up` gives you a database full of fictional demo titles, artwork and accounts instead.
 
 Server env (`apps/server/.env`, all optional in dev): `DATABASE_URL`, `PUBLIC_URL`, `MEDIA_ROOTS`,
-`TMDB_API_KEY`, `TVDB_API_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` … see `apps/server/src/config.ts`.
+`TMDB_API_KEY`, `TVDB_API_KEY`, `SMTP_URL` … see `apps/server/src/config.ts`.
 A variable with an empty (or whitespace-only) value, such as a `HW_ACCEL=` line in `.env`, counts as not set: its
 default applies.
 
@@ -47,7 +47,7 @@ Anything else stops the server at start-up with a configuration error.
   migrations are regenerated (`pnpm --filter @vyntrix/server db:generate`) before release. Tests always push
   the current schema.
 - Tests: Vitest with a real Postgres. Use `test/helpers.ts` (`createTestContext`, `createUser`, `t.bearer`) and
-  `test/media.ts` (`createSampleVideo`, `createSrt`) for synthetic media. External HTTP (TMDB/TVDB/Stripe) is
+  `test/media.ts` (`createSampleVideo`, `createSrt`) for synthetic media. External HTTP (TMDB/TVDB) is
   always mocked — never call real third-party APIs in tests.
 - Postgres for tests: `TEST_DATABASE_ADMIN_URL` (default `postgres://postgres:postgres@localhost:5432/postgres`).
 
@@ -65,13 +65,13 @@ Anything else stops the server at start-up with a configuration error.
 
 - Next.js 16 App Router: route `params` / `searchParams` are Promises (`PageSearchParams` in `src/lib/routes.ts`).
   Every route path lives in `routes` (`src/lib/routes.ts`); `?next=` values go through `safeNext`.
-- Route groups: `(marketing)` storefront and account, `(watch)` the streaming app, `admin` the dashboard. Access
-  is decided on the client by `<Guard require="account" | "watch" | "staff">` in the group layouts (rules in
-  `src/components/guards/rules.ts`); there is no `proxy.ts` (Next 16's middleware), the session only exists in the
-  browser.
+- Route groups: `(marketing)` landing page, sign-up, invite links and account, `(watch)` the streaming app, `admin`
+  the dashboard. Access is decided on the client by `<Guard require="account" | "watch" | "staff">` in the group
+  layouts (rules in `src/components/guards/rules.ts`); there is no `proxy.ts` (Next 16's middleware), the session
+  only exists in the browser.
 - UI kit in `src/components/ui` (Radix primitives + Tailwind 4, tokens from `@vyntrix/design-tokens/theme.css`).
-  Feature components live next to it by area: `marketing`, `auth`, `billing`, `account`, `profiles`, `catalog`,
-  `player` and `admin`; the route files in `src/app` stay thin.
+  Feature components live next to it by area: `marketing`, `auth`, `access` (invite page, "Waiting for access",
+  "Your access"), `account`, `profiles`, `catalog`, `player` and `admin`; the route files in `src/app` stay thin.
 - `/api/*` is rewritten to `API_INTERNAL_URL` (default `http://localhost:4000`) when the web app is reached
   directly; behind Caddy the proxy sends it to the server first.
 - Tests: Vitest + jsdom + Testing Library (`pnpm --filter @vyntrix/web test`), with a fake API in

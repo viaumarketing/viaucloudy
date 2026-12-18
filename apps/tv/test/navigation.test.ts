@@ -29,16 +29,16 @@ describe('session gate', () => {
     expect(gateRedirect(signedIn({ needsProfile: true }), '/profiles')).toBeNull();
   });
 
-  it('keeps accounts without a membership on the "no membership" screen (profiles allowed)', () => {
-    expect(gateRedirect(signedIn({ isEntitled: false }), '/home')).toBe('/no-plan');
+  it('keeps accounts without access on the "waiting for access" screen (profiles allowed)', () => {
+    expect(gateRedirect(signedIn({ isEntitled: false }), '/home')).toBe('/no-access');
     expect(gateRedirect(signedIn({ isEntitled: false }), '/profiles')).toBeNull();
-    expect(gateRedirect(signedIn({ isEntitled: false }), '/no-plan')).toBeNull();
+    expect(gateRedirect(signedIn({ isEntitled: false }), '/no-access')).toBeNull();
   });
 
   it('moves entitled viewers from the entry screens to Home and leaves them alone elsewhere', () => {
     expect(gateRedirect(signedIn(), '/')).toBe('/home');
     expect(gateRedirect(signedIn(), '/sign-in')).toBe('/home');
-    expect(gateRedirect(signedIn(), '/no-plan')).toBe('/home');
+    expect(gateRedirect(signedIn(), '/no-access')).toBe('/home');
     expect(gateRedirect(signedIn(), '/profiles')).toBeNull(); // switching profiles
     expect(gateRedirect(signedIn(), '/title/abc')).toBeNull();
   });
