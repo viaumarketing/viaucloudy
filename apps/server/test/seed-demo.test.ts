@@ -4,7 +4,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { and, count, eq, isNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { maturityFromRating, type HomeResponse, type TitleCardPage } from '@viaucloudy/contracts';
+import { maturityFromRating, type HomeResponse, type TitleCardPage } from '@vyntrix/contracts';
 import { auditLog, collections, devices, mediaFiles, myList, plans, sessions, subscriptions, titles, users, watchHistory, watchProgress } from '../src/db/schema';
 import { BillingModuleService } from '../src/modules/billing/service';
 import { LAPSED_GRANT_NOTE } from '../scripts/demo/accounts';
@@ -98,10 +98,10 @@ const catalog: DemoCatalog = {
 };
 
 const accounts: DemoAccount[] = [
-  { key: 'owner', email: 'owner@viaucloudy.test', displayName: 'Owner', role: 'owner', plan: null, purpose: 'owner', profiles: [{ name: 'Owner', avatar: 'avatar-01' }] },
+  { key: 'owner', email: 'owner@vyntrix.test', displayName: 'Owner', role: 'owner', plan: null, purpose: 'owner', profiles: [{ name: 'Owner', avatar: 'avatar-01' }] },
   {
     key: 'standard',
-    email: 'standard@viaucloudy.test',
+    email: 'standard@vyntrix.test',
     displayName: 'Stella',
     role: 'user',
     plan: 'standard',
@@ -119,10 +119,10 @@ const accounts: DemoAccount[] = [
       },
     ],
   },
-  { key: 'lapsed', email: 'lapsed@viaucloudy.test', displayName: 'Leo', role: 'user', plan: null, lapsedPlan: 'basic', purpose: 'lapsed', profiles: [{ name: 'Leo', avatar: 'avatar-03' }] },
+  { key: 'lapsed', email: 'lapsed@vyntrix.test', displayName: 'Leo', role: 'user', plan: null, lapsedPlan: 'basic', purpose: 'lapsed', profiles: [{ name: 'Leo', avatar: 'avatar-03' }] },
   {
     key: 'family',
-    email: 'family@viaucloudy.test',
+    email: 'family@vyntrix.test',
     displayName: 'Family',
     role: 'user',
     plan: 'premium',
@@ -135,7 +135,7 @@ const accounts: DemoAccount[] = [
   },
 ];
 
-const PASSWORD = 'viaucloudy-demo';
+const PASSWORD = 'vyntrix-demo';
 const HELPERS = path.resolve(__dirname, '../../../scripts/dev-stack/helpers.mjs');
 
 /** `helpers.mjs needs-seed`: exit code + printed reason. */
@@ -219,7 +219,7 @@ describe('demo seed', () => {
   });
 
   it('creates subscribers whose home rows have content', async () => {
-    const { status, token } = await login('standard@viaucloudy.test', 'Stella');
+    const { status, token } = await login('standard@vyntrix.test', 'Stella');
     expect(status).toBe(200);
     const home = (await t.app.inject({ method: 'GET', url: '/api/v1/catalog/home', headers: t.bearer(token) })).json<HomeResponse>();
     const kinds = home.rows.map((r) => r.kind);
@@ -232,12 +232,12 @@ describe('demo seed', () => {
   });
 
   it('sets up kids, PIN-locked and lapsed accounts', async () => {
-    const kids = await login('family@viaucloudy.test', 'Kids');
+    const kids = await login('family@vyntrix.test', 'Kids');
     const browse = (await t.app.inject({ method: 'GET', url: '/api/v1/catalog/browse', headers: t.bearer(kids.token) })).json<TitleCardPage>();
     expect(browse.items.map((c) => c.title)).toEqual(['Button Moon Picnic']);
-    expect((await login('family@viaucloudy.test', 'Elena')).body).toMatchObject({ error: { code: 'profile_pin_required' } });
-    expect((await login('family@viaucloudy.test', 'Elena', '1234')).status).toBe(200);
-    const lapsed = await login('lapsed@viaucloudy.test', 'Leo');
+    expect((await login('family@vyntrix.test', 'Elena')).body).toMatchObject({ error: { code: 'profile_pin_required' } });
+    expect((await login('family@vyntrix.test', 'Elena', '1234')).status).toBe(200);
+    const lapsed = await login('lapsed@vyntrix.test', 'Leo');
     const res = await t.app.inject({ method: 'GET', url: '/api/v1/catalog/home', headers: t.bearer(lapsed.token) });
     expect(res.json()).toMatchObject({ error: { code: 'subscription_required' } });
   });
@@ -280,12 +280,12 @@ describe('demo seed', () => {
     await expect(stat(poster)).resolves.toBeTruthy();
     await expect(stat(file!.path)).resolves.toBeTruthy();
     expect(await needsSeed(url, t.config.configDir, mediaDir)).toMatchObject({ code: 1 });
-    expect(await needsSeed(url.replace(/\/[^/]+$/, '/viaucloudy_no_such_db'), t.config.configDir, mediaDir)).toMatchObject({ code: 2 });
+    expect(await needsSeed(url.replace(/\/[^/]+$/, '/vyntrix_no_such_db'), t.config.configDir, mediaDir)).toMatchObject({ code: 2 });
   }, 60_000);
 
   it('finishes a lapsed account whose run was interrupted before the grant was ended', async () => {
     const billing = t.app.services.billing as BillingModuleService;
-    const [lapsed] = await t.db.select().from(users).where(eq(users.email, 'lapsed@viaucloudy.test'));
+    const [lapsed] = await t.db.select().from(users).where(eq(users.email, 'lapsed@vyntrix.test'));
     const [standard] = await t.db.select().from(plans).where(eq(plans.slug, 'standard'));
     const live = () => t.db.select().from(subscriptions).where(and(eq(subscriptions.userId, lapsed!.id), eq(subscriptions.status, 'active')));
     await billing.grantManualSubscription({ userId: lapsed!.id, planId: standard!.id, note: LAPSED_GRANT_NOTE });
@@ -343,7 +343,7 @@ describe('demo catalog data', () => {
       return DEMO_CATALOG.shows.some((show) => show.slug === slug && (show.seasons.find((x) => x.number === s)?.episodes.length ?? 0) >= e!);
     };
     for (const a of DEMO_ACCOUNTS) {
-      expect(a.email.endsWith('@viaucloudy.test')).toBe(true);
+      expect(a.email.endsWith('@vyntrix.test')).toBe(true);
       for (const p of a.profiles) {
         expect(isAvatarKey(p.avatar), p.avatar).toBe(true);
         const act = p.activity ?? {};
@@ -352,7 +352,7 @@ describe('demo catalog data', () => {
       }
     }
     expect(DEMO_ACCOUNTS.map((a) => a.email)).toEqual(
-      expect.arrayContaining(['owner@viaucloudy.test', 'basic@viaucloudy.test', 'standard@viaucloudy.test', 'premium@viaucloudy.test', 'lapsed@viaucloudy.test']),
+      expect.arrayContaining(['owner@vyntrix.test', 'basic@vyntrix.test', 'standard@vyntrix.test', 'premium@vyntrix.test', 'lapsed@vyntrix.test']),
     );
   });
 

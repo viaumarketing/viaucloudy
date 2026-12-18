@@ -2,8 +2,8 @@ import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import { Dimensions, Platform } from 'react-native';
-import type { ClientIdentity } from '@viaucloudy/api-client';
-import type { Platform as ClientPlatform } from '@viaucloudy/contracts';
+import type { ClientIdentity } from '@vyntrix/api-client';
+import type { Platform as ClientPlatform } from '@vyntrix/contracts';
 import { brand } from './brand';
 
 /** Tablet = an iPad, or an Android device that reports itself as one (or whose short side is ≥ 600 dp). */

@@ -1,7 +1,7 @@
-# ViauCloudy brand assets
+# Vyntrix brand assets
 
-Original ViauCloudy identity, shared by the web, phone/tablet and TV apps. Everything here is generated from code
-by `apps/web/scripts/generate-brand-assets.mjs` (`pnpm --filter @viaucloudy/web brand:assets`); edit the generator,
+Original Vyntrix identity, shared by the web, phone/tablet and TV apps. Everything here is generated from code
+by `apps/web/scripts/generate-brand-assets.mjs` (`pnpm --filter @vyntrix/web brand:assets`); edit the generator,
 not the files.
 
 ## The logo
@@ -9,8 +9,8 @@ not the files.
 - **Mark — "cloud play"**: three cloud lobes on a flat base with a rounded play triangle cut out of the body,
   filled with the brand gradient (`#4C8DFF → #9B6BFF`, top-left to bottom-right). The triangle is a cut-out, so the
   background shows through on any surface.
-- **Wordmark**: "Viau" + "Cloudy" set in Plus Jakarta Sans ExtraBold and converted to outlines (no font needed).
-  "Viau" is solid; "Cloudy" carries the gradient (brighter stops on dark backgrounds, deeper ones on light).
+- **Wordmark**: "Vyntrix" set in Plus Jakarta Sans ExtraBold and converted to outlines (no font needed), in one
+  solid colour (`#F4F6FB` on dark backgrounds, ink `#07090F` on light). The mark carries the brand gradient.
 - Clear space: at least the height of the play triangle on every side. Minimum size: mark 16 px, horizontal
   logo 96 px wide.
 - Do not recolour the gradient, stretch, outline, add effects, or set the wordmark in another typeface.
@@ -30,18 +30,19 @@ not the files.
 
 ## Sources
 
-- `source/text-outlines.json`: outlined glyphs of the wordmark ("Viau", "Cloudy") and the social-card tagline. Each
+- `source/text-outlines.json`: outlined glyphs of the wordmark ("Vyntrix") and the social-card tagline. Each
   entry (`d`, `width`, `bounds`) is the output of `source/outline-text.py` (fontTools + HarfBuzz shaping) run on
   `@fontsource-variable/plus-jakarta-sans` (SIL Open Font License 1.1), instanced at weight 800 (wordmark) and 500
   (tagline):
 
   ```bash
   python3 -m venv /tmp/fontenv && /tmp/fontenv/bin/pip install fonttools brotli uharfbuzz
-  /tmp/fontenv/bin/python source/outline-text.py <plus-jakarta-sans-latin-wght-normal.woff2> 800 Viau Cloudy
+  /tmp/fontenv/bin/python source/outline-text.py <plus-jakarta-sans-latin-wght-normal.woff2> 800 Vyntrix
+  /tmp/fontenv/bin/python source/outline-text.py <plus-jakarta-sans-latin-wght-normal.woff2> 500 "Your movies and shows, streamed from your own server."
   ```
 
 - The mark geometry (lobe circles, play triangle) lives in the generator script.
 
-Import files from other packages as `@viaucloudy/design-tokens/assets/<path>` (exported by `package.json`). The
+Import files from other packages as `@vyntrix/design-tokens/assets/<path>` (exported by `package.json`). The
 web app renders the same paths inline (`apps/web/src/components/brand/logo.tsx`), so the logo stays sharp at
 every size and its gradient ids never collide.

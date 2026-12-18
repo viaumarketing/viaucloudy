@@ -1,5 +1,5 @@
 import { getCurrentFocusKey, setFocus } from '@noriginmedia/norigin-spatial-navigation';
-import { useApi, useSession } from '@viaucloudy/app-core';
+import { useApi, useSession } from '@vyntrix/app-core';
 import { Film, Home, ListVideo, Search, Settings, Tv, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useBackHandler, useRouter } from '../../app/navigation';

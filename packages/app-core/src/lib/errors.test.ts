@@ -1,5 +1,5 @@
-import { ApiError } from '@viaucloudy/api-client';
-import { RESTRICTED_PROFILE_DETAILS } from '@viaucloudy/contracts';
+import { ApiError } from '@vyntrix/api-client';
+import { RESTRICTED_PROFILE_DETAILS } from '@vyntrix/contracts';
 import { describe, expect, it } from 'vitest';
 import { isRestrictedProfileError } from './errors';
 

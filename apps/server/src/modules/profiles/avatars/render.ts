@@ -1,6 +1,6 @@
 /**
  * Tiny SVG "character kit" for the built-in profile avatars. Every avatar is composed from a body shape, a
- * face (eyes + mouth) and optional extras, on a gradient tile in the ViauCloudy palette
+ * face (eyes + mouth) and optional extras, on a gradient tile in the Vyntrix palette
  * (packages/design-tokens). All artwork is original; nothing here depends on user input.
  *
  * Canvas: 128×128, full-bleed square (clients round/clip it themselves).

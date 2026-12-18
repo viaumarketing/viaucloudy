@@ -1,4 +1,4 @@
-import { useSession, useSessionStore } from '@viaucloudy/app-core';
+import { useSession, useSessionStore } from '@vyntrix/app-core';
 import { Stack, usePathname, useRootNavigationState, useRouter } from 'expo-router';
 import { RefreshCw, Server } from 'lucide-react-native';
 import { useEffect } from 'react';

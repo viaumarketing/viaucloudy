@@ -1,6 +1,6 @@
 import { getTableName, sql, type Column, type SQL } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
-import type { UserRole } from '@viaucloudy/contracts';
+import type { UserRole } from '@vyntrix/contracts';
 import { errors } from '../../lib/errors';
 
 /** OpenAPI metadata shared by every admin route. */

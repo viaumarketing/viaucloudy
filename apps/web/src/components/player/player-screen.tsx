@@ -7,9 +7,9 @@ import {
   useSession,
   useTitle,
   type PlayRequest,
-} from '@viaucloudy/app-core';
-import { detectWebCapabilities, documentVisibility } from '@viaucloudy/app-core/web';
-import type { Episode } from '@viaucloudy/contracts';
+} from '@vyntrix/app-core';
+import { detectWebCapabilities, documentVisibility } from '@vyntrix/app-core/web';
+import type { Episode } from '@vyntrix/contracts';
 import {
   ArrowLeft,
   Captions,
@@ -76,7 +76,7 @@ export const CONTROLS_HIDE_MS = 3200;
 /** Two taps within this time are a double tap (seek on the left / right third). */
 const DOUBLE_TAP_MS = 300;
 const START_OVER_CHIP_MS = 12_000;
-const VOLUME_KEY = 'viaucloudy.player.volume';
+const VOLUME_KEY = 'vyntrix.player.volume';
 
 const detectCapabilities = () => detectWebCapabilities();
 

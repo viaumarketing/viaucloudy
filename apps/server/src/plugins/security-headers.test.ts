@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { PlaybackInfo } from '@viaucloudy/contracts';
+import type { PlaybackInfo } from '@vyntrix/contracts';
 import { createTestContext, testConfig, type TestContext } from '../../test/helpers';
 import { buildApp } from '../app';
 import { createDb } from '../db/client';

@@ -154,7 +154,7 @@ describe('runtime brand name', () => {
     expect(await screen.findByRole('link', { name: 'Open Cloud Nine' })).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Cloud Nine home' }).length).toBeGreaterThan(0);
     const footer = screen.getByRole('contentinfo');
-    expect(await within(footer).findByText(/© \d{4} Cloud Nine Media\. All rights reserved\. Powered by ViauCloudy\./)).toBeInTheDocument();
+    expect(await within(footer).findByText(/© \d{4} Cloud Nine Media\. All rights reserved\. Powered by Vyntrix\./)).toBeInTheDocument();
     expect(footer).toHaveTextContent(TMDB_NOTICE);
     expect(within(footer).getByRole('img', { name: 'TMDB logo' })).toBeInTheDocument();
   });
@@ -257,7 +257,7 @@ describe('<AboutView>', () => {
   it('shows the server name, version and the providers’ attribution', async () => {
     renderApp(<AboutView />, { api: api() });
     expect(await screen.findByRole('heading', { level: 1, name: 'About Cloud Nine' })).toBeInTheDocument();
-    expect(await screen.findByText('ViauCloudy 1.2.3')).toBeInTheDocument();
+    expect(await screen.findByText('Vyntrix 1.2.3')).toBeInTheDocument();
     // The web app's own version is labelled as such (it used to read "Website: 0.1.0").
     expect(screen.queryByText('Website')).not.toBeInTheDocument();
     expect(screen.getByText('Server version')).toBeInTheDocument();

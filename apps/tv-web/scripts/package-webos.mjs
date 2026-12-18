@@ -2,7 +2,7 @@
 /**
  * LG webOS TV package:
  *
- *   pnpm --filter @viaucloudy/tv-web package:webos [-- --no-build]
+ *   pnpm --filter @vyntrix/tv-web package:webos [-- --no-build]
  *
  * 1. `vite build` (pass VITE_SERVER_URL to bake a server in);
  * 2. stages dist-webos/app/: the build, webos/appinfo.json (with package.json's version) and the icons / splash;

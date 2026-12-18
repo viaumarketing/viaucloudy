@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { AdminSeason, AdminTitleDetail } from '@viaucloudy/contracts';
+import type { AdminSeason, AdminTitleDetail } from '@vyntrix/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { systemInfo } from '../../../test/billing-fixtures';
 import { FakeApi } from '../../../test/fake-api';

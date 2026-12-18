@@ -1,4 +1,4 @@
-import type { PlaybackAudioTrack, SubtitleSelection } from '@viaucloudy/contracts';
+import type { PlaybackAudioTrack, SubtitleSelection } from '@vyntrix/contracts';
 import type { AudioStreamInfo, SubtitleStreamInfo } from '../../db/schema';
 import { errors } from '../../lib/errors';
 import { defaultAudioStream, type SubtitleChoice } from './decision';

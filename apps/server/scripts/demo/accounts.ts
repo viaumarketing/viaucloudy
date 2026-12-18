@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNotNull } from 'drizzle-orm';
-import type { AdminUser, Profile } from '@viaucloudy/contracts';
+import type { AdminUser, Profile } from '@vyntrix/contracts';
 import type { App } from '../../src/app';
 import type { Db } from '../../src/db/client';
 import { devices, subscriptions, users } from '../../src/db/schema';
@@ -184,7 +184,7 @@ export async function signOutAll(accounts: Array<{ api: ApiClient | null }>): Pr
 
 /**
  * Delete the signed-out device records (and their sessions) the seed's own sign-ins left on these accounts, so
- * re-running the seed does not pile up revoked "ViauCloudy demo seed" devices. Returns how many were removed.
+ * re-running the seed does not pile up revoked "Vyntrix demo seed" devices. Returns how many were removed.
  */
 export async function forgetSeedDevices(db: Db, userIds: string[]): Promise<number> {
   if (userIds.length === 0) return 0;

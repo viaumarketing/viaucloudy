@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import type { DeviceCodeResponse } from '@viaucloudy/contracts';
+import type { DeviceCodeResponse } from '@vyntrix/contracts';
 import { StrictMode, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiError, deferred, FakeServer, networkFailure } from '../../test/fakeServer';

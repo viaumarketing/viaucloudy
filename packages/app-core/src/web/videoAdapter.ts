@@ -22,7 +22,7 @@ export interface VideoElementAdapterOptions {
 
 const HLS_MIME = /mpegurl/i;
 const HAVE_FUTURE_DATA = 3;
-const SUBTITLE_ATTR = 'data-viaucloudy-subtitle';
+const SUBTITLE_ATTR = 'data-vyntrix-subtitle';
 
 /**
  * `PlayerAdapter` over an `HTMLVideoElement` (web player and the Tizen/webOS app). Plays files directly and

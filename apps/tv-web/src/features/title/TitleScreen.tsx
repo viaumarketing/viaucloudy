@@ -7,8 +7,8 @@ import {
   useSeason,
   useSimilar,
   useTitle,
-} from '@viaucloudy/app-core';
-import type { CreditPerson, Episode, TitleCard, TitleDetail } from '@viaucloudy/contracts';
+} from '@vyntrix/app-core';
+import type { CreditPerson, Episode, TitleCard, TitleDetail } from '@vyntrix/contracts';
 import { CalendarClock, Check, ChevronDown, Heart, ListVideo, Play, Plus, RefreshCw, RotateCcw, SearchX, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useBackHandler, useRouter, useScreenFocus, useScreenMemory } from '../../app/navigation';

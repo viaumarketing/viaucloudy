@@ -1,7 +1,7 @@
 'use client';
 
-import { useAdminSettings, useCreateLibrary, useUpdateLibrary } from '@viaucloudy/app-core';
-import type { Library, LibraryType } from '@viaucloudy/contracts';
+import { useAdminSettings, useCreateLibrary, useUpdateLibrary } from '@vyntrix/app-core';
+import type { Library, LibraryType } from '@vyntrix/contracts';
 import { Folder, FolderPlus, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import {

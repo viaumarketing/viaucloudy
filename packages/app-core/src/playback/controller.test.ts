@@ -1,4 +1,4 @@
-import type { PlaybackInfo, StartPlaybackInput } from '@viaucloudy/contracts';
+import type { PlaybackInfo, StartPlaybackInput } from '@vyntrix/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeAdapter } from '../../test/fakeAdapter';
 import { apiError, deferred, FakeServer, networkFailure } from '../../test/fakeServer';

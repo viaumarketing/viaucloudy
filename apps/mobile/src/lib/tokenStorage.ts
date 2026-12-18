@@ -1,5 +1,5 @@
 import * as SecureStore from 'expo-secure-store';
-import { createSecureStoreTokenStorage, withLegacyTokenStorage, type TokenStorage } from '@viaucloudy/app-core';
+import { createSecureStoreTokenStorage, withLegacyTokenStorage, type TokenStorage } from '@vyntrix/app-core';
 import { legacyServerStorageKey, serverStorageKey } from './serverAddress';
 
 /**
@@ -12,7 +12,7 @@ export function createTokenStorage(serverUrl: string): TokenStorage {
   const options = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK };
   const legacyKey = legacyServerStorageKey(serverUrl);
   return withLegacyTokenStorage(
-    createSecureStoreTokenStorage(SecureStore, { key: `viaucloudy.session.${serverStorageKey(serverUrl)}`, options }),
-    legacyKey ? createSecureStoreTokenStorage(SecureStore, { key: `viaucloudy.session.${legacyKey}`, options }) : null,
+    createSecureStoreTokenStorage(SecureStore, { key: `vyntrix.session.${serverStorageKey(serverUrl)}`, options }),
+    legacyKey ? createSecureStoreTokenStorage(SecureStore, { key: `vyntrix.session.${legacyKey}`, options }) : null,
   );
 }

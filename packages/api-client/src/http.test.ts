@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { SERVED_IMAGE_WIDTHS } from '@viaucloudy/contracts';
+import { SERVED_IMAGE_WIDTHS } from '@vyntrix/contracts';
 import { AuthApi } from './auth';
 import { ApiError, HttpClient, isRefreshRejection, type StoredTokens, type TokenStore } from './http';
 import { IMAGE_WIDTHS, imageUrl, snapImageWidth } from './images';

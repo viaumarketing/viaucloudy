@@ -2,8 +2,8 @@ import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import { Platform } from 'react-native';
-import type { ClientIdentity } from '@viaucloudy/api-client';
-import type { Platform as ClientPlatform } from '@viaucloudy/contracts';
+import type { ClientIdentity } from '@vyntrix/api-client';
+import type { Platform as ClientPlatform } from '@vyntrix/contracts';
 import { detectTvPlatform, fallbackDeviceName } from './platform';
 
 /** android_tv / fire_tv / apple_tv (web for the browser preview). */

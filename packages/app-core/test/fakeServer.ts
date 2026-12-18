@@ -1,5 +1,5 @@
 /**
- * A fake ViauCloudy API for tests: a route table answered through an injected `fetch`. Every request is
+ * A fake Vyntrix API for tests: a route table answered through an injected `fetch`. Every request is
  * recorded. Later `on()` routes take precedence over earlier ones; `once()` routes are used a single time
  * before the persistent ones. Unmatched requests answer 404 `not_found` and are listed in `unmatched`.
  */

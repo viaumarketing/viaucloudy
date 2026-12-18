@@ -1,4 +1,4 @@
-import { errorCode, rateLimitMessage, useSession, useSignIn, useSystemInfo } from '@viaucloudy/app-core';
+import { errorCode, rateLimitMessage, useSession, useSignIn, useSystemInfo } from '@vyntrix/app-core';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { LogIn } from 'lucide-react-native';

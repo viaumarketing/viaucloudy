@@ -1,6 +1,6 @@
 'use client';
 
-import { useSystemInfo } from '@viaucloudy/app-core';
+import { useSystemInfo } from '@vyntrix/app-core';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { routes } from '@/lib/routes';

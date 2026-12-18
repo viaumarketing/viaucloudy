@@ -59,7 +59,7 @@ describe('server address (first launch)', () => {
     expect(() => serverCandidates('ftp://x')).toThrow();
   });
 
-  it('accepts the first address where a ViauCloudy server answers', async () => {
+  it('accepts the first address where a Vyntrix server answers', async () => {
     const info = {
       name: 'Home Cinema',
       version: '1.0.0',
@@ -76,7 +76,7 @@ describe('server address (first launch)', () => {
     };
     await expect(checkServerAddress('nas.local:8080', fetch)).resolves.toMatchObject({ url: 'http://nas.local:8080' });
     const notOurs = async () => ({ ok: true, status: 200, json: async () => ({ hello: 'world' }) });
-    await expect(checkServerAddress('example.com', notOurs)).rejects.toMatchObject({ reason: 'not_viaucloudy' });
+    await expect(checkServerAddress('example.com', notOurs)).rejects.toMatchObject({ reason: 'not_vyntrix' });
   });
 
   it('keeps one token entry per server', () => {

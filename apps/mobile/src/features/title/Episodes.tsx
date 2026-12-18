@@ -1,5 +1,5 @@
-import { formatRuntime, isEpisodeWatched, useSeason } from '@viaucloudy/app-core';
-import type { Episode, SeasonSummary } from '@viaucloudy/contracts';
+import { formatRuntime, isEpisodeWatched, useSeason } from '@vyntrix/app-core';
+import type { Episode, SeasonSummary } from '@vyntrix/contracts';
 import { router } from 'expo-router';
 import { ChevronDown, CircleCheck, Play } from 'lucide-react-native';
 import { useState } from 'react';

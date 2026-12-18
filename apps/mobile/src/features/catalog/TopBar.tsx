@@ -1,4 +1,4 @@
-import { useSession } from '@viaucloudy/app-core';
+import { useSession } from '@vyntrix/app-core';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';

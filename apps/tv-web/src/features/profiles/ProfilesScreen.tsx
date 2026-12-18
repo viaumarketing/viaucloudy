@@ -6,8 +6,8 @@ import {
   useSession,
   useSignOut,
   type SelectProfileResult,
-} from '@viaucloudy/app-core';
-import type { Profile } from '@viaucloudy/contracts';
+} from '@vyntrix/app-core';
+import type { Profile } from '@vyntrix/contracts';
 import { Lock, LogOut, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { useRouter, useScreenFocus } from '../../app/navigation';

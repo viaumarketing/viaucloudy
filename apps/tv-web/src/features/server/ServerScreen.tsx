@@ -63,7 +63,7 @@ export function ServerScreen() {
       const message =
         error instanceof ServerAddressProblem
           ? error.reason === 'unreachable'
-            ? 'No ViauCloudy server answered there. Check the address. If it is right, the server’s owner needs to allow TV apps (CORS_ORIGINS).'
+            ? 'No Vyntrix server answered there. Check the address. If it is right, the server’s owner needs to allow TV apps (CORS_ORIGINS).'
             : error.message
           : 'That address could not be checked.';
       setStatus({ checking: false, error: message });

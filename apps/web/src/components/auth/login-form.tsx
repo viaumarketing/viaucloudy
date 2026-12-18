@@ -1,6 +1,6 @@
 'use client';
 
-import { useSignIn, useSystemInfo } from '@viaucloudy/app-core';
+import { useSignIn, useSystemInfo } from '@vyntrix/app-core';
 import Link from 'next/link';
 import { useRef, useState, type FormEvent } from 'react';
 import { GuestOnly } from '@/components/guards/guard';

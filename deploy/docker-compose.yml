@@ -1,4 +1,4 @@
-# ViauCloudy - Docker Compose stack: media server, website, database and the Caddy reverse proxy.
+# Vyntrix - Docker Compose stack: media server, website, database and the Caddy reverse proxy.
 #
 # Quick start (in the folder that holds this file):
 #   1. cp .env.example .env     then edit POSTGRES_PASSWORD, MEDIA_PATH and PUBLIC_URL
@@ -22,9 +22,9 @@
 #
 # Hardening: every container drops all Linux capabilities except the few it needs (listed per service) and
 # may not gain new privileges. Only Caddy is published; the database has no network route to the outside.
-# The media server uses its own database user, viaucloudy_app, which is no superuser (see db/healthcheck.sh).
+# The media server uses its own database user, vyntrix_app, which is no superuser (see db/healthcheck.sh).
 
-name: viaucloudy
+name: vyntrix
 
 x-logging: &logging
   driver: json-file
@@ -40,13 +40,13 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: viaucloudy
-      POSTGRES_DB: viaucloudy
+      POSTGRES_USER: vyntrix
+      POSTGRES_DB: vyntrix
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set - copy .env.example to .env and choose a database password}
       TZ: ${TZ:-Etc/UTC}
     volumes:
       - ${DATA_PATH:-./data}/postgres:/var/lib/postgresql/data
-      - ./db/healthcheck.sh:/usr/local/bin/viaucloudy-healthcheck:ro
+      - ./db/healthcheck.sh:/usr/local/bin/vyntrix-healthcheck:ro
     shm_size: 256mb
     networks: [backend]
     # The image's entrypoint fixes the data folder owner, then switches to the postgres user.
@@ -55,10 +55,10 @@ services:
     security_opt: *no-new-privileges
     healthcheck:
       # Healthy once the first-start initialisation has finished (TCP check) and the media server's own database
-      # user viaucloudy_app (no superuser) is set up. POSTGRES_USER stays the superuser, without a password: it
+      # user vyntrix_app (no superuser) is set up. POSTGRES_USER stays the superuser, without a password: it
       # only works inside this container (docker exec, the helper scripts). Existing installs are moved over by
       # the first check after an update.
-      test: ["CMD", "sh", "/usr/local/bin/viaucloudy-healthcheck"]
+      test: ["CMD", "sh", "/usr/local/bin/vyntrix-healthcheck"]
       interval: 10s
       timeout: 30s
       retries: 6
@@ -67,7 +67,7 @@ services:
     logging: *logging
 
   server:
-    image: ghcr.io/viaumarketing/viaucloudy-server:${VIAUCLOUDY_VERSION:-latest}
+    image: ghcr.io/viaumarketing/vyntrix-server:${VYNTRIX_VERSION:-latest}
     restart: unless-stopped
     depends_on:
       db:
@@ -77,9 +77,9 @@ services:
       - PGID=${PGID:-1000}
       - TZ=${TZ:-Etc/UTC}
       - PUBLIC_URL=${PUBLIC_URL:?PUBLIC_URL is not set - the address people open, e.g. http://192.168.1.10:8080}
-      # viaucloudy_app owns the database but is no superuser (set up by db/healthcheck.sh). The password travels in
+      # vyntrix_app owns the database but is no superuser (set up by db/healthcheck.sh). The password travels in
       # PGPASSWORD, so it never needs URL-encoding.
-      - DATABASE_URL=${DATABASE_URL:-postgres://viaucloudy_app@db:5432/viaucloudy}
+      - DATABASE_URL=${DATABASE_URL:-postgres://vyntrix_app@db:5432/vyntrix}
       - PGPASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set - copy .env.example to .env and choose a database password}
       # Caddy is the only hop in front of the server and sends one, already verified, client address.
       - TRUST_PROXY=1
@@ -116,7 +116,7 @@ services:
     logging: *logging
 
   web:
-    image: ghcr.io/viaumarketing/viaucloudy-web:${VIAUCLOUDY_VERSION:-latest}
+    image: ghcr.io/viaumarketing/vyntrix-web:${VYNTRIX_VERSION:-latest}
     restart: unless-stopped
     init: true
     depends_on:

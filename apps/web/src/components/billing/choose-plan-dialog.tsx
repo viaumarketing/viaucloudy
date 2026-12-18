@@ -1,7 +1,7 @@
 'use client';
 
-import { formatPrice, formatQuality, usePlans, useSystemInfo } from '@viaucloudy/app-core';
-import type { Plan, SubscriptionSummary } from '@viaucloudy/contracts';
+import { formatPrice, formatQuality, usePlans, useSystemInfo } from '@vyntrix/app-core';
+import type { Plan, SubscriptionSummary } from '@vyntrix/contracts';
 import { useState } from 'react';
 import {
   Button,

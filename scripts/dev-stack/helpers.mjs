@@ -101,7 +101,7 @@ async function seedReason(c, configDir, mediaDir) {
   if (!rows[0].ok) return 'empty database';
   const users = Number((await c.query('select count(*)::int as n from users')).rows[0].n);
   if (users === 0) return 'empty database';
-  const demo = await c.query("select 1 from users where email = 'owner@viaucloudy.test'");
+  const demo = await c.query("select 1 from users where email = 'owner@vyntrix.test'");
   if (!demo.rowCount) return null; // somebody else's data: never seed over it automatically
   const done = await c.query("select 1 from audit_log where action = 'demo.seed' limit 1");
   if (done.rowCount === 0) return 'a previous demo seed did not finish';

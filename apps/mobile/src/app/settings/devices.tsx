@@ -5,8 +5,8 @@ import {
   useDevices,
   useRevokeDevice,
   useSignOutAllDevices,
-} from '@viaucloudy/app-core';
-import type { Platform as ClientPlatform } from '@viaucloudy/contracts';
+} from '@vyntrix/app-core';
+import type { Platform as ClientPlatform } from '@vyntrix/contracts';
 import { Redirect } from 'expo-router';
 import { Globe, LogOut, Monitor, Smartphone, Tablet, Tv } from 'lucide-react-native';
 import { Alert, Platform, ScrollView, StyleSheet, View } from 'react-native';

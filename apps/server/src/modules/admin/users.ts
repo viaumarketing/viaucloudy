@@ -15,7 +15,7 @@ import {
   OkResponse,
   type AdminSubscriptionRecord,
   type AdminUserSubscription,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import type { Db } from '../../db/client';
 import { devices, episodes, plans, profiles, sessions, subscriptions, titles, users, watchHistory } from '../../db/schema';
 import { errors } from '../../lib/errors';

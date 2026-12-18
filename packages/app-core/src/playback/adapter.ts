@@ -1,6 +1,6 @@
 /**
  * What `PlaybackController` needs from a platform player. Implementations: web/TV-web (`<video>` + hls.js,
- * see `createVideoElementAdapter` in `@viaucloudy/app-core/web`), React Native (expo-video `VideoPlayer`),
+ * see `createVideoElementAdapter` in `@vyntrix/app-core/web`), React Native (expo-video `VideoPlayer`),
  * Apple TV / Android TV (expo-video on react-native-tvos). All positions are milliseconds.
  */
 export interface PlayerAdapter {

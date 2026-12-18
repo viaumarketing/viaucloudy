@@ -5,14 +5,14 @@
   the 10-character package id must be unique in Samsung Seller Office.
 -->
 <widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
-        id="https://viaucloudy.app/tv" version="1.0.0" viewmodes="maximized">
-  <tizen:application id="VCloudyTV1.ViauCloudy" package="VCloudyTV1" required_version="5.5"/>
+        id="https://vyntrix.com/tv" version="1.0.0" viewmodes="maximized">
+  <tizen:application id="VyntrixTV1.Vyntrix" package="VyntrixTV1" required_version="5.5"/>
   <tizen:profile name="tv-samsung"/>
   <content src="index.html"/>
   <icon src="icon.png"/>
-  <name>ViauCloudy</name>
-  <description>Watch the movies and shows of your ViauCloudy server.</description>
-  <author href="https://viaucloudy.app">ViauCloudy</author>
+  <name>Vyntrix</name>
+  <description>Watch the movies and shows of your Vyntrix server.</description>
+  <author href="https://vyntrix.app">Vyntrix</author>
   <feature name="http://tizen.org/feature/screen.size.normal.1080.1920"/>
 
   <!-- The server address is chosen by the viewer (or baked in with VITE_SERVER_URL): allow the network. -->

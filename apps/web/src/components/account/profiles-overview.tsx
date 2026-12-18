@@ -1,6 +1,6 @@
 'use client';
 
-import { formatMaturityLevel, useProfiles, useSession } from '@viaucloudy/app-core';
+import { formatMaturityLevel, useProfiles, useSession } from '@vyntrix/app-core';
 import { Lock, Plus, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';

@@ -1,7 +1,7 @@
 'use client';
 
-import { useApplyMatch, useMatchCandidates } from '@viaucloudy/app-core';
-import type { AdminTitleDetail, MatchCandidate, MatchCandidatesQuery, MetadataProvider } from '@viaucloudy/contracts';
+import { useApplyMatch, useMatchCandidates } from '@vyntrix/app-core';
+import type { AdminTitleDetail, MatchCandidate, MatchCandidatesQuery, MetadataProvider } from '@vyntrix/contracts';
 import { ImageOff, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';

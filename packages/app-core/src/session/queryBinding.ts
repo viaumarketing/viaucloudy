@@ -16,7 +16,7 @@ const profileIdOf = (state: SessionState): string | null =>
  *    (the profile was deleted or PIN-locked on another device), the profile list is reloaded too;
  *  - a query or mutation failing with 401 → `session.handleSessionExpired()` (covers clients not built by
  *    `createAppClient`).
- * Returns the unsubscribe function. `ViauCloudyProvider` calls this for you.
+ * Returns the unsubscribe function. `VyntrixProvider` calls this for you.
  */
 export function bindQueryClient(session: SessionStore, queryClient: QueryClient): () => void {
   let previous = session.getSnapshot();

@@ -7,7 +7,7 @@ import type {
   Plan,
   SubscriptionSummary,
   UpdatePlanInput,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import type { HttpClient } from './http';
 
 export interface GrantSubscriptionInput {

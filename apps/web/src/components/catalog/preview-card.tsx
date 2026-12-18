@@ -1,7 +1,7 @@
 'use client';
 
-import { useHideFromContinueWatching, useTitle } from '@viaucloudy/app-core';
-import type { RowItem } from '@viaucloudy/contracts';
+import { useHideFromContinueWatching, useTitle } from '@vyntrix/app-core';
+import type { RowItem } from '@vyntrix/contracts';
 import { ChevronDown, Play, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRef } from 'react';

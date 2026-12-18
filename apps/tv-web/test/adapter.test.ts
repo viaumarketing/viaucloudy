@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { createApiClient } from '@viaucloudy/api-client';
-import { PlaybackController, type PlayerEvent } from '@viaucloudy/app-core';
+import { createApiClient } from '@vyntrix/api-client';
+import { PlaybackController, type PlayerEvent } from '@vyntrix/app-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTvPlayerAdapter } from '../src/player/adapter';
 import { prefersNativeHls, type HlsConstructorLike } from '../src/player/hls';

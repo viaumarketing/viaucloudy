@@ -1,7 +1,7 @@
 'use client';
 
-import { formatMoney, formatPrice, formatQuality, usePlans } from '@viaucloudy/app-core';
-import type { Plan } from '@viaucloudy/contracts';
+import { formatMoney, formatPrice, formatQuality, usePlans } from '@vyntrix/app-core';
+import type { Plan } from '@vyntrix/contracts';
 import { ArrowRight, Check, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { cheapestPaidPlan, isFreePlan, profilesLabel, screensLabel } from '@/components/billing/plan-logic';

@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { mkdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import type { ClientCapabilitiesInput } from '@viaucloudy/contracts';
+import type { ClientCapabilitiesInput } from '@vyntrix/contracts';
 import { createSampleVideo, type SampleVideoOptions } from '../../../test/media';
 import type { TestContext } from '../../../test/helpers';
 import { episodes, externalSubtitles, libraries, mediaFiles, seasons, titles, type AudioStreamInfo, type SubtitleStreamInfo } from '../../db/schema';

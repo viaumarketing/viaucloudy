@@ -8,7 +8,7 @@ import {
   useSignOut,
   useSystemInfo,
   useUpdateProfile,
-} from '@viaucloudy/app-core';
+} from '@vyntrix/app-core';
 import { Info, LogOut, MonitorPlay, Server, Tv, User, Users, type LucideIcon } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { useRouter, useScreenFocus, useScreenMemory } from '../../app/navigation';

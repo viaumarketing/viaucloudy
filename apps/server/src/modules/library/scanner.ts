@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { and, eq, inArray, ne, not, sql } from 'drizzle-orm';
 import type { FastifyBaseLogger } from 'fastify';
-import type { ParsedMediaInfo } from '@viaucloudy/contracts';
+import type { ParsedMediaInfo } from '@vyntrix/contracts';
 import type { AppConfig } from '../../config';
 import type { Db } from '../../db/client';
 import { episodes, externalSubtitles, libraries, mediaFiles, seasons, titles } from '../../db/schema';

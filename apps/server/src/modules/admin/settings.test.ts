@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { SETTINGS_SECRET_MASK, type AdminSettings } from '@viaucloudy/contracts';
+import { SETTINGS_SECRET_MASK, type AdminSettings } from '@vyntrix/contracts';
 import { createTestContext, testConfig, type TestContext, type TestUser } from '../../../test/helpers';
 import { auditLog, settings as settingsTable } from '../../db/schema';
 import { SETTINGS } from '../../services/settings';
@@ -28,7 +28,7 @@ describe('admin settings', () => {
   it('returns every setting with defaults, secrets masked ("" when unset)', async () => {
     const s = await get(admin.token);
     expect(Object.keys(s.values).sort()).toEqual(Object.keys(SETTINGS).sort());
-    expect(s.values['server.name']).toBe('ViauCloudy');
+    expect(s.values['server.name']).toBe('Vyntrix');
     expect(s.values['transcoding.maxConcurrent']).toBe(3);
     expect(s.values['metadata.tmdbApiKey']).toBe('');
     expect(s.secretsSet).toEqual([]);
@@ -62,7 +62,7 @@ describe('admin settings', () => {
 
     const [entry] = await t.db.select().from(auditLog).where(eq(auditLog.action, 'admin.settings.update'));
     expect(entry!.actorUserId).toBe(admin.user.id);
-    expect(JSON.parse(entry!.meta!).changes['server.name']).toEqual({ from: 'ViauCloudy', to: 'Home Cinema' });
+    expect(JSON.parse(entry!.meta!).changes['server.name']).toEqual({ from: 'Vyntrix', to: 'Home Cinema' });
 
     // Re-sending the current values is a no-op (no new audit entry).
     await req('PATCH', '/admin/settings', admin.token, { 'server.name': 'Home Cinema' });
@@ -87,7 +87,7 @@ describe('admin settings', () => {
       'transcoding.hwAccel',
       'registration.open',
     ]);
-    expect(await t.app.services.settings.get('server.name')).toBe('ViauCloudy');
+    expect(await t.app.services.settings.get('server.name')).toBe('Vyntrix');
 
     expect((await req('PATCH', '/admin/settings', owner.token, ['server.name'])).statusCode).toBe(400);
   });

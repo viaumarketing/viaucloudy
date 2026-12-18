@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { Me, Profile } from '@viaucloudy/contracts';
+import type { Me, Profile } from '@vyntrix/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { FakeApi, Reply } from '../../../test/fake-api';
 import { IDS, kidsProfile, lockedProfile, makeMe, makeProfile, makeTokens, teenProfile } from '../../../test/fixtures';

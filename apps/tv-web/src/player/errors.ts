@@ -1,4 +1,4 @@
-import { isApiError, type PlaybackError } from '@viaucloudy/app-core';
+import { isApiError, type PlaybackError } from '@vyntrix/app-core';
 
 /**
  * The server's message for a 403 `coming_soon` (a scheduled title or season: "Coming soon: available on December

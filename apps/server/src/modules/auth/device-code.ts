@@ -13,7 +13,7 @@ import {
   ErrorCodes,
   OkResponse,
   Platform,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import { deviceCodes, sessions, users } from '../../db/schema';
 import { humanCode, normalizeHumanCode, randomToken, sha256 } from '../../lib/crypto';
 import { AppError, errors } from '../../lib/errors';

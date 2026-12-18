@@ -7,8 +7,8 @@ import {
   formatPlaybackTime,
   useMediaFiles,
   useTitle,
-} from '@viaucloudy/app-core';
-import type { AdminTitleDetail, AdminTitleMediaFile } from '@viaucloudy/contracts';
+} from '@vyntrix/app-core';
+import type { AdminTitleDetail, AdminTitleMediaFile } from '@vyntrix/contracts';
 import { CircleAlert, FileVideo } from 'lucide-react';
 import { Badge } from '@/components/ui';
 import { Facts, StatusBadge } from '../admin-ui';

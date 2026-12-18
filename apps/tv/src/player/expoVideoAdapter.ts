@@ -1,4 +1,4 @@
-import type { PlayerAdapter, PlayerEvent, SideloadedSubtitle } from '@viaucloudy/app-core';
+import type { PlayerAdapter, PlayerEvent, SideloadedSubtitle } from '@vyntrix/app-core';
 import type { VideoPlayerEvents, VideoPlayerStatus, VideoSource } from 'expo-video';
 
 /**

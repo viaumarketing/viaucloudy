@@ -1,4 +1,4 @@
-import type { PlayerEvent } from '@viaucloudy/app-core';
+import type { PlayerEvent } from '@vyntrix/app-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createHlsAttacher,

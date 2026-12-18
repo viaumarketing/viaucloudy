@@ -1,4 +1,4 @@
-import { useSession, useSessionStore } from '@viaucloudy/app-core';
+import { useSession, useSessionStore } from '@vyntrix/app-core';
 import { RefreshCw, Server, WifiOff } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ClientProvider } from '../lib/client';

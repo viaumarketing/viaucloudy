@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import { CloudOff, RefreshCw } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { isApiError } from '@viaucloudy/app-core';
+import { isApiError } from '@vyntrix/app-core';
 import { Button } from './Button';
 import { Text } from './Text';
 import { colors } from './theme';

@@ -1,14 +1,14 @@
 import { QueryClient } from '@tanstack/react-query';
-import type { Platform } from '@viaucloudy/contracts';
+import type { Platform } from '@vyntrix/contracts';
 import {
   bindProfileRequired,
   createAppClient,
-  ViauCloudyProvider,
+  VyntrixProvider,
   withLegacyTokenStorage,
   withRetryAfterDetails,
   type TokenStorage,
-} from '@viaucloudy/app-core';
-import { createLocalStorageTokenStorage } from '@viaucloudy/app-core/web';
+} from '@vyntrix/app-core';
+import { createLocalStorageTokenStorage } from '@vyntrix/app-core/web';
 import { useEffect, useState, type ReactNode } from 'react';
 import { deviceName, runtime, type TvRuntime } from '../platform/runtime';
 import { legacyServerStorageKey, serverStorageKey } from './serverAddress';
@@ -24,7 +24,7 @@ export function identityPlatform(rt: TvRuntime): Platform {
  * localStorage key of a server's session: the exact server URL, scheme included, so the sessions of different
  * servers — or of `https://` and `http://` of one host — never mix.
  */
-export const sessionStorageKey = (serverUrl: string) => `viaucloudy.session.${serverStorageKey(serverUrl)}`;
+export const sessionStorageKey = (serverUrl: string) => `vyntrix.session.${serverStorageKey(serverUrl)}`;
 
 /**
  * The token storage of a server. A session stored by an older version under the scheme-less key moves over for an
@@ -37,7 +37,7 @@ export function createSessionStorage(
   const legacyKey = legacyServerStorageKey(serverUrl);
   return withLegacyTokenStorage(
     createLocalStorageTokenStorage({ key: sessionStorageKey(serverUrl), storage }),
-    legacyKey ? createLocalStorageTokenStorage({ key: `viaucloudy.session.${legacyKey}`, storage }) : null,
+    legacyKey ? createLocalStorageTokenStorage({ key: `vyntrix.session.${legacyKey}`, storage }) : null,
   );
 }
 
@@ -67,8 +67,8 @@ export function ClientProvider({ serverUrl, children }: { serverUrl: string; chi
   // session back to "Who's watching?" instead of failing every row.
   useEffect(() => bindProfileRequired(client.session, client.queryClient), [client]);
   return (
-    <ViauCloudyProvider api={client.api} session={client.session} queryClient={client.queryClient}>
+    <VyntrixProvider api={client.api} session={client.session} queryClient={client.queryClient}>
       {children}
-    </ViauCloudyProvider>
+    </VyntrixProvider>
   );
 }

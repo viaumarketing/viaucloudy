@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { AuthTokens, Device } from '@viaucloudy/contracts';
+import type { AuthTokens, Device } from '@vyntrix/contracts';
 import { createTestContext, type TestContext } from '../../../test/helpers';
 import { auditLog, devices, libraries, mediaFiles, playbackSessions, sessions, titles } from '../../db/schema';
 

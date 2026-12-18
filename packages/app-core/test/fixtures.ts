@@ -8,7 +8,7 @@ import type {
   SubscriptionSummary,
   TitleCard,
   TitleDetail,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 
 // Fictional demo content only.
 

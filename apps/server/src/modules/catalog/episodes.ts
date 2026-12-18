@@ -1,5 +1,5 @@
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
-import type { PlayTarget } from '@viaucloudy/contracts';
+import type { PlayTarget } from '@vyntrix/contracts';
 import { episodes, mediaFiles, watchProgress } from '../../db/schema';
 import { mediaFilePlayable } from '../../services/visibility';
 import { episodeAvailable, episodeCode, episodeIsAfter, episodeOrder, type CatalogContext } from './context';

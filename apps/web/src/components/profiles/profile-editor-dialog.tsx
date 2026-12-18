@@ -8,14 +8,14 @@ import {
   useProfiles,
   useSetProfilePin,
   useUpdateProfile,
-} from '@viaucloudy/app-core';
+} from '@vyntrix/app-core';
 import {
   KIDS_DEFAULT_MATURITY,
   MATURITY_LEVELS,
   PROFILE_NAME_MAX_LENGTH,
   type MaturityLevel,
   type Profile,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import { Lock, LockOpen, Trash } from 'lucide-react';
 import { useEffect, useId, useState, type FormEvent, type KeyboardEvent } from 'react';
 import {

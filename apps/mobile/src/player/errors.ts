@@ -1,4 +1,4 @@
-import type { PlaybackError } from '@viaucloudy/app-core';
+import type { PlaybackError } from '@vyntrix/app-core';
 
 /**
  * The server refused to start a title or season released on a later date (403 `coming_soon`): its own message

@@ -1,5 +1,5 @@
-import { formatComingSoon } from '@viaucloudy/app-core';
-import type { ComingSoon, Episode, PlayTarget, SeasonSummary } from '@viaucloudy/contracts';
+import { formatComingSoon } from '@vyntrix/app-core';
+import type { ComingSoon, Episode, PlayTarget, SeasonSummary } from '@vyntrix/contracts';
 
 /** What the "coming soon" wording needs of a title (a `TitleDetail`, or the home billboard). */
 export interface ScheduledTitle {

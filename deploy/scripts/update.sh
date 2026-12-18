@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# ViauCloudy update: backup, download the new images, restart, remove the old images.
+# Vyntrix update: backup, download the new images, restart, remove the old images.
 #
-#   sudo ./scripts/update.sh                    update to the version in .env (VIAUCLOUDY_VERSION, e.g. latest)
+#   sudo ./scripts/update.sh                    update to the version in .env (VYNTRIX_VERSION, e.g. latest)
 #   sudo ./scripts/update.sh --version 1.4.0    switch to a specific release (saved in .env)
 #
 # Database changes are applied automatically when the new server starts. A backup is made first (see
 # backup.sh) unless you pass --no-backup. Only images this stack used before the update are removed.
-# ViauCloudy started by a NAS app manager from another folder (TrueNAS Apps, Portainer ...) is updated there.
+# Vyntrix started by a NAS app manager from another folder (TrueNAS Apps, Portainer ...) is updated there.
 set -euo pipefail
 
 usage() {
@@ -14,10 +14,10 @@ usage() {
   cat <<'USAGE'
 
 Options:
-  --dir DIR         ViauCloudy folder (default: the folder above this script)
-  --version TAG     image version to use from now on (written to VIAUCLOUDY_VERSION in .env)
-  --project NAME    Docker Compose project name, when a NAS app manager started ViauCloudy under
-                    another name than "viaucloudy" (default: COMPOSE_PROJECT_NAME in .env)
+  --dir DIR         Vyntrix folder (default: the folder above this script)
+  --version TAG     image version to use from now on (written to VYNTRIX_VERSION in .env)
+  --project NAME    Docker Compose project name, when a NAS app manager started Vyntrix under
+                    another name than "vyntrix" (default: COMPOSE_PROJECT_NAME in .env)
   --no-backup       skip the backup before updating
   --keep-images     do not remove the previous images
   -h, --help        show this help
@@ -52,7 +52,7 @@ mapfile -t containers < <(docker ps -aq --filter "label=com.docker.compose.proje
 if ((${#containers[@]})); then
   created_from=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "${containers[0]}")
   if [[ -n $created_from && $(canonical_dir "$created_from") != "$(canonical_dir "$INSTALL_DIR")" ]]; then
-    die "ViauCloudy (project '$PROJECT') was started from $created_from, not from $INSTALL_DIR," \
+    die "Vyntrix (project '$PROJECT') was started from $created_from, not from $INSTALL_DIR," \
       "probably by your NAS container app. This script does not re-create containers it did not create. Update" \
       "it the way you started it: run scripts/backup.sh, then 'docker compose pull' in $created_from, then" \
       "re-create the project in your NAS container app - see README.md, section 5 (Updates)."
@@ -60,15 +60,15 @@ if ((${#containers[@]})); then
 fi
 
 if [[ -n $version ]]; then
-  env_set VIAUCLOUDY_VERSION "$version"
-  log "VIAUCLOUDY_VERSION set to $version"
+  env_set VYNTRIX_VERSION "$version"
+  log "VYNTRIX_VERSION set to $version"
 fi
 
 if ((do_backup)); then
   if [[ -n $DB_ID ]]; then
     "$script_dir/backup.sh" --dir "$INSTALL_DIR" ${PROJECT_ARG:+--project "$PROJECT_ARG"}
   else
-    warn "ViauCloudy has not been started yet - nothing to back up"
+    warn "Vyntrix has not been started yet - nothing to back up"
   fi
 fi
 

@@ -1,5 +1,5 @@
 import { and, count, desc, eq } from 'drizzle-orm';
-import type { OfflineProgressItem } from '@viaucloudy/contracts';
+import type { OfflineProgressItem } from '@vyntrix/contracts';
 import type { Db } from '../../src/db/client';
 import { episodes, mediaFiles, myList, titleRatings, watchProgress } from '../../src/db/schema';
 import type { SeededAccount } from './accounts';

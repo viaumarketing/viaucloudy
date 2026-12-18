@@ -1,4 +1,4 @@
-import { ErrorCodes, type EntitlementsSummary } from '@viaucloudy/contracts';
+import { ErrorCodes, type EntitlementsSummary } from '@vyntrix/contracts';
 import { AppError } from '../../lib/errors';
 import type { Entitlements } from '../../services/entitlements';
 

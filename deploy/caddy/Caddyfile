@@ -1,4 +1,4 @@
-# ViauCloudy - Caddy reverse proxy: the single entry point of the stack.
+# Vyntrix - Caddy reverse proxy: the single entry point of the stack.
 #
 #   /api/*        -> media server (server:4000): API, HLS playlists/segments, direct-play files, Stripe webhook
 #   everything    -> web app (web:3000): storefront, web player, admin, /activate
@@ -8,7 +8,7 @@
 #        X-Forwarded-For header is ignored unless they come from an address listed in TRUSTED_PROXIES.
 #        "watch.example.com"           automatic HTTPS (Let's Encrypt) on ports 80 + 443 (docker-compose.https.yml)
 #        "watch.example.com, :8080"    both: HTTPS for the internet, plain HTTP 8080 on the LAN
-#   :8090 (internal, never published)  for proxies that run in Docker next to ViauCloudy, such as Cloudflare
+#   :8090 (internal, never published)  for proxies that run in Docker next to Vyntrix, such as Cloudflare
 #        Tunnel (service URL http://caddy:8090). Only containers on the stack's network can reach it, so the
 #        visitor address they report is trusted.
 #   :8091 (published on the NAS's 127.0.0.1 only, by docker-compose.nas-proxy.yml)  for a reverse proxy running
@@ -82,7 +82,7 @@
 	header @forwarded_https Strict-Transport-Security "max-age=31536000"
 }
 
-(viaucloudy) {
+(vyntrix) {
 	import security_headers
 
 	# Access log to stdout (docker compose logs caddy). Stream tokens in URLs (?token=) are masked;
@@ -146,15 +146,15 @@
 }
 
 {$SITE_ADDRESS::8080} {
-	import viaucloudy
+	import vyntrix
 }
 
 # Internal entrance for Cloudflare Tunnel and other proxies in the same Docker network (not published).
 http://:8090 {
-	import viaucloudy
+	import vyntrix
 }
 
 # Entrance for a reverse proxy on the NAS itself (127.0.0.1 only, docker-compose.nas-proxy.yml).
 http://:8091 {
-	import viaucloudy
+	import vyntrix
 }

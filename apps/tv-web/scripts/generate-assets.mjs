@@ -8,7 +8,7 @@
  *   webos/splash.png       1920 × 1080 webOS splash screen ("splashBackground")
  *   public/icon-192.png     192 × 192  favicon of the browser preview
  *
- *   pnpm --filter @viaucloudy/tv-web exec node scripts/generate-assets.mjs
+ *   pnpm --filter @vyntrix/tv-web exec node scripts/generate-assets.mjs
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';

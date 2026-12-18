@@ -1,6 +1,6 @@
 'use client';
 
-import { useSessionStore } from '@viaucloudy/app-core';
+import { useSessionStore } from '@vyntrix/app-core';
 import { useRouter } from 'next/navigation';
 import { useCallback } from 'react';
 import { useToast } from '@/components/ui';

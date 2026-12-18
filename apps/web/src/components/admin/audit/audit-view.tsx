@@ -1,7 +1,7 @@
 'use client';
 
-import { flattenPages, formatRelativeTime, useAdminAudit, useDebouncedValue, type AdminAuditFilters } from '@viaucloudy/app-core';
-import type { AdminAuditEntry } from '@viaucloudy/contracts';
+import { flattenPages, formatRelativeTime, useAdminAudit, useDebouncedValue, type AdminAuditFilters } from '@vyntrix/app-core';
+import type { AdminAuditEntry } from '@vyntrix/contracts';
 import { X } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';

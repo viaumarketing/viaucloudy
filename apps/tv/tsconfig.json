@@ -8,7 +8,7 @@
     "types": ["node"],
     "paths": {
       "@/*": ["./src/*"],
-      "@brand": ["./brands/viaucloudy/index.ts"]
+      "@brand": ["./brands/vyntrix/index.ts"]
     }
   },
   "include": ["src", "brands", "test", "app.config.ts", "vitest.config.mts", "expo-env.d.ts"],

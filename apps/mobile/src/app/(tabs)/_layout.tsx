@@ -1,4 +1,4 @@
-import { useSession } from '@viaucloudy/app-core';
+import { useSession } from '@vyntrix/app-core';
 import { Tabs } from 'expo-router/js-tabs';
 import { Clapperboard, House, Search } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';

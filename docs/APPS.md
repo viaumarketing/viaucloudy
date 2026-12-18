@@ -1,8 +1,8 @@
-# ViauCloudy apps
+# Vyntrix apps
 
-The native viewer apps of ViauCloudy. They talk to the same API as the web app (`/api/v1`, see
-[API.md](API.md)) through the shared client layer: `@viaucloudy/api-client`, `@viaucloudy/app-core` (session,
-query hooks, `PlaybackController`, device capability profiles) and `@viaucloudy/design-tokens`.
+The native viewer apps of Vyntrix. They talk to the same API as the web app (`/api/v1`, see
+[API.md](API.md)) through the shared client layer: `@vyntrix/api-client`, `@vyntrix/app-core` (session,
+query hooks, `PlaybackController`, device capability profiles) and `@vyntrix/design-tokens`.
 
 | App | Path | Platforms |
 |---|---|---|
@@ -135,7 +135,7 @@ apps/mobile
   test/                    Vitest unit tests (pure logic, PlayerAdapter, controller + adapter)
 ```
 
-Routes follow the URL contract of the web app, so links open the same thing everywhere (`viaucloudy://title/…`
+Routes follow the URL contract of the web app, so links open the same thing everywhere (`vyntrix://title/…`
 in the app): `/` Home, `/new`, `/search?q=`, `/me`, `/title/{id}`, `/person/{id}`,
 `/watch/{titleId}?episode={episodeId}&t={seconds}&from={path}` (`t=0` starts over; without `episode` the server
 picks the episode to resume), `/profiles`, `/settings`, `/settings/devices`, `/settings/about`, `/sign-in`,
@@ -169,8 +169,8 @@ Chrome versions).
 ### Checks
 
 ```bash
-pnpm --filter @viaucloudy/mobile typecheck        # tsc --noEmit
-pnpm --filter @viaucloudy/mobile test             # Vitest: server address, quality caps, routes / links, layout,
+pnpm --filter @vyntrix/mobile typecheck        # tsc --noEmit
+pnpm --filter @vyntrix/mobile test             # Vitest: server address, quality caps, routes / links, layout,
                                                   # legal Markdown, WebVTT, PlayerAdapter + PlaybackController
 cd apps/mobile
 npx expo export --platform android --output-dir dist-android   # JS bundles build without native SDKs
@@ -181,9 +181,9 @@ npx expo install --check          # native modules match the installed Expo SDK
 
 ### White-label builds
 
-Everything that names or colours the app comes from `brands/$APP_BRAND/` (default `viaucloudy`):
+Everything that names or colours the app comes from `brands/$APP_BRAND/` (default `vyntrix`):
 
-1. Copy `brands/viaucloudy` to `brands/<your-brand>` (lowercase letters, digits, dashes).
+1. Copy `brands/vyntrix` to `brands/<your-brand>` (lowercase letters, digits, dashes).
 2. Edit `brand.json`:
 
    | Field | Use |
@@ -202,8 +202,8 @@ Everything that names or colours the app comes from `brands/$APP_BRAND/` (defaul
    `brands/$APP_BRAND/index.ts`, so only that brand's images are bundled.
 4. Build with `APP_BRAND=<your-brand>` (set it in the `env` of the `eas.json` profiles, or on the command line).
 
-The ViauCloudy defaults are rendered from the shared SVG sources in `packages/design-tokens/assets`
-(`pnpm --filter @viaucloudy/mobile brand:assets` writes `packages/design-tokens/assets/app/`).
+The Vyntrix defaults are rendered from the shared SVG sources in `packages/design-tokens/assets`
+(`pnpm --filter @vyntrix/mobile brand:assets` writes `packages/design-tokens/assets/app/`).
 
 `EXPO_PUBLIC_SERVER_URL` bakes the server into the build (`https://watch.example.com`; a pasted `/api/v1` is
 removed); such builds have no "Change server". iOS allows plain `http://` only to local-network addresses
@@ -240,7 +240,7 @@ eas submit --profile production --platform android        # Play Console, intern
 
 ### Store rules (reader app)
 
-ViauCloudy sells memberships on the operator's website (Stripe). The apps follow the **reader app** model: they
+Vyntrix sells memberships on the operator's website (Stripe). The apps follow the **reader app** model: they
 let existing members sign in and watch, and never sell anything.
 
 - **No in-app purchase, no prices, no plan comparison, no buttons or links to buy**, and no wording that asks
@@ -406,8 +406,8 @@ player logs "play() request was interrupted" when a stream is replaced, which is
 ### Checks
 
 ```bash
-pnpm --filter @viaucloudy/tv typecheck       # tsc --noEmit
-pnpm --filter @viaucloudy/tv test            # Vitest: focus search + preview engine, back stack, remote keys, keyboard, seek, gate, links, seasons, subtitles, adapter + PlaybackController
+pnpm --filter @vyntrix/tv typecheck       # tsc --noEmit
+pnpm --filter @vyntrix/tv test            # Vitest: focus search + preview engine, back stack, remote keys, keyboard, seek, gate, links, seasons, subtitles, adapter + PlaybackController
 cd apps/tv
 EXPO_TV=1 npx expo export --platform android --output-dir dist-android   # JS bundles build without native SDKs
 EXPO_TV=1 npx expo export --platform ios --output-dir dist-ios
@@ -417,7 +417,7 @@ EXPO_TV=1 npx expo prebuild --no-install --clean     # optional: check the gener
 ### White-label builds
 
 As for the phone app, everything that names or colours the app comes from `brands/$APP_BRAND/brand.json`
-(default `viaucloudy`), and `EXPO_PUBLIC_SERVER_URL` bakes the server in (no "Change server" then):
+(default `vyntrix`), and `EXPO_PUBLIC_SERVER_URL` bakes the server in (no "Change server" then):
 
 | Field | Use |
 |---|---|
@@ -433,8 +433,8 @@ As for the phone app, everything that names or colours the app comes from `brand
 | `links.support` | Optional help page shown in About (never a purchase page) |
 
 `brands/<brand>/index.ts` points at the in-app logo (`logo`, horizontal for dark backgrounds, with its aspect
-ratio) and `mark`. The ViauCloudy defaults (plus the Fire TV store art below) are rendered from the shared SVGs by
-`pnpm --filter @viaucloudy/tv brand:assets` into `brands/viaucloudy/assets/`. Image sizes must match exactly:
+ratio) and `mark`. The Vyntrix defaults (plus the Fire TV store art below) are rendered from the shared SVGs by
+`pnpm --filter @vyntrix/tv brand:assets` into `brands/vyntrix/assets/`. Image sizes must match exactly:
 Xcode only checks the bottom layer of a tvOS icon.
 
 ### Build and distribute with EAS
@@ -586,7 +586,7 @@ apps/tv-web
   `http://tizen.org/privilege/tv.inputdevice`); Return (10009) always arrives; Exit (10182) is handled by the TV.
 - **webOS** delivers Back (461) to the app only with `"disableBackHistoryAPI": true` in appinfo.json (set). On the
   first screen (the first-run server screen, sign-in, Home, the profile choice after signing in, the membership
-  notice) Back opens "Leave ViauCloudy?", whose Exit calls `PalmSystem.platformBack()` (webOS) or
+  notice) Back opens "Leave Vyntrix?", whose Exit calls `PalmSystem.platformBack()` (webOS) or
   `tizen.application.getCurrentApplication().exit()` (Tizen) — Samsung and LG both require Back on the first screen to
   exit or ask.
 - One capture-phase `keydown` listener (`src/lib/remote.ts`) offers keys to the registered handlers (dialogs before
@@ -608,8 +608,8 @@ Installed TV apps load `index.html` from `file://` (the widget folder on Tizen, 
 
 - **The server URL is always absolute** — `VITE_SERVER_URL` at build time, or the first-run screen.
 - **Token mode**: there are no cookies for `file://` pages (webOS keeps none for packaged apps), so the refresh token
-  is kept in localStorage per server URL (`createLocalStorageTokenStorage`, key `viaucloudy.session.<server>` with the
-  scheme in `<server>`, e.g. `viaucloudy.session.https_watch.example.com`; Tizen and
+  is kept in localStorage per server URL (`createLocalStorageTokenStorage`, key `vyntrix.session.<server>` with the
+  scheme in `<server>`, e.g. `vyntrix.session.https_watch.example.com`; Tizen and
   webOS persist it per app) and the access token is sent as a bearer header. Sessions are the 90-day TV sessions
   (`platform: tizen | webos`); "Sign out of this TV" revokes it.
 - **CORS**: requests from the installed apps carry **`Origin: null`** (file:// documents have an opaque origin; some
@@ -622,7 +622,7 @@ Installed TV apps load `index.html` from `file://` (the widget folder on Tizen, 
 
   `null` is also the origin of sandboxed frames and local files: allowing it lets such pages call the API with
   credentials they hold themselves — never a viewer's (TV tokens stay in the TV's storage; the web app's refresh
-  cookie is `SameSite=Lax` and only honoured with `X-Client: web`). Without these entries the TV shows "No ViauCloudy
+  cookie is `SameSite=Lax` and only honoured with `X-Client: web`). Without these entries the TV shows "No Vyntrix
   server answered there". Images and direct-play video load without CORS; hls.js fetches playlists and segments, so
   it needs them.
 
@@ -669,17 +669,17 @@ dev server from a TV on your network, start the stack and Vite with `HOST=0.0.0.
 ### Build and package
 
 ```bash
-pnpm --filter @viaucloudy/tv-web build            # tsc + vite build → dist/
-VITE_SERVER_URL=https://watch.example.com pnpm --filter @viaucloudy/tv-web package:tizen
-VITE_SERVER_URL=https://watch.example.com pnpm --filter @viaucloudy/tv-web package:webos
+pnpm --filter @vyntrix/tv-web build            # tsc + vite build → dist/
+VITE_SERVER_URL=https://watch.example.com pnpm --filter @vyntrix/tv-web package:tizen
+VITE_SERVER_URL=https://watch.example.com pnpm --filter @vyntrix/tv-web package:webos
 ```
 
 - `package:tizen` builds, stages `dist-tizen/widget/` (the build, `tizen/config.xml` with package.json's version, the
-  512 × 423 icon, the `webapis.js` loader) and writes an **unsigned** `dist-tizen/ViauCloudy-<version>-unsigned.wgt`,
+  512 × 423 icon, the `webapis.js` loader) and writes an **unsigned** `dist-tizen/Vyntrix-<version>-unsigned.wgt`,
   then prints the signing step: `tizen package -t wgt -s <profile> -- dist-tizen/widget`.
 - `package:webos` builds, stages `dist-webos/app/` (the build, `appinfo.json`, icons, splash) and runs `ares-package`
-  from `@webos-tools/cli` (a dev dependency) → `dist-webos/app.viaucloudy.tv_<version>_all.ipk`.
-- `--no-build` packages the existing `dist/`. `pnpm --filter @viaucloudy/tv-web exec node scripts/generate-assets.mjs`
+  from `@webos-tools/cli` (a dev dependency) → `dist-webos/app.vyntrix.tv_<version>_all.ipk`.
+- `--no-build` packages the existing `dist/`. `pnpm --filter @vyntrix/tv-web exec node scripts/generate-assets.mjs`
   re-renders the icons and splash from `packages/design-tokens/assets`.
 - White label: change the ids (`tizen/config.xml`: `id`, `tizen:application` id and the 10-character package id;
   `webos/appinfo.json`: `id`, `vendor`, `title`), the icons, and bake your server URL in.
@@ -694,7 +694,7 @@ VITE_SERVER_URL=https://watch.example.com pnpm --filter @viaucloudy/tv-web packa
 4. Certificate Manager → new **Samsung** certificate profile (TV, signed in with a Samsung account); the distributor
    certificate must list the TV's DUID (read from the connected device) for developer installs.
 5. `pnpm package:tizen`, then `tizen package -t wgt -s <profile> -- dist-tizen/widget`,
-   `tizen install -n ViauCloudy.wgt -t <device-name> -- dist-tizen/widget`, `tizen run -p VCloudyTV1.ViauCloudy -t <device-name>`.
+   `tizen install -n Vyntrix.wgt -t <device-name> -- dist-tizen/widget`, `tizen run -p VyntrixTV1.Vyntrix -t <device-name>`.
    Debug with Tizen Studio's *Run As → Tizen Web Application* in debug mode (Web Inspector).
 
 #### Samsung Seller Office (store)
@@ -714,8 +714,8 @@ in the test notes). Keep the reader-app rules (no purchase flow on the TV).
    *Dev Mode Status* on (the TV restarts) and *Key Server* on. The session lasts 1000 hours; extend it in the app.
 3. `ares-setup-device -a tv -i "host=<tv-ip>" -i "port=9922" -i "username=prisoner"`, then
    `ares-novacom --device tv --getkey` with the passphrase shown in the Developer Mode app.
-4. `pnpm package:webos`, `ares-install --device tv dist-webos/app.viaucloudy.tv_<version>_all.ipk`,
-   `ares-launch --device tv app.viaucloudy.tv`; `ares-inspect --device tv --app app.viaucloudy.tv --open` opens the
+4. `pnpm package:webos`, `ares-install --device tv dist-webos/app.vyntrix.tv_<version>_all.ipk`,
+   `ares-launch --device tv app.vyntrix.tv`; `ares-inspect --device tv --app app.vyntrix.tv --open` opens the
    Web Inspector.
 
 #### LG Seller Lounge (store)
@@ -729,10 +729,10 @@ is declared empty (the app calls no Luna services).
 ### Checks
 
 ```bash
-pnpm --filter @viaucloudy/tv-web typecheck   # tsc --noEmit
-pnpm --filter @viaucloudy/tv-web test        # Vitest: keys / runtime, router / gate, logic, adapter + controller, focus flows
-pnpm --filter @viaucloudy/tv-web build       # tsc + vite build (Chromium 68 target; one classic script)
-pnpm --filter @viaucloudy/tv-web package:tizen && pnpm --filter @viaucloudy/tv-web package:webos
+pnpm --filter @vyntrix/tv-web typecheck   # tsc --noEmit
+pnpm --filter @vyntrix/tv-web test        # Vitest: keys / runtime, router / gate, logic, adapter + controller, focus flows
+pnpm --filter @vyntrix/tv-web build       # tsc + vite build (Chromium 68 target; one classic script)
+pnpm --filter @vyntrix/tv-web package:tizen && pnpm --filter @vyntrix/tv-web package:webos
 ```
 
 ### What was verified and what needs a TV

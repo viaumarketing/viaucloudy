@@ -10,7 +10,7 @@ import { MarketingFooter } from './marketing-footer';
 import { MarketingHeader } from './marketing-header';
 import { WatchHeader } from './watch-header';
 
-const openLink = () => screen.findByRole('link', { name: 'Open ViauCloudy' });
+const openLink = () => screen.findByRole('link', { name: 'Open Vyntrix' });
 
 describe('<MarketingHeader>', () => {
   it('offers sign-in and sign-up to visitors', async () => {

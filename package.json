@@ -1,17 +1,17 @@
 {
-  "name": "viaucloudy",
+  "name": "vyntrix",
   "private": true,
   "version": "0.1.0",
-  "description": "ViauCloudy — self-hosted subscription streaming platform (media server, storefront, web, mobile and TV apps)",
+  "description": "Vyntrix — self-hosted subscription streaming platform (media server, storefront, web, mobile and TV apps)",
   "packageManager": "pnpm@10.28.0",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "dev:server": "pnpm --filter @viaucloudy/server dev",
-    "dev:web": "pnpm --filter @viaucloudy/web dev",
+    "dev:server": "pnpm --filter @vyntrix/server dev",
+    "dev:web": "pnpm --filter @vyntrix/web dev",
     "stack": "bash scripts/dev-stack.sh",
-    "seed:demo": "pnpm --filter @viaucloudy/server seed:demo",
+    "seed:demo": "pnpm --filter @vyntrix/server seed:demo",
     "build": "pnpm -r --if-present build",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",

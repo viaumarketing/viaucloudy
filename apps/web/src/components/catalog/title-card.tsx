@@ -1,7 +1,7 @@
 'use client';
 
-import { useHideFromContinueWatching, usePrefetchTitle } from '@viaucloudy/app-core';
-import type { RowItem } from '@viaucloudy/contracts';
+import { useHideFromContinueWatching, usePrefetchTitle } from '@vyntrix/app-core';
+import type { RowItem } from '@vyntrix/contracts';
 import { CircleX, Ellipsis, Info, Play } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';

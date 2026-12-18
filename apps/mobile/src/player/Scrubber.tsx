@@ -1,4 +1,4 @@
-import { formatPlaybackTime } from '@viaucloudy/app-core';
+import { formatPlaybackTime } from '@vyntrix/app-core';
 import { useMemo, useRef, useState } from 'react';
 import { PanResponder, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { colors } from '../ui/theme';

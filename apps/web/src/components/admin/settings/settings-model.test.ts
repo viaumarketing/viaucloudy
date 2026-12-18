@@ -1,5 +1,5 @@
-import { ApiError } from '@viaucloudy/api-client';
-import { SETTINGS_SECRET_MASK } from '@viaucloudy/contracts';
+import { ApiError } from '@vyntrix/api-client';
+import { SETTINGS_SECRET_MASK } from '@vyntrix/contracts';
 import { describe, expect, it } from 'vitest';
 import { makeSettings } from '../admin.fixtures';
 import {

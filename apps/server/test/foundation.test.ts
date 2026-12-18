@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { maturityFromRating } from '@viaucloudy/contracts';
+import { maturityFromRating } from '@vyntrix/contracts';
 import { createTestContext, type TestContext } from './helpers';
 
 describe('foundation', () => {
@@ -33,7 +33,7 @@ describe('foundation', () => {
   });
 
   it('round-trips settings with defaults and validation', async () => {
-    expect(await t.app.services.settings.get('server.name')).toBe('ViauCloudy');
+    expect(await t.app.services.settings.get('server.name')).toBe('Vyntrix');
     await t.app.services.settings.set('server.name', 'Family Cinema');
     expect(await t.app.services.settings.get('server.name')).toBe('Family Cinema');
     await expect(t.app.services.settings.set('transcoding.maxConcurrent', 0)).rejects.toThrow();

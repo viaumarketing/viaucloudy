@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { AdminStats } from '@viaucloudy/contracts';
+import type { AdminStats } from '@vyntrix/contracts';
 import { createTestContext, type TestContext } from '../../../test/helpers';
 import { subscriptions, users } from '../../db/schema';
 import { requester, seedFile, seedHistory, seedLibrary, seedMovie, seedPlayback, seedShow } from './test-support';

@@ -1,5 +1,5 @@
-import { formatMaturity, formatRuntime, useApi, useDebouncedValue } from '@viaucloudy/app-core';
-import type { TitleCard } from '@viaucloudy/contracts';
+import { formatMaturity, formatRuntime, useApi, useDebouncedValue } from '@vyntrix/app-core';
+import type { TitleCard } from '@vyntrix/contracts';
 import { memo, useState } from 'react';
 import { metaLine, seasonsLabel } from '../../lib/format';
 import { Skeleton } from '../../ui/Feedback';

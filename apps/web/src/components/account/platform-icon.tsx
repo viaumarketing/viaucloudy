@@ -1,4 +1,4 @@
-import type { Platform } from '@viaucloudy/contracts';
+import type { Platform } from '@vyntrix/contracts';
 import { Globe, Smartphone, Tablet, Tv, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/cn';
 

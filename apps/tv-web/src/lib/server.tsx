@@ -7,7 +7,7 @@ import { toServerOrigin } from './serverAddress';
  * address entered on the first-run screen (remembered in localStorage). Installed TV apps run from `file://`, so the
  * address is always absolute and the server must allow the app's origin (`CORS_ORIGINS`, see docs/APPS.md).
  */
-const STORAGE_KEY = 'viaucloudy.tv.server';
+const STORAGE_KEY = 'vyntrix.tv.server';
 
 /** `VITE_SERVER_URL` as a server origin (a pasted `/api/v1` is removed), or null. */
 export function parseBakedServer(raw: string | undefined | null): string | null {

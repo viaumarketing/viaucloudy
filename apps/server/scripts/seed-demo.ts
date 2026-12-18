@@ -1,11 +1,11 @@
 /**
- * Seeds a ViauCloudy server with a fictional demo catalog, accounts and activity.
+ * Seeds a Vyntrix server with a fictional demo catalog, accounts and activity.
  *
- *   pnpm --filter @viaucloudy/server seed:demo [--reset] [--media-dir DIR] [--config-dir DIR]
+ *   pnpm --filter @vyntrix/server seed:demo [--reset] [--media-dir DIR] [--config-dir DIR]
  *
  * Uses DATABASE_URL (created when missing) and CONFIG_DIR like the server; point both at the server you want
  * to seed (the generated artwork is written to CONFIG_DIR/images). Sample media is generated once into the
- * media dir (default /tmp/viaucloudy-demo-media) and reused by later runs. See docs/DEMO.md.
+ * media dir (default /tmp/vyntrix-demo-media) and reused by later runs. See docs/DEMO.md.
  */
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -19,7 +19,7 @@ import { DEMO_ACCOUNTS, DEMO_PASSWORD } from './demo/catalog';
 import { resetAllowed, resetAppData } from './demo/reset';
 import { DemoSeedError, seedDemo, type SeedDemoResult } from './demo/seed';
 
-const DEFAULT_MEDIA_DIR = '/tmp/viaucloudy-demo-media';
+const DEFAULT_MEDIA_DIR = '/tmp/vyntrix-demo-media';
 
 const HELP = `Usage: seed-demo [--reset [--force]] [--media-dir DIR] [--config-dir DIR]
 

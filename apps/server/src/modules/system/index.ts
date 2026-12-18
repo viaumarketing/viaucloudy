@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import { HealthStatus, LegalInfo, SystemInfo } from '@viaucloudy/contracts';
+import { HealthStatus, LegalInfo, SystemInfo } from '@vyntrix/contracts';
 import { APP_VERSION } from '../../app';
 import { users } from '../../db/schema';
 

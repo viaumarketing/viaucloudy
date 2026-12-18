@@ -1,7 +1,7 @@
 'use client';
 
-import { useApi, useAvatars } from '@viaucloudy/app-core';
-import type { Avatar as AvatarItem, AvatarCategory } from '@viaucloudy/contracts';
+import { useApi, useAvatars } from '@vyntrix/app-core';
+import type { Avatar as AvatarItem, AvatarCategory } from '@vyntrix/contracts';
 import { Check } from 'lucide-react';
 import { RadioGroup as RadixRadioGroup } from 'radix-ui';
 import { ErrorState, Skeleton } from '@/components/ui';

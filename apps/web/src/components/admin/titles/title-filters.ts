@@ -1,5 +1,5 @@
-import type { AdminTitleFilters } from '@viaucloudy/app-core';
-import type { AdminTitleSort, TitleType } from '@viaucloudy/contracts';
+import type { AdminTitleFilters } from '@vyntrix/app-core';
+import type { AdminTitleSort, TitleType } from '@vyntrix/contracts';
 
 /** The status filter of the titles table: a metadata status, or the hidden flag. */
 export const TITLE_STATUS_FILTERS = ['matched', 'unmatched', 'failed', 'pending', 'locked', 'hidden'] as const;

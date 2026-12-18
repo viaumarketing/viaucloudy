@@ -7,8 +7,8 @@ import {
   useAdminCreateCollection,
   useAdminDeleteCollection,
   useAdminUpdateCollection,
-} from '@viaucloudy/app-core';
-import type { AdminCollection } from '@viaucloudy/contracts';
+} from '@vyntrix/app-core';
+import type { AdminCollection } from '@vyntrix/contracts';
 import { House, Layers, Plus } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import {

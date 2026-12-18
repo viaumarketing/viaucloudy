@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 // jsdom gives `import.meta.url` an http: scheme; vitest provides the file paths as __dirname / __filename.
 const require = createRequire(__filename);
 const globals = readFileSync(path.join(__dirname, 'globals.css'), 'utf8');
-const tokens = readFileSync(require.resolve('@viaucloudy/design-tokens/theme.css'), 'utf8');
+const tokens = readFileSync(require.resolve('@vyntrix/design-tokens/theme.css'), 'utf8');
 
 function hexVars(css: string, prefix: string): Record<string, string> {
   const out: Record<string, string> = {};

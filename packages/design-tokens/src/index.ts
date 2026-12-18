@@ -1,5 +1,5 @@
 /**
- * ViauCloudy design language — "night sky above the clouds".
+ * Vyntrix design language — "night sky above the clouds".
  * A dark, cinematic UI: near-black blue canvas, glassy elevated surfaces, and a signature
  * sky-blue → violet gradient used sparingly (brand mark, focus rings, progress; filled buttons and other surfaces
  * behind white labels use the deeper `primaryFill` / `brandFill` shades so labels keep WCAG AA contrast).
@@ -131,7 +131,7 @@ export const rowItemsForWidth = (width: number): number =>
   width >= 1536 ? 7 : width >= 1280 ? 6 : width >= 1024 ? 5 : width >= 768 ? 4 : width >= 480 ? 3 : 2.3;
 
 export const brand = {
-  name: 'ViauCloudy',
+  name: 'Vyntrix',
   tagline: 'Your movies and shows, streamed from your own cloud.',
 } as const;
 

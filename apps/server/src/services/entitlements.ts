@@ -1,5 +1,5 @@
 import { and, desc, eq, inArray } from 'drizzle-orm';
-import { ENTITLED_STATUSES, type Quality, type SubscriptionStatus } from '@viaucloudy/contracts';
+import { ENTITLED_STATUSES, type Quality, type SubscriptionStatus } from '@vyntrix/contracts';
 import type { Db } from '../db/client';
 import { planLibraries, plans, subscriptions, users } from '../db/schema';
 

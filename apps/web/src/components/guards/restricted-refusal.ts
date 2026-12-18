@@ -1,7 +1,7 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { isRestrictedProfileError, useSessionStore } from '@viaucloudy/app-core';
+import { isRestrictedProfileError, useSessionStore } from '@vyntrix/app-core';
 import { useEffect, useState } from 'react';
 
 type CacheEvent = { type: string; action?: { type: string; error?: unknown } };

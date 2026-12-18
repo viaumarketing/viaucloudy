@@ -22,7 +22,7 @@ interface StoredServer {
   url: string;
 }
 
-/** Which ViauCloudy server this TV talks to: the build's own, or the one entered on first launch. */
+/** Which Vyntrix server this TV talks to: the build's own, or the one entered on first launch. */
 export function ServerProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<ServerState>(() =>
     brand.serverUrl ? { status: 'ready', url: brand.serverUrl, fixed: true } : { status: 'loading' },

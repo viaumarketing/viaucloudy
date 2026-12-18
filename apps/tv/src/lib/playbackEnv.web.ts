@@ -1,6 +1,6 @@
-import type { VisibilitySource } from '@viaucloudy/app-core';
-import { detectWebCapabilities, documentVisibility } from '@viaucloudy/app-core/web';
-import type { ClientCapabilitiesInput } from '@viaucloudy/contracts';
+import type { VisibilitySource } from '@vyntrix/app-core';
+import { detectWebCapabilities, documentVisibility } from '@vyntrix/app-core/web';
+import type { ClientCapabilitiesInput } from '@vyntrix/contracts';
 
 /**
  * Browser preview of the TV app: expo-video's web player is a plain `<video>` element without an HLS library,

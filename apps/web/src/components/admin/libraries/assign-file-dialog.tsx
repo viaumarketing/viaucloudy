@@ -1,7 +1,7 @@
 'use client';
 
-import { flattenPages, useAdminTitles, useAssignMediaFile, useDebouncedValue } from '@viaucloudy/app-core';
-import type { AdminMediaFile, AdminTitle } from '@viaucloudy/contracts';
+import { flattenPages, useAdminTitles, useAssignMediaFile, useDebouncedValue } from '@vyntrix/app-core';
+import type { AdminMediaFile, AdminTitle } from '@vyntrix/contracts';
 import { Check, Search } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import {

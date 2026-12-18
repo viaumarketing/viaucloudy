@@ -1,5 +1,5 @@
 import { eq, sql, type AnyColumn, type SQL } from 'drizzle-orm';
-import type { CatalogType, Quality } from '@viaucloudy/contracts';
+import type { CatalogType, Quality } from '@vyntrix/contracts';
 import type { Db } from '../../db/client';
 import { episodes, mediaFiles, seasons, titles } from '../../db/schema';
 import { mediaFilePlayable, type Viewer } from '../../services/visibility';

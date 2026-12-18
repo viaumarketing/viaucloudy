@@ -1,8 +1,8 @@
 'use client';
 
-import { formatPrice, useAdminGrantSubscription, useAdminPlans } from '@viaucloudy/app-core';
-import { ApiError } from '@viaucloudy/api-client';
-import type { AdminUserDetail } from '@viaucloudy/contracts';
+import { formatPrice, useAdminGrantSubscription, useAdminPlans } from '@vyntrix/app-core';
+import { ApiError } from '@vyntrix/api-client';
+import type { AdminUserDetail } from '@vyntrix/contracts';
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   Alert,

@@ -15,7 +15,7 @@ import type {
   ResetPasswordRequest,
   SelectProfileRequest,
   UpdateAccountRequest,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import { ApiError, type HttpClient } from './http';
 
 /** `device` defaults to the client's configured identity (platform, device name, app version). */

@@ -1,4 +1,4 @@
-// Docker HEALTHCHECK for the ViauCloudy web app (Next.js standalone server).
+// Docker HEALTHCHECK for the Vyntrix web app (Next.js standalone server).
 // Liveness only: any HTTP answer means the Node server is up. A 5xx caused by the media server being
 // down must not mark the web container unhealthy, so the probe asks for a static path that never renders
 // a page or calls the API.

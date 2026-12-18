@@ -5,7 +5,7 @@ import type {
   Profile,
   SetProfilePinRequest,
   UpdateProfileRequest,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import { API_PREFIX, type HttpClient } from './http';
 
 /** Client for the `profiles` domain (see docs/API.md). Owned by the server `profiles` module. */

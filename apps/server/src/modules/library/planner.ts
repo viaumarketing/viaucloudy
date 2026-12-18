@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { ParsedMediaInfo } from '@viaucloudy/contracts';
+import type { ParsedMediaInfo } from '@vyntrix/contracts';
 import {
   dateEpisodeNumber,
   detectResolution,

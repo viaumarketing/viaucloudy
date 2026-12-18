@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { sql } from 'drizzle-orm';
 import { inject } from 'vitest';
-import type { UserRole } from '@viaucloudy/contracts';
+import type { UserRole } from '@vyntrix/contracts';
 import { buildApp, type App } from '../src/app';
 import { loadConfig, type AppConfig } from '../src/config';
 import { createDb, type DbHandle } from '../src/db/client';
@@ -58,7 +58,7 @@ export interface TestContext {
 let counter = 0;
 
 export function testConfig(overrides: Partial<AppConfig> = {}): AppConfig {
-  const dir = mkdtempSync(path.join(tmpdir(), 'viaucloudy-test-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'vyntrix-test-'));
   return loadConfig(
     {
       NODE_ENV: 'test',

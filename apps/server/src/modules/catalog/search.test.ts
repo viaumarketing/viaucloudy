@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { SearchResponse } from '@viaucloudy/contracts';
+import type { SearchResponse } from '@vyntrix/contracts';
 import { createTestContext, type TestContext, type TestUser } from '../../../test/helpers';
 import { requester, seedCredit, seedLibrary, seedMovie, seedPerson, seedShow } from './catalog.fixtures';
 import { escapeLike, foldText, normalizeQuery, prefixTsQuery, suggestionsFor } from './search';

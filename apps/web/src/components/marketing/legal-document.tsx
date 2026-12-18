@@ -1,6 +1,6 @@
 'use client';
 
-import { useLegalInfo, useSession } from '@viaucloudy/app-core';
+import { useLegalInfo, useSession } from '@vyntrix/app-core';
 import { ExternalLink, FileText, Settings } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect } from 'react';

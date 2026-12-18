@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next';
-import { brand, colors } from '@viaucloudy/design-tokens';
+import { brand, colors } from '@vyntrix/design-tokens';
 import { getServerBrandName } from '@/lib/brand-server';
 
 /** Re-generated with the server's name (admin setting `server.name`) every few minutes. */

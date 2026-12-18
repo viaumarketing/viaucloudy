@@ -2,7 +2,7 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { ErrorCodes, StreamTokenQuery } from '@viaucloudy/contracts';
+import { ErrorCodes, StreamTokenQuery } from '@vyntrix/contracts';
 import { AppError, errors } from '../../lib/errors';
 import { mimeForContainer, sendFileWithRanges } from './file-stream';
 import { codecsAttribute, masterPlaylist, mediaPlaylist } from './hls';

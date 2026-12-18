@@ -1,6 +1,6 @@
-# ViauCloudy
+# Vyntrix
 
-**Your own subscription streaming service.** ViauCloudy is a complete subscription streaming platform, in the
+**Your own subscription streaming service.** Vyntrix is a complete subscription streaming platform, in the
 style of the big streaming services, that you host yourself:
 
 - **Media server** — runs in Docker on your NAS, scans your movie & TV folders, pulls metadata and artwork from
@@ -55,7 +55,7 @@ generic Docker), remote access with Cloudflare Tunnel, and hardware transcoding.
 
 ## Security
 
-How ViauCloudy protects accounts, payments, media and the NAS, what stays the operator's job, and how to report
+How Vyntrix protects accounts, payments, media and the NAS, what stays the operator's job, and how to report
 a vulnerability: **[SECURITY.md](SECURITY.md)**.
 
 ## Development
@@ -69,7 +69,7 @@ To try it locally with a fictional demo catalog and ready-made accounts, run `pn
 ## Before you sell subscriptions
 
 - **Content rights.** Selling access to movies and TV shows requires distribution/streaming licences for that
-  content in every territory you sell to. ViauCloudy is software; you are responsible for the content you serve.
+  content in every territory you sell to. Vyntrix is software; you are responsible for the content you serve.
 - **Metadata licences.** TMDB's free API is for non-commercial use — a commercial product needs a commercial
   agreement with TMDB. TheTVDB requires a paid/licensed API key for commercial use. Both require attribution
   (shown in the apps' About screens).

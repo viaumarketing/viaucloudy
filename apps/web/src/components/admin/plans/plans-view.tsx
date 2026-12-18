@@ -8,9 +8,9 @@ import {
   useAdminPlans,
   useAdminUpdatePlan,
   useSystemInfo,
-} from '@viaucloudy/app-core';
-import { ApiError } from '@viaucloudy/api-client';
-import type { AdminPlan } from '@viaucloudy/contracts';
+} from '@vyntrix/app-core';
+import { ApiError } from '@vyntrix/api-client';
+import type { AdminPlan } from '@vyntrix/contracts';
 import { Check, CreditCard, Plus, Star } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';

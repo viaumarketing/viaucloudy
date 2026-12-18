@@ -1,5 +1,5 @@
-import { ApiError } from '@viaucloudy/api-client';
-import type { StreamLimitDetails } from '@viaucloudy/contracts';
+import { ApiError } from '@vyntrix/api-client';
+import type { StreamLimitDetails } from '@vyntrix/contracts';
 import { isAbortError } from '../lib/errors';
 
 export type PlaybackErrorCode =

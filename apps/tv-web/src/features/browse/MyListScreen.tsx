@@ -1,6 +1,6 @@
 import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
-import { flattenPages, useMyList } from '@viaucloudy/app-core';
-import type { TitleCard } from '@viaucloudy/contracts';
+import { flattenPages, useMyList } from '@vyntrix/app-core';
+import type { TitleCard } from '@vyntrix/contracts';
 import { ListVideo, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useRouter, useScreenFocus } from '../../app/navigation';

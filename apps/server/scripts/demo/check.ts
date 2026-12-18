@@ -1,5 +1,5 @@
-import { createApiClient, imageUrl, type ApiClient } from '@viaucloudy/api-client';
-import type { ClientCapabilitiesInput, PlaybackInfo, Profile, TitleCard } from '@viaucloudy/contracts';
+import { createApiClient, imageUrl, type ApiClient } from '@vyntrix/api-client';
+import type { ClientCapabilitiesInput, PlaybackInfo, Profile, TitleCard } from '@vyntrix/contracts';
 import { isApiError } from './api';
 import { DEMO_PASSWORD, type DemoAccount } from './catalog/accounts';
 
@@ -44,7 +44,7 @@ function expect(condition: unknown, message: string): asserts condition {
   if (!condition) throw new CheckFailed(message);
 }
 
-const DEVICE_NAME = 'ViauCloudy demo check';
+const DEVICE_NAME = 'Vyntrix demo check';
 const PLAN_RANK: ReadonlyArray<NonNullable<DemoAccount['plan']>> = ['basic', 'standard', 'premium'];
 
 export async function runDemoChecks(opts: DemoCheckOptions): Promise<DemoCheckResult[]> {

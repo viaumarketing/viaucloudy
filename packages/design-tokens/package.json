@@ -1,9 +1,9 @@
 {
-  "name": "@viaucloudy/design-tokens",
+  "name": "@vyntrix/design-tokens",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "ViauCloudy brand: colors, typography, spacing, motion — shared by web, mobile and TV apps",
+  "description": "Vyntrix brand: colors, typography, spacing, motion — shared by web, mobile and TV apps",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {

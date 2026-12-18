@@ -10,7 +10,7 @@ import {
   OkResponse,
   SubscriptionSummary,
   UpdatePlanRequest,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import { errors } from '../../lib/errors';
 import { actorOf, type BillingRouteOptions } from './routes';
 

@@ -5,7 +5,7 @@ import {
   useSignOut,
   useSystemInfo,
   useUpdateProfile,
-} from '@viaucloudy/app-core';
+} from '@vyntrix/app-core';
 import { router } from 'expo-router';
 import {
   CircleCheck,

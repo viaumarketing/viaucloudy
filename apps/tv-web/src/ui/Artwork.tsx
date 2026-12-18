@@ -1,4 +1,4 @@
-import { useApi } from '@viaucloudy/app-core';
+import { useApi } from '@vyntrix/app-core';
 import { memo, useState, type CSSProperties } from 'react';
 
 export interface ArtworkProps {

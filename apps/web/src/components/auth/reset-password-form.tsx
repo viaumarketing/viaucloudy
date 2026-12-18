@@ -1,6 +1,6 @@
 'use client';
 
-import { isApiError, useResetPassword } from '@viaucloudy/app-core';
+import { isApiError, useResetPassword } from '@vyntrix/app-core';
 import { CircleCheck, Link2Off } from 'lucide-react';
 import Link from 'next/link';
 import { useRef, useState, type FormEvent } from 'react';

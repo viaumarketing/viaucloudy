@@ -6,9 +6,9 @@ import {
   useApproveDeviceCode,
   useDeviceCodeInfo,
   useSession,
-} from '@viaucloudy/app-core';
-import { ApiError } from '@viaucloudy/api-client';
-import type { DeviceCodeInfo } from '@viaucloudy/contracts';
+} from '@vyntrix/app-core';
+import { ApiError } from '@vyntrix/api-client';
+import type { DeviceCodeInfo } from '@vyntrix/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { CircleCheck, Clock, ShieldX, Tv, UserRound } from 'lucide-react';
 import Link from 'next/link';

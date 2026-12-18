@@ -1,7 +1,7 @@
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { ErrorCodes } from '@viaucloudy/contracts';
+import { ErrorCodes } from '@vyntrix/contracts';
 import { AppError, errors } from '../../lib/errors';
 
 /** Direct play of original files with HTTP Range support (RFC 9110 §14). */

@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 /**
- * Generates every ViauCloudy brand asset from code, so the logo stays consistent across web, mobile and TV:
+ * Generates every Vyntrix brand asset from code, so the logo stays consistent across web, mobile and TV:
  *
  *   - the "cloud play" mark: three cloud lobes on a flat base with a rounded play triangle cut out of the body
  *     (geometry below, in a 64-unit box);
- *   - the wordmark "ViauCloudy", outlined from Plus Jakarta Sans ExtraBold
+ *   - the wordmark "Vyntrix", outlined from Plus Jakarta Sans ExtraBold
  *     (packages/design-tokens/assets/source/text-outlines.json, made by outline-text.py), so no font is needed.
  *
  * Outputs SVG sources + PNG/ICO renders into packages/design-tokens/assets/ (shared with the native apps), the
  * Next.js metadata files in apps/web/src/app, manifest icons in apps/web/public/icons and the path constants of
  * the React <Logo> (src/components/brand/logo-paths.ts).
  *
- *   pnpm --filter @viaucloudy/web brand:assets
+ *   pnpm --filter @vyntrix/web brand:assets
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -117,14 +117,8 @@ const MARK_BOUNDS = {
 // ---- wordmark placement ----------------------------------------------------------------------------------------
 
 const outlines = JSON.parse(await readFile(path.join(assetsDir, 'source/text-outlines.json'), 'utf8'));
-const { viau, cloudy, capHeight } = outlines.wordmark;
-const WORD_ADVANCE = viau.width; // "Cloudy" starts where "Viau" ends (no kerning across the pair)
-const WORD_BOUNDS = {
-  x0: viau.bounds[0],
-  y0: Math.min(viau.bounds[1], cloudy.bounds[1]),
-  x1: WORD_ADVANCE + cloudy.bounds[2],
-  y1: Math.max(viau.bounds[3], cloudy.bounds[3]),
-};
+const { d: WORD_PATH, bounds: wordBounds, capHeight } = outlines.wordmark;
+const WORD_BOUNDS = { x0: wordBounds[0], y0: wordBounds[1], x1: wordBounds[2], y1: wordBounds[3] };
 
 /** Horizontal lockup, in mark units: cap height 22, caps centred on the cloud, 9 units gap. */
 const LOCKUP = (() => {
@@ -148,7 +142,7 @@ const gradient = (id, [from, to], [x1, y1, x2, y2]) =>
 const markGradient = (id) =>
   gradient(id, COLORS.brand, [MARK_BOUNDS.x0, MARK_BOUNDS.y0, MARK_BOUNDS.x1, MARK_BOUNDS.y1]);
 
-const svgDoc = (viewBox, body, { width, height, title = 'ViauCloudy' } = {}) => {
+const svgDoc = (viewBox, body, { width, height, title = 'Vyntrix' } = {}) => {
   const [, , w, h] = viewBox;
   const size = width ? ` width="${width}" height="${height ?? round((width * h) / w)}"` : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox.map(round).join(' ')}"${size} role="img" aria-label="${title}"><title>${title}</title>${body}</svg>\n`;
@@ -160,15 +154,10 @@ function markBody({ fill, gradientId = 'vc-mark' } = {}) {
   return `<defs>${markGradient(gradientId)}</defs><path fill="url(#${gradientId})" fill-rule="evenodd" d="${MARK_PATH}"/>`;
 }
 
-/** Wordmark at a translate/scale: "Viau" solid, "Cloudy" gradient (or both `mono`). */
-function wordBody({ tone, x, y, scale, mono, idPrefix = 'vc-word' }) {
+/** Wordmark at a translate/scale: one solid word (the mark carries the brand gradient), or `mono`. */
+function wordBody({ tone, x, y, scale, mono }) {
   const solid = mono ?? (tone === 'dark' ? COLORS.text : COLORS.ink);
-  const stops = tone === 'dark' ? COLORS.brandOnDark : COLORS.brandOnLight;
-  const cloudyFill = mono ?? `url(#${idPrefix}-grad)`;
-  const defs = mono
-    ? ''
-    : `<defs>${gradient(`${idPrefix}-grad`, stops, [WORD_ADVANCE + cloudy.bounds[0], cloudy.bounds[1], WORD_ADVANCE + cloudy.bounds[2], cloudy.bounds[3]])}</defs>`;
-  return `<g transform="translate(${fmt(x, y)}) scale(${round(scale * 100000) / 100000})">${defs}<path fill="${solid}" d="${viau.d}"/><path fill="${cloudyFill}" transform="translate(${WORD_ADVANCE} 0)" d="${cloudy.d}"/></g>`;
+  return `<g transform="translate(${fmt(x, y)}) scale(${round(scale * 100000) / 100000})"><path fill="${solid}" d="${WORD_PATH}"/></g>`;
 }
 
 const markSvg = (opts) => svgDoc([0, 0, 64, 64], markBody(opts));
@@ -271,12 +260,12 @@ function ogImageSvg() {
     `<rect width="${W}" height="${H}" fill="url(#vc-og-b)"/>` +
     posters +
     `<rect y="400" width="${W}" height="230" fill="url(#vc-og-fade)"/>` +
-    `<g transform="translate(${fmt(lx, ly)}) scale(${round(s * 1000) / 1000})">${markBody({ gradientId: 'vc-og-mark' })}${wordBody({ tone: 'dark', x: LOCKUP.textX, y: LOCKUP.baseline, scale: LOCKUP.scale, idPrefix: 'vc-og-word' })}</g>` +
+    `<g transform="translate(${fmt(lx, ly)}) scale(${round(s * 1000) / 1000})">${markBody({ gradientId: 'vc-og-mark' })}${wordBody({ tone: 'dark', x: LOCKUP.textX, y: LOCKUP.baseline, scale: LOCKUP.scale })}</g>` +
     `<g transform="translate(${fmt(tagX, 322)}) scale(${ts})"><path fill="${COLORS.textMuted}" d="${tag.d}"/></g>`;
   return svgDoc([0, 0, W, H], body, {
     width: W,
     height: H,
-    title: 'ViauCloudy — movies and shows, streamed from your own cloud',
+    title: 'Vyntrix — your movies and shows, streamed from your own server',
   });
 }
 
@@ -376,7 +365,7 @@ await write(path.join(appDir, 'apple-icon.png'), renders['apple-touch-icon.png']
 await write(path.join(appDir, 'opengraph-image.png'), ogPng);
 await write(
   path.join(appDir, 'opengraph-image.alt.txt'),
-  'ViauCloudy — movies and shows, streamed from your own cloud',
+  'Vyntrix — your movies and shows, streamed from your own server',
 );
 await write(path.join(publicIcons, 'icon-192.png'), renders['icon-192.png']);
 await write(path.join(publicIcons, 'icon-512.png'), renders['icon-512.png']);
@@ -391,13 +380,8 @@ export const MARK_BOUNDS = ${JSON.stringify(MARK_BOUNDS)} as const;
 
 /** Wordmark outlines (Plus Jakarta Sans ExtraBold, font units, baseline y = 0). */
 export const WORDMARK = {
-  viau: ${JSON.stringify(viau.d)},
-  cloudy: ${JSON.stringify(cloudy.d)},
-  /** "Cloudy" is drawn at this x offset. */
-  cloudyOffset: ${WORD_ADVANCE},
+  d: ${JSON.stringify(WORD_PATH)},
   bounds: ${JSON.stringify(WORD_BOUNDS)},
-  /** Gradient line across "Cloudy" (font units). */
-  cloudyGradient: ${JSON.stringify([WORD_ADVANCE + cloudy.bounds[0], cloudy.bounds[1], WORD_ADVANCE + cloudy.bounds[2], cloudy.bounds[3]])},
 } as const;
 
 /** Horizontal lockup in mark units: viewBox + where the wordmark sits. */

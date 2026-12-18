@@ -1,7 +1,7 @@
 'use client';
 
-import { formatDate, formatMoney, useInvoices } from '@viaucloudy/app-core';
-import type { BillingInvoice } from '@viaucloudy/contracts';
+import { formatDate, formatMoney, useInvoices } from '@vyntrix/app-core';
+import type { BillingInvoice } from '@vyntrix/contracts';
 import { FileText, ExternalLink, ReceiptText } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';

@@ -27,7 +27,7 @@ import type {
   AdminUpdateUserRequest,
   AdminUserDetail,
   AdminUserPage,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import { useApi, useSessionStore } from '../client/context';
 import { queryKeys } from './keys';
 import {

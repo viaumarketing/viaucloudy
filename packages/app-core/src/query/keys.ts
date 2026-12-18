@@ -5,7 +5,7 @@ import type {
   BrowseOptions,
   MediaFileListOptions,
 } from '../lib/apiTypes';
-import type { AdminCollectionKind, CatalogType, MatchCandidatesQuery } from '@viaucloudy/contracts';
+import type { AdminCollectionKind, CatalogType, MatchCandidatesQuery } from '@vyntrix/contracts';
 
 /**
  * Query keys for every cached API resource. Four scopes, each a key prefix that can be invalidated or removed

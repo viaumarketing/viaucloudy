@@ -5,7 +5,7 @@ import {
   withLegacyTokenStorage,
   type SecureStoreLike,
   type TokenStorage,
-} from '@viaucloudy/app-core';
+} from '@vyntrix/app-core';
 import { legacyServerStorageKey, serverStorageKey } from './serverAddress';
 
 /**
@@ -23,7 +23,7 @@ import { legacyServerStorageKey, serverStorageKey } from './serverAddress';
  * key moves over for an https server only.
  */
 export function createTokenStorage(serverUrl: string): TokenStorage {
-  const key = `viaucloudy.tv.session.${serverStorageKey(serverUrl)}`;
+  const key = `vyntrix.tv.session.${serverStorageKey(serverUrl)}`;
   const options: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK };
   let backend: Promise<SecureStoreLike<SecureStore.SecureStoreOptions>> | null = null;
 
@@ -46,7 +46,7 @@ export function createTokenStorage(serverUrl: string): TokenStorage {
   const legacyKey = legacyServerStorageKey(serverUrl);
   return withLegacyTokenStorage(
     createSecureStoreTokenStorage(lazy, { key, options }),
-    legacyKey ? createSecureStoreTokenStorage(lazy, { key: `viaucloudy.tv.session.${legacyKey}`, options }) : null,
+    legacyKey ? createSecureStoreTokenStorage(lazy, { key: `vyntrix.tv.session.${legacyKey}`, options }) : null,
   );
 }
 

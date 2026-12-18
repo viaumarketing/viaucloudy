@@ -1,6 +1,6 @@
 /**
  * The app's navigation: a stack of screens (TVs have no address bar; the remote's Back pops the stack). Paths follow
- * the URL contract shared by every ViauCloudy client — `/title/{id}`, `/watch/{titleId}?episode=&t=&from=`,
+ * the URL contract shared by every Vyntrix client — `/title/{id}`, `/watch/{titleId}?episode=&t=&from=`,
  * `/person/{id}`, `/search?q=` — and are mirrored into `location.hash` (with `replaceState`, so the browser history
  * never competes with the remote's Back), which makes deep links and reloads work in the browser preview.
  *

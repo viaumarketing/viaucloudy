@@ -1,7 +1,7 @@
 'use client';
 
-import { usePlans, useSession, useSubscription, useSystemInfo } from '@viaucloudy/app-core';
-import type { BillingInterval, Plan } from '@viaucloudy/contracts';
+import { usePlans, useSession, useSubscription, useSystemInfo } from '@vyntrix/app-core';
+import type { BillingInterval, Plan } from '@vyntrix/contracts';
 import { CreditCard, Layers, RefreshCcw, ShieldCheck, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type ReactNode } from 'react';

@@ -1,6 +1,6 @@
 import { Writable } from 'node:stream';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { PlaybackInfo } from '@viaucloudy/contracts';
+import type { PlaybackInfo } from '@vyntrix/contracts';
 import { createTestContext, type TestContext } from '../../test/helpers';
 import { buildApp, type App } from '../app';
 import { createDb, type DbHandle } from '../db/client';

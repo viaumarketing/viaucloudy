@@ -1,4 +1,4 @@
-import { createAppClient } from '@viaucloudy/app-core';
+import { createAppClient } from '@vyntrix/app-core';
 import { describe, expect, it } from 'vitest';
 import { createSessionStorage, sessionStorageKey } from '../src/lib/client';
 
@@ -18,7 +18,7 @@ function memoryStorage(entries: Record<string, string> = {}) {
 }
 
 const me = {
-  user: { id: 'u1', email: 'family@viaucloudy.test', role: 'customer' },
+  user: { id: 'u1', email: 'family@vyntrix.test', role: 'customer' },
   profile: null,
   subscription: null,
   entitlements: { isStaff: false },
@@ -51,7 +51,7 @@ describe('per-origin TV sessions', () => {
     const storage = memoryStorage();
     await createSessionStorage('https://watch.example.test', storage).save(JSON.parse(TOKENS));
     // An older version's scheme-less entry is not inherited by http either.
-    storage.setItem('viaucloudy.session.watch.example.test', TOKENS);
+    storage.setItem('vyntrix.session.watch.example.test', TOKENS);
 
     const { fetch, requests } = recordingFetch();
     const { session } = createAppClient({
@@ -68,7 +68,7 @@ describe('per-origin TV sessions', () => {
   });
 
   it('moves an older version’s scheme-less session to an https server', async () => {
-    const storage = memoryStorage({ 'viaucloudy.session.watch.example.test': TOKENS });
+    const storage = memoryStorage({ 'vyntrix.session.watch.example.test': TOKENS });
     const { fetch, requests } = recordingFetch();
     const { session } = createAppClient({
       baseUrl: 'https://watch.example.test',

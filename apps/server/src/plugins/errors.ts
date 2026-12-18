@@ -2,7 +2,7 @@ import type { FastifyError, FastifyInstance } from 'fastify';
 import fp from 'fastify-plugin';
 import { hasZodFastifySchemaValidationErrors, isResponseSerializationError } from 'fastify-type-provider-zod';
 import { ZodError } from 'zod';
-import { ErrorCodes } from '@viaucloudy/contracts';
+import { ErrorCodes } from '@vyntrix/contracts';
 import { AppError } from '../lib/errors';
 
 /** Renders every error as `{ error: { code, message, details? } }`. */

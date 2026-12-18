@@ -21,7 +21,7 @@ type Status =
 
 /**
  * First launch of a build without a server baked in: the viewer types the address of their media server with
- * the remote (https first, then http for a NAS on the home network); the app checks that a ViauCloudy
+ * the remote (https first, then http for a NAS on the home network); the app checks that a Vyntrix
  * server answers there before remembering it.
  */
 export function ServerAddressScreen() {
@@ -125,7 +125,7 @@ function messageFor(problem: ServerAddressProblem): string {
       return 'Use an address that starts with https:// or http://.';
     case 'unreachable':
       return 'Nothing answered at that address. Check the spelling and that the server is running.';
-    case 'not_viaucloudy':
+    case 'not_vyntrix':
       return `That address answered, but it is not a ${brand.name} server.`;
   }
 }

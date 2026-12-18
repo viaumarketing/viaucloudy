@@ -2,12 +2,12 @@
 /**
  * Samsung Smart TV (Tizen) package:
  *
- *   pnpm --filter @viaucloudy/tv-web package:tizen [-- --no-build]
+ *   pnpm --filter @vyntrix/tv-web package:tizen [-- --no-build]
  *
  * 1. `vite build` (pass VITE_SERVER_URL to bake a server in);
  * 2. stages dist-tizen/widget/: the build, tizen/config.xml (with package.json's version), the icon, and the Tizen
  *    web API loader (`$WEBAPIS/webapis/webapis.js`: product info for the device name and the 4K check);
- * 3. zips it into dist-tizen/ViauCloudy-<version>-unsigned.wgt.
+ * 3. zips it into dist-tizen/Vyntrix-<version>-unsigned.wgt.
  *
  * TVs only install signed packages: sign with a Samsung certificate profile in Tizen Studio / the Tizen CLI (see the
  * printed command and docs/APPS.md).
@@ -47,7 +47,7 @@ const walk = (dir) => {
   }
 };
 walk(widget);
-const wgt = resolve(outDir, `ViauCloudy-${version}-unsigned.wgt`);
+const wgt = resolve(outDir, `Vyntrix-${version}-unsigned.wgt`);
 writeFileSync(wgt, zipSync(files, { level: 9 }));
 
 const rel = (p) => relative(process.cwd(), p) || '.';
@@ -59,12 +59,12 @@ Sign it (TVs install signed packages only) with a certificate profile made in Ti
 (a Samsung author certificate + the Samsung distributor certificate with your TV's DUID for developer installs):
 
   tizen package -t wgt -s <profile> -- ${rel(widget)}
-  # → ${rel(widget)}/ViauCloudy.wgt, signed. (An existing .wgt can be re-signed the same way: -- ${rel(wgt)})
+  # → ${rel(widget)}/Vyntrix.wgt, signed. (An existing .wgt can be re-signed the same way: -- ${rel(wgt)})
 
 Install on a TV in Developer Mode:
 
   sdb connect <tv-ip>            # the TV's address; the IP of this computer must be set in the TV's Developer Mode
-  tizen install -n ViauCloudy.wgt -t <device-name> -- ${rel(widget)}
-  tizen run -p VCloudyTV1.ViauCloudy -t <device-name>
+  tizen install -n Vyntrix.wgt -t <device-name> -- ${rel(widget)}
+  tizen run -p VyntrixTV1.Vyntrix -t <device-name>
 
 See docs/APPS.md (Samsung Tizen) for developer mode and Samsung Seller Office.`);

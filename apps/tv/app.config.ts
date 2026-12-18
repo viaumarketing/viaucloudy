@@ -5,7 +5,7 @@ import type { BrandConfig, RuntimeBrand } from './brands/types';
 
 /**
  * White-label Expo config of the TV app (Android TV, Google TV, Fire TV, Apple TV). Everything that names or
- * colours the app comes from `brands/$APP_BRAND/brand.json` (default `viaucloudy`); the server comes from
+ * colours the app comes from `brands/$APP_BRAND/brand.json` (default `vyntrix`); the server comes from
  * `EXPO_PUBLIC_SERVER_URL` (or the brand's `server.url`). Without a server baked in, the app asks for the server
  * address on first launch (operable with the remote). See docs/APPS.md, "TV app".
  *
@@ -15,7 +15,7 @@ import type { BrandConfig, RuntimeBrand } from './brands/types';
  * the tvOS SDK + layered icons / Top Shelf on Apple). The eas.json profiles set it.
  */
 
-const BRAND_ID = (process.env.APP_BRAND ?? 'viaucloudy').trim() || 'viaucloudy';
+const BRAND_ID = (process.env.APP_BRAND ?? 'vyntrix').trim() || 'vyntrix';
 if (!/^[a-z0-9][a-z0-9-]*$/.test(BRAND_ID)) throw new Error(`APP_BRAND must be a folder name in brands/ (got "${BRAND_ID}")`);
 
 const brandDir = path.join(__dirname, 'brands', BRAND_ID);

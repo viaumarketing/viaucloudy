@@ -1,7 +1,7 @@
 'use client';
 
-import { errorCode, useBillingPortal, useCheckout } from '@viaucloudy/app-core';
-import type { Plan } from '@viaucloudy/contracts';
+import { errorCode, useBillingPortal, useCheckout } from '@vyntrix/app-core';
+import type { Plan } from '@vyntrix/contracts';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { useToast } from '@/components/ui';
@@ -10,7 +10,7 @@ import { routes, safeNext, withParams } from '@/lib/routes';
 import { navigateExternal } from './navigate';
 import { isFreePlan } from './plan-logic';
 
-const NEXT_KEY = 'viaucloudy.checkout-next';
+const NEXT_KEY = 'vyntrix.checkout-next';
 
 /** Where to continue after a completed checkout (Stripe's return URL is fixed, so it is kept in the tab). */
 export function rememberCheckoutNext(next: string | null | undefined) {

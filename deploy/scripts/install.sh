@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# ViauCloudy installer for a NAS or Linux server with Docker (run over SSH).
+# Vyntrix installer for a NAS or Linux server with Docker (run over SSH).
 #
 #   curl -fsSL https://raw.githubusercontent.com/viaumarketing/viaucloudy/main/deploy/scripts/install.sh | sudo bash
 # or, from a copy of the repository:
 #   sudo ./deploy/scripts/install.sh
 #
-# It creates the ViauCloudy folder, writes docker-compose.yml, the add-on files, caddy/Caddyfile, the
+# It creates the Vyntrix folder, writes docker-compose.yml, the add-on files, caddy/Caddyfile, the
 # helper scripts and a .env with a generated database password, asks for your media folder, port and
 # address, then starts everything. Run it again at any time: an existing .env is never overwritten.
 #
 # Non-interactive example:
-#   sudo ./install.sh --yes --dir /volume1/docker/viaucloudy --media /volume1/video \
+#   sudo ./install.sh --yes --dir /volume1/docker/vyntrix --media /volume1/video \
 #        --port 8080 --public-url http://192.168.1.10:8080 --hw intel
 set -euo pipefail
 
-REPO_RAW_BASE=${VIAUCLOUDY_RAW_BASE:-https://raw.githubusercontent.com/viaumarketing/viaucloudy}
+REPO_RAW_BASE=${VYNTRIX_RAW_BASE:-https://raw.githubusercontent.com/viaumarketing/viaucloudy}
 FILES=(
   docker-compose.yml docker-compose.vaapi.yml docker-compose.nvidia.yml docker-compose.tmpfs.yml
   docker-compose.https.yml docker-compose.tunnel.yml docker-compose.nas-proxy.yml .env.example caddy/Caddyfile
@@ -39,18 +39,18 @@ usage() {
   cat <<'EOF'
 
 Options:
-  --dir DIR            install folder (default depends on the NAS, e.g. /volume1/docker/viaucloudy)
+  --dir DIR            install folder (default depends on the NAS, e.g. /volume1/docker/vyntrix)
   --media DIR          folder with your movies and TV shows (mounted read-only)
   --port PORT          port for the website (default 8080)
   --public-url URL     address people use, e.g. http://192.168.1.10:8080 or https://watch.example.com
-  --puid ID --pgid ID  user/group that owns ViauCloudy's files (default: the user who ran sudo)
+  --puid ID --pgid ID  user/group that owns Vyntrix's files (default: the user who ran sudo)
   --tz ZONE            time zone, e.g. Europe/Amsterdam (default: the NAS time zone)
   --hw MODE            hardware transcoding: none | intel | amd | nvidia (default: detected)
   --tunnel-token TOKEN enable Cloudflare Tunnel with this token
   --version TAG        image version: latest (default, newest build of main), stable (newest release)
                        or a release such as 1.2.3 (recommended once you have paying customers)
   --ref REF            git branch/tag to download the files from (default: main)
-  --no-start           only write the files, do not start ViauCloudy
+  --no-start           only write the files, do not start Vyntrix
   -y, --yes            do not ask questions, use the options and defaults
   -h, --help           show this help
 EOF
@@ -135,15 +135,15 @@ default_dir() {
   if is_truenas; then
     return 0 # no safe default: the system disk is replaced on updates, the folder must be on a pool
   elif [[ -d /volume1 && -f /etc/synoinfo.conf ]]; then
-    echo /volume1/docker/viaucloudy # Synology
+    echo /volume1/docker/vyntrix # Synology
   elif [[ -d /share/Container ]]; then
-    echo /share/Container/viaucloudy # QNAP
+    echo /share/Container/vyntrix # QNAP
   elif [[ -d /mnt/user/appdata ]]; then
-    echo /mnt/user/appdata/viaucloudy # Unraid
+    echo /mnt/user/appdata/vyntrix # Unraid
   elif [[ -w /opt ]]; then
-    echo /opt/viaucloudy
+    echo /opt/vyntrix
   else
-    echo "$HOME/viaucloudy"
+    echo "$HOME/vyntrix"
   fi
 }
 
@@ -194,7 +194,7 @@ default_hw() {
       echo intel
     elif [[ $(gpu_driver) == radeon ]]; then
       # Older Radeons run on the radeon driver, not amdgpu: the HD 2000-6000 series (the Macs of 2007-2011,
-      # among others) can decode video but not encode it, so ViauCloudy would only fail over to the CPU.
+      # among others) can decode video but not encode it, so Vyntrix would only fail over to the CPU.
       echo none
     else
       echo amd
@@ -216,11 +216,11 @@ random_password() {
 # Questions
 # ------------------------------------------------------------------------------------------------------
 echo
-echo "ViauCloudy installer"
-echo "--------------------"
+echo "Vyntrix installer"
+echo "-----------------"
 ask install_dir "Install folder" "${opt_dir:-$(default_dir)}"
 if [[ -z $install_dir ]]; then
-  die "choose a folder on one of your pools with --dir, e.g. --dir /mnt/tank/apps/viaucloudy (TrueNAS: the system disk is replaced on updates)"
+  die "choose a folder on one of your pools with --dir, e.g. --dir /mnt/tank/apps/vyntrix (TrueNAS: the system disk is replaced on updates)"
 fi
 [[ $install_dir == /* ]] || install_dir=$PWD/$install_dir
 if is_truenas && [[ $install_dir != /mnt/* ]]; then
@@ -229,6 +229,13 @@ fi
 env_file=$install_dir/.env
 existing_env=0
 [[ -f $env_file ]] && existing_env=1
+# A ViauCloudy install (the earlier name) uses other database and container names: never refresh its files.
+if ((existing_env)) && grep -qi 'viaucloudy' "$env_file"; then
+  die "$install_dir holds a ViauCloudy install (the earlier name of Vyntrix), which Vyntrix cannot take over in place." \
+    "Move it in four steps: 1) back it up: sudo $install_dir/scripts/backup.sh  2) stop it: cd $install_dir && sudo docker compose down" \
+    " 3) install Vyntrix into another folder (--dir)  4) restore the backup there: sudo <new folder>/scripts/restore.sh <backup folder>." \
+    "Details: README.md, section 5 (Coming from ViauCloudy)."
+fi
 
 if ((existing_env)); then
   log "Found an existing $env_file - keeping your settings (only the program files are refreshed)"
@@ -243,18 +250,18 @@ else
   ask http_port "Port for the website" "${opt_port:-8080}"
   if ! is_uint "$http_port" || ((http_port < 1 || http_port > 65535)); then die "invalid port '$http_port'"; fi
   if port_in_use "$http_port"; then
-    warn "port $http_port is already in use on this machine - ViauCloudy will not start on it." \
+    warn "port $http_port is already in use on this machine - Vyntrix will not start on it." \
       "Run the installer again with another port (--port), or change HTTP_PORT in .env afterwards."
   fi
 
-  ask public_url "Address people will use to open ViauCloudy" "${opt_url:-http://$(default_ip):$http_port}"
+  ask public_url "Address people will use to open Vyntrix" "${opt_url:-http://$(default_ip):$http_port}"
   [[ $public_url =~ ^https?://[^[:space:]]+$ ]] || die "the address must start with http:// or https://"
   public_url=${public_url%/}
 
   default_uid=${SUDO_UID:-$(id -u)}
   default_gid=${SUDO_GID:-$(id -g)}
   [[ $default_uid == 0 ]] && default_uid=1000 && default_gid=1000
-  ask puid "User id that owns ViauCloudy's files (PUID)" "${opt_puid:-$default_uid}"
+  ask puid "User id that owns Vyntrix's files (PUID)" "${opt_puid:-$default_uid}"
   ask pgid "Group id (PGID)" "${opt_pgid:-$default_gid}"
   if ! is_uint "$puid" || ! is_uint "$pgid"; then die "PUID and PGID must be numbers"; fi
 
@@ -353,7 +360,7 @@ if ((!existing_env)); then
   set_env PUID "$puid"
   set_env PGID "$pgid"
   set_env TZ "$tz"
-  [[ -n $opt_version ]] && set_env VIAUCLOUDY_VERSION "$opt_version"
+  [[ -n $opt_version ]] && set_env VYNTRIX_VERSION "$opt_version"
   compose_files=docker-compose.yml
   case $hw in
     intel | amd) compose_files+=:docker-compose.vaapi.yml ;;
@@ -366,7 +373,7 @@ if ((!existing_env)); then
   fi
   chmod 600 "$env_file"
 elif [[ -n $opt_version ]]; then
-  set_env VIAUCLOUDY_VERSION "$opt_version"
+  set_env VYNTRIX_VERSION "$opt_version"
 fi
 
 # Older guides suggested TRUSTED_PROXIES=172.16.0.0/12 for a reverse proxy on the NAS. On the public port that
@@ -412,7 +419,7 @@ if [[ -n $ids && -n $project ]]; then
     [[ -n $source ]] || continue
     [[ -d $source ]] && source=$(cd "$source" && pwd -P)
     if [[ $source == "$pg_dir" && $other != "$project" ]]; then
-      msg="the database folder $pg_dir is already used by the container '${name#/}' (Docker Compose project '${other:-none}'). ViauCloudy seems to run already, e.g. from your NAS app manager: start / update it there, or add COMPOSE_PROJECT_NAME=${other:-<name>} to $env_file."
+      msg="the database folder $pg_dir is already used by the container '${name#/}' (Docker Compose project '${other:-none}'). Vyntrix seems to run already, e.g. from your NAS app manager: start / update it there, or add COMPOSE_PROJECT_NAME=${other:-<name>} to $env_file."
       if ((start)); then die "$msg Nothing was started (a second database on the same files would damage them)."; fi
       warn "$msg Do not start this copy as well."
     fi
@@ -420,13 +427,13 @@ if [[ -n $ids && -n $project ]]; then
 fi
 
 if ((!start)); then
-  log "Files are ready in $install_dir. Start ViauCloudy with:  cd $install_dir && ${compose_cmd[*]} up -d"
+  log "Files are ready in $install_dir. Start Vyntrix with:  cd $install_dir && ${compose_cmd[*]} up -d"
   exit 0
 fi
 
 log "Downloading images (this can take a few minutes)"
 "${compose_cmd[@]}" pull --ignore-buildable
-log "Starting ViauCloudy"
+log "Starting Vyntrix"
 "${compose_cmd[@]}" up -d --remove-orphans
 
 log "Waiting for the server to become ready"
@@ -442,7 +449,7 @@ done
 url=$(awk -F= '/^PUBLIC_URL=/ { v = $2 } END { print v }' "$env_file")
 if [[ $status == healthy ]]; then
   echo
-  log "ViauCloudy is running. Open $url and create the owner account."
+  log "Vyntrix is running. Open $url and create the owner account."
 else
   warn "the server is not healthy yet. Check the logs with:  cd $install_dir && ${compose_cmd[*]} logs server"
 fi

@@ -73,7 +73,7 @@ export function MarketingFooter() {
           <MetadataAttribution />
           <p>
             © {new Date().getFullYear()} {operator}. All rights reserved.
-            {operator !== 'ViauCloudy' && ' Powered by ViauCloudy.'}
+            {operator !== 'Vyntrix' && ' Powered by Vyntrix.'}
           </p>
         </div>
       </div>

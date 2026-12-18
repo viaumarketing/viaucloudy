@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# ViauCloudy backup: database dump + settings/artwork folder + your .env and compose files.
+# Vyntrix backup: database dump + settings/artwork folder + your .env and compose files.
 #
 #   sudo ./scripts/backup.sh                     backup into <install folder>/backups, keep the newest 7
-#   sudo ./scripts/backup.sh --dest /volume1/backup/viaucloudy --keep 14
+#   sudo ./scripts/backup.sh --dest /volume1/backup/vyntrix --keep 14
 #
-# Each run creates  <dest>/viaucloudy-YYYYMMDD-HHMMSS/  with:
+# Each run creates  <dest>/vyntrix-YYYYMMDD-HHMMSS/  with:
 #   database.dump      PostgreSQL dump (pg_dump custom format) - accounts, libraries, plans, history
 #   config.tar.gz      DATA_PATH/config without caches - secret key, downloaded/uploaded artwork
 #   settings.tar.gz    .env, compose files and caddy/ (keep backups private: .env holds passwords)
@@ -12,7 +12,7 @@
 #   SHA256SUMS         checksums of the files above; restore.sh refuses a backup that no longer matches them
 #   MANIFEST.txt       what was backed up and with which image versions
 # The stack keeps running. Schedule it daily, e.g. with Synology Task Scheduler, Unraid User Scripts or cron.
-# Media files are NOT backed up (they are only read by ViauCloudy).
+# Media files are NOT backed up (they are only read by Vyntrix).
 set -euo pipefail
 
 usage() {
@@ -20,11 +20,11 @@ usage() {
   cat <<'EOF'
 
 Options:
-  --dir DIR       ViauCloudy folder (default: the folder above this script)
+  --dir DIR       Vyntrix folder (default: the folder above this script)
   --dest DIR      where to store backups (default: BACKUP_PATH from .env, else <dir>/backups)
   --keep N        number of backups to keep, older ones are deleted (default: 7, 0 = keep all)
-  --project NAME  Docker Compose project name, when a NAS app manager started ViauCloudy under
-                  another name than "viaucloudy" (default: COMPOSE_PROJECT_NAME in .env)
+  --project NAME  Docker Compose project name, when a NAS app manager started Vyntrix under
+                  another name than "vyntrix" (default: COMPOSE_PROJECT_NAME in .env)
   -h, --help      show this help
 EOF
 }
@@ -56,7 +56,7 @@ mkdir -p "$dest"
 dest=$(cd "$dest" && pwd)
 
 stamp=$(date +%Y%m%d-%H%M%S)
-name=viaucloudy-$stamp
+name=vyntrix-$stamp
 work=$dest/.$name.partial
 final=$dest/$name
 rm -rf "$work"
@@ -104,7 +104,7 @@ else
 fi
 
 {
-  echo "ViauCloudy backup $stamp"
+  echo "Vyntrix backup $stamp"
   echo "host:         $(hostname)"
   echo "install dir:  $INSTALL_DIR"
   echo "data dir:     $data_dir"
@@ -119,9 +119,9 @@ mv "$work" "$final"
 log "Backup written to $final ($(du -sh "$final" | cut -f1))"
 
 if ((keep > 0)); then
-  mapfile -t old < <(find "$dest" -mindepth 1 -maxdepth 1 -type d -name 'viaucloudy-[0-9]*-[0-9]*' | sort -r | tail -n +"$((keep + 1))")
+  mapfile -t old < <(find "$dest" -mindepth 1 -maxdepth 1 -type d -name 'vyntrix-[0-9]*-[0-9]*' | sort -r | tail -n +"$((keep + 1))")
   for d in "${old[@]}"; do
-    [[ $(basename "$d") =~ ^viaucloudy-[0-9]{8}-[0-9]{6}$ ]] || continue
+    [[ $(basename "$d") =~ ^vyntrix-[0-9]{8}-[0-9]{6}$ ]] || continue
     log "Removing old backup $(basename "$d")"
     rm -rf -- "$d"
   done

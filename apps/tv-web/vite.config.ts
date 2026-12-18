@@ -19,7 +19,7 @@ const TARGET = process.env.TV_BUILD_TARGET ?? 'chrome68';
  */
 function classicScripts(): Plugin {
   return {
-    name: 'viaucloudy:tv-classic-scripts',
+    name: 'vyntrix:tv-classic-scripts',
     apply: 'build',
     enforce: 'post',
     transformIndexHtml: {

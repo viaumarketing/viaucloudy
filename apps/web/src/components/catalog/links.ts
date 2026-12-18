@@ -1,7 +1,7 @@
 'use client';
 
-import { ApiError } from '@viaucloudy/api-client';
-import type { Genre, PlayTarget } from '@viaucloudy/contracts';
+import { ApiError } from '@vyntrix/api-client';
+import type { Genre, PlayTarget } from '@vyntrix/contracts';
 import { usePathname } from 'next/navigation';
 import { routes, safeNext, withParams } from '@/lib/routes';
 

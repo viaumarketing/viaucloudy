@@ -1,5 +1,5 @@
 import { jwtVerify, SignJWT, type JWTPayload } from 'jose';
-import type { UserRole } from '@viaucloudy/contracts';
+import type { UserRole } from '@vyntrix/contracts';
 
 /**
  * Access tokens: short-lived HS256 JWTs sent as `Authorization: Bearer <token>`.
@@ -21,7 +21,7 @@ export interface StreamClaims {
 
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 export const STREAM_TOKEN_TTL_SECONDS = 12 * 60 * 60;
-const ISSUER = 'viaucloudy';
+const ISSUER = 'vyntrix';
 
 export class TokenService {
   private readonly key: Uint8Array;

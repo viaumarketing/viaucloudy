@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { HomeResponse, NewAndPopularResponse, Row, RowPage } from '@viaucloudy/contracts';
+import type { HomeResponse, NewAndPopularResponse, Row, RowPage } from '@vyntrix/contracts';
 import { createTestContext, type TestContext } from '../../../test/helpers';
 import {
   addProfile,
@@ -427,7 +427,7 @@ describe('catalog home & rows', () => {
       expect(res.statusCode).toBe(200);
       const { rows } = res.json<NewAndPopularResponse>();
       expect(rows.map((r) => r.id)).toEqual(['new', 'coming', 'top10@movies', 'top10@shows']);
-      expect(rows[0]!.title).toBe('New on ViauCloudy');
+      expect(rows[0]!.title).toBe('New on Vyntrix');
       expect(titlesOf(rows[0])).toEqual(['New Movie']);
       expect(titlesOf(rows[1])).toEqual(['Airing Soon']);
       const weekday = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][inTwoDays.getUTCDay()];

@@ -1,20 +1,20 @@
 #!/bin/sh
-# ViauCloudy - healthcheck of the database container (docker-compose.yml runs it in the db container every 10 s).
+# Vyntrix - healthcheck of the database container (docker-compose.yml runs it in the db container every 10 s).
 #
 # Healthy means: PostgreSQL accepts TCP connections (only true once the first-start initialisation has finished)
-# AND ViauCloudy's own database user is set up. The media server waits for this before it starts.
+# AND Vyntrix's own database user is set up. The media server waits for this before it starts.
 #
-#   viaucloudy_app   the media server connects as this user (DATABASE_URL, password POSTGRES_PASSWORD), and
-#                    scripts/restore.sh restores backups as this user. It owns the ViauCloudy database and
+#   vyntrix_app   the media server connects as this user (DATABASE_URL, password POSTGRES_PASSWORD), and
+#                    scripts/restore.sh restores backups as this user. It owns the Vyntrix database and
 #                    everything in it, but it is NOT a superuser: it cannot run programs (COPY ... PROGRAM), read
 #                    or write files of the database container, or load extensions that are not marked safe.
 #                    So neither SQL smuggled into a backup nor a flaw in the media server reaches beyond the
-#                    ViauCloudy database.
-#   viaucloudy       (POSTGRES_USER) the superuser the PostgreSQL image created on the first start. Its password
+#                    Vyntrix database.
+#   vyntrix       (POSTGRES_USER) the superuser the PostgreSQL image created on the first start. Its password
 #                    is removed, so it only works from inside this container (docker exec, the helper scripts).
 #
 # The first run after an update moves an existing install over, once and in a single transaction: it creates
-# viaucloudy_app with POSTGRES_PASSWORD, hands it the database and the schemas, tables, views, sequences, types
+# vyntrix_app with POSTGRES_PASSWORD, hands it the database and the schemas, tables, views, sequences, types
 # and functions the superuser owned, then removes the superuser's password. It logs one line in
 # `docker compose logs db`. Every later run only checks (a few catalog lookups).
 #
@@ -23,7 +23,7 @@ set -u
 
 SUPERUSER=${POSTGRES_USER:-postgres}
 DB=${POSTGRES_DB:-$SUPERUSER}
-APP_USER=viaucloudy_app
+APP_USER=vyntrix_app
 
 # Every session of this script looks up names in pg_catalog only, so nothing the database's users created in
 # their own schemas (functions, operators) can run with superuser rights here.
@@ -32,7 +32,7 @@ sql() { psql -X -q -A -t -v ON_ERROR_STOP=1 -v VERBOSITY=terse -U "$SUPERUSER" -
 
 pg_isready -q -h 127.0.0.1 -U "$SUPERUSER" -d "$DB" || exit 1
 
-# Objects in the ViauCloudy schemas that the superuser still owns. Indexes, TOAST tables, the row types of tables
+# Objects in the Vyntrix schemas that the superuser still owns. Indexes, TOAST tables, the row types of tables
 # and the sequences of serial / identity columns change owner together with their table; members of an extension
 # (pg_trgm) stay with the extension.
 todo_relations="
@@ -68,12 +68,12 @@ sql >/dev/null <<SQL || exit 1
 \getenv app_password POSTGRES_PASSWORD
 SET log_error_verbosity = terse;
 SET log_min_error_statement = panic;
-SET viaucloudy.app_user = :'app';
-SET viaucloudy.app_password = :'app_password';
+SET vyntrix.app_user = :'app';
+SET vyntrix.app_password = :'app_password';
 DO \$setup\$
 DECLARE
-  app text := current_setting('viaucloudy.app_user');
-  pw text := current_setting('viaucloudy.app_password');
+  app text := current_setting('vyntrix.app_user');
+  pw text := current_setting('vyntrix.app_password');
   su oid := (SELECT oid FROM pg_roles WHERE rolname = current_user);
   created boolean := false;
   moved integer := 0;
@@ -120,7 +120,7 @@ BEGIN
   IF (SELECT rolpassword IS NOT NULL FROM pg_authid WHERE oid = su) THEN
     EXECUTE format('ALTER ROLE %I PASSWORD NULL', current_user);
   END IF;
-  RAISE LOG 'ViauCloudy: the media server now uses the database user % (%; % objects handed over to it). The superuser % has no password any more: use it with docker exec only.',
+  RAISE LOG 'Vyntrix: the media server now uses the database user % (%; % objects handed over to it). The superuser % has no password any more: use it with docker exec only.',
     app, CASE WHEN created THEN 'created' ELSE 'checked' END, moved, current_user;
 END
 \$setup\$;

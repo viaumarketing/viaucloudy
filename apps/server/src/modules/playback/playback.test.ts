@@ -4,7 +4,7 @@ import { Writable } from 'node:stream';
 import { and, eq, sql } from 'drizzle-orm';
 import { SignJWT } from 'jose';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { PlaybackInfo, SeasonEpisodes, StreamLimitDetails } from '@viaucloudy/contracts';
+import type { PlaybackInfo, SeasonEpisodes, StreamLimitDetails } from '@vyntrix/contracts';
 import { createSrt } from '../../../test/media';
 import { createTestContext, testConfig, type TestContext, type TestUser } from '../../../test/helpers';
 import { buildApp } from '../../app';
@@ -564,7 +564,7 @@ describe('playback API', () => {
       const expired = await new SignJWT({ psid: a.sessionId, typ: 'stream' })
         .setProtectedHeader({ alg: 'HS256' })
         .setSubject(u.user.id)
-        .setIssuer('viaucloudy')
+        .setIssuer('vyntrix')
         .setIssuedAt(Math.floor(Date.now() / 1000) - 7200)
         .setExpirationTime(Math.floor(Date.now() / 1000) - 3600)
         .sign(key);

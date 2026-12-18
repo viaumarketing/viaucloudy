@@ -1,5 +1,5 @@
-import { formatMaturity, formatRuntime, formatTitleYears } from '@viaucloudy/app-core';
-import type { TitleCard } from '@viaucloudy/contracts';
+import { formatMaturity, formatRuntime, formatTitleYears } from '@vyntrix/app-core';
+import type { TitleCard } from '@vyntrix/contracts';
 import { StyleSheet, View } from 'react-native';
 import { Artwork } from '../../ui/Artwork';
 import { Badge } from '../../ui/Badge';

@@ -85,7 +85,7 @@ const EnvSchema = z.object({
   HOST: z.string().default('0.0.0.0'),
   PORT: z.coerce.number().int().default(4000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-  DATABASE_URL: z.string().default('postgres://postgres:postgres@localhost:5432/viaucloudy'),
+  DATABASE_URL: z.string().default('postgres://postgres:postgres@localhost:5432/vyntrix'),
   /** Public base URL of the whole site (storefront + API), e.g. https://watch.example.com. */
   PUBLIC_URL: z.string().url().default('http://localhost:8080'),
   /** Persistent app data: image cache, generated secrets, logs. Mounted volume on the NAS. */

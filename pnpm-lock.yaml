@@ -36,16 +36,16 @@ importers:
       '@tanstack/react-query':
         specifier: ^5.108.4
         version: 5.108.4(@types/react@19.3.3)(react@19.3.0)
-      '@viaucloudy/api-client':
+      '@vyntrix/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
-      '@viaucloudy/app-core':
+      '@vyntrix/app-core':
         specifier: workspace:*
         version: link:../../packages/app-core
-      '@viaucloudy/contracts':
+      '@vyntrix/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@viaucloudy/design-tokens':
+      '@vyntrix/design-tokens':
         specifier: workspace:*
         version: link:../../packages/design-tokens
       expo:
@@ -169,7 +169,7 @@ importers:
       '@fastify/swagger-ui':
         specifier: ^6.1.5
         version: 6.1.5
-      '@viaucloudy/contracts':
+      '@vyntrix/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
       argon2:
@@ -221,10 +221,10 @@ importers:
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
-      '@viaucloudy/api-client':
+      '@vyntrix/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
-      '@viaucloudy/design-tokens':
+      '@vyntrix/design-tokens':
         specifier: workspace:*
         version: link:../../packages/design-tokens
       drizzle-kit:
@@ -266,16 +266,16 @@ importers:
       '@tanstack/react-query':
         specifier: ^5.108.4
         version: 5.108.4(@types/react@19.3.3)(react@19.3.0)
-      '@viaucloudy/api-client':
+      '@vyntrix/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
-      '@viaucloudy/app-core':
+      '@vyntrix/app-core':
         specifier: workspace:*
         version: link:../../packages/app-core
-      '@viaucloudy/contracts':
+      '@vyntrix/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@viaucloudy/design-tokens':
+      '@vyntrix/design-tokens':
         specifier: workspace:*
         version: link:../../packages/design-tokens
       expo:
@@ -390,16 +390,16 @@ importers:
       '@tanstack/react-query':
         specifier: ^5.108.4
         version: 5.108.4(@types/react@19.3.3)(react@19.3.0)
-      '@viaucloudy/api-client':
+      '@vyntrix/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
-      '@viaucloudy/app-core':
+      '@vyntrix/app-core':
         specifier: workspace:*
         version: link:../../packages/app-core
-      '@viaucloudy/contracts':
+      '@vyntrix/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@viaucloudy/design-tokens':
+      '@vyntrix/design-tokens':
         specifier: workspace:*
         version: link:../../packages/design-tokens
       hls.js:
@@ -469,16 +469,16 @@ importers:
       '@tanstack/react-query':
         specifier: ^5.108.4
         version: 5.108.4(@types/react@19.3.3)(react@19.3.0)
-      '@viaucloudy/api-client':
+      '@vyntrix/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
-      '@viaucloudy/app-core':
+      '@vyntrix/app-core':
         specifier: workspace:*
         version: link:../../packages/app-core
-      '@viaucloudy/contracts':
+      '@vyntrix/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@viaucloudy/design-tokens':
+      '@vyntrix/design-tokens':
         specifier: workspace:*
         version: link:../../packages/design-tokens
       clsx:
@@ -554,7 +554,7 @@ importers:
 
   packages/api-client:
     dependencies:
-      '@viaucloudy/contracts':
+      '@vyntrix/contracts':
         specifier: workspace:*
         version: link:../contracts
     devDependencies:
@@ -567,10 +567,10 @@ importers:
 
   packages/app-core:
     dependencies:
-      '@viaucloudy/api-client':
+      '@vyntrix/api-client':
         specifier: workspace:*
         version: link:../api-client
-      '@viaucloudy/contracts':
+      '@vyntrix/contracts':
         specifier: workspace:*
         version: link:../contracts
     devDependencies:

@@ -1,6 +1,6 @@
 'use client';
 
-import { useProfiles, useSelectProfile, useSession } from '@viaucloudy/app-core';
+import { useProfiles, useSelectProfile, useSession } from '@vyntrix/app-core';
 import {
   ChevronDown,
   CircleQuestionMark,

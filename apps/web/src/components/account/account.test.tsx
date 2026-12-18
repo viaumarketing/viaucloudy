@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { Device, DeviceCodeInfo } from '@viaucloudy/contracts';
+import type { Device, DeviceCodeInfo } from '@vyntrix/contracts';
 import { describe, expect, it } from 'vitest';
 import { emptyLegal, systemInfo } from '../../../test/billing-fixtures';
 import { FakeApi, Reply } from '../../../test/fake-api';

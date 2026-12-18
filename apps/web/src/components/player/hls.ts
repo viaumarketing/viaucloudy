@@ -1,4 +1,4 @@
-import type { HlsAttacher } from '@viaucloudy/app-core/web';
+import type { HlsAttacher } from '@vyntrix/app-core/web';
 
 /**
  * hls.js integration for browsers without native HLS (Chrome, Edge, Firefox): an `HlsAttacher` for

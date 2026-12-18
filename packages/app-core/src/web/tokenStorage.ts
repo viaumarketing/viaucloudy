@@ -1,4 +1,4 @@
-import type { StoredTokens } from '@viaucloudy/api-client';
+import type { StoredTokens } from '@vyntrix/api-client';
 import {
   parseStoredTokens,
   serializeTokens,
@@ -30,14 +30,14 @@ function openChannel(name: string | false): ChannelLike | null {
 type MarkerStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 export interface WebTokenStorageOptions {
-  /** BroadcastChannel that keeps the tabs in sync (default `viaucloudy-session`); `false` = none. */
+  /** BroadcastChannel that keeps the tabs in sync (default `vyntrix-session`); `false` = none. */
   channelName?: string | false;
   /**
    * Where the "signed in from this browser" marker lives (default `localStorage`; `false` = no marker, every
    * bootstrap asks the server).
    */
   markerStorage?: MarkerStorage | false;
-  /** Default `viaucloudy.web-session`. */
+  /** Default `vyntrix.web-session`. */
   markerKey?: string;
 }
 
@@ -62,8 +62,8 @@ function defaultMarkerStorage(): MarkerStorage | null {
  * bootstrap always asks the server.
  */
 export function createWebTokenStorage(options: WebTokenStorageOptions = {}): TokenStorage {
-  const channel = openChannel(options.channelName ?? 'viaucloudy-session');
-  const markerKey = options.markerKey ?? 'viaucloudy.web-session';
+  const channel = openChannel(options.channelName ?? 'vyntrix-session');
+  const markerKey = options.markerKey ?? 'vyntrix.web-session';
   const markers = () =>
     options.markerStorage === false ? null : (options.markerStorage ?? defaultMarkerStorage());
   const writeMarker = (present: boolean) => {
@@ -105,7 +105,7 @@ export function createWebTokenStorage(options: WebTokenStorageOptions = {}): Tok
 }
 
 export interface LocalStorageTokenStorageOptions {
-  /** Default `viaucloudy.session`. */
+  /** Default `vyntrix.session`. */
   key?: string;
   /** Default `globalThis.localStorage`. */
   storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -116,7 +116,7 @@ export interface LocalStorageTokenStorageOptions {
  * per app. Do not use on the public web — prefer cookie mode there.
  */
 export function createLocalStorageTokenStorage(options: LocalStorageTokenStorageOptions = {}): TokenStorage {
-  const key = options.key ?? 'viaucloudy.session';
+  const key = options.key ?? 'vyntrix.session';
   const storage = () => options.storage ?? globalThis.localStorage;
   return {
     load: async () => {

@@ -1,6 +1,6 @@
 import { render, type RenderOptions } from '@testing-library/react';
-import { createAppClient, ViauCloudyProvider } from '@viaucloudy/app-core';
-import type { Me } from '@viaucloudy/contracts';
+import { createAppClient, VyntrixProvider } from '@vyntrix/app-core';
+import type { Me } from '@vyntrix/contracts';
 import type { ReactElement, ReactNode } from 'react';
 import { ToastProvider, TooltipProvider } from '@/components/ui';
 import { createQueryClient } from '@/lib/query-client';
@@ -47,11 +47,11 @@ export function renderApp(
     mutations: { retry: false },
   });
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <ViauCloudyProvider api={client} session={session} queryClient={queryClient}>
+    <VyntrixProvider api={client} session={session} queryClient={queryClient}>
       <TooltipProvider delayDuration={0}>
         <ToastProvider>{children}</ToastProvider>
       </TooltipProvider>
-    </ViauCloudyProvider>
+    </VyntrixProvider>
   );
   const result = render(ui, { wrapper, ...options });
   return {

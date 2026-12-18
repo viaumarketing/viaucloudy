@@ -1,6 +1,6 @@
 'use client';
 
-import { useTitle } from '@viaucloudy/app-core';
+import { useTitle } from '@vyntrix/app-core';
 import { X } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useLayoutEffect, useState } from 'react';

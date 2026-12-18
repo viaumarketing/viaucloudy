@@ -1,4 +1,4 @@
-import type { Profile } from '@viaucloudy/contracts';
+import type { Profile } from '@vyntrix/contracts';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Animated, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Sheet } from '../../ui/Sheet';

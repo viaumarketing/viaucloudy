@@ -1,5 +1,5 @@
-import { formatQuality } from '@viaucloudy/app-core';
-import type { PlaybackInfo, Quality } from '@viaucloudy/contracts';
+import { formatQuality } from '@vyntrix/app-core';
+import type { PlaybackInfo, Quality } from '@vyntrix/contracts';
 import { Check } from 'lucide-react';
 import { Focusable, FocusGroup } from '../../focus/Focusable';
 import { languageName } from '../../lib/format';

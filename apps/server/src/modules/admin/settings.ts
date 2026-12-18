@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import { AdminSettings, AdminUpdateSettingsRequest, ErrorCodes, SETTINGS_SECRET_MASK, type AdminSettingField } from '@viaucloudy/contracts';
+import { AdminSettings, AdminUpdateSettingsRequest, ErrorCodes, SETTINGS_SECRET_MASK, type AdminSettingField } from '@vyntrix/contracts';
 import { AppError, errors } from '../../lib/errors';
 import { isPublicSetting, isSecretSetting, settingFromEnv, SETTINGS, type SettingKey } from '../../services/settings';
 import { actorOf, ADMIN_TAGS, SECURED } from './shared';

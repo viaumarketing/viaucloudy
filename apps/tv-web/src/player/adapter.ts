@@ -1,5 +1,5 @@
-import type { PlayerAdapter, PlayerEvent, SideloadedSubtitle } from '@viaucloudy/app-core';
-import { createVideoElementAdapter } from '@viaucloudy/app-core/web';
+import type { PlayerAdapter, PlayerEvent, SideloadedSubtitle } from '@vyntrix/app-core';
+import { createVideoElementAdapter } from '@vyntrix/app-core/web';
 import { createHlsAttacher, prefersNativeHls, type LoadHls } from './hls';
 
 /**

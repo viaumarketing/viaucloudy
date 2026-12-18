@@ -1,6 +1,6 @@
 import { asc, count, eq, inArray } from 'drizzle-orm';
 import type { FastifyBaseLogger } from 'fastify';
-import { ErrorCodes, type AdminPlan, type CreatePlanRequest, type Plan, type UpdatePlanRequest } from '@viaucloudy/contracts';
+import { ErrorCodes, type AdminPlan, type CreatePlanRequest, type Plan, type UpdatePlanRequest } from '@vyntrix/contracts';
 import type { Db } from '../../db/client';
 import { libraries, planLibraries, plans, subscriptions } from '../../db/schema';
 import { AppError, errors } from '../../lib/errors';

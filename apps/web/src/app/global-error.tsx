@@ -7,9 +7,9 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
   return (
     <html lang="en" className="bg-bg">
       <body className="grid min-h-dvh place-items-center bg-bg px-4 text-center text-fg">
-        <title>Something went wrong · ViauCloudy</title>
+        <title>Something went wrong · Vyntrix</title>
         <main role="alert" className="flex max-w-md flex-col items-center gap-4">
-          <h1 className="font-display text-3xl font-extrabold">ViauCloudy hit a snag</h1>
+          <h1 className="font-display text-3xl font-extrabold">Vyntrix hit a snag</h1>
           <p className="text-muted">The app could not load. Check your connection, then try again.</p>
           <button
             type="button"

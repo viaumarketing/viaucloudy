@@ -1,7 +1,7 @@
 'use client';
 
-import { useRateTitle, useSetInMyList } from '@viaucloudy/app-core';
-import type { TitleRating, TitleUserState } from '@viaucloudy/contracts';
+import { useRateTitle, useSetInMyList } from '@vyntrix/app-core';
+import type { TitleRating, TitleUserState } from '@vyntrix/contracts';
 import { Check, Heart, Plus, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Button, Tooltip, useToast } from '@/components/ui';

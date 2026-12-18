@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { AdminTitleDetail, HomeResponse, SearchResponse, SeasonEpisodes, TitleCardPage, TitleDetail } from '@viaucloudy/contracts';
+import type { AdminTitleDetail, HomeResponse, SearchResponse, SeasonEpisodes, TitleCardPage, TitleDetail } from '@vyntrix/contracts';
 import { createTestContext, type TestContext, type TestUser } from '../../../test/helpers';
 import { seasons, titles } from '../../db/schema';
 import { requester as adminRequester } from '../admin/test-support';

@@ -1,6 +1,6 @@
 'use client';
 
-import type { BillingInterval } from '@viaucloudy/contracts';
+import type { BillingInterval } from '@vyntrix/contracts';
 import { RadioGroup } from 'radix-ui';
 import { cn } from '@/lib/cn';
 

@@ -1,4 +1,4 @@
-import type { MetadataProvider, TitleType } from '@viaucloudy/contracts';
+import type { MetadataProvider, TitleType } from '@vyntrix/contracts';
 
 /**
  * Provider-neutral metadata model. TMDB / TVDB responses are mapped into this shape (tmdb-mapper.ts,

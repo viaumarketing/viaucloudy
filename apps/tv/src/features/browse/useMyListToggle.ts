@@ -1,5 +1,5 @@
-import { useSetInMyList } from '@viaucloudy/app-core';
-import type { RowItem } from '@viaucloudy/contracts';
+import { useSetInMyList } from '@vyntrix/app-core';
+import type { RowItem } from '@vyntrix/contracts';
 import { useCallback } from 'react';
 import { useToast } from '../../ui/Toast';
 

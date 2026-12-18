@@ -6,8 +6,8 @@ import {
   isComingSoon,
   useAdminUpdateSeason,
   useAdminUpdateTitle,
-} from '@viaucloudy/app-core';
-import type { AdminSeason, AdminTitleDetail } from '@viaucloudy/contracts';
+} from '@vyntrix/app-core';
+import type { AdminSeason, AdminTitleDetail } from '@vyntrix/contracts';
 import { CalendarClock } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Badge, Button, FormField, Input, useToast } from '@/components/ui';

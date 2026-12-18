@@ -1,10 +1,10 @@
 {
-  "id": "app.viaucloudy.tv",
+  "id": "app.vyntrix.tv",
   "version": "1.0.0",
-  "vendor": "ViauCloudy",
+  "vendor": "Vyntrix",
   "type": "web",
   "main": "index.html",
-  "title": "ViauCloudy",
+  "title": "Vyntrix",
   "icon": "icon.png",
   "largeIcon": "largeIcon.png",
   "splashBackground": "splash.png",

@@ -1,5 +1,5 @@
-import { useLegalInfo, useSystemInfo } from '@viaucloudy/app-core';
-import type { LegalDocument } from '@viaucloudy/contracts';
+import { useLegalInfo, useSystemInfo } from '@vyntrix/app-core';
+import type { LegalDocument } from '@vyntrix/contracts';
 import * as WebBrowser from 'expo-web-browser';
 import { FileText, LifeBuoy, ShieldCheck } from 'lucide-react-native';
 import { useState } from 'react';
@@ -61,7 +61,7 @@ function MarkdownText({ markdown }: { markdown: string }) {
 }
 
 /** The software behind every white-label build. */
-const SOFTWARE_NAME = 'ViauCloudy';
+const SOFTWARE_NAME = 'Vyntrix';
 
 /** About: versions, the operator's legal documents and the metadata providers' required attribution. */
 export default function AboutScreen() {

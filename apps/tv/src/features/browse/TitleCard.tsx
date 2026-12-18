@@ -1,4 +1,4 @@
-import type { RowItem } from '@viaucloudy/contracts';
+import type { RowItem } from '@vyntrix/contracts';
 import { LinearGradient } from 'expo-linear-gradient';
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';

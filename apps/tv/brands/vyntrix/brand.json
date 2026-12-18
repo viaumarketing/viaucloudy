@@ -1,14 +1,14 @@
 {
-  "$comment": "Default ViauCloudy TV brand. Copy this folder to brands/<your-brand>/, replace the PNGs in assets/ (same sizes) and build with APP_BRAND=<your-brand> (docs/APPS.md, TV app). Asset paths are relative to this folder.",
-  "name": "ViauCloudy",
-  "slug": "viaucloudy-tv",
-  "scheme": "viaucloudytv",
+  "$comment": "Default Vyntrix TV brand. Copy this folder to brands/<your-brand>/, replace the PNGs in assets/ (same sizes) and build with APP_BRAND=<your-brand> (docs/APPS.md, TV app). Asset paths are relative to this folder.",
+  "name": "Vyntrix",
+  "slug": "vyntrix-tv",
+  "scheme": "vyntrixtv",
   "ios": {
     "$comment": "tvOS bundle id. Use the iOS app's id instead to sell both as one 'universal purchase' App Store record.",
-    "bundleIdentifier": "com.viaucloudy.tv"
+    "bundleIdentifier": "com.vyntrix.tv"
   },
   "android": {
-    "package": "com.viaucloudy.tv"
+    "package": "com.vyntrix.tv"
   },
   "colors": {
     "background": "#07090F",

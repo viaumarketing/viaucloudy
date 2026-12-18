@@ -1,4 +1,4 @@
-import type { TitleType } from '@viaucloudy/contracts';
+import type { TitleType } from '@vyntrix/contracts';
 import { HttpRequester, LruCache, ProviderAuthError, ProviderError, ProviderNotFoundError, sendJson, withQuery } from './http';
 import { baseLanguage } from './locale';
 import type {

@@ -1,4 +1,4 @@
-import { isApiError, rateLimitMessage, useSignIn } from '@viaucloudy/app-core';
+import { isApiError, rateLimitMessage, useSignIn } from '@vyntrix/app-core';
 import { Eye, EyeOff, LogIn, QrCode } from 'lucide-react';
 import { useState } from 'react';
 import { useRouter, useScreenFocus } from '../../app/navigation';

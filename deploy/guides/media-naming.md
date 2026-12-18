@@ -1,7 +1,7 @@
 # Naming and organising your media
 
 The full guide is **[docs/MEDIA_NAMING.md](https://github.com/viaumarketing/viaucloudy/blob/main/docs/MEDIA_NAMING.md)**
-on GitHub. ViauCloudy uses the same conventions as Plex and Jellyfin, so a library that works there works here
+on GitHub. Vyntrix uses the same conventions as Plex and Jellyfin, so a library that works there works here
 without renaming anything.
 
 **The short version:**
@@ -26,12 +26,12 @@ TV Shows/Breaking Bad (2008)/Season 01/Breaking Bad - S01E01 - Pilot.mkv
   files, and NAS housekeeping folders such as `@eaDir` (Synology), `.@__thumb` and `@Recycle` (QNAP) and
   `#recycle`.
 
-## How NAS folders map to ViauCloudy
+## How NAS folders map to Vyntrix
 
-ViauCloudy sees your media folder (`MEDIA_PATH` in `.env`) as **`/media`**, read-only. When you add a library,
+Vyntrix sees your media folder (`MEDIA_PATH` in `.env`) as **`/media`**, read-only. When you add a library,
 pick the folder below `/media`:
 
-| NAS | `MEDIA_PATH` | NAS folder | Library folder in ViauCloudy |
+| NAS | `MEDIA_PATH` | NAS folder | Library folder in Vyntrix |
 |---|---|---|---|
 | Synology | `/volume1/video` | `/volume1/video/Movies` | `/media/Movies` |
 | QNAP | `/share/Multimedia` | `/share/Multimedia/TV Shows` | `/media/TV Shows` |
@@ -39,7 +39,7 @@ pick the folder below `/media`:
 | TrueNAS | `/mnt/tank/media` | `/mnt/tank/media/Movies` | `/media/Movies` |
 
 **Media in more than one place** (for example a second volume): create `docker-compose.override.yml` in the
-ViauCloudy folder:
+Vyntrix folder:
 
 ```yaml
 services:
@@ -54,7 +54,7 @@ Add it to `COMPOSE_FILE` in `.env` (for example
 `COMPOSE_FILE=docker-compose.yml:docker-compose.override.yml`, plus any other add-ons) and run
 `sudo docker compose up -d`. In NAS apps with an `include:` file, add it to that list too (Synology: add the
 two settings to `docker-compose.yml`). The folder then appears as `/media2` in the library folder picker. Keep
-`:ro` at the end: ViauCloudy never needs to write to your media.
+`:ro` at the end: Vyntrix never needs to write to your media.
 
 ## Scanning in short
 

@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { Genre, HistoryPage, HomeResponse, TitleCardPage, TitleDetail } from '@viaucloudy/contracts';
+import type { Genre, HistoryPage, HomeResponse, TitleCardPage, TitleDetail } from '@vyntrix/contracts';
 import { createTestContext, type TestContext, type TestUser } from '../../../test/helpers';
 import { myList, titleRatings, titles, watchProgress } from '../../db/schema';
 import {

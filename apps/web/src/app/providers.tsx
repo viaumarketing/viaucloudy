@@ -1,7 +1,7 @@
 'use client';
 
-import { bindProfileRequired, createAppClient, ViauCloudyProvider, withRetryAfterDetails } from '@viaucloudy/app-core';
-import { createWebTokenStorage } from '@viaucloudy/app-core/web';
+import { bindProfileRequired, createAppClient, VyntrixProvider, withRetryAfterDetails } from '@vyntrix/app-core';
+import { createWebTokenStorage } from '@vyntrix/app-core/web';
 import { useEffect, useState, type ReactNode } from 'react';
 import { SessionEvents } from '@/components/guards/session-events';
 import { ToastProvider, TooltipProvider } from '@/components/ui';
@@ -27,13 +27,13 @@ export function Providers({ children }: { children: ReactNode }) {
   // session back to "Who's watching?" (the guards redirect there) instead of failing every row.
   useEffect(() => bindProfileRequired(session, queryClient), [session, queryClient]);
   return (
-    <ViauCloudyProvider api={api} session={session} queryClient={queryClient}>
+    <VyntrixProvider api={api} session={session} queryClient={queryClient}>
       <TooltipProvider>
         <ToastProvider>
           <SessionEvents />
           {children}
         </ToastProvider>
       </TooltipProvider>
-    </ViauCloudyProvider>
+    </VyntrixProvider>
   );
 }

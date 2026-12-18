@@ -5,7 +5,7 @@ import {
   useApi,
   type PlaybackError,
   type PlaybackSnapshot,
-} from '@viaucloudy/app-core';
+} from '@vyntrix/app-core';
 import { Image } from 'expo-image';
 import { VideoAirPlayButton } from 'expo-video';
 import { LinearGradient } from 'expo-linear-gradient';

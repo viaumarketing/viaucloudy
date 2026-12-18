@@ -1,4 +1,4 @@
-import { ErrorCodes, type ErrorCode } from '@viaucloudy/contracts';
+import { ErrorCodes, type ErrorCode } from '@vyntrix/contracts';
 
 /** Throw from anywhere in a request; the global error handler renders `{ error: { code, message, details } }`. */
 export class AppError extends Error {

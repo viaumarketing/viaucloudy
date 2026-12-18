@@ -1,7 +1,7 @@
 'use client';
 
-import { useLibraries, useScanAllLibraries } from '@viaucloudy/app-core';
-import type { Library } from '@viaucloudy/contracts';
+import { useLibraries, useScanAllLibraries } from '@vyntrix/app-core';
+import type { Library } from '@vyntrix/contracts';
 import { Clapperboard, Eye, Folder, Plus, RefreshCw, Tv } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';

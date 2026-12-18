@@ -1,4 +1,4 @@
-import { QUALITY_ORDER, qualityAtMost, type Quality } from '@viaucloudy/contracts';
+import { QUALITY_ORDER, qualityAtMost, type Quality } from '@vyntrix/contracts';
 
 /** Device-level settings of this app (the profile's own settings, such as autoplay, live on the server). */
 export interface AppSettings {

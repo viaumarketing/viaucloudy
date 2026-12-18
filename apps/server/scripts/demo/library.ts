@@ -1,7 +1,7 @@
 import { realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { and, eq, isNotNull, isNull } from 'drizzle-orm';
-import type { Library } from '@viaucloudy/contracts';
+import type { Library } from '@vyntrix/contracts';
 import type { App } from '../../src/app';
 import { collections, episodes, mediaFiles, titles } from '../../src/db/schema';
 import type { ScanSummary } from '../../src/services/types';

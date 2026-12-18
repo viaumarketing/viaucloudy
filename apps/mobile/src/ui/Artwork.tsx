@@ -1,4 +1,4 @@
-import { useApi } from '@viaucloudy/app-core';
+import { useApi } from '@vyntrix/app-core';
 import { Image, type ImageContentFit } from 'expo-image';
 import { PixelRatio, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from './Text';

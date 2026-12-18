@@ -1,6 +1,6 @@
 'use client';
 
-import { useSearch } from '@viaucloudy/app-core';
+import { useSearch } from '@vyntrix/app-core';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 

@@ -1,7 +1,7 @@
 'use client';
 
-import { useNewAndPopular } from '@viaucloudy/app-core';
-import type { Row } from '@viaucloudy/contracts';
+import { useNewAndPopular } from '@vyntrix/app-core';
+import type { Row } from '@vyntrix/contracts';
 import { CalendarClock, CalendarDays, Flame, Popcorn, Sparkles, Tv } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { EmptyState, ErrorState } from '@/components/ui';

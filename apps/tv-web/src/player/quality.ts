@@ -1,4 +1,4 @@
-import { QUALITY_ORDER, type Quality } from '@viaucloudy/contracts';
+import { QUALITY_ORDER, type Quality } from '@vyntrix/contracts';
 
 /**
  * Qualities the viewer can pick in the player, best first: the title's own (`TitleDetail.availableQualities`, else

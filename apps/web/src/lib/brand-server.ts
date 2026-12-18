@@ -1,4 +1,4 @@
-import { brand } from '@viaucloudy/design-tokens';
+import { brand } from '@vyntrix/design-tokens';
 import { cache } from 'react';
 
 /**
@@ -7,7 +7,7 @@ import { cache } from 'react';
  * replaces the build-time brand of a published Docker image. Never import this from a client component.
  */
 
-/** Same fallback as the client: `NEXT_PUBLIC_BRAND_NAME` (build time), else the ViauCloudy brand. */
+/** Same fallback as the client: `NEXT_PUBLIC_BRAND_NAME` (build time), else the Vyntrix brand. */
 export const SERVER_FALLBACK_BRAND_NAME: string = process.env.NEXT_PUBLIC_BRAND_NAME?.trim() || brand.name;
 
 /** Server name changes are rare: pages pick up a new name within five minutes (ISR / data cache). */

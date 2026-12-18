@@ -7,7 +7,7 @@ import type {
   Plan,
   SubscriptionSummary,
   UpdatePlanInput,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import { useApi, useSessionStore } from '../client/context';
 import type { SessionStore } from '../session/store';
 import { queryKeys } from './keys';

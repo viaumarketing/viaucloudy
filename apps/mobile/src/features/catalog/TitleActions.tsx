@@ -1,5 +1,5 @@
-import { useRateTitle, useSetInMyList } from '@viaucloudy/app-core';
-import type { TitleRating } from '@viaucloudy/contracts';
+import { useRateTitle, useSetInMyList } from '@vyntrix/app-core';
+import type { TitleRating } from '@vyntrix/contracts';
 import { Check, Heart, Plus, ThumbsDown, ThumbsUp } from 'lucide-react-native';
 import { Pressable, StyleSheet, View, type PressableStateCallbackType } from 'react-native';
 import { Text } from '../../ui/Text';

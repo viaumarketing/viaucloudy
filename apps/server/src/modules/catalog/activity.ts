@@ -1,5 +1,5 @@
 import { and, eq, sql } from 'drizzle-orm';
-import type { BrowseSort, CatalogType, HistoryPage, TitleCardPage, TitleRating } from '@viaucloudy/contracts';
+import type { BrowseSort, CatalogType, HistoryPage, TitleCardPage, TitleRating } from '@vyntrix/contracts';
 import { episodes, genres, libraries, myList, titleRatings, titles, watchHistory, watchProgress } from '../../db/schema';
 import { errors } from '../../lib/errors';
 import { isTitleVisible, titleVisibility } from '../../services/visibility';

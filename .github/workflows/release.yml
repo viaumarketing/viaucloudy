@@ -1,6 +1,6 @@
 # Release pipeline. Push a tag such as v1.2.3 (or v1.3.0-rc.1 for a pre-release):
 #   1. verify  - the SQL migrations match the database schema (a release must never ship schema drift)
-#   2. images  - builds and pushes ghcr.io/viaumarketing/viaucloudy-{server,web}:1.2.3 (via docker.yml)
+#   2. images  - builds and pushes ghcr.io/viaumarketing/vyntrix-{server,web}:1.2.3 (via docker.yml)
 #   3. bundle  - packs deploy/ (compose files, .env.example, scripts, guides) into one download for NAS users
 #   4. publish - creates the GitHub release with notes + the bundle, only after the images are on GHCR
 #
@@ -114,34 +114,34 @@ jobs:
 
           **New install:** follow the guide for your NAS (Synology, QNAP, Unraid, TrueNAS, openmediavault, Linux):
           ${REPO_URL}/blob/${TAG}/deploy/README.md
-          To install exactly this release, download **viaucloudy-${version}.zip** below (Assets), unzip it on the NAS
+          To install exactly this release, download **vyntrix-${version}.zip** below (Assets), unzip it on the NAS
           and run \`sudo bash scripts/install.sh\` in the unzipped folder.
 
-          **Update an existing install** (in your ViauCloudy folder; it makes a backup first):
+          **Update an existing install** (in your Vyntrix folder; it makes a backup first):
 
           \`\`\`
           sudo ./scripts/update.sh --version ${version}
           \`\`\`
 
-          Use \`--version stable\` instead to follow every new release from now on. Started ViauCloudy from your
+          Use \`--version stable\` instead to follow every new release from now on. Started Vyntrix from your
           NAS's container app (QNAP, Unraid, TrueNAS, openmediavault)? Then update as described in your NAS guide
           (README section 5). Database migrations run automatically when the server starts. Going back to an older
           version needs the backup made before the update.
 
           **Container images** (linux/amd64 and linux/arm64):
 
-          - \`${ns}/viaucloudy-server:${version}\`
-          - \`${ns}/viaucloudy-web:${version}\`
+          - \`${ns}/vyntrix-server:${version}\`
+          - \`${ns}/vyntrix-web:${version}\`
 
           Checksums for the downloads are in \`SHA256SUMS.txt\`. Each image carries SLSA provenance and an SBOM:
-          \`docker buildx imagetools inspect ${ns}/viaucloudy-server:${version} --format '{{json .Provenance}}'\`
+          \`docker buildx imagetools inspect ${ns}/vyntrix-server:${version} --format '{{json .Provenance}}'\`
           EOF
           cat notes.md
 
       - name: Create GitHub release
         uses: softprops/action-gh-release@v3
         with:
-          name: ViauCloudy ${{ github.ref_name }}
+          name: Vyntrix ${{ github.ref_name }}
           body_path: notes.md
           # GitHub appends "What's changed" (merged PRs since the previous tag) below the header above.
           generate_release_notes: true

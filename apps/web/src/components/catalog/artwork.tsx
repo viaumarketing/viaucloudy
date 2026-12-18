@@ -1,7 +1,7 @@
 'use client';
 
-import { snapImageWidth } from '@viaucloudy/api-client';
-import { useApi } from '@viaucloudy/app-core';
+import { snapImageWidth } from '@vyntrix/api-client';
+import { useApi } from '@vyntrix/app-core';
 import { useCallback, useState, type CSSProperties, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 

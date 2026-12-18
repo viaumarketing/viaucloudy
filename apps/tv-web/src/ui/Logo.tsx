@@ -1,9 +1,9 @@
-import logoOnDark from '@viaucloudy/design-tokens/assets/logo/logo-on-dark.svg?url';
-import mark from '@viaucloudy/design-tokens/assets/logo/mark.svg?url';
+import logoOnDark from '@vyntrix/design-tokens/assets/logo/logo-on-dark.svg?url';
+import mark from '@vyntrix/design-tokens/assets/logo/mark.svg?url';
 
-/** The ViauCloudy logo (horizontal, for dark backgrounds) from the shared brand assets. */
+/** The Vyntrix logo (horizontal, for dark backgrounds) from the shared brand assets. */
 export function Logo({ width = 280, className }: { width?: number; className?: string }) {
-  return <img src={logoOnDark} width={width} alt="ViauCloudy" className={className} draggable={false} />;
+  return <img src={logoOnDark} width={width} alt="Vyntrix" className={className} draggable={false} />;
 }
 
 /** The "cloud play" mark alone. */

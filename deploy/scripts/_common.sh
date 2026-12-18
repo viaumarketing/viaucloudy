@@ -4,9 +4,9 @@
 
 # PROJECT_DB_USER is the superuser of the database container (POSTGRES_USER), used over its local socket only.
 # PROJECT_DB_APP_USER is the media server's own user (no superuser, owns the database; db/healthcheck.sh).
-PROJECT_DB_USER=viaucloudy
-PROJECT_DB_APP_USER=viaucloudy_app
-PROJECT_DB_NAME=viaucloudy
+PROJECT_DB_USER=vyntrix
+PROJECT_DB_APP_USER=vyntrix_app
+PROJECT_DB_NAME=vyntrix
 PG_DATA_MOUNT=/var/lib/postgresql/data
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
@@ -16,13 +16,13 @@ die() {
   exit 1
 }
 
-# The install folder: --dir, $VIAUCLOUDY_DIR, or the folder above scripts/ (where docker-compose.yml is).
+# The install folder: --dir, $VYNTRIX_DIR, or the folder above scripts/ (where docker-compose.yml is).
 resolve_install_dir() {
-  local dir=${1:-${VIAUCLOUDY_DIR:-}}
+  local dir=${1:-${VYNTRIX_DIR:-}}
   if [[ -z $dir ]]; then
     dir=$(cd "$(dirname "${BASH_SOURCE[1]}")/.." && pwd)
   fi
-  [[ -f $dir/docker-compose.yml ]] || die "no docker-compose.yml in '$dir'. Pass the ViauCloudy folder with --dir <folder>."
+  [[ -f $dir/docker-compose.yml ]] || die "no docker-compose.yml in '$dir'. Pass the Vyntrix folder with --dir <folder>."
   [[ -f $dir/.env ]] || die "no .env in '$dir'. Copy .env.example to .env first (or run install.sh)."
   INSTALL_DIR=$(cd "$dir" && pwd)
   ENV_FILE=$INSTALL_DIR/.env
@@ -105,7 +105,7 @@ set_project_arg() {
 
 # The Docker Compose project the scripts work on and the database folder of this install:
 #   PROJECT       --project, else what docker compose itself uses here (COMPOSE_PROJECT_NAME in .env or the
-#                 environment, else "name:" in docker-compose.yml, i.e. "viaucloudy")
+#                 environment, else "name:" in docker-compose.yml, i.e. "vyntrix")
 #   DB_DATA_DIR   DATA_PATH/postgres
 # Then finds the database container of this install (DB_ID) by what it really mounts, whatever project it
 # belongs to, and refuses to go on when it belongs to another project: starting the stack from here would
@@ -158,11 +158,11 @@ locate_db() {
   printf '\033[1;31mERROR:\033[0m %s\n' \
     "The database folder $DB_DATA_DIR is used by the container ${others[*]}," \
     "but this script works on the Docker Compose project '$PROJECT'." \
-    "Starting ViauCloudy from here as well would run a second database on the same files and damage them," \
+    "Starting Vyntrix from here as well would run a second database on the same files and damage them," \
     "so nothing was changed." >&2
   if [[ -n $other_project ]]; then
     printf '%s\n' \
-      "If your NAS app manager (Container Manager, Portainer, TrueNAS Apps, Dockge ...) runs ViauCloudy under" \
+      "If your NAS app manager (Container Manager, Portainer, TrueNAS Apps, Dockge ...) runs Vyntrix under" \
       "the name '$other_project', run the script again with  --project $other_project" \
       "or add this line to $ENV_FILE:  COMPOSE_PROJECT_NAME=$other_project" >&2
   fi

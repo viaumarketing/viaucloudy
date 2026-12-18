@@ -1,6 +1,6 @@
 # Builds the two container images NAS users run, for linux/amd64 and linux/arm64:
-#   ghcr.io/viaumarketing/viaucloudy-server   (deploy/docker/server.Dockerfile)
-#   ghcr.io/viaumarketing/viaucloudy-web      (deploy/docker/web.Dockerfile)
+#   ghcr.io/viaumarketing/vyntrix-server   (deploy/docker/server.Dockerfile)
+#   ghcr.io/viaumarketing/vyntrix-web      (deploy/docker/web.Dockerfile)
 #
 #   pull request  -> build both architectures + smoke test, nothing is pushed
 #   push to main  -> push :latest and :sha-<short sha>
@@ -40,12 +40,12 @@ jobs:
       matrix:
         include:
           - image: server
-            title: ViauCloudy server
+            title: Vyntrix server
             # Keep in sync with the LABELs in the Dockerfiles (metadata-action labels override them).
-            description: 'ViauCloudy media server and API: library scanning, metadata, HLS streaming with hardware transcoding, accounts and subscriptions'
+            description: 'Vyntrix media server and API: library scanning, metadata, HLS streaming with hardware transcoding, accounts and subscriptions'
           - image: web
-            title: ViauCloudy web
-            description: ViauCloudy website - storefront, web player and admin dashboard (Next.js).
+            title: Vyntrix web
+            description: Vyntrix website - storefront, web player and admin dashboard (Next.js).
     env:
       PUSH: ${{ github.event_name != 'pull_request' }}
       DOCKERFILE: deploy/docker/${{ matrix.image }}.Dockerfile
@@ -62,7 +62,7 @@ jobs:
           OWNER: ${{ github.repository_owner }}
           IMAGE_SUFFIX: ${{ matrix.image }}
         run: |
-          image="ghcr.io/${OWNER,,}/viaucloudy-${IMAGE_SUFFIX}"
+          image="ghcr.io/${OWNER,,}/vyntrix-${IMAGE_SUFFIX}"
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             version="${GITHUB_REF_NAME#v}"
           else
@@ -125,7 +125,7 @@ jobs:
           file: ${{ env.DOCKERFILE }}
           platforms: linux/amd64
           load: true
-          tags: viaucloudy-${{ matrix.image }}:smoke
+          tags: vyntrix-${{ matrix.image }}:smoke
           build-args: |
             VERSION=${{ steps.vars.outputs.version }}
             REVISION=${{ github.sha }}
@@ -136,7 +136,7 @@ jobs:
       - name: Smoke test
         env:
           EXPECT_VERSION: ${{ steps.vars.outputs.version }}
-        run: .github/scripts/smoke-test.sh "${{ matrix.image }}" "viaucloudy-${{ matrix.image }}:smoke"
+        run: .github/scripts/smoke-test.sh "${{ matrix.image }}" "vyntrix-${{ matrix.image }}:smoke"
 
       # 2) Multi-arch build (amd64 layers come from the cache of step 1) with SLSA provenance + SBOM
       #    attestations. Pushed except on pull requests. The Dockerfiles build their JavaScript on the runner's
@@ -169,7 +169,7 @@ jobs:
           IMAGE_NAME: ${{ matrix.image }}
         run: |
           {
-            echo "### viaucloudy-${IMAGE_NAME}"
+            echo "### vyntrix-${IMAGE_NAME}"
             if [ "$PUSH" = "true" ]; then echo "Pushed (linux/amd64, linux/arm64), digest \`${DIGEST}\`:"; else echo "Built, not pushed (pull request). Tags it would get:"; fi
             echo '```'
             echo "$TAGS"

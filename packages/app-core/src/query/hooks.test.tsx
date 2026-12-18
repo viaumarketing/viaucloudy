@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query';
-import type { Profile } from '@viaucloudy/contracts';
+import type { Profile } from '@vyntrix/contracts';
 import { describe, expect, it } from 'vitest';
 import { FakeServer, type FakeRequest } from '../../test/fakeServer';
 import { IDS, makeMe, makePlan, makeProfile, makeSubscription, kidsProfile } from '../../test/fixtures';

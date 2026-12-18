@@ -1,8 +1,8 @@
-import { colors as tokenColors, fontSizes, gradients, radii, spacing } from '@viaucloudy/design-tokens';
+import { colors as tokenColors, fontSizes, gradients, radii, spacing } from '@vyntrix/design-tokens';
 import { brand } from '../lib/brand';
 
 /**
- * The ViauCloudy design tokens for React Native, with the build's brand colours on top (white-label builds
+ * The Vyntrix design tokens for React Native, with the build's brand colours on top (white-label builds
  * recolour primary / fills / gradient; everything else keeps the tokens' AA-checked palette).
  */
 export const colors = {

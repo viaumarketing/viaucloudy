@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
-import type { Me } from '@viaucloudy/contracts';
+import type { Me } from '@vyntrix/contracts';
 import type { ReactNode } from 'react';
-import { createAppClient, ViauCloudyProvider, type TokenStorage } from '../src';
+import { createAppClient, VyntrixProvider, type TokenStorage } from '../src';
 import { FakeServer } from './fakeServer';
 import { makeMe, makeTokens } from './fixtures';
 
@@ -42,14 +42,14 @@ export function setup(options: SetupOptions = {}) {
   });
   const queryClient = createTestQueryClient();
   const wrapper = ({ children }: { children?: ReactNode }) => (
-    <ViauCloudyProvider
+    <VyntrixProvider
       api={api}
       session={session}
       queryClient={queryClient}
       bootstrap={options.bootstrap ?? true}
     >
       {children}
-    </ViauCloudyProvider>
+    </VyntrixProvider>
   );
   return { server, api, session, queryClient, wrapper };
 }

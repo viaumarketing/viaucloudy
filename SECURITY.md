@@ -1,11 +1,11 @@
 # Security
 
-This page is for **operators**: the people who run ViauCloudy on their own NAS and sell subscriptions with it. It
+This page is for **operators**: the people who run Vyntrix on their own NAS and sell subscriptions with it. It
 explains how the software protects your customers' accounts, their payments, your media and the NAS itself, what
 stays your job, which limits are accepted on purpose, and how to report a vulnerability.
 
 On this page: [Reporting a vulnerability](#reporting-a-vulnerability) ·
-[What ViauCloudy protects](#what-viaucloudy-protects) · [Your responsibilities](#your-responsibilities) ·
+[What Vyntrix protects](#what-vyntrix-protects) · [Your responsibilities](#your-responsibilities) ·
 [Accepted limits](#accepted-limits) · [Security review, November 2026](#security-review-november-2026)
 
 ## Reporting a vulnerability
@@ -15,22 +15,22 @@ On this page: [Reporting a vulnerability](#reporting-a-vulnerability) ·
 >
 > **Security contact:** _not set yet_
 
-If you found a weakness in a ViauCloudy service:
+If you found a weakness in a Vyntrix service:
 
 - **Do not open a public issue** or post details in a forum. Send them privately to the contact above.
 - Describe what you found, the steps to reproduce it, and the version (open `https://<site>/api/v1/health` and copy
   `version`). Leave out passwords, payment details and other people's data.
 - Only test against accounts you own. Do not access other customers' data, disrupt the service or run load tests.
 
-Operators who receive a report: confirm it, check whether the newest ViauCloudy version already fixes it
-([updates](deploy/README.md#5-updates)), and pass software problems on to the ViauCloudy maintainers privately: through
+Operators who receive a report: confirm it, check whether the newest Vyntrix version already fixes it
+([updates](deploy/README.md#5-updates)), and pass software problems on to the Vyntrix maintainers privately: through
 the repository's private vulnerability reporting (GitHub: **Security → Report a vulnerability**) where it is
 switched on, never in a public issue. If a secret may have leaked, rotate it (see [Secrets](#secrets-and-logs)).
 
 Security fixes are made in the newest version. Run `stable` or a recent fixed version
-(`VIAUCLOUDY_VERSION` in `.env`) and update regularly.
+(`VYNTRIX_VERSION` in `.env`) and update regularly.
 
-## What ViauCloudy protects
+## What Vyntrix protects
 
 ### Accounts and passwords
 
@@ -127,7 +127,7 @@ only for the account that approved it and only once. Kids and teen profiles cann
 - **Containers:** only Caddy publishes a port (8080; 80/443 with the HTTPS add-on). The database is on an internal
   network, the media server runs as your `PUID:PGID` without Linux capabilities, Caddy runs read-only, every
   container has `no-new-privileges`, and none can reach the Docker socket.
-- **Database user:** the media server and `restore.sh` use `viaucloudy_app`, which owns the database but is no
+- **Database user:** the media server and `restore.sh` use `vyntrix_app`, which owns the database but is no
   superuser, so SQL in a crafted dump cannot run programs on the database container. Backups carry checksums that
   `restore.sh` verifies.
 - **Visitor addresses** (used by the rate limits) come from Caddy, which ignores addresses forged by visitors. The
@@ -203,7 +203,7 @@ trust with your customer list and your revenue.
 
 ### Updates
 
-- Use `VIAUCLOUDY_VERSION=stable` or a fixed version for a paid service, and update with `scripts/update.sh`
+- Use `VYNTRIX_VERSION=stable` or a fixed version for a paid service, and update with `scripts/update.sh`
   ([deploy/README.md](deploy/README.md#5-updates)); it makes a backup first.
 - Keep the NAS operating system and Docker up to date as well, and switch off NAS services you do not use.
 
@@ -215,7 +215,7 @@ trust with your customer list and your revenue.
 
 ### Staff and customer data
 
-- Use an email you keep and a long, unique password for the owner account. ViauCloudy has no two-factor sign-in,
+- Use an email you keep and a long, unique password for the owner account. Vyntrix has no two-factor sign-in,
   so protect the owner's mailbox as well: it can reset the owner's password.
 - Keep the number of admins small, remove the role when someone leaves, and look at the audit log.
 - For a private server, close sign-up and create accounts in **Admin → Users**.
@@ -292,11 +292,11 @@ authz-1 closed the same gap in the admin API (last row; not counted in the 19).
 | auth-5 | low | The PIN limit reset on restart and never grew stricter | Daily limit kept in the audit log |
 | media-2 | low | A disguised streaming manifest in a library could make the server fetch from the network | ffmpeg opens only local files in known formats |
 | apps-2 | low | TV apps could send an https session to the http address of the same host | Sessions stored per exact address |
-| deploy-1 | low | `restore.sh` loaded dumps as a database superuser | Server and restore use the non-superuser `viaucloudy_app`; checksums |
+| deploy-1 | low | `restore.sh` loaded dumps as a database superuser | Server and restore use the non-superuser `vyntrix_app`; checksums |
 | platform-2 | low | Repeated "forgot password" requests could flood an inbox and void the link already sent | 5-minute cooldown, at most 3 mails an hour |
 | platform-3 | low | The Synology guide's proxy setting let some clients forge their address | Separate `127.0.0.1:8091` entrance for proxies on the NAS |
 | platform-extra-1 | low | "Forgot password" answered faster for unknown emails | Answers before any account-specific work |
 | authz-1 follow-up | medium | A kids or teen profile session of the owner or an admin could call the admin API directly, e.g. to change a title's age rating or grant plans; only the website refused it | Every admin and owner route refuses restricted profile sessions (403), checked on the server for each request against the device's current profile (a token naming a profile deleted or PIN-locked since is refused until it is refreshed); a PIN set on a kids or teen profile signs out the devices that have it open; the website shows "Switch to a grown-up profile" |
 
-What the review checked and found sound is summarised in [What ViauCloudy protects](#what-viaucloudy-protects);
+What the review checked and found sound is summarised in [What Vyntrix protects](#what-vyntrix-protects);
 the API-level rules are in [docs/API.md](docs/API.md#authentication-model).

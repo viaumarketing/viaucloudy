@@ -7,7 +7,7 @@ import {
   type AuthTokens,
   type MeUser,
   type Platform,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import { API_PREFIX } from '../../app';
 import type { DbOrTx } from '../../db/client';
 import { deviceCodes, devices, playbackSessions, sessions, users } from '../../db/schema';

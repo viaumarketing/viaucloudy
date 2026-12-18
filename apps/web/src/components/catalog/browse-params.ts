@@ -1,4 +1,4 @@
-import type { BrowseSort, CatalogType } from '@viaucloudy/contracts';
+import type { BrowseSort, CatalogType } from '@vyntrix/contracts';
 
 /** Query-string parsing shared by the genre page (server component) and its client view. */
 export const SORT_OPTIONS: Array<{ value: BrowseSort; label: string }> = [

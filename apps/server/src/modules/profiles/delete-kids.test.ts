@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { Profile } from '@viaucloudy/contracts';
+import type { Profile } from '@vyntrix/contracts';
 import { createTestContext, type TestContext, type TestUser } from '../../../test/helpers';
 import { auditLog, devices, profiles, sessions } from '../../db/schema';
 import { randomToken, sha256 } from '../../lib/crypto';

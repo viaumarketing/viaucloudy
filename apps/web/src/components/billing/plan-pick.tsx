@@ -1,6 +1,6 @@
 'use client';
 
-import { formatPrice, formatQuality, usePlans } from '@viaucloudy/app-core';
+import { formatPrice, formatQuality, usePlans } from '@vyntrix/app-core';
 import { Check } from 'lucide-react';
 import Link from 'next/link';
 import { Skeleton } from '@/components/ui';

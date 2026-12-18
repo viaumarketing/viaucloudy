@@ -1,7 +1,7 @@
 'use client';
 
-import { deriveSession, rateLimitMessage, useProfiles, useSelectProfile, useSession } from '@viaucloudy/app-core';
-import type { Profile } from '@viaucloudy/contracts';
+import { deriveSession, rateLimitMessage, useProfiles, useSelectProfile, useSession } from '@vyntrix/app-core';
+import type { Profile } from '@vyntrix/contracts';
 import { Lock, Pencil, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';

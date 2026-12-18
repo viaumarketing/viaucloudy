@@ -1,5 +1,5 @@
-import { ApiError } from '@viaucloudy/api-client';
-import { RESTRICTED_PROFILE_DETAILS, type ErrorCode } from '@viaucloudy/contracts';
+import { ApiError } from '@vyntrix/api-client';
+import { RESTRICTED_PROFILE_DETAILS, type ErrorCode } from '@vyntrix/contracts';
 
 /** True for an `ApiError`, optionally with one of the given codes. */
 export function isApiError(err: unknown, ...codes: Array<ErrorCode | (string & {})>): err is ApiError {

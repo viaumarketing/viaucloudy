@@ -1,6 +1,6 @@
 # Hardware transcoding
 
-ViauCloudy converts (transcodes) a video only when a device cannot play the file as it is, or when the
+Vyntrix converts (transcodes) a video only when a device cannot play the file as it is, or when the
 viewer's plan has a lower maximum quality than the file. A graphics unit (GPU) does this many times faster
 than the processor and with far less power, so several people can watch converted streams at once. Without a
 GPU everything still works, just with fewer simultaneous conversions.
@@ -21,7 +21,7 @@ GPU everything still works, just with fewer simultaneous conversions.
 The GPU support (Intel, AMD and NVIDIA) is for x86-64 systems. Converted video is H.264, which every device
 plays, so the GPU must be able to encode H.264. All the GPUs above can, except older AMD Radeons that run on the
 host's `radeon` driver instead of `amdgpu` (the Radeon HD 2000-6000 series): they only decode video. The installer
-suggests `none` for them, and ViauCloudy converts on the CPU ([old-mac.md](old-mac.md)).
+suggests `none` for them, and Vyntrix converts on the CPU ([old-mac.md](old-mac.md)).
 
 ## Intel and AMD (VAAPI and Quick Sync)
 
@@ -33,14 +33,14 @@ suggests `none` for them, and ViauCloudy converts on the CPU ([old-mac.md](old-m
 
    You should see `renderD128` (and `card0` or `card1`). No `/dev/dri`? The NAS has no supported GPU, or its
    driver is not loaded (Unraid: install the **Intel GPU TOP** plugin).
-2. **Switch on the add-on.** In `.env` in the ViauCloudy folder:
+2. **Switch on the add-on.** In `.env` in the Vyntrix folder:
 
    ```text
    COMPOSE_FILE=docker-compose.yml:docker-compose.vaapi.yml
    ```
 
    then run `sudo docker compose up -d` in that folder. (The installer does this when you answer `intel` or
-   `amd`.) Running ViauCloudy from a NAS app (Container Station, Compose Manager, TrueNAS, openmediavault)? Also
+   `amd`.) Running Vyntrix from a NAS app (Container Station, Compose Manager, TrueNAS, openmediavault)? Also
    add the add-on file to the app's `include:` list, as shown in your NAS guide. On Synology you add the
    `devices:` lines to `docker-compose.yml` instead ([synology.md](synology.md#6-hardware-transcoding-intel-quick-sync)).
 3. **VAAPI or Quick Sync?** The add-on sets `HW_ACCEL=vaapi`, which works on every supported Intel and AMD GPU.
@@ -87,7 +87,7 @@ version). Professional cards have no such limit.
 
 If `docker compose up -d` fails with `could not select device driver "nvidia" with capabilities: [[gpu ...]]`,
 your system only offers the older `nvidia` runtime. Create a file `docker-compose.nvidia-runtime.yml` in the
-ViauCloudy folder:
+Vyntrix folder:
 
 ```yaml
 # NVIDIA via the "nvidia" runtime (instead of docker-compose.nvidia.yml)
@@ -106,7 +106,7 @@ files.
 
 ## Check that it works
 
-1. **Server log** (in the ViauCloudy folder, `sudo docker compose logs server | grep -i gpu`, or the container's
+1. **Server log** (in the Vyntrix folder, `sudo docker compose logs server | grep -i gpu`, or the container's
    log in your NAS app):
    - `GPU /dev/dri/renderD128 is available for hardware transcoding`: Intel/AMD device is passed in and usable;
    - `GPU ... is present but not accessible` or `... belongs to the root group`: see the render group above.
@@ -123,7 +123,7 @@ files.
    for a 1080p movie): that forces a conversion. Open **Admin → Now playing**. The stream shows as a
    **transcode** with hardware acceleration `vaapi`, `qsv` or `nvenc`, and a speed. Above **1.0x** the server
    converts faster than real time.
-4. **Automatic fallback.** If the GPU fails for a video (for example a codec it cannot decode), ViauCloudy
+4. **Automatic fallback.** If the GPU fails for a video (for example a codec it cannot decode), Vyntrix
    switches that stream to the CPU by itself and logs `hardware transcode failed; falling back to software`.
    **Now playing** then shows no hardware acceleration for it. Playback continues either way.
 

@@ -1,9 +1,9 @@
 {
-  "name": "@viaucloudy/api-client",
+  "name": "@vyntrix/api-client",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Typed, platform-agnostic HTTP client for the ViauCloudy API (web, React Native, smart TV)",
+  "description": "Typed, platform-agnostic HTTP client for the Vyntrix API (web, React Native, smart TV)",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
@@ -14,7 +14,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@viaucloudy/contracts": "workspace:*"
+    "@vyntrix/contracts": "workspace:*"
   },
   "devDependencies": {
     "typescript": "~5.9.3",

@@ -1,4 +1,4 @@
-import type { ClientCapabilities, HdrFormat, Platform } from '@viaucloudy/contracts';
+import type { ClientCapabilities, HdrFormat, Platform } from '@vyntrix/contracts';
 
 /**
  * Conservative decoding capabilities per platform — what the platform's standard player handles on devices

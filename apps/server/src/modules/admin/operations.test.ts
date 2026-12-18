@@ -1,7 +1,7 @@
 import { sql, eq } from 'drizzle-orm';
 import { PgBoss } from 'pg-boss';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { AdminActiveSession, AdminAuditPage, AdminJobQueue } from '@viaucloudy/contracts';
+import type { AdminActiveSession, AdminAuditPage, AdminJobQueue } from '@vyntrix/contracts';
 import { createTestContext, type TestContext, type TestUser } from '../../../test/helpers';
 import { buildApp } from '../../app';
 import { createDb } from '../../db/client';

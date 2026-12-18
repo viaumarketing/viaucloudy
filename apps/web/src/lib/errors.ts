@@ -1,5 +1,5 @@
-import { ApiError } from '@viaucloudy/api-client';
-import { isTransientError, rateLimitMessage } from '@viaucloudy/app-core';
+import { ApiError } from '@vyntrix/api-client';
+import { isTransientError, rateLimitMessage } from '@vyntrix/app-core';
 
 /** User-facing wording for API error codes. Clients branch on `code`, never on server message text. */
 const MESSAGES: Record<string, string> = {

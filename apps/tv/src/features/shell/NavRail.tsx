@@ -1,4 +1,4 @@
-import { useSession } from '@viaucloudy/app-core';
+import { useSession } from '@vyntrix/app-core';
 import { LinearGradient } from 'expo-linear-gradient';
 import { usePathname, useRouter } from 'expo-router';
 import type { LucideIcon } from 'lucide-react-native';

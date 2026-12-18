@@ -1,4 +1,4 @@
-import type { StoredTokens, TokenStore } from '@viaucloudy/api-client';
+import type { StoredTokens, TokenStore } from '@vyntrix/api-client';
 
 /**
  * Where a client keeps its tokens between launches. Async so it can sit on top of SecureStore, AsyncStorage,
@@ -64,7 +64,7 @@ export interface SecureStoreLike<Options = unknown> {
 }
 
 export interface SecureStoreTokenStorageOptions<Options> {
-  /** SecureStore key (letters, digits, ".", "-", "_"). Default `viaucloudy.session`. */
+  /** SecureStore key (letters, digits, ".", "-", "_"). Default `vyntrix.session`. */
   key?: string;
   /** Passed to every SecureStore call, e.g. `{ keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK }`. */
   options?: Options;
@@ -78,7 +78,7 @@ export interface SecureStoreTokenStorageOptions<Options> {
  */
 export function createSecureStoreTokenStorage<Options = unknown>(
   secureStore: SecureStoreLike<Options>,
-  { key = 'viaucloudy.session', options }: SecureStoreTokenStorageOptions<Options> = {},
+  { key = 'vyntrix.session', options }: SecureStoreTokenStorageOptions<Options> = {},
 ): TokenStorage {
   return {
     async load() {

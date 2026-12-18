@@ -14,7 +14,7 @@ import {
   useLibraries,
   useSession,
   useSystemInfo,
-} from '@viaucloudy/app-core';
+} from '@vyntrix/app-core';
 import {
   ArrowRight,
   CircleCheck,

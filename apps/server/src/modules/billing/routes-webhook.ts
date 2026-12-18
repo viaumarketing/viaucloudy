@@ -1,5 +1,5 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import { WebhookAck } from '@viaucloudy/contracts';
+import { WebhookAck } from '@vyntrix/contracts';
 import { errors } from '../../lib/errors';
 import type { BillingRouteOptions } from './routes';
 

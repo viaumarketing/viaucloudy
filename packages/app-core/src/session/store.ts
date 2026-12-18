@@ -1,5 +1,5 @@
-import { isRefreshRejection, type ApiClient, type ApiError, type StoredTokens } from '@viaucloudy/api-client';
-import type { AuthTokens, Me } from '@viaucloudy/contracts';
+import { isRefreshRejection, type ApiClient, type ApiError, type StoredTokens } from '@vyntrix/api-client';
+import type { AuthTokens, Me } from '@vyntrix/contracts';
 import { ExternalStore } from '../lib/externalStore';
 import { isApiError, isRestrictedProfileError } from '../lib/errors';
 import { isRestrictedProfile, LOADING_SESSION, type SessionState } from './state';

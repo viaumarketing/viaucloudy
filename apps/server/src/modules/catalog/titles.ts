@@ -9,7 +9,7 @@ import {
   type SeasonSummary,
   type TitleCard,
   type TitleDetail,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import {
   collectionItems,
   collections,

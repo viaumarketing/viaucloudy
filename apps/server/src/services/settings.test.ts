@@ -42,7 +42,7 @@ describe('SettingsService.setMany', () => {
     expect(paths).toEqual(expect.arrayContaining(['transcoding.maxConcurrent', 'transcoding.preset']));
     expect(paths).not.toContain('server.name');
     expect(await storedKeys()).toEqual([]);
-    expect(await settings.get('server.name')).toBe('ViauCloudy');
+    expect(await settings.get('server.name')).toBe('Vyntrix');
 
     await expect(settings.setMany({ 'no.such.key': 1 } as never)).rejects.toBeInstanceOf(ZodError);
     await expect(settings.setMany({ 'server.name': 'X' }, { reset: ['server.name'] })).rejects.toBeInstanceOf(ZodError);
@@ -89,7 +89,7 @@ describe('SettingsService.setMany', () => {
       await restore();
     }
     expect(await storedKeys()).toEqual(['metadata.tmdbApiKey']);
-    expect(await settings.get('server.name')).toBe('ViauCloudy');
+    expect(await settings.get('server.name')).toBe('Vyntrix');
     expect(await settings.get('metadata.tmdbApiKey')).toBe('tmdb-key');
   });
 
@@ -107,7 +107,7 @@ describe('SettingsService.setMany', () => {
       await restore();
     }
     expect(await storedKeys()).toEqual(['metadata.tmdbApiKey']);
-    expect(await settings.get('server.name')).toBe('ViauCloudy');
+    expect(await settings.get('server.name')).toBe('Vyntrix');
     expect(await settings.get('transcoding.maxConcurrent')).toBe(3);
     expect(await t.db.select().from(auditLog).where(eq(auditLog.action, 'admin.settings.update'))).toHaveLength(0);
 

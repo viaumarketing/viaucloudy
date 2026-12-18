@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Renders the TV launcher artwork of the default ViauCloudy brand from the shared SVG sources in
+ * Renders the TV launcher artwork of the default Vyntrix brand from the shared SVG sources in
  * packages/design-tokens/assets (logo/mark.svg, logo/logo-on-dark.svg, icons/app-icon-square.svg):
  *
  *   Android TV   banner 320×180 (leanback launcher row), launcher icon 512×512
@@ -9,10 +9,10 @@
  *   Fire TV      Amazon Appstore icon 1280×720 and background 1920×1080 (uploaded in the developer console)
  *   All          app icon 1024×1024, splash mark, in-app logo (1200 px wide) and mark (256 px)
  *
- * Output: apps/tv/brands/viaucloudy/assets/. A white-label brand ships its own PNGs in
+ * Output: apps/tv/brands/vyntrix/assets/. A white-label brand ships its own PNGs in
  * apps/tv/brands/<brand>/assets/ at the same sizes (see docs/APPS.md, "TV app").
  *
- *   pnpm --filter @viaucloudy/tv brand:assets
+ *   pnpm --filter @vyntrix/tv brand:assets
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -21,7 +21,7 @@ import sharp from 'sharp';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const tokensDir = path.resolve(here, '../../../packages/design-tokens/assets');
-const outDir = path.resolve(here, '../brands/viaucloudy/assets');
+const outDir = path.resolve(here, '../brands/vyntrix/assets');
 
 const BG = '#07090F';
 const BG_RAISED = '#121A2E';

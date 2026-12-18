@@ -1,11 +1,11 @@
-# ViauCloudy: project status
+# Vyntrix: project status
 
 What was asked for, what exists, how each part was checked, and what still needs real hardware, accounts or the
 operator's own decisions. Status of 30 November 2026 (version 0.1.0; no release has been tagged yet).
 
 The request was a media server like the big subscription streaming services, installable with Docker on a NAS, a
 website that sells packages, phone, tablet and smart-TV apps, and movie and TV information and images from TMDB
-and TheTVDB. It was built as **ViauCloudy**: an original product with its own name and visual identity that follows
+and TheTVDB. It was built as **Vyntrix**: an original product with its own name and visual identity that follows
 the familiar streaming patterns (profiles, rows, Top 10, Continue Watching, autoplay) without copying any other
 service's name, branding or design. "Packages" are subscription plans sold through **Stripe**. The phone, tablet
 and TV apps follow the **reader-app** model: customers subscribe on the website and sign in to the apps.
@@ -32,8 +32,8 @@ On this page: [Summary](#summary) · [Checks that ran](#checks-that-ran) ·
 | Check | Result | How to repeat |
 |---|---|---|
 | Type checks of all 9 workspace packages | pass | `pnpm -r --if-present typecheck` |
-| Server tests (Vitest, real PostgreSQL 16 and real ffmpeg 6.1) | 1,039 tests in 75 files pass | `pnpm --filter @viaucloudy/server test` |
-| Web, app and shared-package tests | 1,316 tests in 85 files pass (web 538, app-core 338, design tokens 113, TV 104, Samsung / LG 102, phone and tablet 82, API client 39) | `pnpm -r --if-present --filter '!@viaucloudy/server' test` |
+| Server tests (Vitest, real PostgreSQL 16 and real ffmpeg 6.1) | 1,039 tests in 75 files pass | `pnpm --filter @vyntrix/server test` |
+| Web, app and shared-package tests | 1,316 tests in 85 files pass (web 538, app-core 338, design tokens 113, TV 104, Samsung / LG 102, phone and tablet 82, API client 39) | `pnpm -r --if-present --filter '!@vyntrix/server' test` |
 | Production builds | `next build` of the website, `expo export` (Android and iOS) of both Expo apps, `vite build` and the `.wgt` / `.ipk` packages of the Samsung / LG app, the server bundle | [CI.md](CI.md#ci), [APPS.md](APPS.md) |
 | Demo stack end to end | `scripts/dev-stack.sh check`: health, home rows, artwork, direct play and a 480p transcode, Kids filtering, PIN lock, a lapsed account | [DEMO.md](DEMO.md) |
 | Browser runs | Playwright (Chromium) against demo stacks: storefront, account pages, watch app, player and admin at desktop and phone widths; the phone app's web preview at phone and tablet sizes; both TV apps' previews at 1920 × 1080 driven only by the keyboard; the packaged webOS app from `file://` | [APPS.md](APPS.md) lists the TV runs |
@@ -158,7 +158,7 @@ builds and deployment-file checks on every pull request.
   TrueNAS Apps, the openmediavault plugin): the guides follow their documentation but were not clicked through on
   real devices. The arm64 images (built by CI under emulation, never run on an arm64 machine here). The GPU add-ons
   on real hardware. A real Cloudflare Tunnel and a real certificate from Let's Encrypt. Publishing: the installer
-  pulls `ghcr.io/viaumarketing/viaucloudy-server` and `-web`, which only exist once the Docker workflow has run on
+  pulls `ghcr.io/viaumarketing/vyntrix-server` and `-web`, which only exist once the Docker workflow has run on
   GitHub ([CI.md](CI.md#docker-images)); until then use the build add-on (`docker-compose.build.yml`).
 
 ### 3. The website that sells packages
@@ -190,7 +190,7 @@ builds and deployment-file checks on every pull request.
   admin dashboard covers libraries, titles and Fix match, collections, users and complimentary plans, plans and
   pricing, now playing, jobs, settings and the audit log.
 - **Run it:** `pnpm stack up`, then sign in at `http://localhost:3000` with the demo accounts (for example
-  `family@viaucloudy.test` for profiles, a PIN and Kids mode, `owner@viaucloudy.test` for the admin dashboard;
+  `family@vyntrix.test` for profiles, a PIN and Kids mode, `owner@vyntrix.test` for the admin dashboard;
   [DEMO.md](DEMO.md#accounts)).
 - **Verified:** the website's tests and browser runs at desktop and phone widths as subscribers on different plans
   (quality cap, screen limit), as a family with a PIN-locked and a Kids profile, as a lapsed customer, and as the
@@ -259,7 +259,7 @@ builds and deployment-file checks on every pull request.
 
 - **Content rights.** Selling access to movies and shows needs a streaming licence for every title in every
   country you sell to. Discs, recordings and downloads do not include one, and Stripe's terms forbid selling access
-  without the rights holder's permission. ViauCloudy has no DRM, which many licensors require
+  without the rights holder's permission. Vyntrix has no DRM, which many licensors require
   ([SECURITY.md](../SECURITY.md#accepted-limits)).
 - **Metadata licences.** TMDB's free API is for non-commercial use: a paid service needs a commercial agreement
   with TMDB. TheTVDB requires a licensed key for commercial use. Both require attribution, which the website and

@@ -1,5 +1,5 @@
-import { useApi, useSetInMyList } from '@viaucloudy/app-core';
-import type { Billboard as BillboardData } from '@viaucloudy/contracts';
+import { useApi, useSetInMyList } from '@vyntrix/app-core';
+import type { Billboard as BillboardData } from '@vyntrix/contracts';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';

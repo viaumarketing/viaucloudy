@@ -4,7 +4,7 @@ import { mkdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { IMAGE_KEY_PATTERN } from '@viaucloudy/contracts';
+import { IMAGE_KEY_PATTERN } from '@vyntrix/contracts';
 import { createTestContext, type TestContext } from '../../../test/helpers';
 import { HttpRequester } from './http';
 import { imageKeyFor, imageKeySecretFrom, ImageStore } from './images';

@@ -1,5 +1,5 @@
-import { useApi } from '@viaucloudy/app-core';
-import type { Profile } from '@viaucloudy/contracts';
+import { useApi } from '@vyntrix/app-core';
+import type { Profile } from '@vyntrix/contracts';
 import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '../../ui/Text';

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { AdminTitleDetail } from '@viaucloudy/contracts';
+import type { AdminTitleDetail } from '@vyntrix/contracts';
 import { createTestContext, type TestContext, type TestUser } from '../../../test/helpers';
 import { episodes } from '../../db/schema';
 import { requester } from '../admin/test-support';

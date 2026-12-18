@@ -1,7 +1,7 @@
 'use client';
 
-import { formatMoney, formatQuality } from '@viaucloudy/app-core';
-import type { Plan } from '@viaucloudy/contracts';
+import { formatMoney, formatQuality } from '@vyntrix/app-core';
+import type { Plan } from '@vyntrix/contracts';
 import { Check, Gauge, MonitorPlay, Sparkles, Users } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';

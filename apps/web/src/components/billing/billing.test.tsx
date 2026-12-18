@@ -88,7 +88,7 @@ describe('<PlansView>', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Choose Basic' }));
     await waitFor(() => expect(go).toHaveBeenCalledWith('https://checkout.stripe.test/c/session_1'));
     expect(api.calls.find((c) => c.path === '/billing/checkout')?.body).toEqual({ planId: PLAN_IDS.basic });
-    expect(window.sessionStorage.getItem('viaucloudy.checkout-next')).toBe('/title/abc');
+    expect(window.sessionStorage.getItem('vyntrix.checkout-next')).toBe('/title/abc');
   });
 
   it('activates a free plan without Stripe and continues to the confirmation', async () => {

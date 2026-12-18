@@ -1,4 +1,4 @@
-import { errorCode, isApiError } from '@viaucloudy/app-core';
+import { errorCode, isApiError } from '@vyntrix/app-core';
 import type { LucideIcon } from 'lucide-react-native';
 import { CloudOff, RefreshCw, SearchX } from 'lucide-react-native';
 import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';

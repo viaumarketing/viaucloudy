@@ -5,7 +5,7 @@ import type {
   LegalInfo,
   Library,
   SystemInfo,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import { resolveBrandName } from '@/lib/brand';
 import { routes } from '@/lib/routes';
 import { adminSettingsHref, adminTitlesHref } from '../links';

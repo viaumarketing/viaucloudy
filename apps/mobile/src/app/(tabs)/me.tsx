@@ -1,4 +1,4 @@
-import { flattenPages, useMyList, useSession } from '@viaucloudy/app-core';
+import { flattenPages, useMyList, useSession } from '@vyntrix/app-core';
 import { router } from 'expo-router';
 import { ArrowLeftRight, ListPlus, Settings } from 'lucide-react-native';
 import { useState } from 'react';

@@ -1,7 +1,7 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useAdminStats } from '@viaucloudy/app-core';
-import type { Me } from '@viaucloudy/contracts';
+import { useAdminStats } from '@vyntrix/app-core';
+import type { Me } from '@vyntrix/contracts';
 import { describe, expect, it } from 'vitest';
 import { FakeApi, Reply } from '../../../test/fake-api';
 import { kidsProfile, makeMe, teenProfile } from '../../../test/fixtures';
@@ -87,7 +87,7 @@ describe('<Guard>', () => {
     );
     // A full-page notice is the page's h1.
     expect(await screen.findByRole('heading', { level: 1, name: 'Admins only' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back to ViauCloudy' })).toHaveAttribute('href', '/browse');
+    expect(screen.getByRole('link', { name: 'Back to Vyntrix' })).toHaveAttribute('href', '/browse');
     expect(screen.queryByText('Dashboard')).not.toBeInTheDocument();
   });
 

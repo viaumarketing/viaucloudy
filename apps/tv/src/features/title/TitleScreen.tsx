@@ -6,8 +6,8 @@ import {
   useSetInMyList,
   useSimilar,
   useTitle,
-} from '@viaucloudy/app-core';
-import type { CreditPerson, Episode, RowItem, TitleDetail } from '@viaucloudy/contracts';
+} from '@vyntrix/app-core';
+import type { CreditPerson, Episode, RowItem, TitleDetail } from '@vyntrix/contracts';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeft, CalendarClock, Check, ChevronDown, Heart, ListVideo, Play, Plus, RotateCcw, ThumbsDown, ThumbsUp } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';

@@ -7,8 +7,8 @@ import {
   useDebouncedValue,
   useIgnoreMediaFile,
   useMediaFiles,
-} from '@viaucloudy/app-core';
-import type { AdminMediaFile, MediaFileStatusFilter } from '@viaucloudy/contracts';
+} from '@vyntrix/app-core';
+import type { AdminMediaFile, MediaFileStatusFilter } from '@vyntrix/contracts';
 import { FileVideo, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';

@@ -1,7 +1,7 @@
 'use client';
 
-import { flattenPages, useAdminTitles, useDebouncedValue } from '@viaucloudy/app-core';
-import type { AdminCollectionTitle } from '@viaucloudy/contracts';
+import { flattenPages, useAdminTitles, useDebouncedValue } from '@vyntrix/app-core';
+import type { AdminCollectionTitle } from '@vyntrix/contracts';
 import { ArrowDown, ArrowUp, Plus, Search, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { FormField, IconButton, Input, Skeleton } from '@/components/ui';

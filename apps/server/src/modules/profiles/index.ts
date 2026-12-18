@@ -12,7 +12,7 @@ import {
   ProfileParams,
   SetProfilePinRequest,
   UpdateProfileRequest,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import type { DbOrTx } from '../../db/client';
 import { playbackSessions, profiles, sessions, users } from '../../db/schema';
 import { AppError, errors } from '../../lib/errors';

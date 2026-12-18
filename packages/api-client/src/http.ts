@@ -1,4 +1,4 @@
-import type { ErrorCode, Platform } from '@viaucloudy/contracts';
+import type { ErrorCode, Platform } from '@vyntrix/contracts';
 import { readAccessTokenIdentity } from './tokenClaims';
 
 /**

@@ -1,5 +1,5 @@
-import { formatQuality, formatRuntime } from '@viaucloudy/app-core';
-import type { RowItem, TitleCard } from '@viaucloudy/contracts';
+import { formatQuality, formatRuntime } from '@vyntrix/app-core';
+import type { RowItem, TitleCard } from '@vyntrix/contracts';
 import { router } from 'expo-router';
 import { Info, Play } from 'lucide-react-native';
 import { memo } from 'react';

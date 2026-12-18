@@ -1,7 +1,7 @@
 'use client';
 
-import { formatMoney, useAdminCreatePlan, useAdminUpdatePlan, useLibraries, useSystemInfo } from '@viaucloudy/app-core';
-import { QUALITY_ORDER, type AdminPlan, type BillingInterval, type Quality } from '@viaucloudy/contracts';
+import { formatMoney, useAdminCreatePlan, useAdminUpdatePlan, useLibraries, useSystemInfo } from '@vyntrix/app-core';
+import { QUALITY_ORDER, type AdminPlan, type BillingInterval, type Quality } from '@vyntrix/contracts';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import {
   Alert,

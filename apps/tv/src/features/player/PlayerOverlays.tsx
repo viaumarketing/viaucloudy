@@ -1,5 +1,5 @@
-import { formatQuality, type PlaybackError, type PlaybackSnapshot, type UpNext } from '@viaucloudy/app-core';
-import type { Quality } from '@viaucloudy/contracts';
+import { formatQuality, type PlaybackError, type PlaybackSnapshot, type UpNext } from '@vyntrix/app-core';
+import type { Quality } from '@vyntrix/contracts';
 import { ArrowLeft, Check, Play, RefreshCw, RotateCcw, X } from 'lucide-react-native';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { languageName } from '../../lib/format';

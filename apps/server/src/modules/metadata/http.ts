@@ -1,4 +1,4 @@
-import type { MetadataProvider } from '@viaucloudy/contracts';
+import type { MetadataProvider } from '@vyntrix/contracts';
 
 /**
  * HTTP plumbing shared by the TMDB / TVDB clients and the image downloader. Everything goes through an

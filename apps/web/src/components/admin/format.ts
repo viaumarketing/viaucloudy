@@ -3,7 +3,7 @@ import type {
   HdrFormat,
   MediaFileMatchStatus,
   PlaybackMethod,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 
 /** Display helpers for the admin dashboard (probe info, playback, audit). Pure functions, unit tested. */
 

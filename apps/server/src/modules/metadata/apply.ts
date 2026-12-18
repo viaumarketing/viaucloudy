@@ -1,5 +1,5 @@
 import { and, count, eq, inArray, ne, notInArray, sql } from 'drizzle-orm';
-import { maturityFromRating, UNRATED_MATURITY } from '@viaucloudy/contracts';
+import { maturityFromRating, UNRATED_MATURITY } from '@vyntrix/contracts';
 import type { Db, DbOrTx } from '../../db/client';
 import {
   collectionItems,

@@ -21,7 +21,7 @@ const TONES = {
   inverse: colors.onHighlight,
 } as const;
 
-/** Text in the ViauCloudy type scale (Plus Jakarta Sans for display sizes, Inter for UI text). */
+/** Text in the Vyntrix type scale (Plus Jakarta Sans for display sizes, Inter for UI text). */
 export function Text({ variant = 'body', tone = 'default', align, style, ...rest }: AppTextProps) {
   const headingRole = variant === 'hero' || variant === 'display' || variant === 'title';
   return (

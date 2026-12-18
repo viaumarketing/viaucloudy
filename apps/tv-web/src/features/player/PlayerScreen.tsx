@@ -7,8 +7,8 @@ import {
   useSessionStore,
   useTitle,
   type PlayRequest,
-} from '@viaucloudy/app-core';
-import { documentVisibility } from '@viaucloudy/app-core/web';
+} from '@vyntrix/app-core';
+import { documentVisibility } from '@vyntrix/app-core/web';
 import { Pause, Play } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRemoteKeys, useRouter } from '../../app/navigation';

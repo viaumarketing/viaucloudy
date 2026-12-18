@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, isNotNull, sql } from 'drizzle-orm';
-import type { NextEpisode } from '@viaucloudy/contracts';
+import type { NextEpisode } from '@vyntrix/contracts';
 import type { DbOrTx } from '../../db/client';
 import { episodes, mediaFiles, seasons, watchProgress } from '../../db/schema';
 import { episodeLabel } from './tracks';

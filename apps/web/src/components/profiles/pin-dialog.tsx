@@ -1,6 +1,6 @@
 'use client';
 
-import type { Profile } from '@viaucloudy/contracts';
+import type { Profile } from '@vyntrix/contracts';
 import { Lock } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';

@@ -1,5 +1,5 @@
-import { flattenPages, useRow } from '@viaucloudy/app-core';
-import type { Row, RowItem } from '@viaucloudy/contracts';
+import { flattenPages, useRow } from '@vyntrix/app-core';
+import type { Row, RowItem } from '@vyntrix/contracts';
 import { memo, useCallback, useMemo, useRef } from 'react';
 import { FlatList, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { TVFocusGuideView } from '../../tv/primitives';

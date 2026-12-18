@@ -1,10 +1,10 @@
-import { createApiClient, type ApiClient, type ApiClientOptions } from '@viaucloudy/api-client';
+import { createApiClient, type ApiClient, type ApiClientOptions } from '@vyntrix/api-client';
 import { SessionStore } from '../session/store';
 import { createMemoryTokenStorage, PersistentTokenStore, type TokenStorage } from '../session/tokenStorage';
 
 export interface AppClientOptions extends Omit<ApiClientOptions, 'tokenStore'> {
   /**
-   * Token persistence. Web (cookie mode): `createWebTokenStorage()` from `@viaucloudy/app-core/web`; native:
+   * Token persistence. Web (cookie mode): `createWebTokenStorage()` from `@vyntrix/app-core/web`; native:
    * `createSecureStoreTokenStorage(SecureStore)`; TV web apps: `createLocalStorageTokenStorage()`.
    * Default: memory only.
    */
@@ -60,6 +60,6 @@ export function createAppClient(options: AppClientOptions): AppClient {
 /**
  * A session store for an `ApiClient` built elsewhere. Forward its `onSessionExpired` to
  * `session.handleSessionExpired()` and its `onTokens` to `session.handleTokens()` (401s seen by queries and
- * mutations are forwarded by `ViauCloudyProvider` as well).
+ * mutations are forwarded by `VyntrixProvider` as well).
  */
 export const createSessionStore = (api: ApiClient): SessionStore => new SessionStore(api);

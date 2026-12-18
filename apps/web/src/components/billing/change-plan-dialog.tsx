@@ -1,7 +1,7 @@
 'use client';
 
-import { formatDate, isApiError, useChangePlan } from '@viaucloudy/app-core';
-import type { Plan, SubscriptionSummary } from '@viaucloudy/contracts';
+import { formatDate, isApiError, useChangePlan } from '@vyntrix/app-core';
+import type { Plan, SubscriptionSummary } from '@vyntrix/contracts';
 import { ArrowRight, CreditCard, TrendingDown, TrendingUp } from 'lucide-react';
 import { useState } from 'react';
 import {

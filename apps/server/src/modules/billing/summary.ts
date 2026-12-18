@@ -1,5 +1,5 @@
 import { and, count, desc, eq, inArray, isNotNull, lte, not, notInArray, sql, type SQL } from 'drizzle-orm';
-import { ENTITLED_STATUSES, type AdminPlan, type Plan, type SubscriptionSummary } from '@viaucloudy/contracts';
+import { ENTITLED_STATUSES, type AdminPlan, type Plan, type SubscriptionSummary } from '@vyntrix/contracts';
 import type { DbOrTx } from '../../db/client';
 import { libraries, planLibraries, plans, subscriptions } from '../../db/schema';
 

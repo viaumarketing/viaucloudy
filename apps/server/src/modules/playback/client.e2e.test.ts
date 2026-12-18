@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { StreamLimitDetails } from '@viaucloudy/contracts';
+import type { StreamLimitDetails } from '@vyntrix/contracts';
 import type { App } from '../../app';
 import { devices, sessions } from '../../db/schema';
 import { randomToken, sha256 } from '../../lib/crypto';

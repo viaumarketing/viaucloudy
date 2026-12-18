@@ -9,8 +9,8 @@ import {
   useSession,
   useSimilar,
   useTitle,
-} from '@viaucloudy/app-core';
-import type { TitleDetail } from '@viaucloudy/contracts';
+} from '@vyntrix/app-core';
+import type { TitleDetail } from '@vyntrix/contracts';
 import { CalendarClock, Captions, Film, Languages, Play, RotateCcw } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';

@@ -8,8 +8,8 @@ import {
   useRevokeDevice,
   useSession,
   useSignOutAllDevices,
-} from '@viaucloudy/app-core';
-import type { Device } from '@viaucloudy/contracts';
+} from '@vyntrix/app-core';
+import type { Device } from '@vyntrix/contracts';
 import { MonitorSmartphone, Tv } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';

@@ -1,4 +1,4 @@
-import type { ClientCapabilities, HdrFormat, Platform } from '@viaucloudy/contracts';
+import type { ClientCapabilities, HdrFormat, Platform } from '@vyntrix/contracts';
 import { PLATFORM_CAPABILITIES } from './profiles';
 
 export interface Size {

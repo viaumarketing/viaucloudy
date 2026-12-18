@@ -3,7 +3,7 @@ import '@fontsource-variable/plus-jakarta-sans';
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
-import { brand, colors } from '@viaucloudy/design-tokens';
+import { brand, colors } from '@vyntrix/design-tokens';
 import { getServerBrandName } from '@/lib/brand-server';
 import { Providers } from './providers';
 

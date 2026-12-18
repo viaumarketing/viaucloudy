@@ -1,7 +1,7 @@
 'use client';
 
 import { Avatar as RadixAvatar } from 'radix-ui';
-import { useApi } from '@viaucloudy/app-core';
+import { useApi } from '@vyntrix/app-core';
 import { cn } from '@/lib/cn';
 
 const SIZES = {

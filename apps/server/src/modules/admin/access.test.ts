@@ -65,7 +65,7 @@ describe('admin access control', () => {
       expect(res.statusCode, `${method} ${url}`).toBe(403);
       expect(res.json().error.code).toBe('forbidden');
     }
-    expect(await t.app.services.settings.get('server.name')).toBe('ViauCloudy');
+    expect(await t.app.services.settings.get('server.name')).toBe('Vyntrix');
     const users = await req('GET', '/admin/users', owner.token);
     expect(users.json().items.map((u: { email: string }) => u.email)).not.toContain('new@example.com');
   });

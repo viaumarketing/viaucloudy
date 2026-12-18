@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
 #
-# ViauCloudy media server: Node 22 + ffmpeg with hardware transcoding (VAAPI, Intel Quick Sync, NVIDIA NVENC).
+# Vyntrix media server: Node 22 + ffmpeg with hardware transcoding (VAAPI, Intel Quick Sync, NVIDIA NVENC).
 #
-#   docker build -f deploy/docker/server.Dockerfile -t viaucloudy-server .        (run from the repository root)
+#   docker build -f deploy/docker/server.Dockerfile -t vyntrix-server .        (run from the repository root)
 #
 # Stages: the JavaScript bundle is built once on the build machine (BUILDPLATFORM); the production
 # node_modules - with the argon2 and sharp native binaries - are installed for the TARGET platform, so
@@ -46,15 +46,15 @@ RUN --mount=type=secret,id=ca,mode=0444 \
 COPY --from=manifests /manifests/ ./
 # node-linker=isolated: the repo uses a hoisted node_modules for Expo/Metro, which would install every
 # workspace app; the isolated layout installs only the server and its workspace dependencies (same lockfile).
-RUN --mount=type=cache,id=viaucloudy-pnpm-store,target=/pnpm/store \
+RUN --mount=type=cache,id=vyntrix-pnpm-store,target=/pnpm/store \
     --mount=type=secret,id=ca,mode=0444 \
     if [ -s /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi \
  && pnpm install --frozen-lockfile --config.node-linker=isolated --store-dir=/pnpm/store \
-      --filter "@viaucloudy/server..."
+      --filter "@vyntrix/server..."
 COPY tsconfig.base.json ./
 COPY packages packages
 COPY apps/server apps/server
-RUN pnpm --filter @viaucloudy/server build \
+RUN pnpm --filter @vyntrix/server build \
  && test -f apps/server/dist/index.js \
  && test -f apps/server/drizzle/meta/_journal.json
 
@@ -69,14 +69,14 @@ RUN --mount=type=secret,id=ca,mode=0444 \
     if [ -s /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi \
  && corepack enable && corepack install
 COPY --from=manifests /manifests/ ./
-RUN --mount=type=cache,id=viaucloudy-pnpm-store,target=/pnpm/store \
+RUN --mount=type=cache,id=vyntrix-pnpm-store,target=/pnpm/store \
     --mount=type=secret,id=ca,mode=0444 \
     if [ -s /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi \
  && pnpm install --prod --frozen-lockfile --config.node-linker=isolated --store-dir=/pnpm/store \
-      --filter "@viaucloudy/server..." \
+      --filter "@vyntrix/server..." \
     # Workspace packages are bundled into dist/ by tsup; drop their links and binaries the image never loads
     # (musl builds of sharp, argon2 prebuilds for other operating systems).
- && rm -rf apps/server/node_modules/@viaucloudy \
+ && rm -rf apps/server/node_modules/@vyntrix \
  && find node_modules/.pnpm -mindepth 1 -maxdepth 1 -type d -name '@img+sharp-*linuxmusl*' -exec rm -rf {} + \
  && find node_modules/.pnpm -mindepth 5 -maxdepth 5 -type d -path '*/argon2/prebuilds/*' ! -name 'linux-*' -exec rm -rf {} + \
  && find node_modules apps/server/node_modules -xtype l -delete
@@ -113,10 +113,10 @@ rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* /var/log/apt /var/log/dpkg
 mv /tmp/ubuntu.sources.orig "$sources"
 # uid/gid 1000 belong to the app user (the base image ships an "ubuntu" user with those ids).
 userdel --remove ubuntu 2>/dev/null || true
-groupadd --gid 1000 viaucloudy
-useradd --uid 1000 --gid 1000 --home-dir /home/viaucloudy --create-home --shell /usr/sbin/nologin viaucloudy
+groupadd --gid 1000 vyntrix
+useradd --uid 1000 --gid 1000 --home-dir /home/vyntrix --create-home --shell /usr/sbin/nologin vyntrix
 mkdir -p /config /transcode /media
-chown viaucloudy:viaucloudy /config /transcode
+chown vyntrix:vyntrix /config /transcode
 EOF
 
 COPY --from=node-bin /usr/local/bin/node /usr/local/bin/node
@@ -127,8 +127,8 @@ COPY --from=prod-deps /src/apps/server/node_modules /app/apps/server/node_module
 COPY --from=build /src/apps/server/package.json ./package.json
 COPY --from=build /src/apps/server/drizzle ./drizzle
 COPY --from=build /src/apps/server/dist ./dist
-COPY --chmod=0755 deploy/docker/server/entrypoint.sh /usr/local/bin/viaucloudy-entrypoint
-COPY --chmod=0644 deploy/docker/server/healthcheck.mjs /usr/local/lib/viaucloudy-healthcheck.mjs
+COPY --chmod=0755 deploy/docker/server/entrypoint.sh /usr/local/bin/vyntrix-entrypoint
+COPY --chmod=0644 deploy/docker/server/healthcheck.mjs /usr/local/lib/vyntrix-healthcheck.mjs
 
 # Fail the build early if a native module or ffmpeg cannot load on the target platform.
 RUN node --version \
@@ -138,9 +138,9 @@ RUN node --version \
 ARG VERSION=dev
 ARG REVISION=unknown
 ARG CREATED=
-LABEL org.opencontainers.image.title="ViauCloudy server" \
-      org.opencontainers.image.description="ViauCloudy media server and API: library scanning, metadata, HLS streaming with hardware transcoding, accounts and subscriptions" \
-      org.opencontainers.image.vendor="ViauCloudy" \
+LABEL org.opencontainers.image.title="Vyntrix server" \
+      org.opencontainers.image.description="Vyntrix media server and API: library scanning, metadata, HLS streaming with hardware transcoding, accounts and subscriptions" \
+      org.opencontainers.image.vendor="Vyntrix" \
       org.opencontainers.image.source="https://github.com/viaumarketing/viaucloudy" \
       org.opencontainers.image.url="https://github.com/viaumarketing/viaucloudy" \
       org.opencontainers.image.documentation="https://github.com/viaumarketing/viaucloudy/tree/main/deploy" \
@@ -162,6 +162,6 @@ ENV NODE_ENV=production \
 VOLUME ["/config"]
 EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=2m --start-interval=5s --retries=3 \
-  CMD ["node", "/usr/local/lib/viaucloudy-healthcheck.mjs"]
-ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/viaucloudy-entrypoint"]
+  CMD ["node", "/usr/local/lib/vyntrix-healthcheck.mjs"]
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/vyntrix-entrypoint"]
 CMD ["node", "--enable-source-maps", "dist/index.js"]

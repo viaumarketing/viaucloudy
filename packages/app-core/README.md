@@ -1,13 +1,13 @@
-# @viaucloudy/app-core
+# @vyntrix/app-core
 
-The shared React layer of every ViauCloudy client — the Next.js web app, the Expo phone/tablet app, the
+The shared React layer of every Vyntrix client — the Next.js web app, the Expo phone/tablet app, the
 react-native-tvos TV app and the Vite Tizen/webOS app. It ships TypeScript source (consumers compile it:
 Next `transpilePackages`, Metro, Vite).
 
 | Entry                      | Contents                                                                                                                                                        | Runs in                                                                                     |
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `@viaucloudy/app-core`     | client factory + provider, session store, TanStack Query hooks + keys, `PlaybackController` / `usePlayback`, capability profiles, formatters                    | everywhere (no DOM globals — checked by `tsconfig.native.json` and a node-environment test) |
-| `@viaucloudy/app-core/web` | `detectWebCapabilities`, `createWebTokenStorage`, `createLocalStorageTokenStorage`, `createVideoElementAdapter`, `useVideoElementAdapter`, `documentVisibility` | browsers, Tizen, webOS                                                                      |
+| `@vyntrix/app-core`     | client factory + provider, session store, TanStack Query hooks + keys, `PlaybackController` / `usePlayback`, capability profiles, formatters                    | everywhere (no DOM globals — checked by `tsconfig.native.json` and a node-environment test) |
+| `@vyntrix/app-core/web` | `detectWebCapabilities`, `createWebTokenStorage`, `createLocalStorageTokenStorage`, `createVideoElementAdapter`, `useVideoElementAdapter`, `documentVisibility` | browsers, Tizen, webOS                                                                      |
 
 Peer dependencies: `react` 19.3, `@tanstack/react-query` ^5.108.
 
@@ -18,8 +18,8 @@ Peer dependencies: `react` 19.3, `@tanstack/react-query` ^5.108.
 ```tsx
 'use client';
 import { QueryClient } from '@tanstack/react-query';
-import { createAppClient, ViauCloudyProvider } from '@viaucloudy/app-core';
-import { createWebTokenStorage } from '@viaucloudy/app-core/web';
+import { createAppClient, VyntrixProvider } from '@vyntrix/app-core';
+import { createWebTokenStorage } from '@vyntrix/app-core/web';
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [{ api, session, queryClient }] = useState(() => ({
@@ -32,9 +32,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
     queryClient: new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } }),
   }));
   return (
-    <ViauCloudyProvider api={api} session={session} queryClient={queryClient}>
+    <VyntrixProvider api={api} session={session} queryClient={queryClient}>
       {children}
-    </ViauCloudyProvider>
+    </VyntrixProvider>
   );
 }
 ```
@@ -43,7 +43,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
 ```tsx
 import * as SecureStore from 'expo-secure-store';
-import { createAppClient, createSecureStoreTokenStorage, ViauCloudyProvider } from '@viaucloudy/app-core';
+import { createAppClient, createSecureStoreTokenStorage, VyntrixProvider } from '@vyntrix/app-core';
 
 const { api, session } = createAppClient({
   baseUrl: 'https://watch.example.com',
@@ -58,16 +58,16 @@ const queryClient = new QueryClient();
 
 export default function App() {
   return (
-    <ViauCloudyProvider api={api} session={session} queryClient={queryClient}>
+    <VyntrixProvider api={api} session={session} queryClient={queryClient}>
       <Root />
-    </ViauCloudyProvider>
+    </VyntrixProvider>
   );
 }
 ```
 
 Tizen / webOS: `createAppClient({ …, storage: createLocalStorageTokenStorage() })` (token mode, no cookies).
 
-`ViauCloudyProvider` renders `QueryClientProvider`, bootstraps the session on mount (`bootstrap={false}` to do it
+`VyntrixProvider` renders `QueryClientProvider`, bootstraps the session on mount (`bootstrap={false}` to do it
 yourself) and binds the query cache to the session: sign-out / expiry / another account → `queryClient.clear()`;
 another profile → every profile-scoped cache is removed; a query or mutation failing with 401 → expiry check.
 `useApi()` returns the api-client (e.g. `api.image(key, 342)`), `useSessionStore()` the store.
@@ -181,7 +181,7 @@ Token storage adapters implement `TokenStorage { load, save, clear, subscribe?, 
 `createMemoryTokenStorage()`, `createSecureStoreTokenStorage(secureStoreModule, { key, options })`, and from `/web`
 `createWebTokenStorage({ channelName, markerStorage, markerKey })` and `createLocalStorageTokenStorage()`.
 
-`createWebTokenStorage()` persists no token. It keeps a marker (`viaucloudy.web-session` = `1` in localStorage)
+`createWebTokenStorage()` persists no token. It keeps a marker (`vyntrix.web-session` = `1` in localStorage)
 while this browser holds a session: set whenever tokens are issued, removed on sign-out or a rejected refresh.
 `mayHaveSession()` reads it, and the bootstrap skips `POST /auth/refresh` without it — so visitors who never
 signed in do not cause a 401 (and a console error) on every page load. A browser whose localStorage was cleared
@@ -293,6 +293,6 @@ devicePixelRatio (`{ platform: 'tizen' | 'webos' }` merges with the TV profile a
 ## Development
 
 ```bash
-pnpm --filter @viaucloudy/app-core test        # vitest + jsdom + Testing Library, fake fetch route table (test/fakeServer.ts)
-pnpm --filter @viaucloudy/app-core typecheck   # DOM build + platform-neutral (no DOM lib) build of the main entry
+pnpm --filter @vyntrix/app-core test        # vitest + jsdom + Testing Library, fake fetch route table (test/fakeServer.ts)
+pnpm --filter @vyntrix/app-core typecheck   # DOM build + platform-neutral (no DOM lib) build of the main entry
 ```

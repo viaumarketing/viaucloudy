@@ -10,7 +10,7 @@ import { storage } from '../platform/storage';
  */
 export type PlayerEngine = 'auto' | 'native';
 
-const KEY = 'viaucloudy.tv.player-engine';
+const KEY = 'vyntrix.tv.player-engine';
 const listeners = new Set<() => void>();
 
 export function getPlayerEngine(): PlayerEngine {

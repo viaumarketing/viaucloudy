@@ -1,7 +1,7 @@
 'use client';
 
-import { useSession } from '@viaucloudy/app-core';
-import type { Billboard as BillboardData } from '@viaucloudy/contracts';
+import { useSession } from '@vyntrix/app-core';
+import type { Billboard as BillboardData } from '@vyntrix/contracts';
 import { Info, Play } from 'lucide-react';
 import Link from 'next/link';
 import { useId } from 'react';

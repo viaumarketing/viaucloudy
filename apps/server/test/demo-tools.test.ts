@@ -56,7 +56,7 @@ describe('demo media lock', () => {
   const dirs: string[] = [];
   afterAll(() => Promise.all(dirs.map((d) => rm(d, { recursive: true, force: true }))));
   const tempDir = async () => {
-    const d = await mkdtemp(path.join(tmpdir(), 'viaucloudy-lock-'));
+    const d = await mkdtemp(path.join(tmpdir(), 'vyntrix-lock-'));
     dirs.push(d);
     return d;
   };
@@ -138,13 +138,13 @@ describe('demo media cache', () => {
   afterAll(() => rm(dir, { recursive: true, force: true }));
 
   it('re-makes a clip encoded without captions once ffmpeg can draw them, and only then', async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'viaucloudy-media-'));
+    dir = await mkdtemp(path.join(tmpdir(), 'vyntrix-media-'));
     const real = await probeFfmpeg();
     const noText = async () => ({ ...real, drawtext: false });
     const run = (probe?: typeof probeFfmpeg) => ensureDemoMedia({ movies: [movie], shows: [] }, dir, { probe });
 
     expect(await run(noText)).toMatchObject({ files: 2, generated: 2 });
-    const manifest = JSON.parse(await readFile(path.join(dir, '.viaucloudy-demo-media.json'), 'utf8')) as { files: Record<string, string> };
+    const manifest = JSON.parse(await readFile(path.join(dir, '.vyntrix-demo-media.json'), 'utf8')) as { files: Record<string, string> };
     expect(Object.values(manifest.files).filter((v) => v.endsWith('+degraded'))).toHaveLength(1); // the clip, not the .srt
     // Same ffmpeg: nothing to gain, the cached clip stays.
     expect(await run(noText)).toMatchObject({ generated: 0, reused: 2 });
@@ -158,7 +158,7 @@ describe('demo media cache', () => {
 
 describe('dev-stack.sh', () => {
   const name = `seedtest_vitest_${process.pid}`;
-  const stateDir = `/tmp/viaucloudy-stack-${name}`;
+  const stateDir = `/tmp/vyntrix-stack-${name}`;
   afterAll(() => rm(stateDir, { recursive: true, force: true }));
 
   it('documents every command', async () => {

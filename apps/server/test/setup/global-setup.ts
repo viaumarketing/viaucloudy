@@ -23,10 +23,10 @@ declare module 'vitest' {
 export default async function setup(project: TestProject) {
   // Temp dirs the tests create through os.tmpdir() (config, transcode and media dirs, sample videos) go into one
   // folder per run, removed at the end. The test workers start after this and inherit TMPDIR.
-  const tmpRoot = mkdtempSync(path.join(tmpdir(), 'viaucloudy-testrun-'));
+  const tmpRoot = mkdtempSync(path.join(tmpdir(), 'vyntrix-testrun-'));
   process.env.TMPDIR = tmpRoot;
 
-  const dbName = `viaucloudy_test_${process.pid}_${randomBytes(3).toString('hex')}`;
+  const dbName = `vyntrix_test_${process.pid}_${randomBytes(3).toString('hex')}`;
   const admin = new pg.Client({ connectionString: ADMIN_URL });
   await admin.connect();
   await admin.query(`CREATE DATABASE ${dbName}`);

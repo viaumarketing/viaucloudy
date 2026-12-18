@@ -1,4 +1,4 @@
-import { colors as tokenColors, fontSizes, gradients, motion, radii, tv } from '@viaucloudy/design-tokens';
+import { colors as tokenColors, fontSizes, gradients, motion, radii, tv } from '@vyntrix/design-tokens';
 import { Dimensions, Platform } from 'react-native';
 import { brand } from '../lib/brand';
 

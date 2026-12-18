@@ -1,4 +1,4 @@
-import { colors } from '@viaucloudy/design-tokens';
+import { colors } from '@vyntrix/design-tokens';
 import type { DemoCollection, DemoMovie, DemoPerson, DemoShow, Palette } from '../catalog/types';
 import { seedOf } from '../util';
 import { DemoArtworkStore } from './store';

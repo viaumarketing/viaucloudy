@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AdminCollection, AdminCollectionDetail } from '@viaucloudy/contracts';
+import type { AdminCollection, AdminCollectionDetail } from '@vyntrix/contracts';
 import { createTestContext, type TestContext, type TestUser } from '../../../test/helpers';
 import { auditLog, collectionItems, collections, titles } from '../../db/schema';
 import { requester, seedLibrary, seedMovie } from './test-support';

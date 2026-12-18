@@ -1,5 +1,5 @@
-import type { PlaybackSnapshot } from '@viaucloudy/app-core';
-import { DEFAULT_AUTOPLAY_COUNTDOWN_MS } from '@viaucloudy/app-core';
+import type { PlaybackSnapshot } from '@vyntrix/app-core';
+import { DEFAULT_AUTOPLAY_COUNTDOWN_MS } from '@vyntrix/app-core';
 
 /** Whole seconds left of the autoplay countdown ("Next episode in 7"), never below 0; null without countdown. */
 export function countdownSeconds(countdownMs: number | null | undefined): number | null {

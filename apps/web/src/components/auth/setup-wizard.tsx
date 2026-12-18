@@ -1,7 +1,7 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { queryKeys, useSession, useSignUp, useSystemInfo } from '@viaucloudy/app-core';
+import { queryKeys, useSession, useSignUp, useSystemInfo } from '@vyntrix/app-core';
 import { ArrowRight, Check, CreditCard, FolderOpen, KeyRound, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';

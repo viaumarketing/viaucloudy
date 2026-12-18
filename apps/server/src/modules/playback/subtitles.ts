@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { ErrorCodes } from '@viaucloudy/contracts';
+import { ErrorCodes } from '@vyntrix/contracts';
 import { AppError, errors } from '../../lib/errors';
 import { buildSubtitleExtractArgs } from './ffmpeg-args';
 import { runTool, Semaphore } from './process';

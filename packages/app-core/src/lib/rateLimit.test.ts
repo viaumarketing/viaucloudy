@@ -1,4 +1,4 @@
-import { ApiError } from '@viaucloudy/api-client';
+import { ApiError } from '@vyntrix/api-client';
 import { describe, expect, it } from 'vitest';
 import { formatWait, parseRetryAfter, rateLimitMessage, retryAfterSeconds, withRetryAfterDetails } from './rateLimit';
 

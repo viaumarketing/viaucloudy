@@ -12,7 +12,7 @@ import {
   RegisterRequest,
   SelectProfileRequest,
   UpdateAccountRequest,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import { auditLog, passwordResetTokens, profiles, sessions, users } from '../../db/schema';
 import { randomToken } from '../../lib/crypto';
 import { AppError, errors } from '../../lib/errors';

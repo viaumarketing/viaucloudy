@@ -1,12 +1,12 @@
 // Metro for the pnpm monorepo (node-linker=hoisted): watch the workspace so the TypeScript sources of
-// @viaucloudy/* packages are bundled, resolve from the root node_modules (one React / React Native copy, shared
+// @vyntrix/* packages are bundled, resolve from the root node_modules (one React / React Native copy, shared
 // with apps/tv), and map `@brand` to the brand chosen with APP_BRAND (white-label builds, see docs/APPS.md).
 const path = require('node:path');
 const { getDefaultConfig } = require('expo/metro-config');
 
 const projectRoot = __dirname;
 const workspaceRoot = path.resolve(projectRoot, '../..');
-const brandId = (process.env.APP_BRAND || 'viaucloudy').trim() || 'viaucloudy';
+const brandId = (process.env.APP_BRAND || 'vyntrix').trim() || 'vyntrix';
 const brandEntry = path.join(projectRoot, 'brands', brandId, 'index.ts');
 
 const config = getDefaultConfig(projectRoot);

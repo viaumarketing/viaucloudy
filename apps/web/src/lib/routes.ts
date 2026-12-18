@@ -76,7 +76,7 @@ export const NOTICE_MESSAGES: Record<Notice, { title: string; body: string }> = 
   },
   profile_required: { title: 'Who is watching?', body: 'Choose a profile to continue.' },
   welcome: {
-    title: 'Welcome to ViauCloudy',
+    title: 'Welcome to Vyntrix',
     body: 'Your account is ready. Choose a plan to start watching.',
   },
 };

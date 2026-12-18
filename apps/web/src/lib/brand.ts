@@ -1,11 +1,11 @@
 'use client';
 
-import { brand } from '@viaucloudy/design-tokens';
-import { useLegalInfo, useSystemInfo } from '@viaucloudy/app-core';
+import { brand } from '@vyntrix/design-tokens';
+import { useLegalInfo, useSystemInfo } from '@vyntrix/app-core';
 
 /**
  * The brand shown before the server answers: `NEXT_PUBLIC_BRAND_NAME` when the image was built with one, else the
- * ViauCloudy brand. At runtime the server's name (admin setting `server.name`, `GET /system/info → name`) wins, so
+ * Vyntrix brand. At runtime the server's name (admin setting `server.name`, `GET /system/info → name`) wins, so
  * a NAS owner can brand the published Docker image without rebuilding it.
  */
 export const FALLBACK_BRAND_NAME: string = process.env.NEXT_PUBLIC_BRAND_NAME?.trim() || brand.name;

@@ -1,6 +1,6 @@
 'use client';
 
-import { useSession } from '@viaucloudy/app-core';
+import { useSession } from '@vyntrix/app-core';
 import { CreditCard, LayoutGrid, MonitorSmartphone, Users } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';

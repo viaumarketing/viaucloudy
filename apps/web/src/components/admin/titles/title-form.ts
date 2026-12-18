@@ -1,4 +1,4 @@
-import { MATURITY_LEVELS, maturityFromRating, type AdminTitleDetail, type AdminUpdateTitleRequest, type MaturityLevel } from '@viaucloudy/contracts';
+import { MATURITY_LEVELS, maturityFromRating, type AdminTitleDetail, type AdminUpdateTitleRequest, type MaturityLevel } from '@vyntrix/contracts';
 
 /** The metadata edit form of a title (strings as typed). */
 export interface TitleFormValues {

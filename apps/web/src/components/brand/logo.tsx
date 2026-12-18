@@ -5,7 +5,6 @@ import { cn } from '@/lib/cn';
 import { LOCKUP, MARK_BOUNDS, MARK_PATH, WORDMARK } from './logo-paths';
 
 const BRAND = ['#4C8DFF', '#9B6BFF'] as const;
-const WORD_STOPS = { dark: ['#6AA1FF', '#B38BFF'], light: ['#3A75E0', '#7C4DFF'] } as const;
 const WORD_SOLID = { dark: '#F4F6FB', light: '#07090F' } as const;
 
 export interface LogoProps {
@@ -21,18 +20,17 @@ export interface LogoProps {
   className?: string;
 }
 
-/** The ViauCloudy logo (cloud-play mark + outlined Plus Jakarta Sans wordmark). Size it with height classes. */
+/** The Vyntrix logo (cloud-play mark + outlined Plus Jakarta Sans wordmark). Size it with height classes. */
 export function Logo({
   variant = 'full',
   tone = 'dark',
   mono,
-  title = 'ViauCloudy',
+  title = 'Vyntrix',
   decorative,
   className,
 }: LogoProps) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const markGrad = `vc-mark-${uid}`;
-  const wordGrad = `vc-word-${uid}`;
   const a11y = decorative ? { 'aria-hidden': true as const } : { role: 'img', 'aria-label': title };
 
   const mark = <path fill={mono ?? `url(#${markGrad})`} fillRule="evenodd" d={MARK_PATH} />;
@@ -49,25 +47,8 @@ export function Logo({
       <stop offset="1" stopColor={BRAND[1]} />
     </linearGradient>
   );
-  const [gx1, gy1, gx2, gy2] = WORDMARK.cloudyGradient;
-  const word = (
-    <>
-      {!mono && (
-        <defs>
-          <linearGradient id={wordGrad} gradientUnits="userSpaceOnUse" x1={gx1} y1={gy1} x2={gx2} y2={gy2}>
-            <stop offset="0" stopColor={WORD_STOPS[tone][0]} />
-            <stop offset="1" stopColor={WORD_STOPS[tone][1]} />
-          </linearGradient>
-        </defs>
-      )}
-      <path fill={mono ?? WORD_SOLID[tone]} d={WORDMARK.viau} />
-      <path
-        fill={mono ?? `url(#${wordGrad})`}
-        transform={`translate(${WORDMARK.cloudyOffset} 0)`}
-        d={WORDMARK.cloudy}
-      />
-    </>
-  );
+  // One solid word; the mark carries the brand gradient.
+  const word = <path fill={mono ?? WORD_SOLID[tone]} d={WORDMARK.d} />;
 
   if (variant === 'mark') {
     const pad = 1;

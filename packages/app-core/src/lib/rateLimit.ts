@@ -1,4 +1,4 @@
-import { ApiError } from '@viaucloudy/api-client';
+import { ApiError } from '@vyntrix/api-client';
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 

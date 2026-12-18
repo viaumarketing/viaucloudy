@@ -27,7 +27,7 @@ export class StripeApiGateway implements StripeGateway {
     this.stripe = new Stripe(secretKey, {
       maxNetworkRetries: opts.maxNetworkRetries ?? 2,
       timeout: 20_000,
-      appInfo: { name: 'ViauCloudy', version: opts.appVersion },
+      appInfo: { name: 'Vyntrix', version: opts.appVersion },
       ...(opts.httpClient ? { httpClient: opts.httpClient } : {}),
     });
   }

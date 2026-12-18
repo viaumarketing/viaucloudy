@@ -1,11 +1,11 @@
 # syntax=docker/dockerfile:1
 #
-# ViauCloudy web app (storefront, web player, admin) - Next.js standalone server.
+# Vyntrix web app (storefront, web player, admin) - Next.js standalone server.
 #
-#   docker build -f deploy/docker/web.Dockerfile -t viaucloudy-web .              (run from the repository root)
+#   docker build -f deploy/docker/web.Dockerfile -t vyntrix-web .              (run from the repository root)
 #
 # Build arguments (baked into the JavaScript at build time):
-#   NEXT_PUBLIC_BRAND_NAME   brand shown in titles / UI (default: the ViauCloudy brand from design-tokens)
+#   NEXT_PUBLIC_BRAND_NAME   brand shown in titles / UI (default: the Vyntrix brand from design-tokens)
 #   API_INTERNAL_URL         server origin for Next's /api rewrite (default http://server:4000, the compose
 #                            service). In the compose stack Caddy routes /api/* to the server before it reaches
 #                            Next, so the rewrite only matters when the web container is used without the proxy.
@@ -41,11 +41,11 @@ RUN --mount=type=secret,id=ca,mode=0444 \
 COPY --from=manifests /manifests/ ./
 # node-linker=isolated: installs only the web app and its workspace dependencies (the repo's hoisted
 # layout exists for Expo/Metro and would install every app in the workspace). Same frozen lockfile.
-RUN --mount=type=cache,id=viaucloudy-pnpm-store,target=/pnpm/store \
+RUN --mount=type=cache,id=vyntrix-pnpm-store,target=/pnpm/store \
     --mount=type=secret,id=ca,mode=0444 \
     if [ -s /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi \
  && pnpm install --frozen-lockfile --config.node-linker=isolated --store-dir=/pnpm/store \
-      --filter "@viaucloudy/web..."
+      --filter "@vyntrix/web..."
 COPY tsconfig.base.json ./
 COPY packages packages
 COPY apps/web apps/web
@@ -54,7 +54,7 @@ ARG NEXT_PUBLIC_BRAND_NAME=
 ARG API_INTERNAL_URL=http://server:4000
 RUN if [ -z "$NEXT_PUBLIC_BRAND_NAME" ]; then unset NEXT_PUBLIC_BRAND_NAME; fi \
  && mkdir -p apps/web/public \
- && pnpm --filter @viaucloudy/web build \
+ && pnpm --filter @vyntrix/web build \
  && test -f apps/web/.next/standalone/apps/web/server.js \
     # Assemble the runtime tree: code owned by root, .next (cache / ISR output) writable by "node" (1000).
  && mkdir -p /out \
@@ -78,9 +78,9 @@ FROM node:${NODE_VERSION}-bookworm-slim AS runtime
 ARG VERSION=dev
 ARG REVISION=unknown
 ARG CREATED=
-LABEL org.opencontainers.image.title="ViauCloudy web" \
-      org.opencontainers.image.description="ViauCloudy website: storefront, streaming web app and admin dashboard (Next.js)" \
-      org.opencontainers.image.vendor="ViauCloudy" \
+LABEL org.opencontainers.image.title="Vyntrix web" \
+      org.opencontainers.image.description="Vyntrix website: storefront, streaming web app and admin dashboard (Next.js)" \
+      org.opencontainers.image.vendor="Vyntrix" \
       org.opencontainers.image.source="https://github.com/viaumarketing/viaucloudy" \
       org.opencontainers.image.url="https://github.com/viaumarketing/viaucloudy" \
       org.opencontainers.image.documentation="https://github.com/viaumarketing/viaucloudy/tree/main/deploy" \
@@ -97,11 +97,11 @@ ENV NODE_ENV=production \
 
 WORKDIR /app
 COPY --from=build /out/ ./
-COPY --chmod=0644 deploy/docker/web/healthcheck.mjs /usr/local/lib/viaucloudy-healthcheck.mjs
+COPY --chmod=0644 deploy/docker/web/healthcheck.mjs /usr/local/lib/vyntrix-healthcheck.mjs
 
 WORKDIR /app/apps/web
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --start-interval=5s --retries=3 \
-  CMD ["node", "/usr/local/lib/viaucloudy-healthcheck.mjs"]
+  CMD ["node", "/usr/local/lib/vyntrix-healthcheck.mjs"]
 CMD ["node", "server.js"]

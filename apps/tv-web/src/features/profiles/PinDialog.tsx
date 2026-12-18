@@ -1,5 +1,5 @@
-import { rateLimitMessage, type SelectProfileResult } from '@viaucloudy/app-core';
-import type { Profile } from '@viaucloudy/contracts';
+import { rateLimitMessage, type SelectProfileResult } from '@vyntrix/app-core';
+import type { Profile } from '@vyntrix/contracts';
 import { Delete } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useRemoteKeys } from '../../app/navigation';

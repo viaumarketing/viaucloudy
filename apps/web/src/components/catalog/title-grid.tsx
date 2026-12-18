@@ -1,7 +1,7 @@
 'use client';
 
-import type { RowItem, TitleCard as TitleCardData } from '@viaucloudy/contracts';
-import { rowItemsForWidth } from '@viaucloudy/design-tokens';
+import type { RowItem, TitleCard as TitleCardData } from '@vyntrix/contracts';
+import { rowItemsForWidth } from '@vyntrix/design-tokens';
 import type { ReactNode } from 'react';
 import { ErrorState, LoadMore, Skeleton } from '@/components/ui';
 import { cn } from '@/lib/cn';

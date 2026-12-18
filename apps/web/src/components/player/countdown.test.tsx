@@ -5,8 +5,8 @@ import {
   PlaybackController,
   type PlayerAdapter,
   type PlayerEvent,
-} from '@viaucloudy/app-core';
-import type { NextEpisode, PlaybackInfo, StartPlaybackInput } from '@viaucloudy/contracts';
+} from '@vyntrix/app-core';
+import type { NextEpisode, PlaybackInfo, StartPlaybackInput } from '@vyntrix/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeApi } from '../../../test/fake-api';
 import { makeMe } from '../../../test/fixtures';

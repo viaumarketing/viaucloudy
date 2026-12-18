@@ -16,7 +16,7 @@ import { clampSeek, formatSeekDelta, nextSeekPreview, seekStepMs } from '../src/
 import { qualityOptions } from '../src/player/quality';
 import { isRetryable } from '../src/player/errors';
 import { activeCueText, parseWebVtt } from '../src/player/webvtt';
-import { ApiError } from '@viaucloudy/api-client';
+import { ApiError } from '@vyntrix/api-client';
 
 describe('stage scaling', () => {
   it('fits 1920 × 1080 into the screen, letterboxed and centred', () => {
@@ -149,7 +149,7 @@ describe('server address', () => {
     };
     await expect(checkServerAddress('nas.local:8080', fetchImpl)).resolves.toMatchObject({ url: 'http://nas.local:8080' });
     const notOurs = async () => ({ ok: true, status: 200, json: async () => ({ hello: 'world' }) });
-    await expect(checkServerAddress('example.com', notOurs)).rejects.toMatchObject({ reason: 'not_viaucloudy' });
+    await expect(checkServerAddress('example.com', notOurs)).rejects.toMatchObject({ reason: 'not_vyntrix' });
   });
 });
 

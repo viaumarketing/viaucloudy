@@ -1,4 +1,4 @@
-# ViauCloudy on a UGREEN NASync (DXP2800)
+# Vyntrix on a UGREEN NASync (DXP2800)
 
 Written for the **UGREEN NASync DXP2800** on **UGOS Pro** with the **Docker** app from the App Center. The other
 Intel NASync models (DXP4800, DXP4800 Plus, DXP6800 Pro, DXP8800 Plus) work the same way. Menu names can differ
@@ -6,24 +6,24 @@ slightly between UGOS Pro versions; every step also tells you how to check the r
 30 minutes.
 
 [1. Your DXP2800](#1-your-dxp2800) · [2. Prepare UGOS Pro](#2-prepare-ugos-pro) ·
-[3. Public images](#3-make-the-program-images-public-one-time) · [4. Install ViauCloudy](#4-install-viaucloudy) ·
+[3. Public images](#3-make-the-program-images-public-one-time) · [4. Install Vyntrix](#4-install-vyntrix) ·
 [5. First start](#5-first-start) · [6. Intel Quick Sync](#6-hardware-transcoding-intel-quick-sync) ·
 [7. Backups and updates](#7-backups-and-updates) · [8. Access from the internet](#8-access-from-the-internet) ·
 [Troubleshooting](#troubleshooting)
 
 ## 1. Your DXP2800
 
-The DXP2800 is a good fit for ViauCloudy:
+The DXP2800 is a good fit for Vyntrix:
 
-| | DXP2800 | What it means for ViauCloudy |
+| | DXP2800 | What it means for Vyntrix |
 |---|---|---|
-| Processor | Intel N100, 4 cores, x86-64 | ViauCloudy's `linux/amd64` images run on it |
+| Processor | Intel N100, 4 cores, x86-64 | Vyntrix's `linux/amd64` images run on it |
 | Graphics | Intel UHD Graphics with **Quick Sync** | **Hardware transcoding** works ([step 6](#6-hardware-transcoding-intel-quick-sync)): several converted streams at once |
 | Memory | 8 GB (up to 16 GB) | Plenty. With 16 GB you can also convert video in RAM |
-| Storage | 2 drive bays + 2 M.2 NVMe slots | Put the media on the drives. If you have an NVMe storage pool, put the ViauCloudy folder (database, artwork, temporary video) on it |
+| Storage | 2 drive bays + 2 M.2 NVMe slots | Put the media on the drives. If you have an NVMe storage pool, put the Vyntrix folder (database, artwork, temporary video) on it |
 | Network | 2.5 GbE | Enough for many viewers at home; viewers outside your home are limited by your internet upload speed |
 
-UGOS Pro's own web interface uses ports **9999** and **9443**, so ViauCloudy's default port **8080** is
+UGOS Pro's own web interface uses ports **9999** and **9443**, so Vyntrix's default port **8080** is
 normally free.
 
 ## 2. Prepare UGOS Pro
@@ -60,7 +60,7 @@ normally free.
    ```
 
    Example result: `uid=1000(alex) gid=10(admin) groups=10(admin),100(users)`. Here **PUID = 1000** and
-   **PGID = 10**. ViauCloudy reads your media as this user, so it must be allowed to read the media folder (an
+   **PGID = 10**. Vyntrix reads your media as this user, so it must be allowed to read the media folder (an
    administrator can). If you prefer a separate account that may only *read* the media, create it in
    **Control Panel → User** with **Read only** on `Media` and **Read/Write** on `docker`, and use its `id`
    numbers instead (`id that-user`).
@@ -75,16 +75,16 @@ normally free.
 
 ## 3. Make the program images public (one time)
 
-The ViauCloudy repository is public, so the NAS downloads the installer without signing in. The two program
-images (`viaucloudy-server` and `viaucloudy-web`) are kept in GitHub's container registry, which has **its own
+The Vyntrix repository is public, so the NAS downloads the installer without signing in. The two program
+images (`vyntrix-server` and `vyntrix-web`) are kept in GitHub's container registry, which has **its own
 visibility setting** per image. New images start out private, so make both public once. You do this on your
 computer, signed in to GitHub as an owner of the `viaumarketing` organisation:
 
-1. Open **<https://github.com/orgs/viaumarketing/packages>** and click **viaucloudy-server**.
+1. Open **<https://github.com/orgs/viaumarketing/packages>** and click **vyntrix-server**.
 2. On the right, click **Package settings**.
-3. At the bottom, under **Danger Zone**, click **Change visibility**, choose **Public**, type `viaucloudy-server`
+3. At the bottom, under **Danger Zone**, click **Change visibility**, choose **Public**, type `vyntrix-server`
    to confirm and click **I understand, change package visibility**.
-4. Go back and do the same for **viaucloudy-web**.
+4. Go back and do the same for **vyntrix-web**.
 
 If **Public** cannot be selected, the organisation does not allow public packages yet: **github.com/viaumarketing
 → Settings → Packages → Package creation**, tick **Public**, **Save**, then try again.
@@ -93,12 +93,12 @@ Public images contain only the built program. Your settings, passwords, keys, me
 your NAS and are never part of them. If you would rather keep the images private, skip this step and build them on
 the NAS instead: [Building the images on the NAS](#building-the-images-on-the-nas).
 
-## 4. Install ViauCloudy
+## 4. Install Vyntrix
 
 1. **Check that the images can be downloaded** (in the SSH window):
 
    ```bash
-   sudo docker pull ghcr.io/viaumarketing/viaucloudy-server:latest
+   sudo docker pull ghcr.io/viaumarketing/vyntrix-server:latest
    ```
 
    It downloads for a minute and ends with `Status: Downloaded newer image ...`. If it says `denied` or
@@ -113,7 +113,7 @@ the NAS instead: [Building the images on the NAS](#building-the-images-on-the-na
 
    | Question | Answer |
    |---|---|
-   | Install folder | `/volume1/docker/viaucloudy` (your `docker` path from step 2.5, plus `/viaucloudy`) |
+   | Install folder | `/volume1/docker/vyntrix` (your `docker` path from step 2.5, plus `/vyntrix`) |
    | Folder with your movies and TV shows | your media path from step 2.5, e.g. `/volume1/Media` |
    | Port for the website | press Enter for `8080` |
    | Address people will use | press Enter (it suggests `http://<NAS-IP>:8080`) |
@@ -123,12 +123,12 @@ the NAS instead: [Building the images on the NAS](#building-the-images-on-the-na
    | Cloudflare Tunnel token | press Enter to skip (see [step 8](#8-access-from-the-internet)) |
 
    The installer creates the install folder, writes the settings file `.env` (with a random database
-   password), downloads ViauCloudy and starts it. It ends with
-   `ViauCloudy is running. Open http://192.168.1.10:8080 and create the owner account.`
+   password), downloads Vyntrix and starts it. It ends with
+   `Vyntrix is running. Open http://192.168.1.10:8080 and create the owner account.`
 
-ViauCloudy now runs as four containers, `viaucloudy-db-1`, `viaucloudy-server-1`, `viaucloudy-web-1` and
-`viaucloudy-caddy-1`. They start again by themselves after a reboot. You can see them, their status and their
-logs in the **Docker** app under **Container**. Start, stop and update ViauCloudy with the commands in this guide
+Vyntrix now runs as four containers, `vyntrix-db-1`, `vyntrix-server-1`, `vyntrix-web-1` and
+`vyntrix-caddy-1`. They start again by themselves after a reboot. You can see them, their status and their
+logs in the **Docker** app under **Container**. Start, stop and update Vyntrix with the commands in this guide
 rather than editing or re-creating the containers in the Docker app: the Docker app does not know about the
 settings in `.env`.
 
@@ -139,7 +139,7 @@ settings in `.env`.
 2. Open **`http://192.168.1.10:8080/setup`** (your NAS address) and follow
    [First-run setup](../README.md#3-first-run-setup): create the owner account, add your TMDB / TheTVDB keys,
    then your libraries.
-3. When you add libraries, your media folder is called `/media` inside ViauCloudy: `/volume1/Media/Movies`
+3. When you add libraries, your media folder is called `/media` inside Vyntrix: `/volume1/Media/Movies`
    becomes **`/media/Movies`**, and `/volume1/Media/TV Shows` becomes **`/media/TV Shows`**.
 
 Phones, tablets and TVs connect to the same address. How to install and sign in to the apps:
@@ -152,16 +152,16 @@ You answered `intel` in step 4, so the server already has access to the N100's g
 1. **Check the log:**
 
    ```bash
-   cd /volume1/docker/viaucloudy && sudo docker compose logs server | grep -i gpu
+   cd /volume1/docker/vyntrix && sudo docker compose logs server | grep -i gpu
    ```
 
    You should see `GPU /dev/dri/renderD128 is available for hardware transcoding`.
-2. **If the log says `... belongs to the root group ... cannot use it`** instead, open the device for ViauCloudy
+2. **If the log says `... belongs to the root group ... cannot use it`** instead, open the device for Vyntrix
    and make that survive a reboot with a root boot task:
 
    ```bash
-   sudo chmod 666 /dev/dri/renderD128 && sudo docker restart viaucloudy-server-1
-   (sudo crontab -l 2>/dev/null; echo '@reboot sleep 60 && chmod 666 /dev/dri/renderD128 && docker restart viaucloudy-server-1') | sudo crontab -
+   sudo chmod 666 /dev/dri/renderD128 && sudo docker restart vyntrix-server-1
+   (sudo crontab -l 2>/dev/null; echo '@reboot sleep 60 && chmod 666 /dev/dri/renderD128 && docker restart vyntrix-server-1') | sudo crontab -
    ```
 
    After a UGOS Pro firmware update, run `sudo crontab -l` to check the line is still there.
@@ -169,7 +169,7 @@ You answered `intel` in step 4, so the server already has access to the N100's g
    chip. To try it, add `HW_ACCEL=qsv` to `.env`, then re-create the containers:
 
    ```bash
-   cd /volume1/docker/viaucloudy
+   cd /volume1/docker/vyntrix
    echo 'HW_ACCEL=qsv' | sudo tee -a .env
    sudo docker compose up -d
    ```
@@ -182,7 +182,7 @@ You answered `intel` in step 4, so the server already has access to the N100's g
 
 **Converting in RAM** (optional, with 16 GB of memory): add `docker-compose.tmpfs.yml` to the `COMPOSE_FILE` line
 in `.env` (for example `COMPOSE_FILE=docker-compose.yml:docker-compose.vaapi.yml:docker-compose.tmpfs.yml`) and
-run `sudo docker compose up -d`. With 8 GB, keep the default: temporary video goes to the ViauCloudy folder,
+run `sudo docker compose up -d`. With 8 GB, keep the default: temporary video goes to the Vyntrix folder,
 ideally on an NVMe pool.
 
 ## 7. Backups and updates
@@ -191,23 +191,23 @@ ideally on an NVMe pool.
 `ls -d /volume*/Backup`, then add a root task that runs at 03:00 every night and keeps 14 backups:
 
 ```bash
-(sudo crontab -l 2>/dev/null; echo '0 3 * * * bash /volume1/docker/viaucloudy/scripts/backup.sh --dest /volume1/Backup/viaucloudy --keep 14 >> /volume1/Backup/viaucloudy-backup.log 2>&1') | sudo crontab -
+(sudo crontab -l 2>/dev/null; echo '0 3 * * * bash /volume1/docker/vyntrix/scripts/backup.sh --dest /volume1/Backup/vyntrix --keep 14 >> /volume1/Backup/vyntrix-backup.log 2>&1') | sudo crontab -
 ```
 
 Test it once by hand:
 
 ```bash
-sudo bash /volume1/docker/viaucloudy/scripts/backup.sh --dest /volume1/Backup/viaucloudy --keep 14
+sudo bash /volume1/docker/vyntrix/scripts/backup.sh --dest /volume1/Backup/vyntrix --keep 14
 ```
 
-A folder `viaucloudy-<date>-<time>` appears in `Backup/viaucloudy`. Also copy the backups off the NAS (UGOS
+A folder `vyntrix-<date>-<time>` appears in `Backup/vyntrix`. Also copy the backups off the NAS (UGOS
 Pro's backup app to a USB disk or cloud storage), because a backup on the same drives does not survive a NAS
 failure. Restoring is described in [Backups and restore](../README.md#6-backups-and-restore).
 
-**Updating ViauCloudy:**
+**Updating Vyntrix:**
 
 ```bash
-sudo /volume1/docker/viaucloudy/scripts/update.sh
+sudo /volume1/docker/vyntrix/scripts/update.sh
 ```
 
 It makes a backup first, downloads the newest images and re-creates the containers. (Built the images on the NAS?
@@ -224,7 +224,7 @@ All options are explained in [remote-access.md](remote-access.md). For a DXP2800
 - **Cloudflare Tunnel** ([Option A](remote-access.md#option-a-cloudflare-tunnel)) is the easiest: no ports to
   open on your router, and it also works when your internet provider gives you no public IP address. Put
   `TUNNEL_TOKEN=...` and `COMPOSE_PROFILES=tunnel` in `.env`, set `PUBLIC_URL` to your address (for example
-  `https://watch.example.com`), and run `sudo docker compose up -d` in the ViauCloudy folder.
+  `https://watch.example.com`), and run `sudo docker compose up -d` in the Vyntrix folder.
 - **Your own domain with HTTPS on this NAS** ([Option C](remote-access.md#option-c-your-own-domain-with-automatic-https))
   needs ports 80 and 443. Check that nothing on the NAS uses them yet:
 
@@ -233,9 +233,9 @@ All options are explained in [remote-access.md](remote-access.md). For a DXP2800
   ```
 
   No output means they are free and the HTTPS add-on works as described there.
-- **Do not use UGREENlink** (UGREEN's own remote access) for ViauCloudy: it is made for the UGOS interface and
+- **Do not use UGREENlink** (UGREEN's own remote access) for Vyntrix: it is made for the UGOS interface and
   UGREEN's apps, not for other web services.
-- Edit `.env` with `sudo nano /volume1/docker/viaucloudy/.env` (or `sudo vi`). Changes only apply after
+- Edit `.env` with `sudo nano /volume1/docker/vyntrix/.env` (or `sudo vi`). Changes only apply after
   `sudo docker compose up -d` in that folder.
 
 ## Troubleshooting
@@ -251,52 +251,52 @@ General problems: [Troubleshooting](../README.md#7-troubleshooting). UGREEN spec
 | `port is already allocated` / `address already in use` | Another app uses 8080. Set `HTTP_PORT=8095` (or another free port) and the matching `PUBLIC_URL` in `.env`, then `sudo docker compose up -d`. |
 | Library stays empty, the server log shows `permission denied` or `EACCES` for `/media/...` | The PUID user cannot read the media folder: in UGOS, give that user **Read only** (or more) on the media shared folder. |
 | `... is not writable by 1000:10` | Give that user **Read/Write** on the `docker` shared folder, then `sudo docker compose up -d`. |
-| No `/dev/dri` folder | Hardware transcoding is not available (this should not happen on a DXP2800). Check `ls -ln /dev/dri` after a reboot; ViauCloudy still works, converting on the processor. |
+| No `/dev/dri` folder | Hardware transcoding is not available (this should not happen on a DXP2800). Check `ls -ln /dev/dri` after a reboot; Vyntrix still works, converting on the processor. |
 | Playback buffers, and **Admin → Now playing** shows **Direct play** | The original file is bigger than the TV's connection can carry (4K files often need 40 to 80 Mbit/s). Connect the TV with a network cable, or pick 1080p in the player's quality menu: the NAS then sends a smaller converted stream (easy with Quick Sync, [step 6](#6-hardware-transcoding-intel-quick-sync)). The apps also lower the quality by themselves when playback keeps stalling. To convert every stream for everyone, switch on **Admin → Settings → Transcoding → Always convert** (1080p by default). The NAS's SSD cache does not help here: one disk is already fast enough for several movies. |
-| Changes to `.env` have no effect | Containers only read `.env` when they are created: run `sudo docker compose up -d` in the ViauCloudy folder. Restarting in the Docker app is not enough. |
-| Logs | **Docker → Container → viaucloudy-server-1 → Log**, or `cd /volume1/docker/viaucloudy && sudo docker compose logs -f server`. |
+| Changes to `.env` have no effect | Containers only read `.env` when they are created: run `sudo docker compose up -d` in the Vyntrix folder. Restarting in the Docker app is not enough. |
+| Logs | **Docker → Container → vyntrix-server-1 → Log**, or `cd /volume1/docker/vyntrix && sudo docker compose logs -f server`. |
 
 ## Building the images on the NAS
 
-Use this instead of [step 3](#3-make-the-program-images-public-one-time) and [step 4](#4-install-viaucloudy) if
-you keep the images private. The NAS then builds ViauCloudy from the public source code itself. On the N100 this
+Use this instead of [step 3](#3-make-the-program-images-public-one-time) and [step 4](#4-install-vyntrix) if
+you keep the images private. The NAS then builds Vyntrix from the public source code itself. On the N100 this
 takes roughly 15 to 30 minutes and needs about 6 GB of free disk space while building.
 
 1. **Download the source code** into a folder next to the install folder:
 
    ```bash
    cd /volume1/docker
-   sudo rm -rf viaucloudy-src && sudo mkdir viaucloudy-src
+   sudo rm -rf vyntrix-src && sudo mkdir vyntrix-src
    curl -fL https://github.com/viaumarketing/viaucloudy/archive/refs/heads/main.tar.gz \
-     | sudo tar xz -C viaucloudy-src --strip-components=1
-   cd viaucloudy-src
+     | sudo tar xz -C vyntrix-src --strip-components=1
+   cd vyntrix-src
    ```
 
 2. **Build the two images** (the long step; leave the SSH window open):
 
    ```bash
-   sudo docker build -f deploy/docker/server.Dockerfile -t ghcr.io/viaumarketing/viaucloudy-server:local .
-   sudo docker build -f deploy/docker/web.Dockerfile -t ghcr.io/viaumarketing/viaucloudy-web:local .
+   sudo docker build -f deploy/docker/server.Dockerfile -t ghcr.io/viaumarketing/vyntrix-server:local .
+   sudo docker build -f deploy/docker/web.Dockerfile -t ghcr.io/viaumarketing/vyntrix-web:local .
    ```
 
-   Each ends with `naming to ghcr.io/viaumarketing/viaucloudy-...:local done`.
+   Each ends with `naming to ghcr.io/viaumarketing/vyntrix-...:local done`.
 3. **Install, using the images you just built.** Answer the questions as in the
-   [step 4 table](#4-install-viaucloudy):
+   [step 4 table](#4-install-vyntrix):
 
    ```bash
    sudo bash deploy/scripts/install.sh --no-start --version local
-   cd /volume1/docker/viaucloudy && sudo docker compose up -d --pull never
+   cd /volume1/docker/vyntrix && sudo docker compose up -d --pull never
    ```
 
-   `--version local` makes ViauCloudy use the images built in step 2, and `--pull never` stops Docker from
+   `--version local` makes Vyntrix use the images built in step 2, and `--pull never` stops Docker from
    looking for them on GitHub. Then continue with [First start](#5-first-start).
 
 **Updating** works the same way. Make a backup, repeat steps 1 and 2 to build the new version, then re-create
 the containers:
 
 ```bash
-sudo bash /volume1/docker/viaucloudy/scripts/backup.sh --dest /volume1/Backup/viaucloudy --keep 14
-cd /volume1/docker/viaucloudy && sudo docker compose up -d --pull never
+sudo bash /volume1/docker/vyntrix/scripts/backup.sh --dest /volume1/Backup/vyntrix --keep 14
+cd /volume1/docker/vyntrix && sudo docker compose up -d --pull never
 sudo docker image prune -f
 ```
 

@@ -1,5 +1,5 @@
-import type { ClientCapabilitiesInput } from '@viaucloudy/contracts';
-import { detectWebCapabilities } from '@viaucloudy/app-core/web';
+import type { ClientCapabilitiesInput } from '@vyntrix/contracts';
+import { detectWebCapabilities } from '@vyntrix/app-core/web';
 import { isUhdPanel, runtime as currentRuntime, type TvRuntime } from '../platform/runtime';
 
 const FULL_HD = { width: 1920, height: 1080 };

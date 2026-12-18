@@ -6,7 +6,7 @@ import {
   type MetadataProviderStatus,
   type MetadataStatusResponse,
   type TitleType,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import type { Db } from '../../db/client';
 import { episodes, libraries, seasons, titleCredits, titles } from '../../db/schema';
 import { AppError, errors } from '../../lib/errors';

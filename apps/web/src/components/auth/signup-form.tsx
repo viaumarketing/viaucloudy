@@ -1,6 +1,6 @@
 'use client';
 
-import { useSignUp, useSystemInfo } from '@viaucloudy/app-core';
+import { useSignUp, useSystemInfo } from '@vyntrix/app-core';
 import { UserRoundPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';

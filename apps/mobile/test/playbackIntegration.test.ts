@@ -1,6 +1,6 @@
-import type { ApiClient } from '@viaucloudy/api-client';
-import { PlaybackController } from '@viaucloudy/app-core';
-import type { PlaybackInfo } from '@viaucloudy/contracts';
+import type { ApiClient } from '@vyntrix/api-client';
+import { PlaybackController } from '@vyntrix/app-core';
+import type { PlaybackInfo } from '@vyntrix/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createExpoVideoAdapter } from '../src/player/expoVideoAdapter';
 import { streamLimits } from '../src/lib/playbackPrefs';

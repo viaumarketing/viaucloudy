@@ -9,7 +9,7 @@ import {
   PlusJakartaSans_700Bold,
   PlusJakartaSans_800ExtraBold,
 } from '@expo-google-fonts/plus-jakarta-sans';
-import { useSession } from '@viaucloudy/app-core';
+import { useSession } from '@vyntrix/app-core';
 import { useFonts } from 'expo-font';
 import * as Linking from 'expo-linking';
 import { DarkTheme, Stack, ThemeProvider, useGlobalSearchParams, usePathname, router } from 'expo-router';

@@ -1,4 +1,4 @@
-import { useSession, useSessionStore, useSignOut } from '@viaucloudy/app-core';
+import { useSession, useSessionStore, useSignOut } from '@vyntrix/app-core';
 import { useRouter } from 'expo-router';
 import { LogOut, RefreshCw, Users } from 'lucide-react-native';
 import { useState } from 'react';

@@ -1,4 +1,4 @@
-import type { Episode, TitleDetail } from '@viaucloudy/contracts';
+import type { Episode, TitleDetail } from '@vyntrix/contracts';
 
 /** Season of a play target label ("Resume S2:E3" → 2), else null. Pure, unit tested. */
 export function seasonFromLabel(label: string | null | undefined): number | null {

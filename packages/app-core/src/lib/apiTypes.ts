@@ -1,4 +1,4 @@
-import type { AdminApi, BillingApi, CatalogApi, LibraryApi } from '@viaucloudy/api-client';
+import type { AdminApi, BillingApi, CatalogApi, LibraryApi } from '@vyntrix/api-client';
 
 // Option types of api-client methods, derived from the exported API classes (the package index only exports
 // the classes and the transport types).

@@ -1,6 +1,6 @@
-import type { ClientIdentity } from '@viaucloudy/api-client';
+import type { ClientIdentity } from '@vyntrix/api-client';
 
-const STORAGE_KEY = 'viaucloudy.device';
+const STORAGE_KEY = 'vyntrix.device';
 const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? '0.1.0';
 
 export interface StoredDevice {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useLegalInfo, useSystemInfo } from '@viaucloudy/app-core';
+import { useLegalInfo, useSystemInfo } from '@vyntrix/app-core';
 import { Clapperboard, Info, LifeBuoy, Scale, Server, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -110,7 +110,7 @@ export function AboutView() {
           ) : (
             <dl className="mt-4 divide-y divide-border">
               <Detail label="Name">{loading(system.data?.name, system.isPending)}</Detail>
-              <Detail label="Server version">{loading(system.data && `ViauCloudy ${system.data.version}`, system.isPending)}</Detail>
+              <Detail label="Server version">{loading(system.data && `Vyntrix ${system.data.version}`, system.isPending)}</Detail>
               {process.env.NEXT_PUBLIC_APP_VERSION && (
                 <Detail label="Web app version">{process.env.NEXT_PUBLIC_APP_VERSION}</Detail>
               )}
@@ -129,7 +129,7 @@ export function AboutView() {
             </dl>
           )}
           <p className="mt-5 text-xs text-subtle">
-            Powered by ViauCloudy, streaming software for running your own subscription service.
+            Powered by Vyntrix, streaming software for running your own subscription service.
           </p>
         </section>
       </div>

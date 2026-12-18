@@ -1,5 +1,5 @@
-import { flattenPages, useRow } from '@viaucloudy/app-core';
-import type { Row, RowItem } from '@viaucloudy/contracts';
+import { flattenPages, useRow } from '@vyntrix/app-core';
+import type { Row, RowItem } from '@vyntrix/contracts';
 import { memo, useCallback } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import { useAppLayout } from '../../lib/layout';

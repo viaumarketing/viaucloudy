@@ -1,4 +1,4 @@
-import type { TitleCard } from '@viaucloudy/contracts';
+import type { TitleCard } from '@vyntrix/contracts';
 import { StyleSheet, View } from 'react-native';
 import { gridCellWidth, useAppLayout } from '../../lib/layout';
 import { Skeleton } from '../../ui/Skeleton';

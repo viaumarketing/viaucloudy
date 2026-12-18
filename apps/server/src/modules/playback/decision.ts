@@ -7,7 +7,7 @@ import {
   type Platform,
   type PlaybackMethod,
   type Quality,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import type { AudioStreamInfo, SubtitleStreamInfo } from '../../db/schema';
 
 /**

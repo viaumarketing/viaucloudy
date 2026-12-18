@@ -11,8 +11,8 @@ import {
   useSession,
   useSubscription,
   useSystemInfo,
-} from '@viaucloudy/app-core';
-import type { SubscriptionSummary } from '@viaucloudy/contracts';
+} from '@vyntrix/app-core';
+import type { SubscriptionSummary } from '@vyntrix/contracts';
 import { CreditCard, Gift, MonitorPlay, Sparkles, UserRound, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';

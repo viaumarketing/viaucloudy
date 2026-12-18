@@ -4,8 +4,8 @@ import {
   useSelectProfile,
   useSession,
   useSignOut,
-} from '@viaucloudy/app-core';
-import type { Profile } from '@viaucloudy/contracts';
+} from '@vyntrix/app-core';
+import type { Profile } from '@vyntrix/contracts';
 import { router, useNavigation } from 'expo-router';
 import { Lock, LogOut, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';

@@ -1,4 +1,4 @@
-import type { ClientCapabilities, HdrFormat } from '@viaucloudy/contracts';
+import type { ClientCapabilities, HdrFormat } from '@vyntrix/contracts';
 import { buildCapabilities, type BuildCapabilitiesOptions, type Size } from '../capabilities/build';
 import { PLATFORM_CAPABILITIES } from '../capabilities/profiles';
 

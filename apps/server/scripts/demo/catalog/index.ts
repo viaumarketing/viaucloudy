@@ -10,7 +10,7 @@ export const DEMO_CATALOG: DemoCatalog = {
   collections: [
     {
       name: 'Weekend Watch Party',
-      description: 'Crowd-pleasers picked by the ViauCloudy crew for your next movie night.',
+      description: 'Crowd-pleasers picked by the Vyntrix crew for your next movie night.',
       titles: ['lanternfall', 'meridian-drift', 'northbound-static', 'sunday-kites', 'pocket-dragons', 'nebula-couriers'],
     },
   ],

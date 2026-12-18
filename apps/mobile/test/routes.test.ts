@@ -108,7 +108,7 @@ describe('safeHttpUrl (addresses from the server opened in the browser)', () => 
     expect(safeHttpUrl('javascript:alert(1)')).toBeNull();
     expect(safeHttpUrl('JAVASCRIPT:alert(1)')).toBeNull();
     expect(safeHttpUrl('data:text/html,<script>1</script>')).toBeNull();
-    expect(safeHttpUrl('viaucloudy://title/1')).toBeNull();
+    expect(safeHttpUrl('vyntrix://title/1')).toBeNull();
     expect(safeHttpUrl('//evil.example')).toBeNull();
     expect(safeHttpUrl('/terms')).toBeNull();
     expect(safeHttpUrl('https://')).toBeNull();

@@ -1,5 +1,5 @@
-import { flattenPages, useMyList } from '@viaucloudy/app-core';
-import type { RowItem } from '@viaucloudy/contracts';
+import { flattenPages, useMyList } from '@vyntrix/app-core';
+import type { RowItem } from '@vyntrix/contracts';
 import { useRouter } from 'expo-router';
 import { Bookmark, House } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';

@@ -1,6 +1,6 @@
 'use client';
 
-import { useSession, useSessionStore } from '@viaucloudy/app-core';
+import { useSession, useSessionStore } from '@vyntrix/app-core';
 import { ShieldBan, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';

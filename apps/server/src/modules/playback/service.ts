@@ -18,7 +18,7 @@ import {
   type StopPlaybackResponse,
   type SubtitleSelection,
   type SwitchPlaybackRequest,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import type { AppConfig } from '../../config';
 import type { Db, DbOrTx } from '../../db/client';
 import {

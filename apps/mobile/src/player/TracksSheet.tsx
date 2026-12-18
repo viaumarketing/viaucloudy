@@ -1,5 +1,5 @@
-import { formatQuality } from '@viaucloudy/app-core';
-import type { PlaybackInfo, Quality } from '@viaucloudy/contracts';
+import { formatQuality } from '@vyntrix/app-core';
+import type { PlaybackInfo, Quality } from '@vyntrix/contracts';
 import { Check } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type PressableStateCallbackType } from 'react-native';

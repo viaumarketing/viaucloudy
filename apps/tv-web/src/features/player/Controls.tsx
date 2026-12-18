@@ -1,5 +1,5 @@
-import { formatPlaybackTime, formatRemainingTime, useApi, type PlaybackSnapshot } from '@viaucloudy/app-core';
-import type { PlaybackInfo } from '@viaucloudy/contracts';
+import { formatPlaybackTime, formatRemainingTime, useApi, type PlaybackSnapshot } from '@vyntrix/app-core';
+import type { PlaybackInfo } from '@vyntrix/contracts';
 import { Gauge, Pause, Play, RotateCcw, RotateCw, SkipForward, Subtitles } from 'lucide-react';
 import { useState } from 'react';
 import { Focusable, FocusGroup } from '../../focus/Focusable';

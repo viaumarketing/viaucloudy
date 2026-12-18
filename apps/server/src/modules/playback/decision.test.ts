@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ClientCapabilities, type ClientCapabilitiesInput } from '@viaucloudy/contracts';
+import { ClientCapabilities, type ClientCapabilitiesInput } from '@vyntrix/contracts';
 import type { AudioStreamInfo, SubtitleStreamInfo } from '../../db/schema';
 import {
   canEncodeHevc,

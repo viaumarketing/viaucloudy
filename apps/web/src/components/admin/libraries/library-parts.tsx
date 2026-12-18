@@ -6,9 +6,9 @@ import {
   queryKeys,
   useDeleteLibrary,
   useScanLibrary,
-} from '@viaucloudy/app-core';
+} from '@vyntrix/app-core';
 import { useQueryClient } from '@tanstack/react-query';
-import type { Library, ScanStatus } from '@viaucloudy/contracts';
+import type { Library, ScanStatus } from '@vyntrix/contracts';
 import { ChevronDown, RefreshCw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {

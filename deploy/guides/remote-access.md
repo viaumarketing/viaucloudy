@@ -1,6 +1,6 @@
 # Access from the internet
 
-Out of the box ViauCloudy answers on your home network at `http://NAS-IP:8080`. To let customers, family or
+Out of the box Vyntrix answers on your home network at `http://NAS-IP:8080`. To let customers, family or
 your own phone in from anywhere, pick one of these:
 
 | | A. Cloudflare Tunnel | B. Tailscale | C. Own domain + port forwarding |
@@ -14,7 +14,7 @@ your own phone in from anywhere, pick one of these:
 | Best for | trying it out, small services | family and friends | a public subscription service |
 
 After switching, always set **`PUBLIC_URL`** in `.env` to the new address and apply it
-(`sudo docker compose up -d`, or re-create the project/app in your NAS app). ViauCloudy uses it in e-mails,
+(`sudo docker compose up -d`, or re-create the project/app in your NAS app). Vyntrix uses it in e-mails,
 for the TV sign-in page (`PUBLIC_URL/activate`) and for Stripe's return pages.
 
 **Safety first:**
@@ -22,9 +22,9 @@ for the TV sign-in page (`PUBLIC_URL/activate`) and for Stripe's return pages.
 - **Never forward port 8080** (`HTTP_PORT`) on your router. It is plain HTTP: passwords and sign-in codes would
   cross the internet unencrypted. Options A and C give you HTTPS; option B is encrypted by Tailscale.
 - **Never forward your NAS's own admin ports** (for example Synology 5000/5001, QNAP 8080/443, TrueNAS and
-  Unraid 80/443) and turn on two-step sign-in for the NAS administrators. Keep the NAS system and ViauCloudy
+  Unraid 80/443) and turn on two-step sign-in for the NAS administrators. Keep the NAS system and Vyntrix
   updated.
-- Use a long, unique password for the ViauCloudy owner account: it controls payments and all accounts.
+- Use a long, unique password for the Vyntrix owner account: it controls payments and all accounts.
 
 [A. Cloudflare Tunnel](#option-a-cloudflare-tunnel) · [B. Tailscale](#option-b-tailscale) ·
 [C. Own domain](#option-c-your-own-domain-with-automatic-https) ·
@@ -43,22 +43,22 @@ You need a free Cloudflare account and a domain whose DNS is managed by Cloudfla
 
 1. Open **Zero Trust** (one.dash.cloudflare.com). The first time, choose a team name and the **Free** plan.
 2. **Networks → Tunnels** (newer dashboards: **Networks → Connectors → Cloudflare Tunnels**) →
-   **Create a tunnel** → **Cloudflared** → name it `viaucloudy` → **Save tunnel**.
+   **Create a tunnel** → **Cloudflared** → name it `vyntrix` → **Save tunnel**.
 3. On **Install and run a connector**, pick **Docker**. The command shown ends with `--token eyJ...`: copy only
-   that long token (everything after `--token `). You do not run the command: ViauCloudy's `cloudflared`
+   that long token (everything after `--token `). You do not run the command: Vyntrix's `cloudflared`
    container does that. Click **Next**.
 4. **Public Hostname** (newer dashboards: **Published application routes**) → add:
    - **Subdomain:** `watch`, **Domain:** `example.com` (leave **Path** empty)
    - **Service Type:** `HTTP`, **URL:** `caddy:8090`
 
-   Use **8090, not 8080**. Port 8090 is an entrance that exists only inside ViauCloudy's Docker network. It
+   Use **8090, not 8080**. Port 8090 is an entrance that exists only inside Vyntrix's Docker network. It
    trusts the visitor address Cloudflare passes on, so the sign-in attempt limit applies to each visitor
    separately. Through 8080, all visitors would share one address and lock each other out.
 5. **Save** / **Complete setup**. Leave the optional settings (TLS, HTTP settings, connection settings) at their
-   defaults. Nothing needs disabling: ViauCloudy's proxy already streams video without buffering, and
+   defaults. Nothing needs disabling: Vyntrix's proxy already streams video without buffering, and
    *No TLS Verify* is not needed because the tunnel talks plain HTTP inside your NAS.
 
-**In `.env`** in the ViauCloudy folder:
+**In `.env`** in the Vyntrix folder:
 
 ```text
 TUNNEL_TOKEN=eyJhIjoi...the whole token...
@@ -69,12 +69,12 @@ PUBLIC_URL=https://watch.example.com
 Then `sudo docker compose up -d`. A `cloudflared` container starts, and the tunnel shows **Healthy** in the
 dashboard within a minute. Open `https://watch.example.com`.
 
-**Running ViauCloudy from a NAS app with an `include:` file** (QNAP, Unraid, TrueNAS, openmediavault)? NAS
-apps do not read `COMPOSE_PROFILES` from ViauCloudy's `.env`. Use the add-on file `docker-compose.tunnel.yml`
-from the ViauCloudy folder instead: add it to the app's `include:` list and to `COMPOSE_FILE` in `.env` (for
+**Running Vyntrix from a NAS app with an `include:` file** (QNAP, Unraid, TrueNAS, openmediavault)? NAS
+apps do not read `COMPOSE_PROFILES` from Vyntrix's `.env`. Use the add-on file `docker-compose.tunnel.yml`
+from the Vyntrix folder instead: add it to the app's `include:` list and to `COMPOSE_FILE` in `.env` (for
 example `COMPOSE_FILE=docker-compose.yml:docker-compose.tunnel.yml`), and keep `TUNNEL_TOKEN` in `.env`
 (`COMPOSE_PROFILES` is then not needed). This needs Docker Compose 2.24.4 or newer (`docker compose version`).
-On Synology, where Container Manager uses the ViauCloudy folder directly, `COMPOSE_PROFILES=tunnel` in `.env`
+On Synology, where Container Manager uses the Vyntrix folder directly, `COMPOSE_PROFILES=tunnel` in `.env`
 works as described above.
 
 ### Cloudflare terms and media caveats
@@ -84,20 +84,20 @@ works as described above.
   Cloudflare product made for that (such as Cloudflare Stream). Traffic through a tunnel to a public hostname goes
   through that network. Read the current terms at cloudflare.com and decide for yourself. For a public service
   with paying customers, [option C](#option-c-your-own-domain-with-automatic-https) avoids the question.
-- **Nothing is cached.** ViauCloudy marks streams as private, so Cloudflare does not cache them: every viewer's
+- **Nothing is cached.** Vyntrix marks streams as private, so Cloudflare does not cache them: every viewer's
   video comes from your NAS, and your **upload** speed limits how many people can watch at once.
 - **100-second limit.** Cloudflare gives up if your NAS takes more than 100 seconds to start answering (error
   524). This can happen when a slow NAS converts a 4K video in software. Use
   [hardware transcoding](hardware-transcoding.md) or lower-quality versions.
 - **Do not put Cloudflare Access** (a Zero Trust login page) in front of this hostname: the TV and phone apps
-  cannot get through it. ViauCloudy has its own accounts.
+  cannot get through it. Vyntrix has its own accounts.
 - **Bot protection** (Security → Bots → *Bot Fight Mode*) can block the TV and phone apps. If the website works
   in a browser but an app cannot connect, turn it off for the domain.
 
 ## Option B: Tailscale
 
 [Tailscale](https://tailscale.com) builds a private network between your devices. Only people you invite can
-reach ViauCloudy. Nothing is exposed to the internet, and you need no domain.
+reach Vyntrix. Nothing is exposed to the internet, and you need no domain.
 
 1. Install Tailscale on the NAS:
    - **Synology:** Package Center → **Tailscale**.
@@ -113,13 +113,13 @@ reach ViauCloudy. Nothing is exposed to the internet, and you need no domain.
 5. If most viewers use Tailscale, set `PUBLIC_URL` to that address, e.g. `PUBLIC_URL=http://nas.tailnet-name.ts.net:8080`.
 
 Samsung and LG TVs cannot run Tailscale (Android TV / Google TV and Apple TV have a Tailscale app). They can
-watch at home through the LAN address. Tailscale connections reach ViauCloudy directly, so each device's own
+watch at home through the LAN address. Tailscale connections reach Vyntrix directly, so each device's own
 address is seen: nothing to configure for the sign-in limit. Online payments need option A or C: Stripe cannot
 reach a Tailscale address.
 
 ## Option C: Your own domain with automatic HTTPS
 
-Caddy, ViauCloudy's front door, gets a free Let's Encrypt certificate and renews it by itself.
+Caddy, Vyntrix's front door, gets a free Let's Encrypt certificate and renews it by itself.
 
 **Before you start:** your internet connection needs a public IPv4 address. Compare the WAN address shown in
 your router with what a "what is my IP" website shows. If they differ, or the router's address starts with
@@ -157,7 +157,7 @@ On Synology you can also use DSM's own reverse proxy and certificate instead:
 ## Another reverse proxy in front
 
 If Nginx Proxy Manager, Traefik, the Synology/QNAP reverse proxy or your router's proxy should stay the front
-door, ViauCloudy must be able to tell that proxy's connections apart, so it sees each visitor's own address (the
+door, Vyntrix must be able to tell that proxy's connections apart, so it sees each visitor's own address (the
 sign-in attempt limit counts per address). No special buffering or WebSocket settings are needed; allow long read
 timeouts in the proxy (300 seconds or more). Set `PUBLIC_URL` to the proxy's public address. Then, depending on
 where the proxy runs:
@@ -170,8 +170,8 @@ where the proxy runs:
   NAS's own `127.0.0.1` (`NAS_PROXY_PORT` in `.env` changes the number), so nobody on the network can reach it.
   `TRUSTED_PROXIES` stays empty.
 - **In a Docker container on the NAS** (Nginx Proxy Manager, Traefik on a bridge network): connect the proxy's
-  container to ViauCloudy's network, for example
-  `sudo docker network connect viaucloudy_frontend <proxy-container>` (or add the network `viaucloudy_frontend` as
+  container to Vyntrix's network, for example
+  `sudo docker network connect vyntrix_frontend <proxy-container>` (or add the network `vyntrix_frontend` as
   `external: true` to the proxy's compose file; `sudo docker network ls` shows its name if your NAS app named the
   project differently), and point it at **`http://caddy:8091`**. No add-on needed, `TRUSTED_PROXIES` stays empty.
 - **On another machine** (router, second server): point it at `http://NAS-IP:8080` and put that machine's IP

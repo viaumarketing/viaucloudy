@@ -38,7 +38,7 @@ function utf8(binary: string): string {
 }
 
 /**
- * Reads (does not verify) the user and profile of a ViauCloudy access token, locally — no request. Null for
+ * Reads (does not verify) the user and profile of a Vyntrix access token, locally — no request. Null for
  * anything that is not a JWT with a `sub` claim: callers treat that as "unknown" and change nothing, and the
  * `HttpClient` never sends a request again with or for such a token.
  */

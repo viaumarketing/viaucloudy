@@ -1,10 +1,10 @@
 'use client';
 
-import { useApi } from '@viaucloudy/app-core';
+import { useApi } from '@vyntrix/app-core';
 import { ChevronLeft, ImageOff } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
-import { ApiError } from '@viaucloudy/api-client';
+import { ApiError } from '@vyntrix/api-client';
 import { Badge, Button, ErrorState, Skeleton } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import styles from './admin.module.css';

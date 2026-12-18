@@ -1,4 +1,4 @@
-import type { MetadataProvider, SubscriptionSummary, TitleType } from '@viaucloudy/contracts';
+import type { MetadataProvider, SubscriptionSummary, TitleType } from '@vyntrix/contracts';
 
 /**
  * Cross-module service interfaces. Modules depend on these interfaces (via `app.services`), never on each

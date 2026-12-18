@@ -4,7 +4,7 @@ import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import type { FastifyBaseLogger } from 'fastify';
 import sharp from 'sharp';
-import { IMAGE_KEY_PATTERN, snapToServedImageWidth, type ImageFormat } from '@viaucloudy/contracts';
+import { IMAGE_KEY_PATTERN, snapToServedImageWidth, type ImageFormat } from '@vyntrix/contracts';
 import { LruCache, mapLimit, Semaphore, type HttpRequester } from './http';
 import type { RemoteImage } from './model';
 

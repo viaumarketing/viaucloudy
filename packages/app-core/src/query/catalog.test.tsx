@@ -7,7 +7,7 @@ import type {
   SeasonEpisodes,
   TitleCardPage,
   TitleDetail,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { apiError, deferred, FakeServer } from '../../test/fakeServer';
 import {

@@ -10,8 +10,8 @@ import {
   useAdminUsers,
   useDebouncedValue,
   useSession,
-} from '@viaucloudy/app-core';
-import { PASSWORD_MIN_LENGTH, type AdminUser, type UserRole } from '@viaucloudy/contracts';
+} from '@vyntrix/app-core';
+import { PASSWORD_MIN_LENGTH, type AdminUser, type UserRole } from '@vyntrix/contracts';
 import { Search, UserPlus, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';

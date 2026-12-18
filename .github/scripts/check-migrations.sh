@@ -21,16 +21,16 @@ report() {
 }
 
 # stdin from /dev/null + timeout: drizzle-kit asks interactively when it suspects a rename; never hang CI.
-if ! timeout 180 pnpm --filter @viaucloudy/server exec drizzle-kit generate < /dev/null > "$log" 2>&1; then
+if ! timeout 180 pnpm --filter @vyntrix/server exec drizzle-kit generate < /dev/null > "$log" 2>&1; then
   cat "$log"
-  report "Migration check failed" "drizzle-kit generate did not finish (it may need an interactive rename answer). Run 'pnpm --filter @viaucloudy/server db:generate' locally."
+  report "Migration check failed" "drizzle-kit generate did not finish (it may need an interactive rename answer). Run 'pnpm --filter @vyntrix/server db:generate' locally."
   exit 0
 fi
 
 changes="$(git status --porcelain -- apps/server/drizzle)"
 if [ -n "$changes" ]; then
   echo "$changes"
-  report "Migrations out of date" "The Drizzle schema has changes that are not in apps/server/drizzle. Run 'pnpm --filter @viaucloudy/server db:generate' and commit the result."
+  report "Migrations out of date" "The Drizzle schema has changes that are not in apps/server/drizzle. Run 'pnpm --filter @vyntrix/server db:generate' and commit the result."
   exit 0
 fi
 

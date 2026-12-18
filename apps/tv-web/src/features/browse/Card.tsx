@@ -1,4 +1,4 @@
-import type { RowItem, TitleCard as TitleCardData } from '@viaucloudy/contracts';
+import type { RowItem, TitleCard as TitleCardData } from '@vyntrix/contracts';
 import { Check } from 'lucide-react';
 import { memo } from 'react';
 import { Focusable } from '../../focus/Focusable';

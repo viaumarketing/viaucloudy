@@ -1,4 +1,4 @@
-import type { SideloadedSubtitle } from '@viaucloudy/app-core';
+import type { SideloadedSubtitle } from '@vyntrix/app-core';
 import { useEffect, useState } from 'react';
 import type { TvPlayerAdapter } from '../../player/adapter';
 import { activeCueText, parseWebVtt, type Cue } from '../../player/webvtt';

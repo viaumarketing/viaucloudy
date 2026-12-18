@@ -1,9 +1,9 @@
 {
-  "name": "@viaucloudy/app-core",
+  "name": "@vyntrix/app-core",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Shared React layer for every ViauCloudy client: session store, TanStack Query hooks, playback controller, device capabilities and formatters",
+  "description": "Shared React layer for every Vyntrix client: session store, TanStack Query hooks, playback controller, device capabilities and formatters",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
@@ -16,8 +16,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@viaucloudy/api-client": "workspace:*",
-    "@viaucloudy/contracts": "workspace:*"
+    "@vyntrix/api-client": "workspace:*",
+    "@vyntrix/contracts": "workspace:*"
   },
   "peerDependencies": {
     "@tanstack/react-query": "^5.108.4",

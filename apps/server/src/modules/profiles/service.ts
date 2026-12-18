@@ -8,7 +8,7 @@ import {
   PROFILE_NAME_MAX_LENGTH,
   RESTRICTED_PROFILE_DETAILS,
   type Profile,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import { API_PREFIX } from '../../app';
 import type { DbOrTx } from '../../db/client';
 import { profiles, sessions } from '../../db/schema';

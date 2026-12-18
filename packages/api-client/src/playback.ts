@@ -9,7 +9,7 @@ import type {
   StopPlaybackRequest,
   StopPlaybackResponse,
   SwitchPlaybackRequest,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import type { HttpClient } from './http';
 
 /** Options of the playback calls a page may send while it unloads. */

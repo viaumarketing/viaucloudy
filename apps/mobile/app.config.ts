@@ -5,13 +5,13 @@ import type { BrandConfig, RuntimeBrand } from './brands/types';
 
 /**
  * White-label Expo config. Everything that names or colours the app comes from `brands/$APP_BRAND/brand.json`
- * (default `viaucloudy`); the server comes from `EXPO_PUBLIC_SERVER_URL` (or the brand's `server.url`). Without
+ * (default `vyntrix`); the server comes from `EXPO_PUBLIC_SERVER_URL` (or the brand's `server.url`). Without
  * a server baked in, the app asks for the server address on first launch. See docs/APPS.md.
  *
  *   APP_BRAND=acme EXPO_PUBLIC_SERVER_URL=https://watch.acme.example eas build --profile production
  */
 
-const BRAND_ID = (process.env.APP_BRAND ?? 'viaucloudy').trim() || 'viaucloudy';
+const BRAND_ID = (process.env.APP_BRAND ?? 'vyntrix').trim() || 'vyntrix';
 if (!/^[a-z0-9][a-z0-9-]*$/.test(BRAND_ID))
   throw new Error(`APP_BRAND must be a folder name in brands/ (got "${BRAND_ID}")`);
 

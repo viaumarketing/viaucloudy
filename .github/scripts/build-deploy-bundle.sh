@@ -1,29 +1,29 @@
 #!/usr/bin/env bash
-# Packs everything a NAS user needs to install ViauCloudy into one download:
+# Packs everything a NAS user needs to install Vyntrix into one download:
 #
 #   build-deploy-bundle.sh <version> <out-dir>
 #
-#   <out-dir>/viaucloudy-<version>.zip       (easiest to open on Windows/macOS and in NAS file managers)
-#   <out-dir>/viaucloudy-<version>.tar.gz    (same content, keeps permissions for `tar xzf` on the NAS shell)
+#   <out-dir>/vyntrix-<version>.zip       (easiest to open on Windows/macOS and in NAS file managers)
+#   <out-dir>/vyntrix-<version>.tar.gz    (same content, keeps permissions for `tar xzf` on the NAS shell)
 #   <out-dir>/SHA256SUMS.txt
 #
 # Contents: the git-tracked files of deploy/ (compose files, .env.example, helper scripts, Caddy config, guides),
-# flattened so the archive opens as a single viaucloudy-<version>/ folder with the compose file at the top.
+# flattened so the archive opens as a single vyntrix-<version>/ folder with the compose file at the top.
 # deploy/docker/ (Dockerfiles and other image build inputs) and docker-compose.build.yml are left out: the
 # images are prebuilt on GHCR, and building from source needs a full git checkout anyway.
 # Only tracked files are used, so a local .env or data/ folder can never end up in a release. Archives are
 # reproducible (sorted, fixed owner and timestamp).
 #
-# The image tag variable in .env.example (VERSION_VAR, default VIAUCLOUDY_VERSION) is set to <version>, so a
+# The image tag variable in .env.example (VERSION_VAR, default VYNTRIX_VERSION) is set to <version>, so a
 # downloaded bundle runs exactly the release it came from.
 set -euo pipefail
 
 version="${1:?usage: build-deploy-bundle.sh <version> <out-dir>}"
 out="${2:?usage: build-deploy-bundle.sh <version> <out-dir>}"
-version_var="${VERSION_VAR:-VIAUCLOUDY_VERSION}"
+version_var="${VERSION_VAR:-VYNTRIX_VERSION}"
 
 root="$(git rev-parse --show-toplevel)"
-name="viaucloudy-${version}"
+name="vyntrix-${version}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 stage="$work/$name"

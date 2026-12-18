@@ -11,8 +11,8 @@ import { plans } from '../../db/schema';
 import { FakeStripeGateway } from './fake-gateway';
 import type { BillingModuleService } from './service';
 
-export const STRIPE_SECRET_KEY = 'sk_test_51ViauCloudyFakeKey';
-export const WEBHOOK_SECRET = 'whsec_viaucloudy_test_secret';
+export const STRIPE_SECRET_KEY = 'sk_test_51VyntrixFakeKey';
+export const WEBHOOK_SECRET = 'whsec_vyntrix_test_secret';
 
 const FIXTURE_DIR = fileURLToPath(new URL('../../../test/fixtures/billing/', import.meta.url));
 

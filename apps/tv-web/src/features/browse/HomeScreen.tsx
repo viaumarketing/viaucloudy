@@ -1,5 +1,5 @@
-import { useDebouncedValue, useHome, useTitle } from '@viaucloudy/app-core';
-import type { Billboard as BillboardData, CatalogType, Row as RowData, RowItem, TitleCard } from '@viaucloudy/contracts';
+import { useDebouncedValue, useHome, useTitle } from '@vyntrix/app-core';
+import type { Billboard as BillboardData, CatalogType, Row as RowData, RowItem, TitleCard } from '@vyntrix/contracts';
 import { CalendarClock, Info, Play, Plus, Check, RefreshCw, Clapperboard } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { useRouter, useScreenFocus, useScreenMemory } from '../../app/navigation';

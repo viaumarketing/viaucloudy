@@ -1,4 +1,4 @@
-import type { Platform as ClientPlatform } from '@viaucloudy/contracts';
+import type { Platform as ClientPlatform } from '@vyntrix/contracts';
 
 /**
  * Which TV platform this build runs on, from what React Native / expo-device report. Pure (unit tested).

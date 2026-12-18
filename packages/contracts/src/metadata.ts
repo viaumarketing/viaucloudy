@@ -17,7 +17,7 @@ import { MetadataProvider, TitleType } from './enums';
 
 /**
  * Widths served by GET /images/{key}. Any requested width is snapped UP to the nearest step (and the server
- * never upscales beyond the original). Same list as `IMAGE_WIDTHS` in @viaucloudy/api-client.
+ * never upscales beyond the original). Same list as `IMAGE_WIDTHS` in @vyntrix/api-client.
  */
 export const SERVED_IMAGE_WIDTHS = [92, 154, 185, 342, 500, 780, 1280, 1920, 3840] as const;
 export type ServedImageWidth = (typeof SERVED_IMAGE_WIDTHS)[number];

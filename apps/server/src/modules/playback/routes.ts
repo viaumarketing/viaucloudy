@@ -14,7 +14,7 @@ import {
   StopPlaybackRequest,
   StopPlaybackResponse,
   SwitchPlaybackRequest,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import type { PlaybackContext, PlaybackModuleService } from './service';
 
 /**

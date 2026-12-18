@@ -39,12 +39,12 @@ Anything else stops the server at start-up with a configuration error.
 ## Server conventions
 
 - Module layout: `src/modules/<name>/index.ts` (Fastify plugin, default export) + `service.ts`,
-  `routes*.ts`, `*.test.ts` next to the code. Route schemas use zod from `@viaucloudy/contracts`.
+  `routes*.ts`, `*.test.ts` next to the code. Route schemas use zod from `@vyntrix/contracts`.
 - Typed routes: `const mod: FastifyPluginAsyncZod = async (app) => { app.get('/path', { schema: { response: { 200: Schema } }, onRequest: [app.authenticate, app.requireProfile] }, handler) }`.
 - Throw `AppError` / `errors.*` from `src/lib/errors.ts` — never `reply.code(...).send({ ... })` for errors.
 - Database access via `app.db` (Drizzle). Never read the `settings` table directly — use `app.services.settings`.
 - Schema changes: edit `src/db/schema/*.ts`. **Do not** hand-write or generate migrations during feature work;
-  migrations are regenerated (`pnpm --filter @viaucloudy/server db:generate`) before release. Tests always push
+  migrations are regenerated (`pnpm --filter @vyntrix/server db:generate`) before release. Tests always push
   the current schema.
 - Tests: Vitest with a real Postgres. Use `test/helpers.ts` (`createTestContext`, `createUser`, `t.bearer`) and
   `test/media.ts` (`createSampleVideo`, `createSrt`) for synthetic media. External HTTP (TMDB/TVDB/Stripe) is
@@ -56,7 +56,7 @@ Anything else stops the server at start-up with a configuration error.
 - Every endpoint's request/response schema lives in `packages/contracts/src/<module>.ts` and is used by the
   server route **and** by `packages/api-client/src/<module>.ts`. Keep them in sync with `docs/API.md`.
 - Export everything from the domain file; `packages/contracts/src/index.ts` re-exports all domains.
-- React clients use `@viaucloudy/app-core` (session store, a TanStack Query hook per endpoint, playback
+- React clients use `@vyntrix/app-core` (session store, a TanStack Query hook per endpoint, playback
   controller, capabilities, formatters) rather than calling the api-client directly; see
   [packages/app-core/README.md](../packages/app-core/README.md). Its tests run against a fake fetch route table
   (`packages/app-core/test/fakeServer.ts`), no server needed.
@@ -69,13 +69,13 @@ Anything else stops the server at start-up with a configuration error.
   is decided on the client by `<Guard require="account" | "watch" | "staff">` in the group layouts (rules in
   `src/components/guards/rules.ts`); there is no `proxy.ts` (Next 16's middleware), the session only exists in the
   browser.
-- UI kit in `src/components/ui` (Radix primitives + Tailwind 4, tokens from `@viaucloudy/design-tokens/theme.css`).
+- UI kit in `src/components/ui` (Radix primitives + Tailwind 4, tokens from `@vyntrix/design-tokens/theme.css`).
   Feature components live next to it by area: `marketing`, `auth`, `billing`, `account`, `profiles`, `catalog`,
   `player` and `admin`; the route files in `src/app` stay thin.
 - `/api/*` is rewritten to `API_INTERNAL_URL` (default `http://localhost:4000`) when the web app is reached
   directly; behind Caddy the proxy sends it to the server first.
-- Tests: Vitest + jsdom + Testing Library (`pnpm --filter @viaucloudy/web test`), with a fake API in
-  `apps/web/test/fake-api.ts`. `pnpm --filter @viaucloudy/web build` must pass too (it type-checks and
+- Tests: Vitest + jsdom + Testing Library (`pnpm --filter @vyntrix/web test`), with a fake API in
+  `apps/web/test/fake-api.ts`. `pnpm --filter @vyntrix/web build` must pass too (it type-checks and
   prerenders).
 
 ## Phone, tablet and TV apps
@@ -89,6 +89,6 @@ them.
 Several people/agents may work in this checkout at once. Serialize installs:
 
 ```bash
-flock /tmp/viaucloudy-pnpm.lock pnpm add <pkg> --filter <workspace-package>
-flock /tmp/viaucloudy-pnpm.lock pnpm install
+flock /tmp/vyntrix-pnpm.lock pnpm add <pkg> --filter <workspace-package>
+flock /tmp/vyntrix-pnpm.lock pnpm install
 ```

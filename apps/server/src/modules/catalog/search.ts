@@ -1,5 +1,5 @@
 import { and, desc, eq, inArray, notInArray, or, sql, type SQL } from 'drizzle-orm';
-import type { SearchResponse } from '@viaucloudy/contracts';
+import type { SearchResponse } from '@vyntrix/contracts';
 import { genres, libraries, people, titleCredits, titleGenres, titles } from '../../db/schema';
 import { searchFold } from '../../db/schema/_fold';
 import { titleVisibility } from '../../services/visibility';

@@ -7,7 +7,7 @@ import {
   type AdminTitleDetail,
   type AdminUser,
   type Library,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 
 // Fictional test data for the admin dashboard tests.
 

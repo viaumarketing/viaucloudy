@@ -1,4 +1,4 @@
-import type { RowItem } from '@viaucloudy/contracts';
+import type { RowItem } from '@vyntrix/contracts';
 import { memo, useCallback } from 'react';
 import { FlatList, StyleSheet, View, type ListRenderItemInfo, type StyleProp, type ViewStyle } from 'react-native';
 import { TVFocusGuideView } from '../../tv/primitives';

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import type { PlaybackInfo } from '@viaucloudy/contracts';
+import type { PlaybackInfo } from '@vyntrix/contracts';
 import { createTestContext, type TestContext } from '../../../test/helpers';
 import { playbackSessions } from '../../db/schema';
 import type { PlaybackModuleService } from './service';

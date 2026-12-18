@@ -4,9 +4,9 @@ import {
   formatMaturity,
   formatQuality,
   formatRuntime,
-} from '@viaucloudy/app-core';
-import type { PlayTarget, Quality, TitleCard } from '@viaucloudy/contracts';
-import { QUALITY_ORDER } from '@viaucloudy/contracts';
+} from '@vyntrix/app-core';
+import type { PlayTarget, Quality, TitleCard } from '@vyntrix/contracts';
+import { QUALITY_ORDER } from '@vyntrix/contracts';
 import { CalendarClock } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';

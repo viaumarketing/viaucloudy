@@ -3,7 +3,7 @@ import {
   type Me,
   type MeUser,
   type Profile,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 
 /** Why the session is signed out — lets UIs say "Your session expired" instead of a bare sign-in form. */
 export type SignedOutReason = 'initial' | 'signed_out' | 'expired';

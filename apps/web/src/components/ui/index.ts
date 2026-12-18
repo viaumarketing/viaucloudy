@@ -1,5 +1,5 @@
 /**
- * ViauCloudy web UI kit. Dark theme first; every interactive control is keyboard accessible with the brand
+ * Vyntrix web UI kit. Dark theme first; every interactive control is keyboard accessible with the brand
  * focus ring (`focus-ring` utility → --vc-focus). Primitives come from the unified `radix-ui` package.
  */
 export { Alert, type AlertProps, type AlertVariant } from './alert';

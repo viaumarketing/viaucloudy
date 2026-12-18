@@ -1,6 +1,6 @@
 'use client';
 
-import { useRefreshAllMetadata, useSystemInfo } from '@viaucloudy/app-core';
+import { useRefreshAllMetadata, useSystemInfo } from '@vyntrix/app-core';
 import { RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { Alert, Button, Checkbox, ConfirmDialog, useToast, type ButtonProps } from '@/components/ui';

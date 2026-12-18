@@ -5,8 +5,8 @@ import {
   useApi,
   useSimilar,
   useTitle,
-} from '@viaucloudy/app-core';
-import type { CreditPerson, TitleDetail } from '@viaucloudy/contracts';
+} from '@vyntrix/app-core';
+import type { CreditPerson, TitleDetail } from '@vyntrix/contracts';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';

@@ -12,7 +12,7 @@ import {
   RefreshAllMetadataRequest,
   RefreshAllMetadataResponse,
   RefreshTitleRequest,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import { eq } from 'drizzle-orm';
 import { libraries, titles } from '../../db/schema';
 import { errors } from '../../lib/errors';

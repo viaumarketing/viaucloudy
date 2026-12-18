@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { getCurrentFocusKey, setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
-import type { PlaybackError } from '@viaucloudy/app-core';
-import { ApiError } from '@viaucloudy/api-client';
-import type { Episode, PlayTarget, SeasonSummary, TitleDetail } from '@viaucloudy/contracts';
+import type { PlaybackError } from '@vyntrix/app-core';
+import { ApiError } from '@vyntrix/api-client';
+import type { Episode, PlayTarget, SeasonSummary, TitleDetail } from '@vyntrix/contracts';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RouterProvider, ScreenProvider } from '../src/app/navigation';
 import { episodeComingLabel, nextSeasonLabel, seasonComingLabel, titleComingLabel } from '../src/features/title/comingSoon';
@@ -23,8 +23,8 @@ const data = vi.hoisted(() => ({
   title: null as unknown,
   season: null as unknown,
 }));
-vi.mock('@viaucloudy/app-core', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@viaucloudy/app-core')>();
+vi.mock('@vyntrix/app-core', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@vyntrix/app-core')>();
   return {
     ...actual,
     useApi: () => ({ image: () => null }),

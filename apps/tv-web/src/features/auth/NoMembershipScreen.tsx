@@ -1,4 +1,4 @@
-import { useSession, useSessionStore, useSignOut } from '@viaucloudy/app-core';
+import { useSession, useSessionStore, useSignOut } from '@vyntrix/app-core';
 import { LogOut, RefreshCw, Users } from 'lucide-react';
 import { useState } from 'react';
 import { useRouter, useScreenFocus } from '../../app/navigation';

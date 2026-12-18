@@ -1,5 +1,5 @@
-import { formatComingSoon, formatDate } from '@viaucloudy/app-core';
-import type { Episode, PlayTarget, SeasonSummary, TitleDetail } from '@viaucloudy/contracts';
+import { formatComingSoon, formatDate } from '@vyntrix/app-core';
+import type { Episode, PlayTarget, SeasonSummary, TitleDetail } from '@vyntrix/contracts';
 
 /**
  * Scheduled releases ("coming soon") on the title page. Pure (no React Native), unit tested.

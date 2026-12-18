@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AdminUser, AdminUserDetail, AdminUserPage } from '@viaucloudy/contracts';
+import type { AdminUser, AdminUserDetail, AdminUserPage } from '@vyntrix/contracts';
 import { createTestContext, type TestContext, type TestUser } from '../../../test/helpers';
 import { auditLog, devices, playbackSessions, profiles, sessions, subscriptions, users } from '../../db/schema';
 import { verifyPassword } from '../../lib/passwords';

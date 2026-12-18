@@ -107,7 +107,7 @@ function drawtextChain(job: ClipJob, f: FfmpegFeatures): string {
   const parts = [
     `drawtext=${font}:textfile='${filterPath(job.overlay.titleFile)}':expansion=none:fontcolor=0xF4F6FB:fontsize=${Math.round(h / 10)}:x=(w-tw)/2:y=(h-th)/2-${Math.round(h / 14)}:${shadow}`,
     `drawtext=${font}:text='%{pts\\:hms}':fontcolor=0xF4F6FB@0.85:fontsize=${Math.round(h / 26)}:x=(w-tw)/2:y=h/2+${Math.round(h / 9)}:${shadow}`,
-    `drawtext=${font}:text='ViauCloudy demo':fontcolor=0xA7B0C4:fontsize=${Math.round(h / 34)}:x=${Math.round(h / 18)}:y=h-${Math.round(h / 12)}`,
+    `drawtext=${font}:text='Vyntrix demo':fontcolor=0xA7B0C4:fontsize=${Math.round(h / 34)}:x=${Math.round(h / 18)}:y=h-${Math.round(h / 12)}`,
     `drawtext=${font}:textfile='${filterPath(job.overlay.techFile)}':expansion=none:fontcolor=0xA7B0C4:fontsize=${Math.round(h / 34)}:x=w-tw-${Math.round(h / 18)}:y=h-${Math.round(h / 12)}`,
   ];
   if (job.overlay.subtitleFile) {

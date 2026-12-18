@@ -1,4 +1,4 @@
-import type { TitleCard } from '@viaucloudy/contracts';
+import type { TitleCard } from '@vyntrix/contracts';
 import { memo } from 'react';
 import { FocusGroup } from '../../focus/Focusable';
 import { Card } from './Card';

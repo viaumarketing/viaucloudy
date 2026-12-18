@@ -1,5 +1,5 @@
 import type Stripe from 'stripe';
-import { SubscriptionStatus, type BillingInterval } from '@viaucloudy/contracts';
+import { SubscriptionStatus, type BillingInterval } from '@vyntrix/contracts';
 
 /**
  * Everything the billing module needs from Stripe, behind one interface so tests (and offline installs) never
@@ -16,7 +16,7 @@ export interface GatewaySubscription {
   id: string;
   customerId: string;
   status: SubscriptionStatus;
-  /** First subscription item (ViauCloudy subscriptions always have exactly one). */
+  /** First subscription item (Vyntrix subscriptions always have exactly one). */
   itemId: string | null;
   priceId: string | null;
   productId: string | null;

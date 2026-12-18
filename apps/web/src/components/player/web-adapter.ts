@@ -1,5 +1,5 @@
-import type { PlayerAdapter, PlayerEvent, SideloadedSubtitle } from '@viaucloudy/app-core';
-import { createVideoElementAdapter } from '@viaucloudy/app-core/web';
+import type { PlayerAdapter, PlayerEvent, SideloadedSubtitle } from '@vyntrix/app-core';
+import { createVideoElementAdapter } from '@vyntrix/app-core/web';
 import { createHlsAttacher, prefersNativeHls, type LoadHls } from './hls';
 
 /**
@@ -30,7 +30,7 @@ export interface WebPlayerAdapterOptions {
   confirmStreamError?: () => unknown;
 }
 
-const SUBTITLE_SELECTOR = 'track[data-viaucloudy-subtitle]';
+const SUBTITLE_SELECTOR = 'track[data-vyntrix-subtitle]';
 const MEDIA_ERR_NETWORK = 2;
 
 /** `cue.text` without WebVTT markup (`<i>`, `<c.yellow>`, `<00:01.000>` …), entities decoded, split in lines. */

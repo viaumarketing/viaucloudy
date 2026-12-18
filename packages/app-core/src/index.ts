@@ -1,7 +1,7 @@
 /**
- * @viaucloudy/app-core — the shared React layer of every ViauCloudy client (Next.js web, Expo phone/tablet,
+ * @vyntrix/app-core — the shared React layer of every Vyntrix client (Next.js web, Expo phone/tablet,
  * react-native-tvos, Tizen/webOS). Platform-neutral: no DOM globals here; browser-only helpers live in
- * `@viaucloudy/app-core/web`.
+ * `@vyntrix/app-core/web`.
  */
 
 // Client + providers
@@ -11,7 +11,7 @@ export {
   type AppClient,
   type AppClientOptions,
 } from './client/createAppClient';
-export { useApi, useSessionStore, ViauCloudyProvider, type ViauCloudyProviderProps } from './client/context';
+export { useApi, useSessionStore, VyntrixProvider, type VyntrixProviderProps } from './client/context';
 
 // Session
 export {

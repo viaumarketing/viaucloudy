@@ -1,4 +1,4 @@
-import type { AuthTokens, EntitlementsSummary, Me, Profile } from '@viaucloudy/contracts';
+import type { AuthTokens, EntitlementsSummary, Me, Profile } from '@vyntrix/contracts';
 
 // Fictional people and profiles only.
 

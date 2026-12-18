@@ -1,8 +1,8 @@
-# ViauCloudy on an old Mac (iMac 2010 and similar)
+# Vyntrix on an old Mac (iMac 2010 and similar)
 
-An iMac from 2010 makes a good home server for ViauCloudy: its Intel Core i3, i5 or i7 runs every part of it, it
+An iMac from 2010 makes a good home server for Vyntrix: its Intel Core i3, i5 or i7 runs every part of it, it
 has Gigabit Ethernet and room for a large disk. It cannot do this with its own macOS, so this guide replaces macOS
-with **Ubuntu Server**, a free Linux system, and turns the iMac into a dedicated ViauCloudy server. Most other
+with **Ubuntu Server**, a free Linux system, and turns the iMac into a dedicated Vyntrix server. Most other
 Intel Macs from 2009-2012 with a Core i3, i5, i7 or Xeon processor can follow it too. Allow about an hour.
 
 > **This erases the iMac.** Installing Ubuntu deletes macOS and everything on the internal disk. Copy what you want
@@ -10,13 +10,13 @@ Intel Macs from 2009-2012 with a Core i3, i5, i7 or Xeon processor can follow it
 
 [Why not on macOS?](#why-not-on-macos) · [1. Check your iMac](#1-check-your-imac) ·
 [2. Before you start](#2-before-you-start) · [3. Install Ubuntu Server](#3-install-ubuntu-server) ·
-[4. Install ViauCloudy](#4-install-viaucloudy) ·
+[4. Install Vyntrix](#4-install-vyntrix) ·
 [5. Settings for an older processor](#5-settings-for-an-older-processor) ·
 [Watching on the iMac instead](#watching-on-the-imac-instead) · [Troubleshooting](#troubleshooting)
 
 ## Why not on macOS?
 
-The newest macOS for a 2010 iMac is macOS High Sierra (10.13) from 2017. ViauCloudy runs in Docker, and Docker
+The newest macOS for a 2010 iMac is macOS High Sierra (10.13) from 2017. Vyntrix runs in Docker, and Docker
 Desktop for Mac has needed a much newer macOS for years. Without Docker, the media server needs Node.js 22, which
 needs macOS 11 or newer. Tools that patch a newer macOS onto old Macs are no base for a server either: the Radeon
 graphics in these iMacs lack Metal, which newer macOS versions rely on. **Ubuntu Server 24.04 LTS** supports this
@@ -30,7 +30,7 @@ On the iMac, open the **Apple menu → About This Mac**:
 |---|---|
 | Processor | **Intel Core i3, i5 or i7**: every iMac from mid 2010 on, and the 27-inch Late 2009 with a Core i5 or i7. iMacs with a Core 2 Duo have not been tested |
 | Memory | 4 GB (as delivered) is enough for a few viewers; 8 GB or more is better. The memory slots are easy to reach, behind a small cover under the screen |
-| Disk | The internal disk holds Ubuntu, ViauCloudy and, if it is large enough, your movies |
+| Disk | The internal disk holds Ubuntu, Vyntrix and, if it is large enough, your movies |
 
 Then click **System Report** and note the **Total Number of Cores** under **Hardware**: 2 or 4. It decides how many
 people can watch a *converted* video at the same time ([step 5](#5-settings-for-an-older-processor)).
@@ -45,7 +45,7 @@ people can watch a *converted* video at the same time ([step 5](#5-settings-for-
   | Format | In Ubuntu |
   |---|---|
   | **ExFAT** | Read and write. The best choice, and the disk still works on Macs and Windows PCs |
-  | **Mac OS Extended (Journaled)** | Read-only. ViauCloudy can play from it (it only reads), but you cannot add movies to it from Ubuntu |
+  | **Mac OS Extended (Journaled)** | Read-only. Vyntrix can play from it (it only reads), but you cannot add movies to it from Ubuntu |
   | **APFS** | Cannot be read. Copy the movies to a disk formatted as ExFAT |
 
   A new disk is formatted in **Disk Utility → Erase**: Format **ExFAT**, Scheme **GUID Partition Map** (this deletes
@@ -91,10 +91,10 @@ people can watch a *converted* video at the same time ([step 5](#5-settings-for-
    | Network | nothing to do: the wired connection gets an address by itself (`DHCPv4`, e.g. `192.168.1.50`) |
    | Proxy, mirror | leave as they are |
    | Storage | **Use an entire disk**, choose the internal disk and **untick "Set up this disk as an LVM group"** (with it, Ubuntu leaves much of a large disk unused). Confirm with **Continue**: this erases the disk |
-   | Profile | your name, a server name (e.g. `viaucloudy`), a user name and a password. Write them down |
+   | Profile | your name, a server name (e.g. `vyntrix`), a user name and a password. Write them down |
    | Ubuntu Pro | **Skip for now** |
    | SSH | tick **Install OpenSSH server**, so you can manage the iMac from another computer |
-   | Featured server snaps | select **nothing**, not even `docker`: step 4 installs Docker the way ViauCloudy expects |
+   | Featured server snaps | select **nothing**, not even `docker`: step 4 installs Docker the way Vyntrix expects |
 
    At **Reboot Now**, choose it, and remove the stick when asked.
 5. **Log in** on the iMac with your user name and password, and find its address:
@@ -105,7 +105,7 @@ people can watch a *converted* video at the same time ([step 5](#5-settings-for-
 
    The first number (e.g. `192.168.1.50`) is the iMac's address. From now on you can also work from another
    computer: `ssh your-user@192.168.1.50` (Terminal on a Mac, PowerShell on Windows). **Give the iMac a fixed
-   address** in your router (often called *DHCP reservation* or *static lease*): ViauCloudy's address depends on it.
+   address** in your router (often called *DHCP reservation* or *static lease*): Vyntrix's address depends on it.
 6. **Install the latest updates:**
 
    ```bash
@@ -114,7 +114,7 @@ people can watch a *converted* video at the same time ([step 5](#5-settings-for-
 
    Ubuntu installs security updates by itself from now on. Run this line now and then for the rest.
 
-## 4. Install ViauCloudy
+## 4. Install Vyntrix
 
 1. **Your media folder.**
    - **Movies on the internal disk:** create the folder:
@@ -127,21 +127,21 @@ people can watch a *converted* video at the same time ([step 5](#5-settings-for-
      Copy movies into it from another computer with an SFTP app such as Cyberduck or FileZilla: connect to the
      iMac's address with your Ubuntu user name and password.
    - **Movies on an external disk:** first [connect it permanently](#media-on-an-external-disk).
-2. **Install Docker and ViauCloudy:**
+2. **Install Docker and Vyntrix:**
 
    ```bash
    curl -fsSL https://get.docker.com | sudo sh
    curl -fsSL https://raw.githubusercontent.com/viaumarketing/viaucloudy/main/deploy/scripts/install.sh | sudo bash
    ```
 
-   Press Enter to accept the suggestions (install folder `/opt/viaucloudy`, media folder `/srv/media`, ...). For
+   Press Enter to accept the suggestions (install folder `/opt/vyntrix`, media folder `/srv/media`, ...). For
    **Hardware transcoding** answer **`none`**, which the installer suggests on these iMacs: their Radeon graphics
    can play video but cannot convert it.
-3. When it prints `ViauCloudy is running`, open **`http://192.168.1.50:8080/setup`** (with your iMac's address) on
+3. When it prints `Vyntrix is running`, open **`http://192.168.1.50:8080/setup`** (with your iMac's address) on
    any computer and follow [First-run setup](../README.md#3-first-run-setup).
 
 Day-to-day commands, nightly backups and updates are the same as on any Linux computer: see
-[linux.md](linux.md#2-install-viaucloudy) and [backups and updates](linux.md#4-backups-and-updates). For access from
+[linux.md](linux.md#2-install-vyntrix) and [backups and updates](linux.md#4-backups-and-updates). For access from
 outside your home: [remote-access.md](remote-access.md).
 
 ### Media on an external disk
@@ -172,7 +172,7 @@ the disk takes hours. Do this before you run the installer:
    | `ext4` | `UUID=1234-ABCD /srv/media ext4 nofail,x-systemd.before=docker.service 0 2` |
 
    Save with Ctrl+O and Enter, close with Ctrl+X. `nofail` lets the iMac start without the disk;
-   `x-systemd.before=docker.service` makes ViauCloudy wait for the disk at startup, so the library is not empty after
+   `x-systemd.before=docker.service` makes Vyntrix wait for the disk at startup, so the library is not empty after
    a restart. For ExFAT, `uid=1000,gid=1000` makes your user the owner (the numbers `id` shows, usually 1000).
 3. Connect it and check:
 
@@ -205,14 +205,14 @@ Make conversions rare:
 
 ## Watching on the iMac instead
 
-To only **watch** ViauCloudy on this iMac while the server runs on another machine, keep macOS and install nothing:
-open your ViauCloudy address in a browser. Safari on High Sierra is too old for the ViauCloudy website; use
+To only **watch** Vyntrix on this iMac while the server runs on another machine, keep macOS and install nothing:
+open your Vyntrix address in a browser. Safari on High Sierra is too old for the Vyntrix website; use
 **Firefox 115 ESR**, the last Firefox for High Sierra.
 
 To make the iMac the server **and** a screen to watch on, install **Ubuntu Desktop 24.04 LTS** instead of Ubuntu
 Server (<https://ubuntu.com/download/desktop>) and watch in Firefox on the iMac itself. Give it 8 GB of memory or
 more, install SSH with `sudo apt install openssh-server`, and switch off **Settings → Power → Automatic Suspend**: a
-sleeping iMac stops ViauCloudy too.
+sleeping iMac stops Vyntrix too.
 
 ## Troubleshooting
 
@@ -225,6 +225,6 @@ General problems: [Troubleshooting](../README.md#7-troubleshooting) and [Linux](
 | The screen stays black after the installation | Ubuntu is usually running anyway: log in from another computer with `ssh`. To fix the screen, add `nomodeset` inside the quotes of `GRUB_CMDLINE_LINUX_DEFAULT` in `/etc/default/grub`, then `sudo update-grub && sudo reboot`. |
 | The keyboard does nothing in the installer | Use a USB keyboard ([step 2](#2-before-you-start)). |
 | No network in the installer | Plug in the network cable before you start the installer. |
-| The library is empty after a restart | The external disk was not connected: `ls /srv/media`. `sudo mount -a` shows what is wrong with the `/etc/fstab` line. Then `cd /opt/viaucloudy && sudo docker compose restart server`. |
-| Hardware transcoding was set to `amd` | These Radeons cannot encode, so the first conversion of each kind fails once before the processor takes over. In `/opt/viaucloudy/.env`, change the `COMPOSE_FILE` line to `COMPOSE_FILE=docker-compose.yml`, then `cd /opt/viaucloudy && sudo docker compose up -d`. |
+| The library is empty after a restart | The external disk was not connected: `ls /srv/media`. `sudo mount -a` shows what is wrong with the `/etc/fstab` line. Then `cd /opt/vyntrix && sudo docker compose restart server`. |
+| Hardware transcoding was set to `amd` | These Radeons cannot encode, so the first conversion of each kind fails once before the processor takes over. In `/opt/vyntrix/.env`, change the `COMPOSE_FILE` line to `COMPOSE_FILE=docker-compose.yml`, then `cd /opt/vyntrix && sudo docker compose up -d`. |
 | Converted videos stutter; **Now playing** shows less than 1x | The processor cannot keep up: see [step 5](#5-settings-for-an-older-processor). |

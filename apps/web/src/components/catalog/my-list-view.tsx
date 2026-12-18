@@ -1,7 +1,7 @@
 'use client';
 
-import { flattenPages, useMyList, useSession, useSetInMyList } from '@viaucloudy/app-core';
-import type { TitleCard } from '@viaucloudy/contracts';
+import { flattenPages, useMyList, useSession, useSetInMyList } from '@vyntrix/app-core';
+import type { TitleCard } from '@vyntrix/contracts';
 import { ListPlus, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';

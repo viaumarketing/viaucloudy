@@ -26,7 +26,7 @@ import type {
   OkResponse,
   TitleType,
   UserRole,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import type { HttpClient } from './http';
 
 export interface AdminUserListOptions {

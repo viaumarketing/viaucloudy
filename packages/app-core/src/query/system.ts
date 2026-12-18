@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { HealthStatus, LegalInfo, SystemInfo } from '@viaucloudy/contracts';
+import type { HealthStatus, LegalInfo, SystemInfo } from '@vyntrix/contracts';
 import { useApi } from '../client/context';
 import { queryKeys } from './keys';
 import type { QueryOptions } from './options';

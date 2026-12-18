@@ -2,7 +2,7 @@
  * Checks a running, seeded demo server end to end through its HTTP API (sign-in, home rows, title detail,
  * artwork, direct play + HLS playback, Kids profile, PIN lock, lapsed account). Exits 1 when a check fails.
  *
- *   pnpm --filter @viaucloudy/server demo:check [--url http://localhost:4000]
+ *   pnpm --filter @vyntrix/server demo:check [--url http://localhost:4000]
  *   scripts/dev-stack.sh check                       (uses the stack's server)
  */
 import { parseArgs } from 'node:util';

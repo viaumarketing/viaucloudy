@@ -27,7 +27,7 @@ import {
   TitleDetail,
   TitleIdParams,
   TitleParams,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import { viewerFromRequest } from '../../services/visibility';
 import { addToMyList, browse, hideFromContinueWatching, history, myListPage, rateTitle, removeFromMyList } from './activity';
 import { cardsInOrder } from './cards';

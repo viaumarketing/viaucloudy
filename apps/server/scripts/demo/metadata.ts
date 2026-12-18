@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { maturityFromRating } from '@viaucloudy/contracts';
+import { maturityFromRating } from '@vyntrix/contracts';
 import type { Db, DbOrTx } from '../../src/db/client';
 import { episodes, genres, people, seasons, titleCredits, titleGenres, titles } from '../../src/db/schema';
 import { slugify, sortTitleOf } from '../../src/modules/metadata/model';

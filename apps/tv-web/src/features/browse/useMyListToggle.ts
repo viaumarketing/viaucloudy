@@ -1,4 +1,4 @@
-import { useSetInMyList } from '@viaucloudy/app-core';
+import { useSetInMyList } from '@vyntrix/app-core';
 import { useCallback } from 'react';
 import { useToast } from '../../ui/Toast';
 

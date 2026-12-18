@@ -1,4 +1,4 @@
-import { ApiError } from '@viaucloudy/api-client';
+import { ApiError } from '@vyntrix/api-client';
 import { describe, expect, it } from 'vitest';
 import { describeBrowser, loadDevice } from './device-identity';
 import { describeError, fieldErrors } from './errors';
@@ -131,7 +131,7 @@ describe('device identity', () => {
 
   it('works without storage and recovers from corrupted data', () => {
     expect(loadDevice(null, 'Chrome/1 (Android)').name).toBe('Chrome on Android');
-    window.localStorage.setItem('viaucloudy.device', '{not json');
+    window.localStorage.setItem('vyntrix.device', '{not json');
     expect(loadDevice(window.localStorage, 'Chrome/1 (Android)').id).toMatch(/.+/);
   });
 });

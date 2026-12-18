@@ -1,4 +1,4 @@
-import type { BillingInterval } from '@viaucloudy/contracts';
+import type { BillingInterval } from '@vyntrix/contracts';
 
 export interface MoneyFormatOptions {
   locale?: string;

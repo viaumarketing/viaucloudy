@@ -1,4 +1,4 @@
-import type { PlaybackError, UpNext } from '@viaucloudy/app-core';
+import type { PlaybackError, UpNext } from '@vyntrix/app-core';
 import { ArrowLeft, Play, RefreshCw, RotateCcw, SkipForward } from 'lucide-react';
 import { useEffect } from 'react';
 import { setFocus } from '@noriginmedia/norigin-spatial-navigation';

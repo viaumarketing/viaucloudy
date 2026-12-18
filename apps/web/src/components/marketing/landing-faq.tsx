@@ -1,6 +1,6 @@
 'use client';
 
-import { usePlans, useSystemInfo } from '@viaucloudy/app-core';
+import { usePlans, useSystemInfo } from '@vyntrix/app-core';
 import Link from 'next/link';
 import { routes } from '@/lib/routes';
 import { FaqList, type FaqItem } from './faq';

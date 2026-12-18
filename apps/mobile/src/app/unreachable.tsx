@@ -1,4 +1,4 @@
-import { useSessionStore, useSignOut } from '@viaucloudy/app-core';
+import { useSessionStore, useSignOut } from '@vyntrix/app-core';
 import { CloudOff, LogOut, RefreshCw } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';

@@ -7,7 +7,7 @@ import {
   ForgotPasswordRequest,
   OkResponse,
   ResetPasswordRequest,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import { passwordResetTokens, users } from '../../db/schema';
 import { randomToken, sha256 } from '../../lib/crypto';
 import { AppError, errors } from '../../lib/errors';

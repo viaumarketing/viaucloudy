@@ -1,5 +1,5 @@
 @import 'tailwindcss';
-@import '@viaucloudy/design-tokens/theme.css';
+@import '@vyntrix/design-tokens/theme.css';
 
 /*
  * Brand tokens (packages/design-tokens/src/theme.css → --vc-*) mapped into the Tailwind 4 theme, so classes like

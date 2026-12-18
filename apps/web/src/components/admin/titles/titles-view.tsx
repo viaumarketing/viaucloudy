@@ -1,7 +1,7 @@
 'use client';
 
-import { flattenPages, formatRelativeTime, useAdminTitles, useDebouncedValue, useLibraries } from '@viaucloudy/app-core';
-import type { AdminTitle } from '@viaucloudy/contracts';
+import { flattenPages, formatRelativeTime, useAdminTitles, useDebouncedValue, useLibraries } from '@vyntrix/app-core';
+import type { AdminTitle } from '@vyntrix/contracts';
 import { EyeOff, Lock, Search, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';

@@ -9,14 +9,14 @@ import { useToast } from '../ui/Toast';
 import { useRemoteKeys } from './navigation';
 
 /**
- * "Leave ViauCloudy?": Samsung and LG both require Back on an app's first screen to exit or to ask. Exit calls
+ * "Leave Vyntrix?": Samsung and LG both require Back on an app's first screen to exit or to ask. Exit calls
  * `tizen.application.getCurrentApplication().exit()` / `PalmSystem.platformBack()`; a browser tab cannot be closed
  * by a page, so the preview says so.
  */
 export function ExitDialog({ onClose }: { onClose: () => void }) {
   const toast = useToast();
   return (
-    <Dialog title="Leave ViauCloudy?" onClose={onClose} initialFocusKey="exit-cancel" testId="exit-dialog">
+    <Dialog title="Leave Vyntrix?" onClose={onClose} initialFocusKey="exit-cancel" testId="exit-dialog">
       <p className="t-body-lg t-muted" style={{ margin: '20px 0 0' }}>
         Your place in everything you’re watching is saved.
       </p>

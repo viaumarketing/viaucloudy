@@ -9,7 +9,7 @@ import {
   AdminIdParams,
   AdminUpdateCollectionRequest,
   OkResponse,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import type { Db, DbOrTx } from '../../db/client';
 import { collectionItems, collections, titles } from '../../db/schema';
 import { errors } from '../../lib/errors';

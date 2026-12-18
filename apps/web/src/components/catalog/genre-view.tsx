@@ -1,7 +1,7 @@
 'use client';
 
-import { flattenPages, useBrowse, useGenres, useSession } from '@viaucloudy/app-core';
-import type { BrowseSort, CatalogType } from '@viaucloudy/contracts';
+import { flattenPages, useBrowse, useGenres, useSession } from '@vyntrix/app-core';
+import type { BrowseSort, CatalogType } from '@vyntrix/contracts';
 import { Shapes } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';

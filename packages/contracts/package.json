@@ -1,9 +1,9 @@
 {
-  "name": "@viaucloudy/contracts",
+  "name": "@vyntrix/contracts",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Shared API contracts (zod schemas + TypeScript types) for the ViauCloudy server and all clients",
+  "description": "Shared API contracts (zod schemas + TypeScript types) for the Vyntrix server and all clients",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {

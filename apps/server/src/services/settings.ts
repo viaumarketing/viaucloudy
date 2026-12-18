@@ -16,7 +16,7 @@ const publicUrlOrEmpty = z.union([z.literal(''), z.url({ protocol: /^https?$/ })
  *  - `public: true`  → safe to expose via GET /system/info.
  */
 export const SETTINGS = {
-  'server.name': { schema: z.string().min(1).max(60), default: 'ViauCloudy', public: true },
+  'server.name': { schema: z.string().min(1).max(60), default: 'Vyntrix', public: true },
   'registration.open': { schema: z.boolean(), default: true, public: true },
   'metadata.tmdbApiKey': { schema: z.string(), default: '', secret: true, env: 'TMDB_API_KEY' },
   'metadata.tvdbApiKey': { schema: z.string(), default: '', secret: true, env: 'TVDB_API_KEY' },
@@ -37,7 +37,7 @@ export const SETTINGS = {
   'legal.privacyMarkdown': { schema: z.string().max(LEGAL_TEXT_MAX), default: '', public: true },
   'legal.privacyUrl': { schema: publicUrlOrEmpty, default: '', public: true },
   'mail.smtpUrl': { schema: z.string(), default: '', secret: true, env: 'SMTP_URL' },
-  'mail.from': { schema: z.string(), default: 'ViauCloudy <no-reply@localhost>', env: 'MAIL_FROM' },
+  'mail.from': { schema: z.string(), default: 'Vyntrix <no-reply@localhost>', env: 'MAIL_FROM' },
   'transcoding.hwAccel': {
     schema: z.enum(['none', 'vaapi', 'qsv', 'nvenc', 'videotoolbox']),
     default: 'none',

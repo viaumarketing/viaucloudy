@@ -1,5 +1,5 @@
-import { ApiError } from '@viaucloudy/api-client';
-import { mapPlaybackError, playbackErrorFromStopReason, type PlaybackError } from '@viaucloudy/app-core';
+import { ApiError } from '@vyntrix/api-client';
+import { mapPlaybackError, playbackErrorFromStopReason, type PlaybackError } from '@vyntrix/app-core';
 import { describe, expect, it } from 'vitest';
 import { describePlaybackError, isConnectionFailure, retryDelayMs } from './errors';
 import { HlsPlaybackError } from './hls';

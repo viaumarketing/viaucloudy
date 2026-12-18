@@ -6,7 +6,7 @@ import {
   useSignOut,
   useSystemInfo,
   useUpdateProfile,
-} from '@viaucloudy/app-core';
+} from '@vyntrix/app-core';
 import { useRouter } from 'expo-router';
 import type { LucideIcon } from 'lucide-react-native';
 import { Info, LogOut, MonitorPlay, Server, UserRound, Users } from 'lucide-react-native';

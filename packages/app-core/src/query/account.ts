@@ -12,7 +12,7 @@ import type {
   SetProfilePinRequest,
   UpdateAccountRequest,
   UpdateProfileRequest,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import { useApi, useSessionStore } from '../client/context';
 import { queryKeys } from './keys';
 import { isEnabled, useAccountScope, type QueryOptions } from './options';

@@ -1,7 +1,7 @@
 'use client';
 
-import { useHome, useSession } from '@viaucloudy/app-core';
-import type { CatalogType } from '@viaucloudy/contracts';
+import { useHome, useSession } from '@vyntrix/app-core';
+import type { CatalogType } from '@vyntrix/contracts';
 import { Clapperboard } from 'lucide-react';
 import Link from 'next/link';
 import { Button, EmptyState, ErrorState } from '@/components/ui';

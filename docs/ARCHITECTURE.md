@@ -1,6 +1,6 @@
-# ViauCloudy architecture
+# Vyntrix architecture
 
-ViauCloudy is a self-hosted, subscription-based streaming platform: a media server that runs in Docker on a
+Vyntrix is a self-hosted, subscription-based streaming platform: a media server that runs in Docker on a
 NAS, a public storefront that sells subscription packages, and viewer apps for web, phones, tablets and smart
 TVs. Metadata and artwork come from TMDB and TheTVDB.
 
@@ -72,10 +72,10 @@ Workspace packages ship TypeScript source (`exports` → `src/index.ts`); consum
 
 ## Clients
 
-All React clients share `@viaucloudy/api-client` and `@viaucloudy/app-core` (query hooks + session store).
+All React clients share `@vyntrix/api-client` and `@vyntrix/app-core` (query hooks + session store).
 UX follows the familiar subscription-streaming patterns — profile picker, billboard hero, horizontal rows,
 Top 10, Continue Watching, My List, details with episodes, autoplay next episode, skip intro — with an
-original ViauCloudy visual identity (`packages/design-tokens`).
+original Vyntrix visual identity (`packages/design-tokens`).
 
 - **Web**: one Next.js app with three areas: `(marketing)` storefront/pricing/checkout/account,
   `(watch)` the streaming app, `admin` the dashboard. API calls go same-origin to `/api/v1` (Caddy routes
@@ -105,5 +105,5 @@ The operator-facing summary, the review of November 2026 and the accepted limits
   open only local files in whitelisted container formats (`src/lib/media-input.ts`).
 - Stripe webhooks verified with the signing secret on the raw body; idempotent processing; access only from
   Stripe's state, never from the checkout return URL.
-- In Docker the server connects as `viaucloudy_app`, a database owner without superuser rights.
+- In Docker the server connects as `vyntrix_app`, a database owner without superuser rights.
 - Admin actions are audit-logged.

@@ -1,4 +1,4 @@
-import { useDeviceCodeSignIn, useSystemInfo, type DeviceCodeState } from '@viaucloudy/app-core';
+import { useDeviceCodeSignIn, useSystemInfo, type DeviceCodeState } from '@vyntrix/app-core';
 import { Mail, QrCode, RefreshCw, Server } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter, useScreenFocus } from '../../app/navigation';
@@ -53,7 +53,7 @@ export function DeviceCodeScreen() {
       <Logo width={300} />
       <div className="code-body">
         <div className="code-steps">
-          <h1 className="t-display">{`Sign in to ${info.data?.name ?? 'ViauCloudy'}`}</h1>
+          <h1 className="t-display">{`Sign in to ${info.data?.name ?? 'Vyntrix'}`}</h1>
           <p className="t-body-lg t-muted code-lead">Use your phone or computer — no typing on the TV.</p>
           <NotSecureBadge />
 

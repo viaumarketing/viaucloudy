@@ -98,7 +98,7 @@ export const WebhookAck = z.object({
   received: z.literal(true),
   /** The event id was already processed (Stripe retry / duplicate delivery). */
   duplicate: z.boolean().optional(),
-  /** The event type is not handled by ViauCloudy. */
+  /** The event type is not handled by Vyntrix. */
   ignored: z.boolean().optional(),
 });
 export type WebhookAck = z.infer<typeof WebhookAck>;

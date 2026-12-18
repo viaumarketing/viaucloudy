@@ -1,4 +1,4 @@
-import { ApiClient, ApiError, createApiClient } from '@viaucloudy/api-client';
+import { ApiClient, ApiError, createApiClient } from '@vyntrix/api-client';
 import type { App } from '../../src/app';
 
 type InjectMethod = 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS';
@@ -29,9 +29,9 @@ export function injectFetch(app: App): typeof fetch {
 }
 
 /** Device name of the seed's own sign-ins (their records are deleted again at the end of a run). */
-export const DEMO_SEED_DEVICE_NAME = 'ViauCloudy demo seed';
+export const DEMO_SEED_DEVICE_NAME = 'Vyntrix demo seed';
 
-/** The typed client every ViauCloudy app uses, wired to the in-process app. One client = one device session. */
+/** The typed client every Vyntrix app uses, wired to the in-process app. One client = one device session. */
 export function demoClient(app: App, deviceName = DEMO_SEED_DEVICE_NAME): ApiClient {
   return createApiClient({
     baseUrl: 'http://demo-seed.invalid',

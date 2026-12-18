@@ -1,6 +1,6 @@
 import { asc, eq, inArray, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import type { ComingSoon, ImageSet, TitleCard, TitleUserState } from '@viaucloudy/contracts';
+import type { ComingSoon, ImageSet, TitleCard, TitleUserState } from '@vyntrix/contracts';
 import { episodes, genres, libraries, myList, seasons, titleGenres, titleRatings, titles, watchProgress } from '../../db/schema';
 import { nextReleaseAt, nextReleaseSeason } from '../../services/visibility';
 import {

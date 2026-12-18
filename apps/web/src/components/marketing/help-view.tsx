@@ -1,6 +1,6 @@
 'use client';
 
-import { formatPrice, formatQuality, usePlans, useSystemInfo } from '@viaucloudy/app-core';
+import { formatPrice, formatQuality, usePlans, useSystemInfo } from '@vyntrix/app-core';
 import { Baby, CreditCard, Gauge, LifeBuoy, MonitorSmartphone, Tv, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';

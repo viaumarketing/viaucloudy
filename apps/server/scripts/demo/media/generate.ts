@@ -11,7 +11,7 @@ import { buildSrt } from './subtitles';
 
 /** Bump when the clip recipe changes so cached files are re-encoded. */
 const RECIPE_VERSION = 2;
-const MANIFEST = '.viaucloudy-demo-media.json';
+const MANIFEST = '.vyntrix-demo-media.json';
 
 interface Manifest {
   files: Record<string, string>;
@@ -224,7 +224,7 @@ export async function ensureDemoMedia(
         const ffmpeg = await ffmpegFeatures();
         if (!ffmpeg.drawtext || !ffmpeg.fontFile) log('ffmpeg has no drawtext filter or no font was found: clips will have no captions');
         if (!ffmpeg.hevc) log('ffmpeg has no libx265: the HEVC demo clip is encoded as H.264');
-        const scratch = await mkdtemp(path.join(tmpdir(), 'viaucloudy-demo-'));
+        const scratch = await mkdtemp(path.join(tmpdir(), 'vyntrix-demo-'));
         const limit = opts.concurrency ?? Math.max(1, Math.min(3, Math.floor(availableParallelism() / 2)));
         try {
           await runLimited(missing, limit, async (file) => {

@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
-import type { AvatarCategory } from '@viaucloudy/contracts';
+import type { AvatarCategory } from '@vyntrix/contracts';
 import { P, renderAvatarSvg, type AvatarDesign } from './render';
 
 /**
- * The built-in ViauCloudy avatar set: 30 original characters in five categories, rendered to SVG once at
+ * The built-in Vyntrix avatar set: 30 original characters in five categories, rendered to SVG once at
  * start-up and served by GET /profiles/avatars/{key}.svg. Keys are stable (they are stored on profiles);
  * add new avatars at the end and never renumber existing ones.
  */

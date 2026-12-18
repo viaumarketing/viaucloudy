@@ -1,5 +1,5 @@
-import { useApi, useSearch } from '@viaucloudy/app-core';
-import type { PersonSummary, TitleCard } from '@viaucloudy/contracts';
+import { useApi, useSearch } from '@vyntrix/app-core';
+import type { PersonSummary, TitleCard } from '@vyntrix/contracts';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
 import { CirclePlay, SearchX, Search as SearchIcon, X } from 'lucide-react-native';

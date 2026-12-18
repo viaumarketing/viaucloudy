@@ -9,7 +9,7 @@ import {
   InvoicesQuery,
   PlanList,
   SubscriptionSummary,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import { errors } from '../../lib/errors';
 import { isRestrictedSession, restrictedProfileForbidden } from '../profiles/service';
 import type { Actor } from './plans';

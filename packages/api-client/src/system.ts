@@ -1,4 +1,4 @@
-import { HealthStatus, type LegalInfo, type SystemInfo } from '@viaucloudy/contracts';
+import { HealthStatus, type LegalInfo, type SystemInfo } from '@vyntrix/contracts';
 import { ApiError, type HttpClient } from './http';
 
 /** Client for the `system` domain (see docs/API.md). Owned by the server `system` module. */

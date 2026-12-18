@@ -1,7 +1,7 @@
 'use client';
 
-import { useGenres } from '@viaucloudy/app-core';
-import type { CatalogType } from '@viaucloudy/contracts';
+import { useGenres } from '@vyntrix/app-core';
+import type { CatalogType } from '@vyntrix/contracts';
 import { useRouter } from 'next/navigation';
 import { Select } from '@/components/ui';
 import { routes, withParams } from '@/lib/routes';

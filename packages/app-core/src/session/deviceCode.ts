@@ -1,5 +1,5 @@
-import type { ApiClient } from '@viaucloudy/api-client';
-import type { DeviceCodeResponse } from '@viaucloudy/contracts';
+import type { ApiClient } from '@vyntrix/api-client';
+import type { DeviceCodeResponse } from '@vyntrix/contracts';
 import { ExternalStore } from '../lib/externalStore';
 import { isAbortError, isApiError } from '../lib/errors';
 import type { SessionStore } from './store';

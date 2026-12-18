@@ -1,4 +1,4 @@
-import { SERVED_IMAGE_WIDTHS, snapToServedImageWidth, type ServedImageWidth } from '@viaucloudy/contracts';
+import { SERVED_IMAGE_WIDTHS, snapToServedImageWidth, type ServedImageWidth } from '@vyntrix/contracts';
 import { API_PREFIX } from './http';
 
 /** Widths the image endpoint serves (requests are snapped up to the nearest). The server's own list. */

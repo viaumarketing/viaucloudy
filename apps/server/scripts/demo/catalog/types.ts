@@ -1,6 +1,6 @@
 /**
  * Shape of the fictional demo catalog. Everything here is original: titles, people, synopses and artwork are
- * invented for ViauCloudy demos and are not taken from any real production.
+ * invented for Vyntrix demos and are not taken from any real production.
  */
 
 /** Abstract shapes drawn on generated artwork (see ../artwork/motifs.ts). */

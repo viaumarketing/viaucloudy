@@ -1,4 +1,4 @@
-import { ClientCapabilities, Platform } from '@viaucloudy/contracts';
+import { ClientCapabilities, Platform } from '@vyntrix/contracts';
 import { describe, expect, it } from 'vitest';
 import { buildCapabilities, PLATFORM_CAPABILITIES } from '../index';
 import { detectWebCapabilities, type WebMediaEnvironment } from '../web';

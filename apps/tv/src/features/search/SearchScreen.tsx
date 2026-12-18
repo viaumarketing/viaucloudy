@@ -1,5 +1,5 @@
-import { useSearch } from '@viaucloudy/app-core';
-import type { RowItem } from '@viaucloudy/contracts';
+import { useSearch } from '@vyntrix/app-core';
+import type { RowItem } from '@vyntrix/contracts';
 import { useIsFocused, useRouter } from 'expo-router';
 import { Search as SearchIcon, SearchX } from 'lucide-react-native';
 import { useCallback, useState } from 'react';

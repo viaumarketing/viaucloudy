@@ -6,8 +6,8 @@ import {
   useSessionStore,
   useTitle,
   type PlaybackError,
-} from '@viaucloudy/app-core';
-import type { Quality } from '@viaucloudy/contracts';
+} from '@vyntrix/app-core';
+import type { Quality } from '@vyntrix/contracts';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Network from 'expo-network';

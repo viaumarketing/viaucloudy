@@ -1,4 +1,4 @@
-import { useApi } from '@viaucloudy/app-core';
+import { useApi } from '@vyntrix/app-core';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, View } from 'react-native';

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { eq } from 'drizzle-orm';
 import type { FastifyBaseLogger } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PlaybackInfo } from '@viaucloudy/contracts';
+import type { PlaybackInfo } from '@vyntrix/contracts';
 import { createSrt } from '../../../test/media';
 import { createTestContext, type TestContext } from '../../../test/helpers';
 import { devices, mediaFiles, profiles } from '../../db/schema';
@@ -19,7 +19,7 @@ describe('resolveInMediaRoots', () => {
   let outside: string;
 
   beforeAll(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), 'viaucloudy-roots-'));
+    dir = await mkdtemp(path.join(tmpdir(), 'vyntrix-roots-'));
     root = path.join(dir, 'media');
     outside = path.join(dir, 'private');
     await mkdir(path.join(root, 'movies'), { recursive: true });

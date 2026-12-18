@@ -1,13 +1,13 @@
 'use client';
 
-import { brand } from '@viaucloudy/design-tokens';
+import { brand } from '@vyntrix/design-tokens';
 import { Logo } from '@/components/brand/logo';
 import { useBrandName } from '@/lib/brand';
 import { cn } from '@/lib/cn';
 
 /**
- * The service's name as a logo: the ViauCloudy logo while the server uses the ViauCloudy name, otherwise the
- * cloud mark next to the operator's own name (a NAS owner's brand must not sit inside the ViauCloudy wordmark).
+ * The service's name as a logo: the Vyntrix logo while the server uses the Vyntrix name, otherwise the
+ * cloud mark next to the operator's own name (a NAS owner's brand must not sit inside the Vyntrix wordmark).
  */
 export function BrandLockup({
   size = 'md',

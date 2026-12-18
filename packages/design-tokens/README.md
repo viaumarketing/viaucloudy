@@ -1,11 +1,11 @@
-# @viaucloudy/design-tokens
+# @vyntrix/design-tokens
 
-The ViauCloudy design language, shared by every client: colours, gradients, type, spacing, radii, motion, TV
+The Vyntrix design language, shared by every client: colours, gradients, type, spacing, radii, motion, TV
 sizing and breakpoints.
 
-- **TypeScript** (`import { colors, gradients } from '@viaucloudy/design-tokens'`) for React Native (phone, tablet,
+- **TypeScript** (`import { colors, gradients } from '@vyntrix/design-tokens'`) for React Native (phone, tablet,
   TV) and anything else that styles from JS.
-- **CSS variables** (`@import '@viaucloudy/design-tokens/theme.css'`, `--vc-*`) for the web app and web-based TV
+- **CSS variables** (`@import '@vyntrix/design-tokens/theme.css'`, `--vc-*`) for the web app and web-based TV
   apps. `apps/web/src/app/globals.css` maps them into the Tailwind theme (`bg-surface`, `text-subtle`,
   `bg-primary-fill`, ...).
 - **Brand assets** (logo, app icons, social card): [`assets/README.md`](assets/README.md).
@@ -16,7 +16,7 @@ sizing and breakpoints.
 
 ## Contrast rules (WCAG 2.x AA)
 
-`pnpm --filter @viaucloudy/design-tokens test` checks every pairing below.
+`pnpm --filter @vyntrix/design-tokens test` checks every pairing below.
 
 | Use                                  | Tokens                                                                                                                                     | Minimum |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ | ------- |

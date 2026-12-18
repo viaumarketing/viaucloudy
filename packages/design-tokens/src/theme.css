@@ -1,5 +1,5 @@
 /*
- * ViauCloudy CSS variables — import once at the app root (web, tv-web). Mirrors src/index.ts (colors map
+ * Vyntrix CSS variables — import once at the app root (web, tv-web). Mirrors src/index.ts (colors map
  * camelCase → kebab-case, e.g. textSubtle → --vc-text-subtle; background → --vc-bg, focusRing → --vc-focus).
  * test/contrast.test.ts checks that both stay in sync and that every intended text / fill pair meets WCAG AA.
  */

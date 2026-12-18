@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import type { ScanStatus as ScanStatusDto } from '@viaucloudy/contracts';
+import type { ScanStatus as ScanStatusDto } from '@vyntrix/contracts';
 import { libraries } from '../../db/schema';
 import type { LibraryService, ScanStatus, ScanSummary } from '../../services/types';
 import { runLibraryScan, ScanAbortedError, type ScannerDeps } from './scanner';

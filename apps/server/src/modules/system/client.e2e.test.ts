@@ -54,7 +54,7 @@ describe('api-client SystemApi ↔ server', () => {
   });
 
   it('info() and error bodies on ApiError', async () => {
-    expect(await api.info()).toMatchObject({ name: 'ViauCloudy', setupRequired: true });
+    expect(await api.info()).toMatchObject({ name: 'Vyntrix', setupRequired: true });
     const err = await http.request('GET', '/auth/me').catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect(err).toMatchObject({ status: 401, code: 'unauthorized', body: { error: { code: 'unauthorized' } } });

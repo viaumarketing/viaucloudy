@@ -1,5 +1,5 @@
-import { usePerson } from '@viaucloudy/app-core';
-import type { RowItem } from '@viaucloudy/contracts';
+import { usePerson } from '@vyntrix/app-core';
+import type { RowItem } from '@vyntrix/contracts';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
 import { useCallback } from 'react';

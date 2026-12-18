@@ -26,7 +26,7 @@ export function leaveProfileOnProfileRequired(session: SessionStore, err: unknow
 /**
  * Applies `leaveProfileOnProfileRequired` to every query and mutation of `queryClient` that fails with
  * `profile_required`, and reloads the profile list (it now shows the new lock). Returns the unsubscribe function
- * (call it from an effect next to `ViauCloudyProvider`).
+ * (call it from an effect next to `VyntrixProvider`).
  */
 export function bindProfileRequired(session: SessionStore, queryClient: QueryClient): () => void {
   const onUpdate = (event: { type: string; action?: { type: string; error?: unknown } }) => {

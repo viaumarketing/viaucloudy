@@ -1,4 +1,4 @@
-import { deriveSession, LOADING_SESSION, type SessionState } from '@viaucloudy/app-core';
+import { deriveSession, LOADING_SESSION, type SessionState } from '@vyntrix/app-core';
 import { describe, expect, it } from 'vitest';
 import { kidsProfile, makeMe } from '../../../test/fixtures';
 import { decide, postAuthDestination } from './rules';

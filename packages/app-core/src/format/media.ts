@@ -5,7 +5,7 @@ import {
   type Quality,
   type SubscriptionStatus,
   type TitleType,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 
 const yearOf = (value: number | string | null | undefined): number | null => {
   if (value === null || value === undefined || value === '') return null;

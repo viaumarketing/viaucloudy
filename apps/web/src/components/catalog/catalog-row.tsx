@@ -1,8 +1,8 @@
 'use client';
 
-import { useRow } from '@viaucloudy/app-core';
-import type { Row, RowItem } from '@viaucloudy/contracts';
-import { rowItemsForWidth } from '@viaucloudy/design-tokens';
+import { useRow } from '@vyntrix/app-core';
+import type { Row, RowItem } from '@vyntrix/contracts';
+import { rowItemsForWidth } from '@vyntrix/design-tokens';
 import { ChevronLeft, ChevronRight, RotateCw } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';

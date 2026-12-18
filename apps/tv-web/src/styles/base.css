@@ -1,5 +1,5 @@
 /*
- * ViauCloudy TV (Tizen / webOS) — base styles. Designed at 1920 × 1080 (the stage is scaled to the screen).
+ * Vyntrix TV (Tizen / webOS) — base styles. Designed at 1920 × 1080 (the stage is scaled to the screen).
  * Written for the oldest supported engines (Chromium 68): no flexbox `gap` (grid gap only), no `inset`,
  * `aspect-ratio`, `clamp()`, `:is()` or `:focus-visible`. Motion is transform / opacity only.
  */

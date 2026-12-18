@@ -8,8 +8,8 @@ import {
   formatSeasonName,
   isEpisodeWatched,
   useSeason,
-} from '@viaucloudy/app-core';
-import type { Episode, SeasonSummary, TitleDetail } from '@viaucloudy/contracts';
+} from '@vyntrix/app-core';
+import type { Episode, SeasonSummary, TitleDetail } from '@vyntrix/contracts';
 import { CalendarClock, CalendarDays, CircleCheck, Play } from 'lucide-react';
 import Link from 'next/link';
 import { useId } from 'react';

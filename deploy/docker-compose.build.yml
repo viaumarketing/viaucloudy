@@ -7,14 +7,14 @@
 # BuildKit (Docker 23 or newer). Building behind a proxy: see docker/README-dev.md.
 services:
   server:
-    image: viaucloudy-server:local
+    image: vyntrix-server:local
     build:
       context: ..
       dockerfile: deploy/docker/server.Dockerfile
       args:
         VERSION: local
   web:
-    image: viaucloudy-web:local
+    image: vyntrix-web:local
     build:
       context: ..
       dockerfile: deploy/docker/web.Dockerfile

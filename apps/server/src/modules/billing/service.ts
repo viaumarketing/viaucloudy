@@ -8,7 +8,7 @@ import {
   type BillingRedirect,
   type SubscriptionSummary,
   type WebhookAck,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import type { DbOrTx } from '../../db/client';
 import { plans, stripeEvents, subscriptions, trialPaymentFingerprints, users } from '../../db/schema';
 import { AppError, errors } from '../../lib/errors';
@@ -50,7 +50,7 @@ export const BILLING_JOBS = {
  * subscription (typically after switching from test to live keys). Such rows are re-checked for a while so a
  * temporarily wrong key does not end real subscriptions for good.
  */
-export const MISSING_AT_STRIPE_NOTE = 'Ended by ViauCloudy: subscription not found at Stripe with the configured keys';
+export const MISSING_AT_STRIPE_NOTE = 'Ended by Vyntrix: subscription not found at Stripe with the configured keys';
 const MISSING_RECHECK_MS = 35 * 86_400_000;
 
 /** syncCustomerEmail(): Stripe updates per call while the stored address keeps changing underneath it. */

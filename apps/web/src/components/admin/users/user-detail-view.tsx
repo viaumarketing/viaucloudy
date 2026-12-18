@@ -14,8 +14,8 @@ import {
   useAdminUpdateUser,
   useAdminUser,
   useSession,
-} from '@viaucloudy/app-core';
-import type { AdminUserDetail } from '@viaucloudy/contracts';
+} from '@vyntrix/app-core';
+import type { AdminUserDetail } from '@vyntrix/contracts';
 import { Gift, Lock, MonitorSmartphone, ShieldBan, ShieldCheck, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';

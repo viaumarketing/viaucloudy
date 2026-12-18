@@ -1,7 +1,7 @@
 'use client';
 
-import { formatRelativeTime, useAdminJobs } from '@viaucloudy/app-core';
-import type { AdminJobQueue } from '@viaucloudy/contracts';
+import { formatRelativeTime, useAdminJobs } from '@vyntrix/app-core';
+import type { AdminJobQueue } from '@vyntrix/contracts';
 import { ListChecks, RefreshCw } from 'lucide-react';
 import { Badge, Button, DataTable, EmptyState, ErrorState, type DataTableColumn } from '@/components/ui';
 import { AdminPage } from '../admin-ui';

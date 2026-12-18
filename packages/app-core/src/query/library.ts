@@ -21,7 +21,7 @@ import type {
   RefreshTitleRequest,
   ScanStatus,
   UpdateLibraryRequest,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import { useEffect, useRef } from 'react';
 import { useApi } from '../client/context';
 import { invalidateCatalog, invalidateTitle } from './admin';

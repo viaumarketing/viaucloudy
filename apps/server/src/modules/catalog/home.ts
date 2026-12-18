@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { and, desc, eq, isNotNull } from 'drizzle-orm';
-import type { Billboard, CatalogType, HomeResponse, NewAndPopularResponse, Row, RowItem, TitleCard } from '@viaucloudy/contracts';
+import type { Billboard, CatalogType, HomeResponse, NewAndPopularResponse, Row, RowItem, TitleCard } from '@vyntrix/contracts';
 import { libraries, titles } from '../../db/schema';
 import { titleVisibility } from '../../services/visibility';
 import { loadCards } from './cards';

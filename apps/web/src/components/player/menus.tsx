@@ -1,13 +1,13 @@
 'use client';
 
-import { formatQuality } from '@viaucloudy/app-core';
+import { formatQuality } from '@vyntrix/app-core';
 import type {
   PlaybackAudioTrack,
   PlaybackMethod,
   PlaybackSubtitleTrack,
   Quality,
-} from '@viaucloudy/contracts';
-import { QUALITY_ORDER } from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
+import { QUALITY_ORDER } from '@vyntrix/contracts';
 import { Check, Gauge, MessageSquareText, Settings2 } from 'lucide-react';
 import { DropdownMenu as RadixMenu } from 'radix-ui';
 import { useRef, type ReactNode } from 'react';

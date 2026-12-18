@@ -1,7 +1,7 @@
 'use client';
 
-import { useLegalInfo, useSession } from '@viaucloudy/app-core';
-import type { Plan, SubscriptionSummary } from '@viaucloudy/contracts';
+import { useLegalInfo, useSession } from '@vyntrix/app-core';
+import type { Plan, SubscriptionSummary } from '@vyntrix/contracts';
 import { Mail, Settings } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';

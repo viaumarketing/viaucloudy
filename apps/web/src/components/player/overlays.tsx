@@ -1,8 +1,8 @@
 'use client';
 
-import type { NextEpisode } from '@viaucloudy/contracts';
-import type { UpNext } from '@viaucloudy/app-core';
-import { DEFAULT_AUTOPLAY_COUNTDOWN_MS } from '@viaucloudy/app-core';
+import type { NextEpisode } from '@vyntrix/contracts';
+import type { UpNext } from '@vyntrix/app-core';
+import { DEFAULT_AUTOPLAY_COUNTDOWN_MS } from '@vyntrix/app-core';
 import {
   CircleAlert,
   CloudOff,

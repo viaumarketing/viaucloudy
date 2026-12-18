@@ -121,7 +121,7 @@ describe('checkServerAddress', () => {
       'https://example.com/api/v1/system/info': { status: 200, body: { hello: 'world' } },
     });
     await expect(checkServerAddress('example.com', fetch)).rejects.toMatchObject({
-      reason: 'not_viaucloudy',
+      reason: 'not_vyntrix',
     });
   });
 
@@ -155,11 +155,11 @@ describe('checkServerAddress', () => {
   it('treats an HTML page or an error status as "not a server"', async () => {
     const { fetch } = fakeFetch({ 'https://web.example/api/v1/system/info': { status: 200 } });
     await expect(checkServerAddress('https://web.example', fetch)).rejects.toMatchObject({
-      reason: 'not_viaucloudy',
+      reason: 'not_vyntrix',
     });
     const notFound = fakeFetch({ 'https://web.example/api/v1/system/info': { status: 404, body: {} } });
     await expect(checkServerAddress('https://web.example', notFound.fetch)).rejects.toMatchObject({
-      reason: 'not_viaucloudy',
+      reason: 'not_vyntrix',
     });
   });
 });

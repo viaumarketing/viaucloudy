@@ -1,5 +1,5 @@
-import { useHome, useSession } from '@viaucloudy/app-core';
-import type { CatalogType, Row } from '@viaucloudy/contracts';
+import { useHome, useSession } from '@vyntrix/app-core';
+import type { CatalogType, Row } from '@vyntrix/contracts';
 import { router } from 'expo-router';
 import { Clapperboard, Search } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';

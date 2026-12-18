@@ -1,5 +1,5 @@
-import { buildCapabilities, type VisibilitySource } from '@viaucloudy/app-core';
-import type { ClientCapabilitiesInput } from '@viaucloudy/contracts';
+import { buildCapabilities, type VisibilitySource } from '@vyntrix/app-core';
+import type { ClientCapabilitiesInput } from '@vyntrix/contracts';
 import { AppState, Dimensions } from 'react-native';
 import { clientPlatform } from './identity';
 

@@ -1,4 +1,4 @@
-import type { AdminUserSubscription, SubscriptionProvider, UserRole } from '@viaucloudy/contracts';
+import type { AdminUserSubscription, SubscriptionProvider, UserRole } from '@vyntrix/contracts';
 
 export interface StaffPermissions {
   canChangeRole: boolean;

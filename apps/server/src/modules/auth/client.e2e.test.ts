@@ -11,7 +11,7 @@ import { ProfilesApi } from '../../../../../packages/api-client/src/profiles';
 import { SystemApi } from '../../../../../packages/api-client/src/system';
 
 /**
- * Drives the real @viaucloudy/api-client domain classes against the Fastify app (via inject), proving that
+ * Drives the real @vyntrix/api-client domain classes against the Fastify app (via inject), proving that
  * every client method hits a route that exists with the shape the server expects.
  */
 

@@ -67,7 +67,7 @@ export const DEFAULT_PLANS: readonly PlanSeed[] = [
     maxStreams: 4,
     maxProfiles: 5,
     maxQuality: '2160p',
-    // No ViauCloudy app offers offline downloads yet: the setting stays off until one does.
+    // No Vyntrix app offers offline downloads yet: the setting stays off until one does.
     downloadsEnabled: false,
     maxDownloadDevices: 0,
     restrictLibraries: false,

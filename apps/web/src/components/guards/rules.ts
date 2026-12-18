@@ -1,4 +1,4 @@
-import type { SessionView } from '@viaucloudy/app-core';
+import type { SessionView } from '@vyntrix/app-core';
 import { isWatchPath, loginHref, pathOnly, routes, safeNext, withParams } from '@/lib/routes';
 
 /**

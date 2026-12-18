@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ViauCloudy local dev stack: Postgres database + media server + web app + demo data, isolated per STACK_NAME
+# Vyntrix local dev stack: Postgres database + media server + web app + demo data, isolated per STACK_NAME
 # so several stacks (different names and ports) can run side by side. See docs/DEMO.md.
 #
 #   scripts/dev-stack.sh up                 create DB, seed when empty, start server + web, print URLs/credentials
@@ -11,7 +11,7 @@
 #
 # Settings (environment): STACK_NAME (dev), SERVER_PORT (4000), WEB_PORT (3000), WEB (1; 0 = server only),
 # WEB_MODE (dev | prod), HOST (127.0.0.1; 0.0.0.0 = reachable from the LAN), PG_URL (postgres://postgres:postgres@localhost:5432),
-# DEMO_MEDIA_DIR (/tmp/viaucloudy-demo-media), MEDIA_ROOTS (extra roots), SEED (1; 0 = never auto-seed),
+# DEMO_MEDIA_DIR (/tmp/vyntrix-demo-media), MEDIA_ROOTS (extra roots), SEED (1; 0 = never auto-seed),
 # LOG_LEVEL (info), SERVER_WATCH (0; 1 = restart the server on source changes), WEB_BUILD (prod: 1 = rebuild).
 set -euo pipefail
 
@@ -28,7 +28,7 @@ CMD="${1:-help}"
 
 STACK_NAME="${STACK_NAME:-dev}"
 case "$STACK_NAME" in '' | *[!a-z0-9_]*) die "STACK_NAME may only contain a-z, 0-9 and _ (got '$STACK_NAME')" ;; esac
-STATE_DIR="/tmp/viaucloudy-stack-$STACK_NAME"
+STATE_DIR="/tmp/vyntrix-stack-$STACK_NAME"
 STATE_FILE="$STATE_DIR/stack.env"
 PID_DIR="$STATE_DIR/pids"
 LOG_DIR="$STATE_DIR/logs"
@@ -69,12 +69,12 @@ WEB_MODE="$(setting WEB_MODE dev)"
 HOST="$(setting HOST 127.0.0.1)"
 PG_URL="$(setting PG_URL postgres://postgres:postgres@localhost:5432)"
 PG_URL="${PG_URL%/}"
-DEMO_MEDIA_DIR="$(setting DEMO_MEDIA_DIR /tmp/viaucloudy-demo-media)"
+DEMO_MEDIA_DIR="$(setting DEMO_MEDIA_DIR /tmp/vyntrix-demo-media)"
 case "$DEMO_MEDIA_DIR" in /*) ;; *) DEMO_MEDIA_DIR="$PWD/$DEMO_MEDIA_DIR" ;; esac
 EXTRA_MEDIA_ROOTS="$(setting MEDIA_ROOTS '')"
 LOG_LEVEL="$(setting LOG_LEVEL info)"
 SERVER_WATCH="$(setting SERVER_WATCH 0)"
-DB_NAME="viaucloudy_$STACK_NAME"
+DB_NAME="vyntrix_$STACK_NAME"
 DATABASE_URL="$PG_URL/$DB_NAME"
 SERVER_URL="http://localhost:$SERVER_PORT"
 WEB_URL="http://localhost:$WEB_PORT"
@@ -162,11 +162,11 @@ ensure_postgres() {
     *) die "Postgres is not reachable at $PG_URL" ;;
   esac
   command -v docker >/dev/null 2>&1 || die "Postgres is not reachable at $PG_URL and Docker is not installed"
-  info "Postgres not reachable; starting Docker container viaucloudy-postgres (postgres:16-alpine)"
-  if docker ps -a --format '{{.Names}}' | grep -qx viaucloudy-postgres; then
-    docker start viaucloudy-postgres >/dev/null
+  info "Postgres not reachable; starting Docker container vyntrix-postgres (postgres:16-alpine)"
+  if docker ps -a --format '{{.Names}}' | grep -qx vyntrix-postgres; then
+    docker start vyntrix-postgres >/dev/null
   else
-    docker run -d --name viaucloudy-postgres -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:16-alpine >/dev/null
+    docker run -d --name vyntrix-postgres -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:16-alpine >/dev/null
   fi
   for _ in $(seq 1 60); do
     node "$HELPERS" pg-ping "$PG_URL/postgres" && return 0
@@ -221,7 +221,7 @@ start_server() {
   server_env
   [ "$SERVER_WATCH" = 1 ] && watch=(watch)
   info "starting server on $SERVER_URL (log: $LOG_DIR/server.log)"
-  start_group server "$ROOT/apps/server" "$LOG_DIR/server.log" env "${SERVER_ENV[@]}" "$TSX" ${watch[@]+"${watch[@]}"} src/index.ts "--viaucloudy-stack=$STACK_NAME"
+  start_group server "$ROOT/apps/server" "$LOG_DIR/server.log" env "${SERVER_ENV[@]}" "$TSX" ${watch[@]+"${watch[@]}"} src/index.ts "--vyntrix-stack=$STACK_NAME"
   wait_for server "http://127.0.0.1:$SERVER_PORT/api/v1/health" 120 '^200$'
 }
 
@@ -348,7 +348,7 @@ start_web() {
 
 print_access() {
   echo ""
-  echo "ViauCloudy stack '$STACK_NAME' is up"
+  echo "Vyntrix stack '$STACK_NAME' is up"
   if [ "$WEB" = 1 ] && [ -z "${WEB_SKIPPED:-}" ]; then
     echo "  Web          $WEB_URL"
   fi
@@ -356,13 +356,13 @@ print_access() {
   echo "  Database     $DATABASE_URL"
   echo "  State/logs   $STATE_DIR   (source $STATE_FILE for these values)"
   echo ""
-  echo "  Demo accounts — password: viaucloudy-demo"
-  echo "    owner@viaucloudy.test     owner / admin dashboard"
-  echo "    basic@viaucloudy.test     Basic plan (720p, 1 screen)"
-  echo "    standard@viaucloudy.test  Standard plan (1080p, 2 screens)"
-  echo "    premium@viaucloudy.test   Premium plan (4K, 4 screens)"
-  echo "    lapsed@viaucloudy.test    no active subscription"
-  echo "    family@viaucloudy.test    Premium, profiles Marco / Elena (PIN 1234) / Teo / Kids"
+  echo "  Demo accounts — password: vyntrix-demo"
+  echo "    owner@vyntrix.test     owner / admin dashboard"
+  echo "    basic@vyntrix.test     Basic plan (720p, 1 screen)"
+  echo "    standard@vyntrix.test  Standard plan (1080p, 2 screens)"
+  echo "    premium@vyntrix.test   Premium plan (4K, 4 screens)"
+  echo "    lapsed@vyntrix.test    no active subscription"
+  echo "    family@vyntrix.test    Premium, profiles Marco / Elena (PIN 1234) / Teo / Kids"
   case "$HOST" in
     127.* | localhost | ::1) ;;
     *) echo "" && echo "  WARNING: listening on $HOST: anyone who can reach this machine can sign in with the demo passwords." ;;
@@ -489,13 +489,13 @@ cmd_check() {
 
 cmd_list() {
   local found=0
-  for f in /tmp/viaucloudy-stack-*/stack.env; do
+  for f in /tmp/vyntrix-stack-*/stack.env; do
     [ -f "$f" ] || continue
     trusted_path "$(dirname "$f")" && trusted_path "$f" || continue
     found=1
     local name
     name="$(basename "$(dirname "$f")")"
-    name="${name#viaucloudy-stack-}"
+    name="${name#vyntrix-stack-}"
     local state=stopped
     STACK_NAME="$name" bash "$ROOT/scripts/dev-stack.sh" status >/dev/null 2>&1 && state=running
     (

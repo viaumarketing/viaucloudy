@@ -1,5 +1,5 @@
-import { useRow } from '@viaucloudy/app-core';
-import type { Row as RowData, RowItem } from '@viaucloudy/contracts';
+import { useRow } from '@vyntrix/app-core';
+import type { Row as RowData, RowItem } from '@vyntrix/contracts';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { FocusGroup } from '../../focus/Focusable';
 import { Card, CARD_GAP, CARD_H, CARD_W } from './Card';

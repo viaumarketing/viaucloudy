@@ -1,5 +1,5 @@
-import { ApiError } from '@viaucloudy/api-client';
-import type { SystemInfo } from '@viaucloudy/contracts';
+import { ApiError } from '@vyntrix/api-client';
+import type { SystemInfo } from '@vyntrix/contracts';
 import { describe, expect, it } from 'vitest';
 import { ADMIN_IDS, makeAdminPlan, makeAdminTitleDetail, makeLibrary } from './admin.fixtures';
 import { auditTargetHref } from './audit/audit-view';

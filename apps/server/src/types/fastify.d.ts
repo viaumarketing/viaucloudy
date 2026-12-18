@@ -1,4 +1,4 @@
-import type { UserRole } from '@viaucloudy/contracts';
+import type { UserRole } from '@vyntrix/contracts';
 import type { onRequestHookHandler } from 'fastify';
 import type { AppConfig } from '../config';
 import type { Db } from '../db/client';

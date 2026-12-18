@@ -1,6 +1,6 @@
 'use client';
 
-import { useSession } from '@viaucloudy/app-core';
+import { useSession } from '@vyntrix/app-core';
 import {
   ChevronDown,
   CircleQuestionMark,

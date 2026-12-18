@@ -1,8 +1,8 @@
-import { SystemInfo } from '@viaucloudy/contracts';
+import { SystemInfo } from '@vyntrix/contracts';
 
 /**
  * Turning what someone typed (with the remote) into the "Server address" field into a server origin, and checking that a
- * ViauCloudy server answers there (GET /api/v1/system/info). Pure: no React Native imports (unit tested).
+ * Vyntrix server answers there (GET /api/v1/system/info). Pure: no React Native imports (unit tested).
  */
 
 export type ServerAddressError =
@@ -12,8 +12,8 @@ export type ServerAddressError =
   | 'unsupported_scheme'
   /** No answer at all (DNS, offline, TLS, timeout). */
   | 'unreachable'
-  /** Something answered, but not a ViauCloudy server. */
-  | 'not_viaucloudy';
+  /** Something answered, but not a Vyntrix server. */
+  | 'not_vyntrix';
 
 export class ServerAddressProblem extends Error {
   constructor(
@@ -159,16 +159,16 @@ export async function fetchServerInfo(url: string, fetchImpl: FetchLike, timeout
   } finally {
     clearTimeout(timer);
   }
-  if (!response.ok) throw new ServerAddressProblem('not_viaucloudy', 'No media server answered at that address.');
+  if (!response.ok) throw new ServerAddressProblem('not_vyntrix', 'No media server answered at that address.');
   let body: unknown;
   try {
     body = await response.json();
   } catch {
-    throw new ServerAddressProblem('not_viaucloudy', 'No media server answered at that address.');
+    throw new ServerAddressProblem('not_vyntrix', 'No media server answered at that address.');
   }
   const parsed = SystemInfo.safeParse(body);
   if (!parsed.success)
-    throw new ServerAddressProblem('not_viaucloudy', 'No media server answered at that address.');
+    throw new ServerAddressProblem('not_vyntrix', 'No media server answered at that address.');
   return parsed.data;
 }
 
@@ -187,7 +187,7 @@ export async function checkServerAddress(input: string, fetchImpl: FetchLike): P
         error instanceof ServerAddressProblem
           ? error
           : new ServerAddressProblem('unreachable', 'The server did not answer.');
-      if (!lastError || problem.reason === 'not_viaucloudy') lastError = problem;
+      if (!lastError || problem.reason === 'not_vyntrix') lastError = problem;
     }
   }
   throw lastError ?? new ServerAddressProblem('unreachable', 'The server did not answer.');

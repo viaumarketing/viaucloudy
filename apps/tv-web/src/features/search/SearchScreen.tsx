@@ -1,4 +1,4 @@
-import { useSearch, useSystemInfo } from '@viaucloudy/app-core';
+import { useSearch, useSystemInfo } from '@vyntrix/app-core';
 import { RefreshCw, SearchX } from 'lucide-react';
 import { useState } from 'react';
 import { useRouter, useScreenFocus, useScreenMemory } from '../../app/navigation';
@@ -63,7 +63,7 @@ export function SearchScreen({ initialQuery }: { initialQuery: string }) {
         ) : (
           <ScrollArea className="search-scroll" marginTop={80} marginBottom={80}>
             <div className="search-heading">
-              <h2 className="t-h3">{showingPopular ? `Popular on ${info.data?.name ?? 'ViauCloudy'}` : `Results for “${search.debouncedQuery}”`}</h2>
+              <h2 className="t-h3">{showingPopular ? `Popular on ${info.data?.name ?? 'Vyntrix'}` : `Results for “${search.debouncedQuery}”`}</h2>
               {search.isDebouncing || search.isFetching ? <Spinner small label="Searching" /> : null}
             </div>
             {suggestions.length ? (

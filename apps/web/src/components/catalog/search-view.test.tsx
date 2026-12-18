@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { SearchResponse } from '@viaucloudy/contracts';
+import type { SearchResponse } from '@vyntrix/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeApi } from '../../../test/fake-api';
 import { makeMe } from '../../../test/fixtures';

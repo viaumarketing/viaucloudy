@@ -1,7 +1,7 @@
 'use client';
 
-import { formatDate, formatRuntime, formatSeasonName, isEpisodeWatched, useSeason } from '@viaucloudy/app-core';
-import type { Episode, TitleDetail } from '@viaucloudy/contracts';
+import { formatDate, formatRuntime, formatSeasonName, isEpisodeWatched, useSeason } from '@vyntrix/app-core';
+import type { Episode, TitleDetail } from '@vyntrix/contracts';
 import { CircleCheck, Play } from 'lucide-react';
 import { useState } from 'react';
 import { Artwork } from '@/components/catalog/artwork';

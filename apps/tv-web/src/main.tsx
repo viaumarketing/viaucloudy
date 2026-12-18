@@ -1,7 +1,7 @@
 import './polyfills';
 import '@fontsource-variable/inter/wght.css';
 import '@fontsource-variable/plus-jakarta-sans/wght.css';
-import '@viaucloudy/design-tokens/theme.css';
+import '@vyntrix/design-tokens/theme.css';
 import './styles/base.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';

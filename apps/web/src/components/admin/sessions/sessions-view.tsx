@@ -6,8 +6,8 @@ import {
   formatRelativeTime,
   useAdminSessions,
   useAdminStopSession,
-} from '@viaucloudy/app-core';
-import type { AdminActiveSession } from '@viaucloudy/contracts';
+} from '@vyntrix/app-core';
+import type { AdminActiveSession } from '@vyntrix/contracts';
 import { Cpu, Gauge, MonitorPlay, Pause, Play, Square } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';

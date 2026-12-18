@@ -1,6 +1,6 @@
 # Posters and descriptions: TMDB and TheTVDB
 
-ViauCloudy recognises your movies and shows from their folder and file names, then downloads posters,
+Vyntrix recognises your movies and shows from their folder and file names, then downloads posters,
 backgrounds, descriptions, cast, ratings and episode lists from two online databases:
 
 | Service | Used for | Needed? |
@@ -8,7 +8,7 @@ backgrounds, descriptions, cast, ratings and episode lists from two online datab
 | **TMDB** (The Movie Database) | movies; TV shows when no TheTVDB key is set | **yes**: without it movies get no artwork or details |
 | **TheTVDB** | TV shows (default for TV libraries), with TMDB as fallback | optional |
 
-Artwork is downloaded once and stored on your NAS (in the ViauCloudy `data/config` folder, which the backup
+Artwork is downloaded once and stored on your NAS (in the Vyntrix `data/config` folder, which the backup
 includes), so viewers never contact these services.
 
 Enter the keys in **Admin → Settings → Metadata** (or in `.env` as `TMDB_API_KEY`, `TVDB_API_KEY`,
@@ -23,14 +23,14 @@ entering the keys. The same page sets the **metadata language** (for example `en
    Choose the use type that fits you (personal / developer for a private server). Accept the terms and fill in the
    short form.
 3. The page then shows an **API Key** (32 characters) and an **API Read Access Token** (a long text starting
-   with `eyJ`). ViauCloudy accepts **either one**. Paste it into **Admin → Settings → Metadata → TMDB API key**.
+   with `eyJ`). Vyntrix accepts **either one**. Paste it into **Admin → Settings → Metadata → TMDB API key**.
 
 **Commercial use.** TMDB's free API is for non-commercial use. If you charge for subscriptions, you need a
 commercial agreement with TMDB. See the API terms of use and the commercial-use information on
 themoviedb.org, and contact TMDB before you launch.
 
 **Attribution.** TMDB requires its logo (less prominent than your own) and the notice *"This product uses the
-TMDB API but is not endorsed or certified by TMDB."* in your apps. ViauCloudy's website footer shows the notice
+TMDB API but is not endorsed or certified by TMDB."* in your apps. Vyntrix's website footer shows the notice
 and credits TheTVDB. Do not remove it.
 
 ## TheTVDB API key
@@ -42,7 +42,7 @@ Without a TheTVDB key, shows use TMDB.
 2. See **API Information** (<https://thetvdb.com/api-information>) for the key types:
    - a **commercial / company licence** for a business. This is the right choice if you sell subscriptions;
    - a **user-supported key**, which only works together with the **subscriber PIN** of a TheTVDB
-     subscriber. Enter that PIN as **TheTVDB PIN** in ViauCloudy.
+     subscriber. Enter that PIN as **TheTVDB PIN** in Vyntrix.
 3. Your keys are in your TheTVDB account dashboard (**API Keys**). Paste the key (and PIN, if your key needs
    one) into **Admin → Settings → Metadata**.
 

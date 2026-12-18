@@ -1,4 +1,4 @@
-// Docker HEALTHCHECK for the ViauCloudy server: GET /api/v1/health (no curl/wget needed in the image).
+// Docker HEALTHCHECK for the Vyntrix server: GET /api/v1/health (no curl/wget needed in the image).
 // Healthy = HTTP 200, which the server only returns when its database connection works.
 const port = process.env.PORT || '4000';
 const host = !process.env.HOST || ['0.0.0.0', '::', '[::]'].includes(process.env.HOST) ? '127.0.0.1' : process.env.HOST;

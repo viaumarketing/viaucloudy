@@ -1,5 +1,5 @@
-import { useDebouncedValue, useHome, useSetInMyList, useTitle } from '@viaucloudy/app-core';
-import type { Billboard, CatalogType, RowItem } from '@viaucloudy/contracts';
+import { useDebouncedValue, useHome, useSetInMyList, useTitle } from '@vyntrix/app-core';
+import type { Billboard, CatalogType, RowItem } from '@vyntrix/contracts';
 import { useRouter } from 'expo-router';
 import { Check, Info, Play, Plus } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';

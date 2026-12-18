@@ -1,8 +1,8 @@
 /** Demo accounts: one per subscription situation, plus a family with several profiles. */
 
-export const DEMO_PASSWORD = 'viaucloudy-demo';
+export const DEMO_PASSWORD = 'vyntrix-demo';
 export const DEMO_PIN = '1234';
-export const DEMO_EMAIL_DOMAIN = 'viaucloudy.test';
+export const DEMO_EMAIL_DOMAIN = 'vyntrix.test';
 
 export type DemoRating = 'up' | 'down' | 'love';
 

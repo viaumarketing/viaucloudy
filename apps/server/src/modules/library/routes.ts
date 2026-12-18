@@ -20,7 +20,7 @@ import {
   ScanStatusList,
   UpdateLibraryRequest,
   type FsEntry,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import type { DbOrTx } from '../../db/client';
 import { episodes, libraries, mediaFiles, playbackSessions, seasons, titles } from '../../db/schema';
 import { errors } from '../../lib/errors';

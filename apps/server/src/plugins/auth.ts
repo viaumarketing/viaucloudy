@@ -1,7 +1,7 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
-import { ErrorCodes } from '@viaucloudy/contracts';
+import { ErrorCodes } from '@vyntrix/contracts';
 import { profiles, sessions, users } from '../db/schema';
 import { AppError, errors } from '../lib/errors';
 import { isRestrictedSession, restrictedProfileForbidden } from '../modules/profiles/service';

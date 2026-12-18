@@ -1,13 +1,13 @@
 import { QueryClient, useMutation } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { ApiError, createApiClient } from '@viaucloudy/api-client';
-import { RESTRICTED_PROFILE_DETAILS, type Me, type Profile } from '@viaucloudy/contracts';
+import { ApiError, createApiClient } from '@vyntrix/api-client';
+import { RESTRICTED_PROFILE_DETAILS, type Me, type Profile } from '@vyntrix/contracts';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { apiError, deferred, FakeServer, networkFailure } from '../../test/fakeServer';
 import { IDS, kidsProfile, makeJwt, makeMe, makeProfile, makeTokens } from '../../test/fixtures';
 import { BASE_URL, setup } from '../../test/setup';
-import { useApi, useSessionStore, ViauCloudyProvider } from '../client/context';
+import { useApi, useSessionStore, VyntrixProvider } from '../client/context';
 import { queryKeys } from '../query/keys';
 import { useDevices, useProfiles, useUpdateProfile } from '../query/account';
 import { useHome } from '../query/catalog';
@@ -101,7 +101,7 @@ describe('bootstrap — web cookie mode', () => {
       await expect(first.session.bootstrap()).resolves.toEqual({ status: 'signedOut', reason: 'initial' });
       expect(refreshes()).toBe(0);
       await first.session.signIn({ email: 'member@example.test', password: 'secret-password' });
-      expect(markers.get('viaucloudy.web-session')).toBe('1');
+      expect(markers.get('vyntrix.web-session')).toBe('1');
 
       const second = visit();
       await expect(second.session.bootstrap()).resolves.toEqual({ status: 'signedIn', me });
@@ -117,7 +117,7 @@ describe('bootstrap — web cookie mode', () => {
     it('drops the marker when the server rejects the cookie (expired, or revoked on another device)', async () => {
       const { createWebTokenStorage } = await import('../web');
       const { markers, markerStorage } = markerStore();
-      markers.set('viaucloudy.web-session', '1');
+      markers.set('vyntrix.web-session', '1');
       const server = new FakeServer().on('POST', '/auth/refresh', apiError(401, 'unauthorized'));
       const visit = () =>
         setup({
@@ -135,7 +135,7 @@ describe('bootstrap — web cookie mode', () => {
     it('keeps the marker when the server is unreachable', async () => {
       const { createWebTokenStorage } = await import('../web');
       const { markers, markerStorage } = markerStore();
-      markers.set('viaucloudy.web-session', '1');
+      markers.set('vyntrix.web-session', '1');
       const server = new FakeServer().on('POST', '/auth/refresh', networkFailure);
       const { session } = setup({
         server,
@@ -143,7 +143,7 @@ describe('bootstrap — web cookie mode', () => {
         bootstrap: false,
       });
       expect((await session.bootstrap()).status).toBe('error');
-      expect(markers.get('viaucloudy.web-session')).toBe('1');
+      expect(markers.get('vyntrix.web-session')).toBe('1');
     });
 
     it('keeps the marker, and retries, when the refresh fails without being rejected (5xx, 429, other 4xx)', async () => {
@@ -156,7 +156,7 @@ describe('bootstrap — web cookie mode', () => {
         [503, 'service_unavailable'],
       ] as const) {
         const { markers, markerStorage } = markerStore();
-        markers.set('viaucloudy.web-session', '1');
+        markers.set('vyntrix.web-session', '1');
         const server = new FakeServer().once('POST', '/auth/refresh', apiError(status, code));
         const { session } = setup({
           server,
@@ -164,7 +164,7 @@ describe('bootstrap — web cookie mode', () => {
           bootstrap: false,
         });
         expect((await session.bootstrap()).status, `${status}`).toBe('error');
-        expect(markers.get('viaucloudy.web-session'), `${status}`).toBe('1');
+        expect(markers.get('vyntrix.web-session'), `${status}`).toBe('1');
         server.on('POST', '/auth/refresh', makeTokens({ refreshToken: undefined })).on('GET', '/auth/me', makeMe());
         expect((await session.bootstrap()).status, `${status}`).toBe('signedIn');
       }
@@ -173,7 +173,7 @@ describe('bootstrap — web cookie mode', () => {
     it('drops the marker when the account was disabled (403 account_disabled)', async () => {
       const { createWebTokenStorage } = await import('../web');
       const { markers, markerStorage } = markerStore();
-      markers.set('viaucloudy.web-session', '1');
+      markers.set('vyntrix.web-session', '1');
       const server = new FakeServer().on('POST', '/auth/refresh', apiError(403, 'account_disabled'));
       const { session } = setup({
         server,
@@ -463,9 +463,9 @@ describe('session expiry', () => {
     });
     const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
     const wrapper = ({ children }: { children?: ReactNode }) => (
-      <ViauCloudyProvider api={api} queryClient={queryClient}>
+      <VyntrixProvider api={api} queryClient={queryClient}>
         {children}
-      </ViauCloudyProvider>
+      </VyntrixProvider>
     );
     const { result } = renderHook(
       () => {
@@ -1731,7 +1731,7 @@ describe('cross-tab', () => {
         return { ok: true };
       });
     // This browser signed in earlier (the marker lives next to the cookie, shared by the tabs).
-    const markers = new Map<string, string>([['viaucloudy.web-session', '1']]);
+    const markers = new Map<string, string>([['vyntrix.web-session', '1']]);
     const markerStorage = {
       getItem: (key: string) => markers.get(key) ?? null,
       setItem: (key: string, value: string) => void markers.set(key, value),

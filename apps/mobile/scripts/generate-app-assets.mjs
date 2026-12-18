@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
  * Renders the native app icons, Android adaptive icon layers, splash icon and in-app logo PNGs of the default
- * ViauCloudy brand from the shared SVG sources in packages/design-tokens/assets (logo/mark.svg,
+ * Vyntrix brand from the shared SVG sources in packages/design-tokens/assets (logo/mark.svg,
  * logo/logo-on-dark.svg, icons/app-icon-square.svg). Output: packages/design-tokens/assets/app/.
  *
- *   pnpm --filter @viaucloudy/mobile brand:assets
+ *   pnpm --filter @vyntrix/mobile brand:assets
  *
  * A white-label brand ships its own PNGs in apps/mobile/brands/<brand>/ (see docs/APPS.md); this script only
- * builds the ViauCloudy defaults.
+ * builds the Vyntrix defaults.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';

@@ -8,7 +8,7 @@ import type {
   OkResponse,
   ScanStatus,
   UpdateLibraryRequest,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import type { HttpClient } from './http';
 
 export interface MediaFileListOptions {

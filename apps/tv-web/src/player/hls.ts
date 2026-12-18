@@ -1,4 +1,4 @@
-import type { HlsAttacher } from '@viaucloudy/app-core/web';
+import type { HlsAttacher } from '@vyntrix/app-core/web';
 import HlsLight from 'hls.js/light';
 
 /**

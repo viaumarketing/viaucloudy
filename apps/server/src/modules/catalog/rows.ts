@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, exists, gt, gte, inArray, isNotNull, isNull, lte, ne, not, or, sql, type SQL } from 'drizzle-orm';
-import type { CatalogType, RowItem, RowKind } from '@viaucloudy/contracts';
+import type { CatalogType, RowItem, RowKind } from '@vyntrix/contracts';
 import {
   collectionItems,
   collections,

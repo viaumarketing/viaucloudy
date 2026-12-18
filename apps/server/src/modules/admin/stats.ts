@@ -1,7 +1,7 @@
 import { and, count, desc, eq, gt, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import { AdminStats, ENTITLED_STATUSES } from '@viaucloudy/contracts';
+import { AdminStats, ENTITLED_STATUSES } from '@vyntrix/contracts';
 import { mediaFiles, plans, subscriptions, titles, users, watchHistory } from '../../db/schema';
 import { ADMIN_TAGS, SECURED } from './shared';
 

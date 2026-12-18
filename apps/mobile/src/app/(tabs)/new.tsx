@@ -1,5 +1,5 @@
-import { formatRuntime, useNewAndPopular, useSetInMyList } from '@viaucloudy/app-core';
-import type { Row, RowItem } from '@viaucloudy/contracts';
+import { formatRuntime, useNewAndPopular, useSetInMyList } from '@vyntrix/app-core';
+import type { Row, RowItem } from '@vyntrix/contracts';
 import { router } from 'expo-router';
 import { Check, Info, Plus, Sparkles } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';

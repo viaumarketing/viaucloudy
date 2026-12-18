@@ -1,6 +1,6 @@
 'use client';
 
-import { formatDate, useSession, useSessionStore, useSubscription } from '@viaucloudy/app-core';
+import { formatDate, useSession, useSessionStore, useSubscription } from '@vyntrix/app-core';
 import { CircleCheck, CircleSlash, Clock } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';

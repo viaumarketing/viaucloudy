@@ -31,6 +31,6 @@ export const prefs = {
 };
 
 export const PREF_KEYS = {
-  server: 'viaucloudy.server',
-  settings: 'viaucloudy.app-settings',
+  server: 'vyntrix.server',
+  settings: 'vyntrix.app-settings',
 } as const;

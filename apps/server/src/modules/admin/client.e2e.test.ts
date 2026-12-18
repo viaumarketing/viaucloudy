@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { SETTINGS_SECRET_MASK } from '@viaucloudy/contracts';
+import { SETTINGS_SECRET_MASK } from '@vyntrix/contracts';
 import type { App } from '../../app';
 import { createTestContext, type TestContext } from '../../../test/helpers';
 // The typed client ships TypeScript source; import just the pieces this module owns.

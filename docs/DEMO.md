@@ -1,11 +1,11 @@
 # Demo data and local dev stacks
 
-ViauCloudy ships with a fictional demo catalog and a script that runs a complete local stack (database, media
+Vyntrix ships with a fictional demo catalog and a script that runs a complete local stack (database, media
 server, web app) filled with that catalog. Use it to demo the product, develop clients against realistic data,
 or run end-to-end checks. Several stacks can run side by side, each with its own database, ports and state.
 
 Everything in the demo is original and fictional: titles, synopses, cast and crew names, artwork and the sample
-videos are generated for ViauCloudy. Nothing is fetched from TMDB, TheTVDB or Stripe.
+videos are generated for Vyntrix. Nothing is fetched from TMDB, TheTVDB or Stripe.
 
 ## Quick start
 
@@ -14,7 +14,7 @@ pnpm install
 pnpm stack up            # same as: scripts/dev-stack.sh up
 ```
 
-The first run generates the sample media (about 55 MB, two to three minutes) into `/tmp/viaucloudy-demo-media`.
+The first run generates the sample media (about 55 MB, two to three minutes) into `/tmp/vyntrix-demo-media`.
 Later runs reuse it. When the stack is up you get:
 
 | | URL |
@@ -28,20 +28,20 @@ can reach your machine can then sign in with the public demo passwords below).
 
 Requirements: Node 22+, ffmpeg/ffprobe, and PostgreSQL on `localhost:5432`
 (user/password `postgres`/`postgres`). If no Postgres answers there and Docker is installed, the script starts a
-`postgres:16-alpine` container named `viaucloudy-postgres`.
+`postgres:16-alpine` container named `vyntrix-postgres`.
 
 ## Accounts
 
-Every account uses the password **`viaucloudy-demo`**.
+Every account uses the password **`vyntrix-demo`**.
 
 | Email | Subscription | Profiles | Use it for |
 |---|---|---|---|
-| `owner@viaucloudy.test` | owner (always entitled) | Avery | Admin dashboard, libraries, users, plans |
-| `basic@viaucloudy.test` | Basic (720p, 1 screen, 2 profiles) | Basil | Quality cap 720p, single stream limit |
-| `standard@viaucloudy.test` | Standard (1080p, 2 screens) | Stella (subtitles: English) | The typical subscriber |
-| `premium@viaucloudy.test` | Premium (4K, 4 screens) | Paz | 4K direct play |
-| `lapsed@viaucloudy.test` | none (a Standard grant that ended) | Leo | Storefront, resubscribe, `subscription_required` |
-| `family@viaucloudy.test` | Premium | Marco, Elena (PIN **1234**), Teo (13+), Kids | Profile picker, PIN lock, Kids mode |
+| `owner@vyntrix.test` | owner (always entitled) | Avery | Admin dashboard, libraries, users, plans |
+| `basic@vyntrix.test` | Basic (720p, 1 screen, 2 profiles) | Basil | Quality cap 720p, single stream limit |
+| `standard@vyntrix.test` | Standard (1080p, 2 screens) | Stella (subtitles: English) | The typical subscriber |
+| `premium@vyntrix.test` | Premium (4K, 4 screens) | Paz | 4K direct play |
+| `lapsed@vyntrix.test` | none (a Standard grant that ended) | Leo | Storefront, resubscribe, `subscription_required` |
+| `family@vyntrix.test` | Premium | Marco, Elena (PIN **1234**), Teo (13+), Kids | Profile picker, PIN lock, Kids mode |
 
 Subscriptions are manual grants (no Stripe needed). The plans are the server's default plans: Basic, Standard
 and Premium.
@@ -126,14 +126,14 @@ Each stack is identified by `STACK_NAME` and keeps everything separate:
 
 | | |
 |---|---|
-| Database | `viaucloudy_<STACK_NAME>` |
-| State dir | `/tmp/viaucloudy-stack-<STACK_NAME>/` (`config/`, `transcode/`, `logs/`, `pids/`, `stack.env`) |
+| Database | `vyntrix_<STACK_NAME>` |
+| State dir | `/tmp/vyntrix-stack-<STACK_NAME>/` (`config/`, `transcode/`, `logs/`, `pids/`, `stack.env`) |
 | Ports | `SERVER_PORT` (default 4000), `WEB_PORT` (default 3000) |
 
 ```bash
 STACK_NAME=qa1 SERVER_PORT=4101 WEB_PORT=3101 WEB_MODE=prod scripts/dev-stack.sh up
 STACK_NAME=qa2 SERVER_PORT=4102 WEB_PORT=3102 WEB_MODE=prod scripts/dev-stack.sh up
-source /tmp/viaucloudy-stack-qa1/stack.env   # SERVER_URL, WEB_URL, API_URL, DATABASE_URL, CONFIG_DIR …
+source /tmp/vyntrix-stack-qa1/stack.env   # SERVER_URL, WEB_URL, API_URL, DATABASE_URL, CONFIG_DIR …
 STACK_NAME=qa1 scripts/dev-stack.sh down --purge   # stop, drop the database, delete the state and build dir
 ```
 
@@ -171,7 +171,7 @@ Watching, Top 10 …), a title's detail and all its artwork, playback (the brows
 which transcodes) including the first bytes / segment of the stream, that the Kids profile only sees titles rated
 for its maturity level, the PIN lock and the lapsed account's `subscription_required`; with a web app it also
 checks the web root and `/api` through it. Outside the stack script:
-`pnpm --filter @viaucloudy/server demo:check --url http://localhost:4000`.
+`pnpm --filter @vyntrix/server demo:check --url http://localhost:4000`.
 
 | Variable | Default | |
 |---|---|---|
@@ -181,24 +181,24 @@ checks the web root and `/api` through it. Outside the stack script:
 | `WEB_MODE` | `dev` | `dev` (next dev, hot reload) or `prod` (shared production build) |
 | `HOST` | `127.0.0.1` | listen address; `0.0.0.0` for LAN access from phones and TVs (exposes the demo accounts) |
 | `PG_URL` | `postgres://postgres:postgres@localhost:5432` | server URL without a database name |
-| `DEMO_MEDIA_DIR` | `/tmp/viaucloudy-demo-media` | sample media cache (added to `MEDIA_ROOTS`) |
+| `DEMO_MEDIA_DIR` | `/tmp/vyntrix-demo-media` | sample media cache (added to `MEDIA_ROOTS`) |
 | `MEDIA_ROOTS` | | extra media roots for your own libraries |
 | `SEED` | `1` | `0` = never seed automatically |
 | `SERVER_WATCH` | `0` | `1` = restart the server when its source changes |
 | `LOG_LEVEL` | `info` | server log level |
 
 The server runs with `PUBLIC_URL` set to the web URL, so links in emails and the TV activation URL point at the
-web app. Logs are in `/tmp/viaucloudy-stack-<name>/logs/` (`server.log`, `web.log`, `seed.log`).
+web app. Logs are in `/tmp/vyntrix-stack-<name>/logs/` (`server.log`, `web.log`, `seed.log`).
 
 ## Seeding without the stack script
 
 ```bash
-pnpm seed:demo                      # same as: pnpm --filter @viaucloudy/server seed:demo
+pnpm seed:demo                      # same as: pnpm --filter @vyntrix/server seed:demo
 pnpm seed:demo --reset              # wipe app data first (runtime settings are kept)
 pnpm seed:demo --media-dir DIR --config-dir DIR
 ```
 
-`--reset` only wipes a database that is empty or already holds demo data (`owner@viaucloudy.test` exists); add
+`--reset` only wipes a database that is empty or already holds demo data (`owner@vyntrix.test` exists); add
 `--force` to wipe any other database. The seed never passes TMDB/TVDB, Stripe or SMTP credentials from the
 environment to the app it builds.
 
@@ -207,7 +207,7 @@ the server you want to fill, because the artwork is written to `CONFIG_DIR/image
 media dir in its `MEDIA_ROOTS`. Restart a running server after `--reset`.
 
 How it works: the seed builds the real app (`buildApp`) and goes through the public API with the typed
-`@viaucloudy/api-client` wherever an endpoint exists: registration of the owner, `POST /admin/users` with plan
+`@vyntrix/api-client` wherever an endpoint exists: registration of the owner, `POST /admin/users` with plan
 grants, profiles and PINs, `POST /admin/libraries`, a real library scan (ffprobe, naming rules, sidecar
 subtitles), episode markers, collections, offline progress sync, My List and ratings. Metadata, people and
 artwork are written to the same tables and image cache the metadata module uses for TMDB/TVDB data.
@@ -225,14 +225,14 @@ popularity; `scripts/dev-stack.sh seed --reset` brings the dates back to "now".
 
 The sample media is cached: files that exist and were made from the same recipe are reused, generation is
 serialized with a lock directory so parallel stacks wait for each other, and new files appear atomically.
-Delete `/tmp/viaucloudy-demo-media` to regenerate everything.
+Delete `/tmp/vyntrix-demo-media` to regenerate everything.
 
 ## Trying it out
 
 ```bash
 API=http://localhost:4000/api/v1
 TOKEN=$(curl -s $API/auth/login -H 'content-type: application/json' \
-  -d '{"email":"standard@viaucloudy.test","password":"viaucloudy-demo","device":{"name":"curl","platform":"web"}}' | jq -r .accessToken)
+  -d '{"email":"standard@vyntrix.test","password":"vyntrix-demo","device":{"name":"curl","platform":"web"}}' | jq -r .accessToken)
 PROFILE=$(curl -s $API/profiles -H "authorization: Bearer $TOKEN" | jq -r '.[0].id')
 TOKEN=$(curl -s $API/auth/profile -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d "{\"profileId\":\"$PROFILE\"}" | jq -r .accessToken)
@@ -257,7 +257,7 @@ curl -s "$API/catalog/home" -H "authorization: Bearer $TOKEN" | jq '.rows[] | {t
   the script is compared with the committed files instead. `down --purge` also deletes `apps/web/.next-stack-<name>`.
   After a manual `next dev` / `next build` (e.g. with `NEXT_DIST_DIR`), restore the files yourself
   (`git show HEAD:apps/web/next-env.d.ts > apps/web/next-env.d.ts`, same for `tsconfig.json`).
-- **Seed says the database is not a demo database**: it holds accounts but no `owner@viaucloudy.test`. Use
+- **Seed says the database is not a demo database**: it holds accounts but no `owner@vyntrix.test`. Use
   another `STACK_NAME`, or wipe it with `pnpm seed:demo --reset --force` (pointed at that database).
 - **`"next start" does not work with "output: standalone"`** in `web.log` (WEB_MODE=prod): harmless. The stack
   serves the build through Next's programmatic server so that `/api` can be routed per stack at runtime.

@@ -1,7 +1,7 @@
 'use client';
 
-import { useHome, useSession } from '@viaucloudy/app-core';
-import type { Billboard } from '@viaucloudy/contracts';
+import { useHome, useSession } from '@vyntrix/app-core';
+import type { Billboard } from '@vyntrix/contracts';
 import { Info, Play, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';

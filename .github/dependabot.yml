@@ -124,8 +124,8 @@ updates:
       - dependency-name: '*/postgres'
         update-types: [version-update:semver-major]
       # Our own images are tagged by the release pipeline, not by Dependabot.
-      - dependency-name: viaumarketing/viaucloudy-*
-      - dependency-name: ghcr.io/viaumarketing/viaucloudy-*
+      - dependency-name: viaumarketing/vyntrix-*
+      - dependency-name: ghcr.io/viaumarketing/vyntrix-*
     groups:
       compose-images:
         patterns: ['*']

@@ -1,6 +1,6 @@
 'use client';
 
-import { useGenres } from '@viaucloudy/app-core';
+import { useGenres } from '@vyntrix/app-core';
 import { Search, SearchX, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useId, useRef } from 'react';

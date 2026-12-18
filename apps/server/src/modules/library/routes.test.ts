@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { asc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { AdminMediaFile, FsBrowseResponse, Library, MediaFilePage, ScanStatus } from '@viaucloudy/contracts';
+import type { AdminMediaFile, FsBrowseResponse, Library, MediaFilePage, ScanStatus } from '@vyntrix/contracts';
 import { createTestContext, type TestContext, type TestUser } from '../../../test/helpers';
 import { auditLog, episodes, libraries, mediaFiles, titles } from '../../db/schema';
 import { insertLibrary, mediaRoot, placeFile, placeVideo } from './test-support';

@@ -1,6 +1,6 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { Id } from '@viaucloudy/contracts';
+import { Id } from '@vyntrix/contracts';
 import { Semaphore } from './http';
 import { imageRoutes, metadataAdminRoutes } from './routes';
 import { METADATA_JOBS, MetadataModuleService, type RefreshTitleJob } from './service';

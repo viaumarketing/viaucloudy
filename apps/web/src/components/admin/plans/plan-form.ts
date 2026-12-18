@@ -1,4 +1,4 @@
-import type { AdminPlan, BillingInterval, CreatePlanInput, Quality, UpdatePlanInput } from '@viaucloudy/contracts';
+import type { AdminPlan, BillingInterval, CreatePlanInput, Quality, UpdatePlanInput } from '@vyntrix/contracts';
 
 /** Plan editor fields, as typed (numbers stay strings until validated). */
 export interface PlanFormValues {

@@ -1,4 +1,4 @@
-# ViauCloudy API contract (v1)
+# Vyntrix API contract (v1)
 
 Base path: `/api/v1`. JSON everywhere (`content-type: application/json`) except media streams, images and the
 Stripe webhook. Interactive OpenAPI docs are served at `/api/docs` (the OpenAPI document at `/api/docs/json`):

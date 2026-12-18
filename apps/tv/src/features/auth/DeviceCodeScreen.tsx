@@ -1,4 +1,4 @@
-import { useDeviceCodeSignIn, useSystemInfo, type DeviceCodeState } from '@viaucloudy/app-core';
+import { useDeviceCodeSignIn, useSystemInfo, type DeviceCodeState } from '@vyntrix/app-core';
 import { useRouter } from 'expo-router';
 import { Mail, RefreshCw, Server } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';

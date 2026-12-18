@@ -6,7 +6,7 @@ import {
   type RowPage,
   type TitleCardPage,
   type TitleUserState,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import { queryKeys } from './keys';
 
 type QueryFilter = { queryKey: QueryKey; predicate?: (query: Query) => boolean };

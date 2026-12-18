@@ -1,4 +1,4 @@
-import type { Device, OkResponse } from '@viaucloudy/contracts';
+import type { Device, OkResponse } from '@vyntrix/contracts';
 import type { HttpClient } from './http';
 
 /** Client for the `devices` domain (see docs/API.md). Owned by the server `devices` module. */

@@ -1,9 +1,9 @@
 #!/bin/bash
-# ViauCloudy media server - container entrypoint (runs under tini).
+# Vyntrix media server - container entrypoint (runs under tini).
 #
 # Started as root (the default):
 #   1. applies TZ to /etc/localtime
-#   2. gives the built-in "viaucloudy" user the ids PUID / PGID (default 1000 / 1000)
+#   2. gives the built-in "vyntrix" user the ids PUID / PGID (default 1000 / 1000)
 #   3. adds that user to the groups that own the GPU device nodes (/dev/dri/*, /dev/nvidia*, /dev/kfd)
 #      and to any group passed with `group_add:` / `docker run --group-add`
 #   4. makes CONFIG_DIR (/config) and TRANSCODE_DIR (/transcode) owned by PUID:PGID.
@@ -16,15 +16,15 @@
 # the folders only need to be writable by that user, GPU access comes from `group_add`.
 set -euo pipefail
 
-APP_USER=viaucloudy
-APP_HOME=/home/viaucloudy
+APP_USER=vyntrix
+APP_HOME=/home/vyntrix
 CONFIG_DIR=${CONFIG_DIR:-/config}
 TRANSCODE_DIR=${TRANSCODE_DIR:-/transcode}
 
-log() { printf '[viaucloudy] %s\n' "$*" >&2; }
-warn() { printf '[viaucloudy] WARNING: %s\n' "$*" >&2; }
+log() { printf '[vyntrix] %s\n' "$*" >&2; }
+warn() { printf '[vyntrix] WARNING: %s\n' "$*" >&2; }
 die() {
-  printf '[viaucloudy] ERROR: %s\n' "$*" >&2
+  printf '[vyntrix] ERROR: %s\n' "$*" >&2
   exit 1
 }
 trim() {

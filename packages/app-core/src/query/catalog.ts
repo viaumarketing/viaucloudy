@@ -22,7 +22,7 @@ import type {
   TitleCardPage,
   TitleDetail,
   TitleRating,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import { useCallback } from 'react';
 import { useApi } from '../client/context';
 import { useDebouncedValue } from '../lib/useDebouncedValue';
@@ -311,7 +311,7 @@ export function useSetInMyList() {
   return useMutation<OkResponse, Error, MyListVariables, OptimisticContext>({
     mutationFn: ({ titleId, inMyList }) =>
       inMyList ? api.catalog.addToMyList(titleId) : api.catalog.removeFromMyList(titleId),
-    scope: { id: 'viaucloudy:my-list' },
+    scope: { id: 'vyntrix:my-list' },
     onMutate: async ({ titleId, inMyList }) => {
       await Promise.all([
         queryClient.cancelQueries({ queryKey: queryKeys.profile.myListAll(profileId) }),
@@ -385,7 +385,7 @@ export function useRateTitle() {
   const { profileId } = useProfileScope();
   return useMutation<OkResponse, Error, RateTitleVariables, OptimisticContext>({
     mutationFn: ({ titleId, rating }) => api.catalog.rate(titleId, rating),
-    scope: { id: 'viaucloudy:rating' },
+    scope: { id: 'vyntrix:rating' },
     onMutate: async ({ titleId, rating }) => {
       await queryClient.cancelQueries({ queryKey: queryKeys.profile.titleDetail(profileId, titleId) });
       const update = applyOptimistic(queryClient, `rating:${profileId}`, (tx) =>

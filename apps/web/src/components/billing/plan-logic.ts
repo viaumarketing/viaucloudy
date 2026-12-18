@@ -1,11 +1,11 @@
-import { formatMoney, formatMonthlyEquivalent, formatPrice, formatQuality } from '@viaucloudy/app-core';
+import { formatMoney, formatMonthlyEquivalent, formatPrice, formatQuality } from '@vyntrix/app-core';
 import {
   ENTITLED_STATUSES,
   QUALITY_ORDER,
   type BillingInterval,
   type Plan,
   type SubscriptionSummary,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import { routes, withParams } from '@/lib/routes';
 
 /**
@@ -202,7 +202,7 @@ export function planActionLabel(plan: Plan, action: PlanAction): string {
 export const screensLabel = (n: number) => `${n} ${n === 1 ? 'screen' : 'screens'} at a time`;
 export const profilesLabel = (n: number) => `${n} ${n === 1 ? 'profile' : 'profiles'}`;
 
-// Plans' download setting is not described to customers: no ViauCloudy app offers offline downloads yet, so the
+// Plans' download setting is not described to customers: no Vyntrix app offers offline downloads yet, so the
 // storefront, the account page and the plan-change summary leave it out (it stays editable in the admin dashboard).
 
 export const librariesLabel = (plan: Pick<Plan, 'libraryNames'>): string =>

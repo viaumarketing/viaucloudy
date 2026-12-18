@@ -16,7 +16,7 @@ import {
   type AdminSeason,
   type AdminTitle,
   type AdminTitleSort,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import type { Db, DbOrTx } from '../../db/client';
 import { collectionItems, collections, episodes, genres, libraries, mediaFiles, seasons, titleGenres, titles } from '../../db/schema';
 import { sha256 } from '../../lib/crypto';

@@ -1,5 +1,5 @@
-import { formatRuntime, isEpisodeWatched } from '@viaucloudy/app-core';
-import type { Episode } from '@viaucloudy/contracts';
+import { formatRuntime, isEpisodeWatched } from '@vyntrix/app-core';
+import type { Episode } from '@vyntrix/contracts';
 import { Check } from 'lucide-react-native';
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';

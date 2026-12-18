@@ -1,7 +1,7 @@
 'use client';
 
-import { usePerson, useSession } from '@viaucloudy/app-core';
-import type { PersonDetail } from '@viaucloudy/contracts';
+import { usePerson, useSession } from '@vyntrix/app-core';
+import type { PersonDetail } from '@vyntrix/contracts';
 import { UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { Button, EmptyState, ErrorState, Skeleton } from '@/components/ui';

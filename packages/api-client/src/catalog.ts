@@ -14,7 +14,7 @@ import type {
   TitleCardPage,
   TitleDetail,
   TitleRating,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import type { HttpClient } from './http';
 
 const enc = encodeURIComponent;

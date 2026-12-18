@@ -1,4 +1,4 @@
-import type { ApiClient } from '@viaucloudy/api-client';
+import type { ApiClient } from '@vyntrix/api-client';
 import {
   MAX_MEDIA_MS,
   QUALITY_ORDER,
@@ -13,7 +13,7 @@ import {
   type StopPlaybackResponse,
   type SubtitleSelection,
   type SwitchPlaybackRequest,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import { ExternalStore } from '../lib/externalStore';
 import { isApiError } from '../lib/errors';
 import type { PlayerAdapter, PlayerEvent, VisibilitySource } from './adapter';
@@ -187,7 +187,7 @@ const sameTarget = (a: PlayRequest, b: PlayRequest) =>
   a.titleId === b.titleId && (a.episodeId ?? null) === (b.episodeId ?? null);
 
 /**
- * Drives one player through the ViauCloudy playback API, independent of UI framework and player:
+ * Drives one player through the Vyntrix playback API, independent of UI framework and player:
  * start (with device capabilities) → load into the `PlayerAdapter` → heartbeats every `heartbeatIntervalMs`
  * and on pause / seek / backgrounding → stop with the final position. Also: audio / subtitle / quality
  * switches, skip intro/credits, next-episode prefetch + autoplay countdown, and server stop instructions.

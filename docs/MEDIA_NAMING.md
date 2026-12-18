@@ -1,6 +1,6 @@
 # Naming and organising your media
 
-ViauCloudy's scanner reads folder and file names to work out what each video is, then fetches artwork and
+Vyntrix's scanner reads folder and file names to work out what each video is, then fetches artwork and
 details from TMDB (movies) and TheTVDB (shows, with a TMDB fallback). The conventions are the same ones Plex and
 Jellyfin use, so a library that already works there will work here without renaming anything.
 

@@ -8,7 +8,7 @@ import type {
   RefreshAllMetadataRequest,
   RefreshAllMetadataResponse,
   RefreshTitleRequest,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import type { HttpClient } from './http';
 import { snapImageWidth } from './images';
 

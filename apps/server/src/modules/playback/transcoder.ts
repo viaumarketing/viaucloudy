@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdir, readdir, readFile, rm, rmdir, stat, statfs } from 'node:fs/promises';
 import path from 'node:path';
 import type { FastifyBaseLogger } from 'fastify';
-import { ErrorCodes } from '@viaucloudy/contracts';
+import { ErrorCodes } from '@vyntrix/contracts';
 import { AppError, errors } from '../../lib/errors';
 import type { AudioPlan, HlsSegmentFormat, VideoPlan } from './decision';
 import { buildRemuxArgs, buildTranscodeArgs, INIT_SEGMENT_FILE, outputCodec, segmentFileName, type FfmpegFeatures, type HwAccel } from './ffmpeg-args';

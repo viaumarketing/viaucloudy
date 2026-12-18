@@ -1,4 +1,4 @@
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@viaucloudy/contracts';
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@vyntrix/contracts';
 
 /** Client-side checks mirroring the API contract (the server validates again). Return a message or null. */
 

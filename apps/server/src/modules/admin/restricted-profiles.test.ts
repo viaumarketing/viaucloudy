@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { RESTRICTED_PROFILE_DETAILS } from '@viaucloudy/contracts';
+import { RESTRICTED_PROFILE_DETAILS } from '@vyntrix/contracts';
 import { createTestContext, type TestContext, type TestUser } from '../../../test/helpers';
 import { auditLog, devices, profiles, sessions, subscriptions, titles } from '../../db/schema';
 import { AppError } from '../../lib/errors';
@@ -104,7 +104,7 @@ describe('admin API: restricted profile sessions', () => {
     const [title] = await t.db.select().from(titles).where(eq(titles.id, titleId));
     expect(title).toMatchObject({ maturityLevel: 16, contentRating: 'PG-13' });
     expect(await t.db.select().from(subscriptions).where(eq(subscriptions.userId, customer.user.id))).toEqual([]);
-    expect(await t.app.services.settings.get('server.name')).toBe('ViauCloudy');
+    expect(await t.app.services.settings.get('server.name')).toBe('Vyntrix');
   }
 
   it('refuses a kids profile session of the owner and of an admin on every admin route, changing nothing', async () => {

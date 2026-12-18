@@ -1,4 +1,4 @@
-import type { Plan } from '@viaucloudy/contracts';
+import type { Plan } from '@vyntrix/contracts';
 import { Check, Minus } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { comparisonRows, monthlyEquivalentLabel } from './plan-logic';

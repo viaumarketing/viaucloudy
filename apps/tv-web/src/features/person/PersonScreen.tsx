@@ -1,4 +1,4 @@
-import { isApiError, usePerson } from '@viaucloudy/app-core';
+import { isApiError, usePerson } from '@vyntrix/app-core';
 import { RefreshCw, UserX } from 'lucide-react';
 import { useRouter, useScreenFocus } from '../../app/navigation';
 import { FocusGroup } from '../../focus/Focusable';

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end smoke test of the whole Compose stack, the way a NAS runs it (developers / reviewers / CI).
 #
-#   deploy/docker/smoke-stack.sh                    uses viaucloudy-server:local and viaucloudy-web:local
+#   deploy/docker/smoke-stack.sh                    uses vyntrix-server:local and vyntrix-web:local
 #   SERVER_IMAGE=... WEB_IMAGE=... PORT=18080 deploy/docker/smoke-stack.sh
 #
 # What it does, in a temporary folder (nothing in deploy/ is touched):
@@ -20,17 +20,17 @@
 #   COMPOSE_PROJECT_NAME must work), then docker compose down -v.
 #
 # Environment: SERVER_IMAGE, WEB_IMAGE, PORT (default 18080), NAS_PROXY_PORT (loopback port of the nas-proxy
-# add-on, default 0 = any free port), PROJECT (compose project name, default viaucloudy-smoke), WORKDIR (default:
+# add-on, default 0 = any free port), PROJECT (compose project name, default vyntrix-smoke), WORKDIR (default:
 # a new temporary folder), KEEP=1 to leave the stack running.
 # Needs docker (Compose v2), curl and jq. Run as root (the installer and backup scripts chown files).
 set -euo pipefail
 
-SERVER_IMAGE=${SERVER_IMAGE:-viaucloudy-server:local}
-WEB_IMAGE=${WEB_IMAGE:-viaucloudy-web:local}
+SERVER_IMAGE=${SERVER_IMAGE:-vyntrix-server:local}
+WEB_IMAGE=${WEB_IMAGE:-vyntrix-web:local}
 PORT=${PORT:-18080}
 NAS_PROXY_PORT=${NAS_PROXY_PORT:-0}
-PROJECT=${PROJECT:-viaucloudy-smoke}
-WORKDIR=${WORKDIR:-$(mktemp -d "${TMPDIR:-/tmp}/viaucloudy-smoke.XXXXXX")}
+PROJECT=${PROJECT:-vyntrix-smoke}
+WORKDIR=${WORKDIR:-$(mktemp -d "${TMPDIR:-/tmp}/vyntrix-smoke.XXXXXX")}
 KEEP=${KEEP:-0}
 DEPLOY=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 STACK=$WORKDIR/stack
@@ -259,7 +259,7 @@ for service in web caddy db; do
   [[ $(docker inspect -f '{{.HostConfig.CapDrop}}' "$(dc ps -q "$service")") == "[ALL]" ]] || fail "$service keeps default capabilities"
 done
 ok "server runs as $PUID_TEST:$PGID_TEST without capabilities; secret key private; /media read-only; caps dropped"
-dc logs --no-log-prefix server 2>&1 | grep '^\[viaucloudy\]' | sed 's/^/  /'
+dc logs --no-log-prefix server 2>&1 | grep '^\[vyntrix\]' | sed 's/^/  /'
 errors=$(dc logs --no-log-prefix server 2>&1 | grep -cE '"level":(50|60)' || true)
 [[ $errors == 0 ]] || fail "$errors error lines in the server log"
 ok "no error lines in the server log"
@@ -273,37 +273,37 @@ database_url=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$(
 # psql over the backend network with POSTGRES_PASSWORD, like the server (another container, so pg_hba applies).
 net_psql() { docker run --rm --network "$backend" -e PGPASSWORD="$db_password" "$db_image" psql -X -At "$@" 2>&1; }
 # (The db container is looked up each time: down/up below re-creates it.)
-super_psql() { docker exec -i "$(dc ps -q db)" psql -X -At -v ON_ERROR_STOP=1 -U viaucloudy -d viaucloudy "$@"; }
+super_psql() { docker exec -i "$(dc ps -q db)" psql -X -At -v ON_ERROR_STOP=1 -U vyntrix -d vyntrix "$@"; }
 not_app_owned="SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-  WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema' AND c.relowner <> 'viaucloudy_app'::regrole"
+  WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema' AND c.relowner <> 'vyntrix_app'::regrole"
 check_db_users() { # <what>
   local out
   out=$(net_psql "$database_url" -c 'SELECT current_user, rolsuper FROM pg_roles WHERE rolname = current_user')
-  [[ $out == 'viaucloudy_app|f' ]] || fail "$1: the server's database user is not the non-superuser viaucloudy_app: $out"
+  [[ $out == 'vyntrix_app|f' ]] || fail "$1: the server's database user is not the non-superuser vyntrix_app: $out"
   out=$(net_psql "$database_url" -c "COPY (SELECT 1) TO PROGRAM 'true'" || true)
   grep -q pg_execute_server_program <<<"$out" || fail "$1: COPY ... TO PROGRAM was not refused for the server's user: $out"
-  out=$(net_psql postgres://viaucloudy@db:5432/viaucloudy -c 'SELECT 1' || true)
+  out=$(net_psql postgres://vyntrix@db:5432/vyntrix -c 'SELECT 1' || true)
   grep -q 'password authentication failed' <<<"$out" || fail "$1: the superuser can log in over the network: $out"
-  [[ $(super_psql -c "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = 'viaucloudy'") == viaucloudy_app ]] ||
-    fail "$1: viaucloudy_app does not own the database"
-  [[ $(super_psql -c "$not_app_owned") == 0 ]] || fail "$1: tables / sequences not owned by viaucloudy_app"
+  [[ $(super_psql -c "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = 'vyntrix'") == vyntrix_app ]] ||
+    fail "$1: vyntrix_app does not own the database"
+  [[ $(super_psql -c "$not_app_owned") == 0 ]] || fail "$1: tables / sequences not owned by vyntrix_app"
 }
-[[ $database_url == postgres://viaucloudy_app@db:5432/viaucloudy ]] || fail "unexpected DATABASE_URL: $database_url"
+[[ $database_url == postgres://vyntrix_app@db:5432/vyntrix ]] || fail "unexpected DATABASE_URL: $database_url"
 check_db_users "fresh install"
-ok "server uses viaucloudy_app (no superuser, owns everything, COPY ... PROGRAM refused); superuser has no network password"
+ok "server uses vyntrix_app (no superuser, owns everything, COPY ... PROGRAM refused); superuser has no network password"
 
-# An install from before viaucloudy_app existed: everything owned by the superuser, which had POSTGRES_PASSWORD.
+# An install from before vyntrix_app existed: everything owned by the superuser, which had POSTGRES_PASSWORD.
 dc stop server >/dev/null 2>&1
 super_psql -1 -q -v pw="$db_password" >/dev/null <<'SQL'
-REASSIGN OWNED BY viaucloudy_app TO viaucloudy;
-DROP OWNED BY viaucloudy_app;
-DROP ROLE viaucloudy_app;
-ALTER ROLE viaucloudy PASSWORD :'pw';
+REASSIGN OWNED BY vyntrix_app TO vyntrix;
+DROP OWNED BY vyntrix_app;
+DROP ROLE vyntrix_app;
+ALTER ROLE vyntrix PASSWORD :'pw';
 SQL
-[[ $(super_psql -c "SELECT count(*) FROM pg_roles WHERE rolname = 'viaucloudy_app'") == 0 ]] || fail "could not simulate an old install"
+[[ $(super_psql -c "SELECT count(*) FROM pg_roles WHERE rolname = 'vyntrix_app'") == 0 ]] || fail "could not simulate an old install"
 moved=""
 for _ in $(seq 1 30); do
-  moved=$(docker logs "$db_id" 2>&1 | grep -c 'now uses the database user viaucloudy_app (created' || true)
+  moved=$(docker logs "$db_id" 2>&1 | grep -c 'now uses the database user vyntrix_app (created' || true)
   ((moved >= 2)) && break # the fresh install logged the first one
   sleep 2
 done
@@ -312,8 +312,8 @@ check_db_users "existing install"
 dc start server >/dev/null 2>&1
 wait_healthy server
 code=$(api POST /auth/login '{"email":"owner@example.com","password":"correct-horse-9","device":{"name":"smoke","platform":"web"}}')
-[[ $code == 200 ]] || fail "owner login after moving the install to viaucloudy_app answered $code"
-ok "an install from before viaucloudy_app is moved over by the db healthcheck ($(docker logs "$db_id" 2>&1 | grep -o '[0-9]* objects handed over' | tail -1)), owner can sign in"
+[[ $code == 200 ]] || fail "owner login after moving the install to vyntrix_app answered $code"
+ok "an install from before vyntrix_app is moved over by the db healthcheck ($(docker logs "$db_id" 2>&1 | grep -o '[0-9]* objects handed over' | tail -1)), owner can sign in"
 
 step "graceful stop, restart and persistence"
 start=$SECONDS
@@ -335,15 +335,15 @@ ok "owner account and settings survive restart and down/up"
 
 step "backup + restore"
 "$STACK/scripts/backup.sh" --keep 2 >"$OUT/backup.log" 2>&1 || { cat "$OUT/backup.log" >&2; fail "backup.sh failed"; }
-backup=$(find "$STACK/backups" -mindepth 1 -maxdepth 1 -type d -name 'viaucloudy-*' | sort | tail -n 1)
+backup=$(find "$STACK/backups" -mindepth 1 -maxdepth 1 -type d -name 'vyntrix-*' | sort | tail -n 1)
 for f in database.dump config.tar.gz settings.tar.gz SHA256SUMS MANIFEST.txt; do [[ -s $backup/$f ]] || fail "backup misses $f"; done
 (cd "$backup" && sha256sum -c --quiet SHA256SUMS) || fail "SHA256SUMS of the new backup does not match"
 "$STACK/scripts/restore.sh" --yes latest >"$OUT/restore.log" 2>&1 || { cat "$OUT/restore.log" >&2; fail "restore.sh failed"; }
 TOKEN=""
 code=$(api POST /auth/login '{"email":"owner@example.com","password":"correct-horse-9","device":{"name":"smoke","platform":"web"}}')
 [[ $code == 200 ]] || fail "owner login after restore answered $code"
-[[ $(super_psql -c "$not_app_owned") == 0 ]] || fail "restored tables are not owned by viaucloudy_app"
-ok "backup $(basename "$backup") restored as viaucloudy_app, owner can sign in"
+[[ $(super_psql -c "$not_app_owned") == 0 ]] || fail "restored tables are not owned by vyntrix_app"
+ok "backup $(basename "$backup") restored as vyntrix_app, owner can sign in"
 
 # A damaged copy is refused before anything is stopped.
 foreign=$WORKDIR/foreign
@@ -356,12 +356,12 @@ grep -q 'do not match its SHA256SUMS' <<<"$output" || fail "damaged backup refus
 ok "damaged backup refused, nothing stopped"
 
 # Someone else's "backup" whose dump runs a program when pg_restore refreshes a materialized view. As the
-# superuser this would run 'touch' in the db container; as viaucloudy_app the restore must fail without running it.
-crafted=$foreign/viaucloudy-20000101-000000
+# superuser this would run 'touch' in the db container; as vyntrix_app the restore must fail without running it.
+crafted=$foreign/vyntrix-20000101-000000
 mkdir -p "$crafted"
-docker run -d --name "$PROJECT-crafter" -e POSTGRES_PASSWORD=x -e POSTGRES_DB=viaucloudy "$db_image" >/dev/null
+docker run -d --name "$PROJECT-crafter" -e POSTGRES_PASSWORD=x -e POSTGRES_DB=vyntrix "$db_image" >/dev/null
 until docker exec "$PROJECT-crafter" pg_isready -q -h 127.0.0.1 -U postgres; do sleep 1; done
-docker exec -i "$PROJECT-crafter" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d viaucloudy >/dev/null <<'SQL'
+docker exec -i "$PROJECT-crafter" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d vyntrix >/dev/null <<'SQL'
 CREATE FUNCTION public.f() RETURNS int LANGUAGE plpgsql AS $$
 BEGIN
   EXECUTE 'COPY (SELECT 1) TO PROGRAM ''touch /tmp/restore-ran-a-program''';
@@ -369,7 +369,7 @@ BEGIN
 END $$;
 CREATE MATERIALIZED VIEW public.mv AS SELECT public.f() AS x;
 SQL
-docker exec "$PROJECT-crafter" pg_dump -U postgres -d viaucloudy --format=custom >"$crafted/database.dump"
+docker exec "$PROJECT-crafter" pg_dump -U postgres -d vyntrix --format=custom >"$crafted/database.dump"
 docker rm -f -v "$PROJECT-crafter" >/dev/null
 (cd "$crafted" && sha256sum database.dump >SHA256SUMS) # checksums prove nothing about who made a backup
 if output=$("$STACK/scripts/restore.sh" --yes "$crafted" 2>&1); then fail "the crafted dump was restored: $output"; fi

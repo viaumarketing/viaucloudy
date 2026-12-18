@@ -1,4 +1,4 @@
-import { useApi, usePerson } from '@viaucloudy/app-core';
+import { useApi, usePerson } from '@vyntrix/app-core';
 import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';

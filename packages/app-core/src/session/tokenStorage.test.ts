@@ -37,7 +37,7 @@ describe('token storages', () => {
     const storage = createSecureStoreTokenStorage(secure, { options: { keychainAccessible: 1 } });
     await storage.save({ accessToken: 'a', refreshToken: 'r' });
     expect(secure.setItemAsync).toHaveBeenCalledWith(
-      'viaucloudy.session',
+      'vyntrix.session',
       '{"accessToken":"a","refreshToken":"r"}',
       { keychainAccessible: 1 },
     );
@@ -48,7 +48,7 @@ describe('token storages', () => {
 
   it('discards corrupt secure-store data', async () => {
     const secure = fakeSecureStore();
-    secure.items.set('viaucloudy.session', '{not json');
+    secure.items.set('vyntrix.session', '{not json');
     await expect(createSecureStoreTokenStorage(secure).load()).resolves.toBeNull();
     expect(secure.deleteItemAsync).toHaveBeenCalled();
     expect(parseStoredTokens('{"accessToken":1}')).toBeNull();
@@ -77,12 +77,12 @@ describe('token storages', () => {
     expect(storage.mayHaveSession!()).toBe(false);
     await storage.save({ accessToken: 'secret-access', refreshToken: null });
     expect(storage.mayHaveSession!()).toBe(true);
-    expect(localStorage.getItem('viaucloudy.web-session')).toBe('1');
+    expect(localStorage.getItem('vyntrix.web-session')).toBe('1');
     expect(JSON.stringify({ ...localStorage })).not.toContain('secret-access');
     await expect(storage.load()).resolves.toBeNull();
     await storage.clear();
     expect(storage.mayHaveSession!()).toBe(false);
-    expect(localStorage.getItem('viaucloudy.web-session')).toBeNull();
+    expect(localStorage.getItem('vyntrix.web-session')).toBeNull();
   });
 
   it('web storage answers "maybe" when it has no marker storage or the storage is blocked', async () => {

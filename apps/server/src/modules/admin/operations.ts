@@ -9,7 +9,7 @@ import {
   AdminJobQueueList,
   OkResponse,
   type AdminJobQueue,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import type { Db } from '../../db/client';
 import { auditLog, playbackSessions, users } from '../../db/schema';
 import { errors } from '../../lib/errors';

@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { AvatarList, Profile } from '@viaucloudy/contracts';
+import type { AvatarList, Profile } from '@vyntrix/contracts';
 import { createTestContext, type TestContext } from '../../../test/helpers';
 import { auditLog, libraries, mediaFiles, playbackSessions, profiles, sessions, titles } from '../../db/schema';
 import { verifyPassword } from '../../lib/passwords';

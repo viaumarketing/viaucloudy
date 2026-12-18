@@ -3,7 +3,7 @@ import { cn } from '@/lib/cn';
 
 /**
  * Generated brand art for the storefront: abstract "poster" scenes and miniature app screens drawn from the
- * ViauCloudy palette. The catalog needs a sign-in, so public pages never show real artwork — these scenes stand
+ * Vyntrix palette. The catalog needs a sign-in, so public pages never show real artwork — these scenes stand
  * in for it. Everything is deterministic (seeded), so server and client render the same SVG.
  */
 

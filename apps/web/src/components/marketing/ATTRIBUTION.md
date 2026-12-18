@@ -29,7 +29,7 @@ keeps the placeholder too. Browsers keep the answer for five minutes.
      for files that were in `apps/web/public/` when the image was built.
    - **at build time** (fallback, used when `TMDB_LOGO_URL` is unset): save the file as
      `apps/web/public/attribution/tmdb.svg` (PNG works too) and build with
-     `NEXT_PUBLIC_TMDB_LOGO_URL=/attribution/tmdb.svg pnpm --filter @viaucloudy/web build`. With a build-time
+     `NEXT_PUBLIC_TMDB_LOGO_URL=/attribution/tmdb.svg pnpm --filter @vyntrix/web build`. With a build-time
      value the logo shows on first paint; a runtime-only value replaces the placeholder once the browser has
      loaded it.
 

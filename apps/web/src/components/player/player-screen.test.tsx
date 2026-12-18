@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { Episode, PlaybackInfo, TitleDetail } from '@viaucloudy/contracts';
+import type { Episode, PlaybackInfo, TitleDetail } from '@vyntrix/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeApi, Reply } from '../../../test/fake-api';
 import { kidsProfile, makeMe } from '../../../test/fixtures';

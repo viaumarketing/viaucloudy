@@ -1,4 +1,4 @@
-import type { Row, RowItem, TitleCard, TitleDetail } from '@viaucloudy/contracts';
+import type { Row, RowItem, TitleCard, TitleDetail } from '@vyntrix/contracts';
 
 // Fictional catalog data for the catalog component tests.
 

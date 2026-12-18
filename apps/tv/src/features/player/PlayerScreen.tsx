@@ -7,8 +7,8 @@ import {
   useSessionStore,
   useTitle,
   type SideloadedSubtitle,
-} from '@viaucloudy/app-core';
-import type { Quality } from '@viaucloudy/contracts';
+} from '@vyntrix/app-core';
+import type { Quality } from '@vyntrix/contracts';
 import { useKeepAwake } from 'expo-keep-awake';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';

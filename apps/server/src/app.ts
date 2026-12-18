@@ -91,7 +91,7 @@ export async function buildApp(opts: BuildAppOptions = {}) {
   if (config.apiDocs) {
     await app.register(swagger, {
       openapi: {
-        info: { title: 'ViauCloudy API', version: APP_VERSION, description: 'Media server, catalog, playback and billing API' },
+        info: { title: 'Vyntrix API', version: APP_VERSION, description: 'Media server, catalog, playback and billing API' },
         components: { securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } } },
       },
       transform: jsonSchemaTransform,

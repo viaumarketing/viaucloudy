@@ -3,9 +3,9 @@ import {
   bindProfileRequired,
   createAppClient,
   isApiError,
-  ViauCloudyProvider,
+  VyntrixProvider,
   withRetryAfterDetails,
-} from '@viaucloudy/app-core';
+} from '@vyntrix/app-core';
 import * as Network from 'expo-network';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
@@ -62,8 +62,8 @@ export function ClientProvider({ serverUrl, children }: { serverUrl: string; chi
   // session back to "Who's watching?" instead of failing every row.
   useEffect(() => bindProfileRequired(clients.session, clients.queryClient), [clients]);
   return (
-    <ViauCloudyProvider api={clients.api} session={clients.session} queryClient={clients.queryClient}>
+    <VyntrixProvider api={clients.api} session={clients.session} queryClient={clients.queryClient}>
       {children}
-    </ViauCloudyProvider>
+    </VyntrixProvider>
   );
 }

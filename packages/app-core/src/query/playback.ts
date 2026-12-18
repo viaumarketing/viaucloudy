@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import type { NextEpisodeResponse, OfflineProgressItem } from '@viaucloudy/contracts';
+import type { NextEpisodeResponse, OfflineProgressItem } from '@vyntrix/contracts';
 import { useApi } from '../client/context';
 import { rowIdStartsWith } from './catalogCache';
 import { queryKeys } from './keys';

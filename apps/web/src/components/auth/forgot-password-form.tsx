@@ -1,6 +1,6 @@
 'use client';
 
-import { useForgotPassword } from '@viaucloudy/app-core';
+import { useForgotPassword } from '@vyntrix/app-core';
 import { MailCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useRef, useState, type FormEvent } from 'react';

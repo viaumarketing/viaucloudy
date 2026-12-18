@@ -7,7 +7,7 @@ import {
   useSession,
   useSignOutAllDevices,
   useUpdateAccount,
-} from '@viaucloudy/app-core';
+} from '@vyntrix/app-core';
 import { KeyRound, LogOut, Mail, MonitorSmartphone, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';

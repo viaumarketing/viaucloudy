@@ -1,5 +1,5 @@
-import { ApiError } from '@viaucloudy/api-client';
-import type { PlaybackError } from '@viaucloudy/app-core';
+import { ApiError } from '@vyntrix/api-client';
+import type { PlaybackError } from '@vyntrix/app-core';
 import { routes, withParams } from '@/lib/routes';
 import { HlsPlaybackError } from './hls';
 

@@ -1,7 +1,7 @@
 'use client';
 
-import { useAdminSettings, useAdminUpdateSettings, useMetadataStatus, useSession, useSystemInfo } from '@viaucloudy/app-core';
-import type { AdminSettings, MetadataProviderStatus } from '@viaucloudy/contracts';
+import { useAdminSettings, useAdminUpdateSettings, useMetadataStatus, useSession, useSystemInfo } from '@vyntrix/app-core';
+import type { AdminSettings, MetadataProviderStatus } from '@vyntrix/contracts';
 import { CircleCheck, CircleX, Copy, FlaskConical } from 'lucide-react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';

@@ -1,6 +1,6 @@
 'use client';
 
-import { useFolderBrowser } from '@viaucloudy/app-core';
+import { useFolderBrowser } from '@vyntrix/app-core';
 import { ArrowUp, ChevronRight, Folder, FolderOpen, HardDrive } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {

@@ -1,6 +1,6 @@
 'use client';
 
-import { formatPlaybackTime } from '@viaucloudy/app-core';
+import { formatPlaybackTime } from '@vyntrix/app-core';
 import { useCallback, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { cn } from '@/lib/cn';
 import type { BufferedRanges } from './use-media-element';

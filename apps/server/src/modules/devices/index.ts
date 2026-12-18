@@ -1,6 +1,6 @@
 import { and, desc, eq, exists, isNull, sql } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import { DeviceList, DeviceParams, OkResponse, Platform } from '@viaucloudy/contracts';
+import { DeviceList, DeviceParams, OkResponse, Platform } from '@vyntrix/contracts';
 import { devices, sessions } from '../../db/schema';
 import { errors } from '../../lib/errors';
 import { revokeSessions } from '../auth/sessions';

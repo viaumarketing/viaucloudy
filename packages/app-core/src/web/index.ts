@@ -1,5 +1,5 @@
 /**
- * Browser-only helpers (web app, Tizen / webOS app). Import from `@viaucloudy/app-core/web`; the main entry
+ * Browser-only helpers (web app, Tizen / webOS app). Import from `@vyntrix/app-core/web`; the main entry
  * stays free of DOM globals so it runs in React Native.
  */
 export {

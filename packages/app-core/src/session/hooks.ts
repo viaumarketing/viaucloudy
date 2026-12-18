@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import type { Me } from '@viaucloudy/contracts';
+import type { Me } from '@vyntrix/contracts';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { useApi, useSessionStore } from '../client/context';
 import { DeviceCodeSignIn, type DeviceCodeState } from './deviceCode';

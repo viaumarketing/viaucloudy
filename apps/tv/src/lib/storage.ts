@@ -31,5 +31,5 @@ export const prefs = {
 };
 
 export const PREF_KEYS = {
-  server: 'viaucloudy.tv.server',
+  server: 'vyntrix.tv.server',
 } as const;

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { LegalInfo, type AdminSettings, type HealthStatus, type SystemInfo } from '@viaucloudy/contracts';
+import { LegalInfo, type AdminSettings, type HealthStatus, type SystemInfo } from '@vyntrix/contracts';
 import { createTestContext, type TestContext } from '../../../test/helpers';
 
 describe('system module', () => {
@@ -37,7 +37,7 @@ describe('system module', () => {
     const res = await t.app.inject({ method: 'GET', url: '/api/v1/system/info' });
     expect(res.statusCode).toBe(200);
     expect(res.json<SystemInfo>()).toEqual({
-      name: 'ViauCloudy',
+      name: 'Vyntrix',
       version: expect.any(String),
       setupRequired: true,
       registrationOpen: true,

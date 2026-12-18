@@ -1,4 +1,4 @@
-import { isApiError, rateLimitMessage, useSignIn } from '@viaucloudy/app-core';
+import { isApiError, rateLimitMessage, useSignIn } from '@vyntrix/app-core';
 import { useRouter } from 'expo-router';
 import { Eye, EyeOff, LogIn, Mail, QrCode, KeyRound } from 'lucide-react-native';
 import { useState } from 'react';

@@ -1,7 +1,7 @@
 'use client';
 
-import { formatMaturityLevel, useAdminUpdateTitle } from '@viaucloudy/app-core';
-import { maturityFromRating, type AdminTitleDetail } from '@viaucloudy/contracts';
+import { formatMaturityLevel, useAdminUpdateTitle } from '@vyntrix/app-core';
+import { maturityFromRating, type AdminTitleDetail } from '@vyntrix/contracts';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Alert, Button, Checkbox, FormField, Input, Select, Textarea, useToast } from '@/components/ui';
 import { describeError, fieldErrors } from '@/lib/errors';

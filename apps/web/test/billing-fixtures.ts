@@ -1,4 +1,4 @@
-import type { LegalInfo, Plan, SubscriptionSummary, SystemInfo } from '@viaucloudy/contracts';
+import type { LegalInfo, Plan, SubscriptionSummary, SystemInfo } from '@vyntrix/contracts';
 
 // Fictional plans and subscriptions for storefront / account tests.
 

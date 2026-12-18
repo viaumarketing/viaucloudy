@@ -1,4 +1,4 @@
-import type { RowItem } from '@viaucloudy/contracts';
+import type { RowItem } from '@vyntrix/contracts';
 import { describe, expect, it } from 'vitest';
 import { backFallback, followDeepLink } from '../src/app/gate';
 import { focusAfterRemoval } from '../src/features/browse/MyListScreen';

@@ -11,7 +11,7 @@ import {
   TitleCardList,
   TitleCardPage,
   TitleDetail,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 import type { App } from '../../app';
 import { createTestContext, type TestContext } from '../../../test/helpers';
 // The typed client ships TypeScript source; import just the pieces this module owns.

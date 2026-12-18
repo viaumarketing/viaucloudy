@@ -1,5 +1,5 @@
-import { ApiError } from '@viaucloudy/api-client';
-import { SETTINGS_SECRET_MASK, type AdminSettings } from '@viaucloudy/contracts';
+import { ApiError } from '@vyntrix/api-client';
+import { SETTINGS_SECRET_MASK, type AdminSettings } from '@vyntrix/contracts';
 import type { SettingsSection } from '../links';
 
 /**
@@ -158,7 +158,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
         key: 'mail.from',
         label: 'Sender',
         kind: 'text',
-        placeholder: 'ViauCloudy <no-reply@example.com>',
+        placeholder: 'Vyntrix <no-reply@example.com>',
         description: 'Who e-mails come from. Use an address your mail server may send as.',
         validate: (v) => (v.trim() ? null : 'Enter the sender address.'),
       },

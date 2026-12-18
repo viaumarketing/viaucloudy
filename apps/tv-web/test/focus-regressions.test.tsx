@@ -172,7 +172,7 @@ describe('first-run server screen', () => {
     expect(screen.getByTestId('server-back').textContent).toContain('watch.example.com');
     await key('Escape');
     expect((await screen.findByTestId('connected')).textContent).toBe('https://watch.example.com');
-    expect(localStorage.getItem('viaucloudy.tv.server')).toBe('https://watch.example.com');
+    expect(localStorage.getItem('vyntrix.tv.server')).toBe('https://watch.example.com');
   });
 
   it('typing on a hardware keyboard does not reach the address field behind the exit prompt', async () => {

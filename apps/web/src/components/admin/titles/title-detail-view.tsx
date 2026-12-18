@@ -14,8 +14,8 @@ import {
   useAdminUpdateTitle,
   useApi,
   useRefreshTitleMetadata,
-} from '@viaucloudy/app-core';
-import type { AdminSeason, AdminTitleDetail } from '@viaucloudy/contracts';
+} from '@vyntrix/app-core';
+import type { AdminSeason, AdminTitleDetail } from '@vyntrix/contracts';
 import { ChevronDown, ExternalLink, Eye, EyeOff, Lock, LockOpen, RefreshCw, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';

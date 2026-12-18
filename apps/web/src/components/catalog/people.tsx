@@ -1,6 +1,6 @@
 'use client';
 
-import type { CreditPerson, PersonSummary } from '@viaucloudy/contracts';
+import type { CreditPerson, PersonSummary } from '@vyntrix/contracts';
 import { UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/cn';

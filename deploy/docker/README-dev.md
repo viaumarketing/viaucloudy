@@ -1,4 +1,4 @@
-# ViauCloudy images - building, internals, smoke test
+# Vyntrix images - building, internals, smoke test
 
 For NAS owners: [../README.md](../README.md). This page is for developers, CI and reviewers.
 
@@ -16,8 +16,8 @@ deploy/
 ├── db/healthcheck.sh            db healthcheck; creates / checks the server's non-superuser database user
 ├── scripts/                     install.sh, backup.sh, restore.sh, update.sh (+ _common.sh)
 └── docker/
-    ├── server.Dockerfile        ghcr.io/viaumarketing/viaucloudy-server
-    ├── web.Dockerfile           ghcr.io/viaumarketing/viaucloudy-web
+    ├── server.Dockerfile        ghcr.io/viaumarketing/vyntrix-server
+    ├── web.Dockerfile           ghcr.io/viaumarketing/vyntrix-web
     ├── server/entrypoint.sh     PUID/PGID/TZ, GPU groups, ownership, privilege drop
     ├── server/healthcheck.mjs   GET /api/v1/health (no curl in the image)
     ├── web/healthcheck.mjs      liveness probe for the Next server
@@ -41,13 +41,13 @@ docker compose up -d` works from a checkout (data goes to `deploy/data/`, git-ig
 BuildKit is required (Docker 23+ / buildx). Build context is always the repository root.
 
 ```bash
-docker build -f deploy/docker/server.Dockerfile -t viaucloudy-server:local .
-docker build -f deploy/docker/web.Dockerfile    -t viaucloudy-web:local .
+docker build -f deploy/docker/server.Dockerfile -t vyntrix-server:local .
+docker build -f deploy/docker/web.Dockerfile    -t vyntrix-web:local .
 
 # multi-arch, as CI publishes them (needs QEMU/binfmt or native arm64 builders)
 docker buildx build --platform linux/amd64,linux/arm64 -f deploy/docker/server.Dockerfile \
   --build-arg VERSION=1.2.0 --build-arg REVISION=$(git rev-parse HEAD) \
-  --build-arg CREATED=$(date -u +%Y-%m-%dT%H:%M:%SZ) -t ghcr.io/viaumarketing/viaucloudy-server:1.2.0 --push .
+  --build-arg CREATED=$(date -u +%Y-%m-%dT%H:%M:%SZ) -t ghcr.io/viaumarketing/vyntrix-server:1.2.0 --push .
 ```
 
 | Build arg | Image | Default | Meaning |
@@ -86,7 +86,7 @@ docker buildx build --network host \
   --build-arg NO_PROXY=$NO_PROXY --build-arg no_proxy=$NO_PROXY \
   --build-arg APT_HTTPS=true \
   --secret id=ca,src=/path/to/corporate-ca-bundle.pem \
-  -f deploy/docker/server.Dockerfile -t viaucloudy-server:local --load .
+  -f deploy/docker/server.Dockerfile -t vyntrix-server:local --load .
 ```
 
 - `--network host` only when the proxy listens on the build host's loopback (e.g. `127.0.0.1:3128`).
@@ -104,11 +104,11 @@ Exact commands used to verify the images in the development sandbox (proxy on `1
 ```bash
 P="--platform linux/amd64 --network host --build-arg HTTPS_PROXY=$HTTPS_PROXY --build-arg https_proxy=$HTTPS_PROXY \
    --secret id=ca,src=/root/.ccr/ca-bundle.crt"
-docker buildx build $P --build-arg APT_HTTPS=true -f deploy/docker/server.Dockerfile -t viaucloudy-server:dev --load .
-docker buildx build $P -f deploy/docker/web.Dockerfile -t viaucloudy-web:dev --load .
+docker buildx build $P --build-arg APT_HTTPS=true -f deploy/docker/server.Dockerfile -t vyntrix-server:dev --load .
+docker buildx build $P -f deploy/docker/web.Dockerfile -t vyntrix-web:dev --load .
 ```
 
-With compose, build the images like this and tag them `viaucloudy-server:local` / `viaucloudy-web:local`; the
+With compose, build the images like this and tag them `vyntrix-server:local` / `vyntrix-web:local`; the
 `docker-compose.build.yml` add-on then uses them as they are (`docker compose up -d`, without `--build`).
 
 ## Image reference
@@ -133,7 +133,7 @@ Measured (linux/amd64, November 2026): **server 1.18 GB** unpacked / **289 MB** 
 - Entrypoint (root start): drops environment variables that are set but empty (an uncommented `HW_ACCEL=` in
   `.env` would otherwise fail the server's zod validation), validates PUID/PGID (decimal, leading zeros removed,
   max 4294967294), refuses a read-only `CONFIG_DIR`/`TRANSCODE_DIR` with a clear message, applies TZ (zone names
-  only), maps the `viaucloudy` user (uid/gid 1000 in the image) to PUID/PGID, adds the gids owning
+  only), maps the `vyntrix` user (uid/gid 1000 in the image) to PUID/PGID, adds the gids owning
   `/dev/dri/renderD*`, `/dev/dri/card*`, `/dev/nvidia*`, `/dev/kfd` plus `group_add` groups, chowns only
   mismatched files in `CONFIG_DIR` and `TRANSCODE_DIR` (`find -xdev`, refuses paths overlapping `MEDIA_ROOTS`),
   checks write/GPU access as the target user, then `exec setpriv --reuid --regid --groups --inh-caps=-all`.
@@ -143,7 +143,7 @@ Measured (linux/amd64, November 2026): **server 1.18 GB** unpacked / **289 MB** 
   Optional `UMASK`. Edge cases are exercised by hand with `docker run` (leading zeros, non-numeric/out-of-range
   ids, `:ro` config, files owned by another uid with mode 0700, `--user`, fake render nodes with a non-root
   group and with root:root 0660, `--group-add`, path-like TZ).
-- Healthcheck: `node /usr/local/lib/viaucloudy-healthcheck.mjs` → HTTP 200 from `/api/v1/health` (503 while the
+- Healthcheck: `node /usr/local/lib/vyntrix-healthcheck.mjs` → HTTP 200 from `/api/v1/health` (503 while the
   database is unreachable). Interval 30s, start period 2m.
 
 **web** (`node:22-bookworm-slim`, user `node`): `HOSTNAME=0.0.0.0 PORT=3000 API_INTERNAL_URL=http://server:4000`,
@@ -189,18 +189,18 @@ listener only the NAS's loopback (and stack containers) can reach; it does not t
 LAN address a proxy like DSM appends always ends the strict right-to-left walk. `install.sh` (re-run) and
 `update.sh` warn when `TRUSTED_PROXIES` still holds a 172.16.0.0/12 address.
 
-**Database users**: the image's `POSTGRES_USER` (`viaucloudy`) is the cluster's bootstrap superuser and keeps no
+**Database users**: the image's `POSTGRES_USER` (`vyntrix`) is the cluster's bootstrap superuser and keeps no
 password, so it only works over the container's local socket (`docker exec`, the helper scripts; `pg_hba` trusts
-local connections). The server connects as `viaucloudy_app` (`DATABASE_URL`, password `POSTGRES_PASSWORD`), which
+local connections). The server connects as `vyntrix_app` (`DATABASE_URL`, password `POSTGRES_PASSWORD`), which
 owns the database and its objects but is `NOSUPERUSER NOCREATEDB NOCREATEROLE`: no `COPY ... PROGRAM`, no server
 files, only trusted extensions (`pg_trgm` is one). `db/healthcheck.sh` (the db healthcheck, mounted read-only)
 creates it on a fresh install and moves existing installs over in one transaction: `ALTER DATABASE ... OWNER`,
 then `ALTER ... OWNER` for every schema, table/view/sequence, type and routine the superuser owned outside the
 system schemas (`REASSIGN OWNED` refuses the bootstrap superuser; extension members stay), then
-`ALTER ROLE viaucloudy PASSWORD NULL`. Its sessions run with `search_path=pg_catalog` (objects the app user
+`ALTER ROLE vyntrix PASSWORD NULL`. Its sessions run with `search_path=pg_catalog` (objects the app user
 creates can never run as superuser there), `lock_timeout=3s` (retried on the next check while the old server
 still holds locks) and terse error logging (the password is never logged). Later checks are a single catalog
-query. `restore.sh` creates the new database `OWNER viaucloudy_app` and runs `pg_restore` as that user, so a
+query. `restore.sh` creates the new database `OWNER vyntrix_app` and runs `pg_restore` as that user, so a
 crafted archive (e.g. a materialized view whose `REFRESH` calls `COPY ... TO PROGRAM`) fails instead of running
 commands in the db container; it refuses to restore while the user does not exist yet (containers created from
 older files). `backup.sh` still dumps as the superuser (read only) and writes `SHA256SUMS`, which `restore.sh`
@@ -218,7 +218,7 @@ Logs: json-file, 5 x 10 MB per container. Restart policy `unless-stopped`.
 `backup.sh`, `restore.sh` and `update.sh` therefore find the database container by what it mounts
 (`DATA_PATH/postgres`, symlinks resolved) and refuse with an explanation when it belongs to another project than
 theirs (`--project NAME`, else what `docker compose config` resolves: `COMPOSE_PROJECT_NAME` from `.env` or the
-environment, else `name: viaucloudy`). Without that check `compose up -d db` would start a second PostgreSQL on the
+environment, else `name: vyntrix`). Without that check `compose up -d db` would start a second PostgreSQL on the
 same files. They act on containers by id (`docker exec`, `docker stop` / `docker start`), so a stack created by a
 NAS app manager is backed up and restored as it is; a fresh database container is only created when none exists.
 `update.sh` also refuses to recreate containers whose `com.docker.compose.project.working_dir` is another folder
@@ -241,8 +241,8 @@ docker compose --env-file /tmp/vc.env -f docker-compose.yml -f docker-compose.tu
 cd ..
 
 # 1. build both images, tagged :local ($P = the proxy hooks from "Behind a proxy", or leave it empty)
-docker buildx build $P --build-arg APT_HTTPS=true -f deploy/docker/server.Dockerfile -t viaucloudy-server:local --load .
-docker buildx build $P -f deploy/docker/web.Dockerfile -t viaucloudy-web:local --load .
+docker buildx build $P --build-arg APT_HTTPS=true -f deploy/docker/server.Dockerfile -t vyntrix-server:local --load .
+docker buildx build $P -f deploy/docker/web.Dockerfile -t vyntrix-web:local --load .
 
 # 2. the whole stack, end to end (about a minute; prints every check, cleans up after itself)
 sudo PORT=18080 deploy/docker/smoke-stack.sh
@@ -261,12 +261,12 @@ right-most `X-Forwarded-For` entry, HSTS), 8090 not reachable from the host, onl
 on `127.0.0.1`, the nas-proxy entrance (`X-Forwarded-For: 6.6.6.6, 203.0.113.9` → 203.0.113.9, and a LAN address
 `192.168.1.20` on the right is not skipped either), the node process uid / `CapEff` 0 / `NoNewPrivs`, `secret.key`
 mode 600 owned by PUID, `/media` read-only, no error lines in the server log, the database users (`DATABASE_URL`
-names `viaucloudy_app`; over the backend network it is no superuser, `COPY ... TO PROGRAM` is refused with
-`pg_execute_server_program`, the superuser's `POSTGRES_PASSWORD` login fails, `viaucloudy_app` owns the database
-and every table; then the install is turned back into the pre-`viaucloudy_app` layout - everything owned by the
+names `vyntrix_app`; over the backend network it is no superuser, `COPY ... TO PROGRAM` is refused with
+`pg_execute_server_program`, the superuser's `POSTGRES_PASSWORD` login fails, `vyntrix_app` owns the database
+and every table; then the install is turned back into the pre-`vyntrix_app` layout - everything owned by the
 superuser, which has the password again - and the db healthcheck must move it over again, after which the owner
 signs in), graceful `docker compose stop` (< 15 s), restart and down/up persistence, `backup.sh` (with
-`SHA256SUMS`) + `restore.sh --yes latest` (tables owned by `viaucloudy_app` afterwards), a damaged copy of the
+`SHA256SUMS`) + `restore.sh --yes latest` (tables owned by `vyntrix_app` afterwards), a damaged copy of the
 backup (refused before anything is stopped), a crafted "backup" from outside `BACKUP_PATH` whose dump refreshes a
 materialized view that runs `COPY ... TO PROGRAM 'touch ...'` (warning, restore fails with
 `pg_execute_server_program`, the file is not created in the db container; the good backup is restored again),
@@ -278,7 +278,7 @@ stopped again - and `update.sh --project` must refuse to recreate containers of 
 `docker compose down -v`.
 
 `update.sh` needs a registry: push the images to a throw-away `registry:2` on `localhost:15000`, add an override
-with `image: localhost:15000/viaucloudy-server:${VIAUCLOUDY_VERSION}` (same for web) to `COMPOSE_FILE`, push a
+with `image: localhost:15000/vyntrix-server:${VYNTRIX_VERSION}` (same for web) to `COMPOSE_FILE`, push a
 rebuilt server image under the same tag and run `scripts/update.sh` (backup, pull, recreate, healthy, prune).
 
 With hardware available also check: `docker compose exec server vainfo --display drm --device

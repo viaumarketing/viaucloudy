@@ -1,11 +1,11 @@
-import { ApiError } from '@viaucloudy/api-client';
+import { ApiError } from '@vyntrix/api-client';
 import type {
   CreateLibraryRequest,
   Library,
   LibraryType,
   MetadataProvider,
   UpdateLibraryRequest,
-} from '@viaucloudy/contracts';
+} from '@vyntrix/contracts';
 
 /** Editable fields of the Add library / Edit library form (strings as typed). */
 export interface LibraryFormValues {

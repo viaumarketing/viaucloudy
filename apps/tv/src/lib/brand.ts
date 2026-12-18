@@ -3,7 +3,7 @@ import brandImages from '@brand';
 import type { RuntimeBrand } from '../../brands/types';
 
 const DEFAULT_BRAND: RuntimeBrand = {
-  name: 'ViauCloudy',
+  name: 'Vyntrix',
   colors: {
     background: '#07090F',
     primary: '#4C8DFF',

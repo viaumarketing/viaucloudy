@@ -1,5 +1,5 @@
-import { withLegacyTokenStorage, type TokenStorage } from '@viaucloudy/app-core';
-import { createLocalStorageTokenStorage } from '@viaucloudy/app-core/web';
+import { withLegacyTokenStorage, type TokenStorage } from '@vyntrix/app-core';
+import { createLocalStorageTokenStorage } from '@vyntrix/app-core/web';
 import { legacyServerStorageKey, serverStorageKey } from './serverAddress';
 
 /**
@@ -9,7 +9,7 @@ import { legacyServerStorageKey, serverStorageKey } from './serverAddress';
 export function createTokenStorage(serverUrl: string): TokenStorage {
   const legacyKey = legacyServerStorageKey(serverUrl);
   return withLegacyTokenStorage(
-    createLocalStorageTokenStorage({ key: `viaucloudy.session.${serverStorageKey(serverUrl)}` }),
-    legacyKey ? createLocalStorageTokenStorage({ key: `viaucloudy.session.${legacyKey}` }) : null,
+    createLocalStorageTokenStorage({ key: `vyntrix.session.${serverStorageKey(serverUrl)}` }),
+    legacyKey ? createLocalStorageTokenStorage({ key: `vyntrix.session.${legacyKey}` }) : null,
   );
 }
