@@ -24,7 +24,7 @@ FILES=(
 DOC_FILES=(
   README.md guides/synology.md guides/qnap.md guides/unraid.md guides/truenas-scale.md guides/omv.md
   guides/ugreen.md guides/linux.md guides/hardware-transcoding.md guides/remote-access.md guides/payments.md guides/metadata.md
-  guides/media-naming.md
+  guides/media-naming.md guides/old-mac.md
 )
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
@@ -176,13 +176,29 @@ default_ip() {
   echo "${ip:-localhost}"
 }
 
+# Kernel driver of the GPU behind renderD128 (amdgpu, radeon, i915, ...), empty when unknown.
+gpu_driver() {
+  local link=/sys/class/drm/renderD128/device/driver
+  [[ -e $link ]] || return 0
+  link=$(readlink -f "$link" 2>/dev/null) || return 0
+  echo "${link##*/}"
+}
+
 default_hw() {
   local vendor
   if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi -L >/dev/null 2>&1; then
     echo nvidia
   elif [[ -e /dev/dri/renderD128 ]]; then
     vendor=$(cat /sys/class/drm/renderD128/device/vendor 2>/dev/null || true)
-    if [[ $vendor == 0x1002 ]]; then echo amd; else echo intel; fi
+    if [[ $vendor != 0x1002 ]]; then
+      echo intel
+    elif [[ $(gpu_driver) == radeon ]]; then
+      # Older Radeons run on the radeon driver, not amdgpu: the HD 2000-6000 series (the Macs of 2007-2011,
+      # among others) can decode video but not encode it, so ViauCloudy would only fail over to the CPU.
+      echo none
+    else
+      echo amd
+    fi
   else
     echo none
   fi
@@ -245,6 +261,10 @@ else
   ask tz "Time zone" "${opt_tz:-$(default_tz)}"
 
   detected_hw=$(default_hw)
+  if [[ $detected_hw == none && $(gpu_driver) == radeon ]]; then
+    log "Older AMD Radeon graphics found (radeon driver): most of these cannot encode video, so 'none' is" \
+      "suggested and the processor converts. See guides/hardware-transcoding.md."
+  fi
   ask hw "Hardware transcoding (none / intel / amd / nvidia)" "${opt_hw:-$detected_hw}"
   case $hw in none | intel | amd | nvidia) ;; *) die "--hw must be none, intel, amd or nvidia" ;; esac
 

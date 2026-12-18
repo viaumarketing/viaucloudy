@@ -2,6 +2,8 @@
 
 For a home server, mini PC or small cloud server running **Debian 12 or newer, Ubuntu 22.04 or newer,
 Raspberry Pi OS (64-bit, Bookworm or newer)** or another distribution with Docker. Allow about 10 minutes.
+An old Mac that no longer gets macOS updates, such as a 2010 iMac, becomes such a computer with
+[old-mac.md](old-mac.md).
 
 [1. Install Docker](#1-install-docker) · [2. Install ViauCloudy](#2-install-viaucloudy) ·
 [3. Start on boot, firewall](#3-start-on-boot-and-firewall) · [4. Backups and updates](#4-backups-and-updates) ·

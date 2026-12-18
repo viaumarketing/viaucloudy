@@ -147,8 +147,9 @@ builds and deployment-file checks on every pull request.
   `update.sh`; Dockerfiles for `linux/amd64` and `linux/arm64`; CI and release workflows in `.github/`.
 - **Install:** [deploy/README.md](../deploy/README.md), with step-by-step guides for
   [Synology](../deploy/guides/synology.md), [QNAP](../deploy/guides/qnap.md), [UGREEN](../deploy/guides/ugreen.md), [Unraid](../deploy/guides/unraid.md),
-  [TrueNAS SCALE](../deploy/guides/truenas-scale.md), [openmediavault](../deploy/guides/omv.md) and
-  [any Linux computer](../deploy/guides/linux.md); remote access through Cloudflare Tunnel, Tailscale or your own
+  [TrueNAS SCALE](../deploy/guides/truenas-scale.md), [openmediavault](../deploy/guides/omv.md),
+  [any Linux computer](../deploy/guides/linux.md) and [an old Mac such as a 2010 iMac](../deploy/guides/old-mac.md);
+  remote access through Cloudflare Tunnel, Tailscale or your own
   domain ([remote-access.md](../deploy/guides/remote-access.md)).
 - **Verified:** the Docker smoke test above (amd64, Docker Engine on Linux), `docker compose config` for all 128
   add-on combinations, `shellcheck` of the scripts and `caddy validate` of the Caddyfile (the CI **Deploy files**

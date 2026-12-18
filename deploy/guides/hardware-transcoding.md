@@ -14,12 +14,14 @@ GPU everything still works, just with fewer simultaneous conversions.
 | GPU | Method (`HW_ACCEL`) | Add-on file | Notes |
 |---|---|---|---|
 | Intel integrated graphics (Celeron/Pentium J and N series, N100, Core i3/i5/i7 with graphics), Intel Arc | `vaapi` or `qsv` | `docker-compose.vaapi.yml` | Most Intel NAS. Broadwell (2015) and newer |
-| AMD Radeon (Ryzen with Radeon graphics, Radeon cards) | `vaapi` | `docker-compose.vaapi.yml` | AMD Ryzen Embedded V1500B / R1600 NAS CPUs have **no** graphics |
+| AMD Radeon (Ryzen with Radeon graphics, Radeon cards) | `vaapi` | `docker-compose.vaapi.yml` | AMD Ryzen Embedded V1500B / R1600 NAS CPUs have **no** graphics. Radeon HD 2000-6000 (e.g. in Macs of 2007-2011) cannot encode |
 | NVIDIA GeForce, Quadro/RTX | `nvenc` | `docker-compose.nvidia.yml` | Needs the NVIDIA driver and NVIDIA Container Toolkit on the host |
 | ARM chips (Raspberry Pi, Rockchip, Realtek, Annapurna) | none | | Always converted by the CPU |
 
 The GPU support (Intel, AMD and NVIDIA) is for x86-64 systems. Converted video is H.264, which every device
-plays, so the GPU must be able to encode H.264. All the GPUs above can.
+plays, so the GPU must be able to encode H.264. All the GPUs above can, except older AMD Radeons that run on the
+host's `radeon` driver instead of `amdgpu` (the Radeon HD 2000-6000 series): they only decode video. The installer
+suggests `none` for them, and ViauCloudy converts on the CPU ([old-mac.md](old-mac.md)).
 
 ## Intel and AMD (VAAPI and Quick Sync)
 
@@ -161,7 +163,7 @@ Elsewhere:
 | `/dev/dri` does not exist | No supported GPU, or the driver is not loaded on the host (Unraid: Intel GPU TOP plugin; Debian/OMV: the `i915` driver for Intel, `amdgpu` for AMD). AMD V1500B/R1600 and ARM NAS have no GPU. |
 | `error gathering device information while adding custom device "/dev/dri"` | The vaapi add-on is on, but the host has no `/dev/dri`. Remove the add-on. |
 | Log: `... belongs to the root group ... cannot use it` | `sudo chmod 666 /dev/dri/renderD128` on the host, as a boot task, then restart the server container. Or set `PUID=0` (runs the server as root: works, but is less safe). |
-| `vainfo` shows no `VAEntrypointEncSlice` lines | The GPU cannot encode H.264 (very old Intel, some AMD). Newer Intel (12th gen, N100 and later) may need GPU firmware on the host: Debian/OMV `firmware-misc-nonfree`, then reboot. |
+| `vainfo` shows no `VAEntrypointEncSlice` lines | The GPU cannot encode H.264 (very old Intel, AMD Radeon HD 2000-6000 and some later AMD). Newer Intel (12th gen, N100 and later) may need GPU firmware on the host: Debian/OMV `firmware-misc-nonfree`, then reboot. |
 | Quick Sync (`qsv`) streams fail, VAAPI works | Keep `HW_ACCEL=vaapi`. Older Intel generations (such as the Celeron J4125) are best served by VAAPI. |
 | `could not select device driver "nvidia"` | The NVIDIA Container Toolkit is missing, or only the old runtime exists: see [above](#nvidia-with-the-older-nvidia-runtime). |
 | NVIDIA: some streams fail when several people watch | The GeForce encode session limit was reached. Lower **Maximum simultaneous transcodes**. |
